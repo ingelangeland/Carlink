@@ -72,8 +72,14 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
   End commit messages with a Co-Authored-By line for Claude.
 
 ## Secrets
-- `nokkel-til-github.txt` in the owner's PC folder is a GitHub token. Use it only for git; never print it,
-  never commit it, never put it in a file in this repo (the repo is public).
+- `nokkel-til-github.txt` in the owner's PC folder is **not** a GitHub token: it is the signing keystore
+  (`carlink.keystore`) in base64. Never print it, never commit it, never put it in a file in this repo
+  (the repo is public). Git pushes log in through Git Credential Manager (browser login), not this file.
+- The PC folder *is* the repo and holds the owner's own tools, results and ROM files. `.gitignore` keeps
+  them out – still never use `git add -A` / `git add .`; add the files you changed by name.
+- `carlink.keystore` and its password are in the public repo (since 2026-11-22), so the key is effectively
+  public. Planned fix (needs the owner): new secret key with APK v3 key rotation, kept as a GitHub secret
+  and backed up by the owner. Until then CI checks that releases are signed with the expected key.
 
 ## Planned (not built yet)
 - YouTube Music playlists/queue in CarLink via the YouTube Data API (owner's own Google account).

@@ -4,3 +4,26 @@ app/build/
 local.properties
 .idea/
 *.iml
+
+# --- Hemmeligheter: skal aldri inn i repoet (det er offentlig) ---
+# (carlink.keystore er allerede i repoet fra før; den byttes ut med en hemmelig nøkkel)
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+*.env
+nokkel*
+
+# --- Eierens egne PC-filer i prosjektmappen (verktøy, resultater, ROM) ---
+/*.bat
+/*.ps1
+/*.txt
+/*.7z
+/*.zip
+/adb-resultat/
+/platform-tools/
+/rom-info/
+/rom-utpakket/

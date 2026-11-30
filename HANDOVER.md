@@ -43,6 +43,15 @@ performance or smoothness on screen.
   Claude»). Check in it: start-up SUMMARY lines, «connection ended» reasons, «screen froze» /
   «jerky screen» warnings, memory lines, how many minutes the system log now covers, and the
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
+- **Security – new signing key (needs the owner):** `carlink.keystore` + password `carlink123` are public
+  in the repo since 2026-11-22, so anyone could sign an APK Android accepts as a CarLink update. Plan:
+  new secret key, APK v3 key rotation (Android 9+, so no uninstall needed), key as a GitHub Actions secret,
+  owner backs it up in two places; then update `EXPECTED_CERT` in the workflow. Also proposed (low):
+  check Diagnose's signature before the first root install; pairing code for the phone↔screen link;
+  strong hotspot password (adb 7575 with root is open to anyone on the hotspot).
+- **Security – owner's own to-dos** (told 2026-11-30): 2FA on GitHub/Google/Microsoft; GitHub «Keep my
+  email private» + «Block command line pushes that expose my email»; revoke the leftover «GitHub CLI»
+  OAuth app; strong hotspot password; back up the new key when it exists.
 
 ## Known problems not solved yet
 - **Scroll buttons sometimes jump to CarLink's home screen** (2026-11-25 23:03, three times while in
@@ -56,6 +65,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-11-30** (Claude Code) **Security review + first fixes.** Found: signing key public (see Open
+  questions); `nokkel-til-github.txt` is the keystore in base64, not a GitHub token (CLAUDE.md corrected);
+  the owner's PC files (scripts, results, ROM, key file) sat unprotected in the repo folder. Fixed:
+  `.gitignore` covers them and key files; CI publishes only from `main` (other branches build/test only);
+  CI checks every APK is signed with the expected certificate and that only the 4 expected files go out;
+  third-party actions pinned to commit SHAs; write permission only per job; old «unzip CarLink.zip» step
+  removed. OK as is: no other secrets in code/history, updater uses https to own release only, releases
+  contain only APKs/version.json/emulator output, permissions match features.
 - **2026-11-26** (Claude Code) **Better log (step 1).** `AppLog`: one file per day in `files/logs/`, 7 days /
   8 MB kept, new lines appended every 3 s (errors at once) on a background thread – before, up to 60 s were
   lost when the vendor force-stops CarLink at ACC off. New `Perf` (core): start-up steps + «startup:

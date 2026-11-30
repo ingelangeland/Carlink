@@ -1,34 +1,35 @@
-# Bygger begge appene (optimalisert «release»), legger dem ut som «Siste versjon»,
+# Bygger appene (optimalisert «release»), sjekker signaturen, legger dem ut som «Siste versjon»,
 # og kjører deretter en simulering i Android-emulator med skjermbilder og ytelsesmåling.
+#
+# Sikkerhet:
+#  - Bare grenen «main» publiseres (appene installerer «Siste versjon» automatisk). Andre grener bygges og testes bare.
+#  - Før publisering sjekkes det at alle appene er signert med riktig nøkkel, og at bare de forventede filene skal ut.
+#  - Verktøy fra andre (actions) er låst til en bestemt versjon (commit), så de ikke kan byttes ut i det stille.
+#    Versjonen står i kommentaren bak. Oppdateres bevisst ved å bytte både commit og kommentar.
 name: Bygg APK
 
 on:
   push:
   workflow_dispatch:
 
+# Ingen skriverettigheter som standard; jobbene som legger ut filer får det selv
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Pakk ut CarLink.zip (hvis lastet opp som zip)
-        run: |
-          ZIP=$(ls -t CarLink*.zip 2>/dev/null | head -1)
-          if [ -n "$ZIP" ]; then
-            unzip -q -o "$ZIP" -d /tmp/prosjekt
-            cp -r /tmp/prosjekt/CarLink/. .
-          fi
-
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: "8.11.1"
 
@@ -48,20 +49,45 @@ jobs:
           echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"1.0.${GITHUB_RUN_NUMBER}\"}" > ut/version.json
           ls -l ut
 
-      - uses: actions/upload-artifact@v4
+      - name: Sjekk signatur og filer før publisering
+        env:
+          # SHA-256 av sertifikatet appene skal være signert med (nå: carlink.keystore). Endres ved nøkkelbytte.
+          EXPECTED_CERT: 77c5f8e3dc4449698bb3387f1a266714f814ac63872da0b5a8b3ad4cce449349
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in ut/*.apk; do
+            "$BT/apksigner" verify "$apk"
+            cert=$("$BT/apksigner" verify --print-certs "$apk" | grep -i "certificate SHA-256 digest" | awk '{print $NF}' | sort -u | tr -d '\n')
+            if [ "$cert" != "$EXPECTED_CERT" ]; then
+              echo "::error::$apk er signert med feil nøkkel ($cert) – stopper før publisering"; exit 1
+            fi
+            echo "OK: $apk er signert med riktig nøkkel"
+          done
+          expected="CarLink-Diagnose.apk CarLink-Sender-telefon.apk CarLink-bilskjerm.apk version.json"
+          actual=$(ls ut | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::Uventede filer på vei ut: $actual"; exit 1
+          fi
+          echo "OK: bare de forventede filene skal ut"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: CarLink-APK
           path: ut/*.apk
 
       - name: Legg ut som nedlastbar versjon
-        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: siste
           name: Latest version
           prerelease: false
           make_latest: true
           files: |
-            ut/*.apk
+            ut/CarLink-bilskjerm.apk
+            ut/CarLink-Sender-telefon.apk
+            ut/CarLink-Diagnose.apk
             ut/version.json
           body: |
             CarLink-bilskjerm.apk – install on the car screen.
@@ -72,13 +98,15 @@ jobs:
   # Kodekontroll (Android Lint) parallelt, så det ikke forsinker bygg og simulering
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
         with:
           gradle-version: "8.11.1"
       - name: Godta Android-lisenser
@@ -93,8 +121,8 @@ jobs:
           tail -c 20000 lint/LINT-gradle.txt > lint/LINT-gradle-slutt.txt
           rm lint/LINT-gradle.txt
           exit 0
-      - uses: softprops/action-gh-release@v2
-        if: always()
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        if: always() && github.ref == 'refs/heads/main'
         with:
           tag_name: simulering
           files: lint/*.txt
@@ -103,6 +131,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -114,9 +144,9 @@ jobs:
           - { sim: "bil-android7", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 24 }
           - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: CarLink-APK
           path: ut
@@ -128,7 +158,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Kjør simulering (${{ matrix.sim }}${{ matrix.tag }})
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           SIM: ${{ matrix.sim }}
           DENS: ${{ matrix.dens }}
@@ -148,8 +178,8 @@ jobs:
         run: find sim -type f -empty -delete 2>/dev/null; ls -la sim || true
 
       - name: Legg ut simuleringsresultat
-        if: always()
-        uses: softprops/action-gh-release@v2
+        if: always() && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: simulering
           name: Simulering (skjermbilder og rapport)
