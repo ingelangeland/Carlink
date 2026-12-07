@@ -43,7 +43,8 @@ performance or smoothness on screen.
   Claude»). Check in it: start-up SUMMARY lines, «connection ended» reasons, «screen froze» /
   «jerky screen» warnings, memory lines, how many minutes the system log now covers, and the
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
-- **Key rotation – waiting for the owner to test:** first release with the new key (2026-12-07). Owner
+- **Key rotation – waiting for the owner to test:** first release with the new key is **1.0.153**
+  (2026-12-07; downloaded and verified: v3 new key + proof, v2 old key). Owner
   should update CarLink on the car screen, the phone app and Diagnose (Settings → Updates) and say if any
   update fails («signatures don't match» / «Update not installed»). If so: the old apps keep working;
   check `signing/README.md` and the CI signing step. Diagnose↔CarLink reports only work again once both
