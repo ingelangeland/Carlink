@@ -12,8 +12,8 @@ import android.graphics.drawable.Drawable
  * [level] gir lysnivået (0 = mørkt, 1 = lyst) for tid 0–1.
  */
 class CurveIcon(private val level: (Double) -> Double, color: Int, density: Float) : Drawable() {
-    private val w = (30 * density).toInt()
-    private val h = (16 * density).toInt()
+    private val w = (32 * density).toInt()
+    private val h = (22 * density).toInt()
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 2f * density; this.color = color
         strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
