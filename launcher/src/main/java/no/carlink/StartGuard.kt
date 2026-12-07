@@ -21,6 +21,12 @@ object StartGuard {
     private const val CAR = "com.spd.xhsntg"
 
     @Volatile private var arrowAt = 0L
+    /** Siste signal fra Hjem-knappen ved joysticken (0x34), fra bilens logg. */
+    @Volatile private var homeAt = 0L
+    /** Stopp bilens system etter rulleknappene (valget «Car system only by double-clicking Home»). */
+    @Volatile private var carBlock = true
+    /** Stopp bilens eget «Hjem» rett etter Hjem-knappen (når knappen har fått andre valg i CarLink). */
+    @Volatile private var homeBlock = false
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -61,13 +67,33 @@ object StartGuard {
             return
         }
         Thread({ readCarFrames() }, "guard-log").apply { isDaemon = true; start() }
-        // Kjør til CarLink lukker forbindelsen
-        runCatching { while (System.`in`.read() >= 0) { /* ingenting */ } }
+        // Kjør til CarLink lukker forbindelsen. CarLink sender valgene som linjer: «CARBLOCK 1», «HOMEBLOCK 0».
+        runCatching {
+            System.`in`.bufferedReader().forEachLine { l ->
+                when {
+                    l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
+                    l.startsWith("HOMEBLOCK") -> homeBlock = l.trim().endsWith("1")
+                }
+            }
+        }
         Log.i(TAG, "guard stopping")
         System.exit(0)
     }
 
     private fun allow(intent: Intent?, pkg: String?): Boolean {
+        // Bilens eget «Hjem» rett etter Hjem-knappen: CarLink utfører det valgte i stedet (Back, en app …).
+        // Bare når knappen er trykket (siste 1,2 s) – alle andre veier hjem slipper igjennom.
+        if (homeBlock && intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            val deadline = SystemClock.elapsedRealtime() + 400
+            while (SystemClock.elapsedRealtime() - homeAt > 1200 && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(10)
+            if (SystemClock.elapsedRealtime() - homeAt <= 1200) {
+                Log.i(TAG, "blocked the car's own Home after the Home button")
+                println("HOME-BLOCKED")
+                return false
+            }
+            return true
+        }
+        if (!carBlock) return true
         if (pkg != CAR || intent == null) return true
         if (intent.action != null) return true            // CarLinks lange Hjem-trykk, og andre som starter den vanlig
         // Bilens programvare starter med en tom handling. Vent litt på loggen hvis trykket ikke er sett ennå.
@@ -91,6 +117,7 @@ object StartGuard {
                             val parts = l.substring(i + 7).split(' ', ',')
                             val code = parts.getOrNull(2)?.toIntOrNull(16)
                             if (code == 0x32 || code == 0x33) arrowAt = SystemClock.elapsedRealtime()
+                            if (code == 0x34) homeAt = SystemClock.elapsedRealtime()
                         }
                     }
                 }

@@ -87,7 +87,8 @@ class JoyMouseService : AccessibilityService() {
     @Volatile private var proc: Process? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "showBars") main.post { apply() }
+        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "showBars" ||
+            MenuButton.Press.entries.any { it.key == key }) main.post { apply() }
     }
 
     override fun onServiceConnected() {
@@ -265,8 +266,9 @@ class JoyMouseService : AccessibilityService() {
                 p.outputStream.flush()   // holdes åpen: når CarLink stopper, stopper vakten også
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
-                        if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active") }
+                        if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
+                        if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
                     }
                 }
             }
@@ -282,10 +284,21 @@ class JoyMouseService : AccessibilityService() {
         guard = null; guardOk = false
     }
 
+    /** Fortell vakten hva den skal stoppe: bilens system etter rulleknappene, og/eller bilens eget «Hjem». */
+    private fun sendGuardFlags() {
+        val g = guard ?: return
+        val car = homeOnly(this); val home = MenuButton.homeBlockWanted(this)
+        Thread {
+            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
+        }.start()
+        AppLog.i("joystick", "start guard: car system after arrows ${if (car) "stopped" else "allowed"}, car's own Home after the Home button ${if (home) "stopped" else "allowed"}")
+    }
+
     private fun apply() {
         if (Hub.parked.value) { stop(); stopGuard(); return }
-        if (homeOnly(this)) startGuard() else stopGuard()
-        if (wanted(this) || homeOnly(this)) start() else stop()
+        val homeBlock = MenuButton.homeBlockWanted(this)
+        if (homeOnly(this) || homeBlock) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
+        if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged()) start() else stop()
         if (wanted(this)) addOverlay() else removeOverlay()
         dot?.refresh()
     }
@@ -294,8 +307,6 @@ class JoyMouseService : AccessibilityService() {
 
     @Volatile private var scrollKeyAt = 0L
     @Volatile private var allowCarUntil = 0L
-    private var homeUpAt = 0L
-    private var homeFirstPkg: String? = null
 
     /** Scrolleknappen (0x32 opp / 0x33 ned) og Hjem (0x34: 1 ned, 2 holdes, 0 slipp). */
     private fun onCarButton(code: Int, state: Int) {
@@ -307,64 +318,95 @@ class JoyMouseService : AccessibilityService() {
                 scrollKeyAt = now
                 if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32) }
             }
-            // Hjem: dobbeltklikk (to slipp innen 0,5 s) bytter mellom Android og bilens system
-            0x34 -> if (black != null) { homeKeyAt = now; main.post { hideBlack() } } else if (state == 0) {
-                homeKeyAt = now
-                val gap = now - homeUpAt
-                if (homeUpAt == 0L || gap > 500) {
-                    homeUpAt = now
-                    homeFirstPkg = currentPkg ?: frontPkg()
-                } else {
-                    homeUpAt = 0L
-                    if (homeFirstPkg == CAR_SYSTEM) {
-                        AppLog.i("joystick", "double Home in car system → Android")   // første trykk ga allerede Hjem
-                        main.post { performGlobalAction(GLOBAL_ACTION_HOME) }      // i tilfelle bilen ikke sendte Hjem
+            // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
+            0x34 -> { homeKeyAt = now; if (black != null) main.post { hideBlack() } else homeButton.on(state) }
+        }
+    }
+
+    /** Bilens system på forespørsel. */
+    fun openCarSystemNow() {
+        allowCarUntil = SystemClock.elapsedRealtime() + 6000
+        openCarSystem()
+    }
+
+    /** Har knappene fått andre valg enn standard? Da må knappene leses selv om musa og vakten er av. */
+    private fun buttonsChanged() = MenuButton.Press.entries.any { MenuButton.get(this, it) != it.default }
+
+    /** «Tilbake» – som Androids egen tilbakeknapp. */
+    fun back() { performGlobalAction(GLOBAL_ACTION_BACK) }
+
+    /** Bilens system, eller – er du allerede der (da knappen ble trykket) – tilbake til CarLink. */
+    fun toggleCarSystem() {
+        if (buttonFromPkg == CAR_SYSTEM) {
+            AppLog.i("joystick", "from the car system → CarLink")
+            runCatching {
+                startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                    .putExtra("show", "home"))
+            }
+        } else {
+            allowCarUntil = SystemClock.elapsedRealtime() + 6000
+            // Bilen kan ha sendt «Hjem» i samme øyeblikk – åpne bilens system rett etter
+            main.postDelayed({ openCarSystem() }, 350)
+        }
+    }
+
+    /** Appen som var fremme da knappen ble trykket ned (før bilens eget «Hjem» rakk å bytte). */
+    @Volatile private var buttonFromPkg: String? = null
+
+    /**
+     * Meny- og Hjem-knappen: ett trykk, to trykk (innen 0,45 s) eller hold (bilens «holdes»-signal, eller
+     * inne i over 0,65 s). Ett trykk venter 0,45 s for å se om det kommer et til – bare hvis to trykk har
+     * en funksjon. Hvert trykk skrives i loggen med hvor lenge knappen var inne og om bilen sendte
+     * «holdes»-signalet, så det kan ses hva bilen faktisk sender.
+     */
+    private inner class CarButton(val name: String, val short: MenuButton.Press, val dbl: MenuButton.Press, val long: MenuButton.Press) {
+        private var downAt = 0L
+        private var longFired = false
+        private var holdSeen = false
+        private var upAt = 0L
+        private var heldMs = 0L
+        private var fromPkg: String? = null
+        private val shortRun = Runnable { upAt = 0L; fire(short, "one press") }
+
+        private fun fire(p: MenuButton.Press, how: String) {
+            val svc = this@JoyMouseService
+            val v = MenuButton.get(svc, p)
+            AppLog.i("joystick", "$name button: $how (held ${heldMs} ms, hold signal ${if (holdSeen) "yes" else "no"}) → ${MenuButton.label(svc, v)}")
+            buttonFromPkg = fromPkg
+            // Hjem med ett trykk = «Home screen» og vakten stopper ikke bilens eget Hjem: bilen har allerede
+            // gjort det (som før) – CarLink gjør ingenting ekstra (viktig i bilens eget system)
+            if (p == MenuButton.Press.HOME_SHORT && v == "home" && !MenuButton.homeBlockWanted(svc)) return
+            MenuButton.run(svc, v, svc)
+        }
+
+        fun on(state: Int) {
+            val now = SystemClock.elapsedRealtime()
+            when (state) {
+                1 -> { downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = currentPkg ?: frontPkg() }
+                2 -> { holdSeen = true; heldMs = if (downAt > 0) now - downAt else 0; if (!longFired) { longFired = true; main.post { fire(long, "hold") } } }
+                0 -> {
+                    heldMs = if (downAt > 0) now - downAt else 0
+                    if (longFired) return
+                    if (downAt > 0 && heldMs > 650) { main.post { fire(long, "hold") }; return }   // holdt inne uten eget signal
+                    if (upAt > 0 && now - upAt < 450) {
+                        main.removeCallbacks(shortRun); upAt = 0L
+                        main.post { fire(dbl, "two presses") }
+                    } else if (MenuButton.get(this@JoyMouseService, dbl) == "none") {
+                        main.post(shortRun)                                       // ingen dobbelt: ingen venting
                     } else {
-                        AppLog.i("joystick", "double Home → car system")
-                        allowCarUntil = now + 6000
-                        // Bilen sender «Hjem» når knappen slippes – åpne bilens system rett etter
-                        main.postDelayed({ openCarSystem() }, 350)
+                        upAt = now
+                        main.postDelayed(shortRun, 450)
                     }
                 }
             }
         }
     }
 
-    /** Bilens system på forespørsel (Meny-knappen). */
-    fun openCarSystemNow() {
-        allowCarUntil = SystemClock.elapsedRealtime() + 6000
-        openCarSystem()
-    }
+    private val menuButton = CarButton("Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG)
+    private val homeButton = CarButton("Home", MenuButton.Press.HOME_SHORT, MenuButton.Press.HOME_DOUBLE, MenuButton.Press.HOME_LONG)
 
-    // ---- Meny-knappen (0x2a): kort, to trykk eller hold
-    private var menuDownAt = 0L
-    private var menuLongFired = false
-    private var menuUpAt = 0L
-    private val menuShort = Runnable { menuUpAt = 0L; MenuButton.run(this, MenuButton.get(this, MenuButton.Press.SHORT), this) }
-
-    private fun onMenu(state: Int) {
-        val now = SystemClock.elapsedRealtime()
-        when (state) {
-            1 -> { menuDownAt = now; menuLongFired = false }
-            2 -> if (!menuLongFired) { menuLongFired = true; main.post { MenuButton.run(this, MenuButton.get(this, MenuButton.Press.LONG), this) } }
-            0 -> {
-                if (menuLongFired) return
-                if (menuDownAt > 0 && now - menuDownAt > 650) {            // holdt inne uten eget «holdes»-signal
-                    main.post { MenuButton.run(this, MenuButton.get(this, MenuButton.Press.LONG), this) }; return
-                }
-                val doubleAction = MenuButton.get(this, MenuButton.Press.DOUBLE)
-                if (menuUpAt > 0 && now - menuUpAt < 450) {
-                    main.removeCallbacks(menuShort); menuUpAt = 0L
-                    main.post { MenuButton.run(this, doubleAction, this) }
-                } else if (doubleAction == "none") {
-                    main.post(menuShort)                                     // ingen dobbelt: ingen venting
-                } else {
-                    menuUpAt = now
-                    main.postDelayed(menuShort, 450)
-                }
-            }
-        }
-    }
+    private fun onMenu(state: Int) = menuButton.on(state)
 
     private fun openCarSystem() {
         allowCarUntil = SystemClock.elapsedRealtime() + 6000

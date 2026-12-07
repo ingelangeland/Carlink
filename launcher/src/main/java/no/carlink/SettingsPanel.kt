@@ -261,13 +261,16 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 }
             }
             "Car buttons" -> {
-                toggle("Car system only by double-clicking Home", "The scroll button scrolls instead of opening the car's own system – the reversing camera works as before",
+                toggle("Car's own system only when you ask for it", "The scroll button scrolls instead of opening the car's own system. " +
+                    "Open it with a button set to «Car's own system» below (Home twice as standard) – the reversing camera works as before",
                     JoyMouseService.homeOnly(context)) {
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
                 }
+                // Hver knapp og hvert trykk kan velges fritt (en funksjon eller en app)
                 MenuButton.Press.entries.forEach { p ->
-                    action(p.title, MenuButton.label(context, MenuButton.get(context, p))) { pickMenuAction(p) }
+                    val v = MenuButton.get(context, p)
+                    action(p.title, MenuButton.label(context, v) + if (v != p.default) "  ·  standard: ${MenuButton.label(context, p.default)}" else "") { pickMenuAction(p) }
                 }
                 if (!mouse) choice("Joystick steps", "The car sends several signals per push – «One per push» moves one item at a time",
                     listOf("One per push", "Every signal"), if (context.prefs().getBoolean("joyCollapse", true)) 0 else 1) {

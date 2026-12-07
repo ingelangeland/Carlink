@@ -4,19 +4,23 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Meny-knappen ved joysticken: kort trykk, to trykk og langt trykk kan hver få en app eller en
- * CarLink-funksjon (Settings → Joystick). Lagres som tekst: «recents», «app:com.foo» osv.
+ * Meny- og Hjem-knappen ved joysticken: ett trykk, to trykk og hold inne kan hver få en app eller en
+ * CarLink-funksjon (Settings → Joystick → Car buttons). Lagres som tekst: «recents», «app:com.foo» osv.
  */
 object MenuButton {
-    enum class Press(val key: String, val title: String, val default: String) {
+    enum class Press(val key: String, val title: String, val default: String, val home: Boolean = false) {
         SHORT("menuShort", "Menu button – one press", "recents"),
         DOUBLE("menuDouble", "Menu button – two presses", "apps"),
         LONG("menuLong", "Menu button – hold", "settings"),
+        HOME_SHORT("homeShort", "Home button – one press", "home", true),
+        HOME_DOUBLE("homeDouble", "Home button – two presses", "car", true),
+        HOME_LONG("homeLong", "Home button – hold", "none", true),
     }
 
     /** CarLink-funksjoner som kan velges (nøkkel → navn). Apper kommer i tillegg. */
     val functions = linkedMapOf(
         "none" to "Nothing",
+        "back" to "Back",
         "home" to "Home screen",
         "apps" to "All apps",
         "recents" to "Open apps (switcher)",
@@ -24,11 +28,19 @@ object MenuButton {
         "map" to "Map",
         "settings" to "CarLink settings",
         "screenoff" to "Screen off",
-        "car" to "Car's own system",
+        "car" to "Car's own system (or back to CarLink from it)",
     )
 
     fun get(ctx: Context, p: Press): String = ctx.prefs().getString(p.key, p.default) ?: p.default
     fun set(ctx: Context, p: Press, v: String) = ctx.prefs().edit().putString(p.key, v).apply()
+
+    /**
+     * Bilen sender selv «Hjem» til Android hver gang Hjem-knappen slippes. Skal ett trykk gjøre noe annet enn
+     * å gå hjem, eller et av trykkene være «Back», må vakten (StartGuard) stoppe bilens eget «Hjem» – ellers
+     * havner du på hjemmeskjermen før valget utføres. Med standardvalgene trengs det ikke.
+     */
+    fun homeBlockWanted(ctx: Context) = get(ctx, Press.HOME_SHORT) != "home" ||
+        listOf(Press.HOME_SHORT, Press.HOME_DOUBLE, Press.HOME_LONG).any { get(ctx, it) == "back" }
 
     fun label(ctx: Context, v: String): String =
         if (v.startsWith("app:")) runCatching {
@@ -37,16 +49,16 @@ object MenuButton {
         }.getOrDefault(v.removePrefix("app:"))
         else functions[v] ?: v
 
-    /** Utfør valget. [svc] gir tilgang til «skjerm av» og bilens system. */
+    /** Utfør valget. [svc] gir tilgang til «tilbake», «skjerm av» og bilens system. */
     fun run(ctx: Context, v: String, svc: JoyMouseService?) {
-        AppLog.i("joystick", "menu button → $v")
         when {
             v == "none" -> Unit
             v.startsWith("app:") -> ctx.packageManager.getLaunchIntentForPackage(v.removePrefix("app:"))?.let {
                 runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
             }
+            v == "back" -> svc?.back()
             v == "screenoff" -> svc?.blackout(true)
-            v == "car" -> svc?.openCarSystemNow()
+            v == "car" -> svc?.toggleCarSystem()
             else -> runCatching {
                 ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)

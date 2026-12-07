@@ -80,6 +80,17 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) **Car buttons, free choice** (owner): Menu and Home button each have one press /
+  two presses / hold, any CarLink function or an app (Settings → Joystick → Car buttons). New function «Back».
+  Defaults unchanged (Menu: switcher / all apps / settings; Home: home / car system toggle / nothing). The car
+  sends its own Home on every Home release, so when Home's one press isn't «Home screen» (or any Home press is
+  «Back»), StartGuard now also blocks the car's Home intent within 1.2 s of a Home button frame (stdin flags
+  `CARBLOCK`/`HOMEBLOCK`; log «the car's own Home was stopped»). **Unverified in the car** – check the log:
+  if Home presses show the chosen action but no «stopped» line, `activityStarting` isn't called for the vendor's
+  Home and another way is needed. Every Menu/Home press is logged with hold time and whether the car sent the
+  «hold» signal (owner said one press = settings and hold = switcher on his car, the opposite of the defaults –
+  either changed settings or the car's signals are read the wrong way; the log will tell).
+  Owner dropped the idea of flick left/right on the joystick for back/forward.
 - **2026-12-07** (Claude Code) Joystick mouse gets the same log-driven tuning as the rest (owner asked): every
   miss is logged with context (app, position on screen, distance from nearest button, offset of the 2nd tap
   or Back, magnet level, whether it held a button, learned boost; max 150/day) and a daily status line
