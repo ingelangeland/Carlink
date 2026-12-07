@@ -74,15 +74,22 @@ object RoadWatch {
         val t = tunnelLogic.update(now, gpsOk, here, ahead, if (gpsOk) l?.speed?.toDouble() else null, hasData, Brightness.carLights(ctx))
         if (t.changed) {
             inTunnel.value = t.inTunnel
-            AppLog.i("road", if (t.inTunnel) "tunnel – dimming the screen (${t.reason})" else "tunnel over – light back (${t.reason})")
+            val msg = if (t.inTunnel) "tunnel – dimming the screen (${t.reason})" else "tunnel over – light back (${t.reason})"
+            AppLog.i("road", msg)
+            android.util.Log.i("CarLinkRoad", msg)   // også i systemloggen (få linjer), så simuleringen kan sjekke det
             main.post { Brightness.tick(ctx) }
         } else if (t.inTunnel && t.reason != lastReason) AppLog.i("road", "tunnel: ${t.reason}")
         lastReason = t.reason
         val s = speedLogic.update(now, gpsOk, candidates, t.inTunnel)
         val sp = Speed(s.limit, s.sure)
         if (sp != speed.value) {
-            if (sp.limit != speed.value.limit) AppLog.i("road", "speed limit ${s.limit ?: "unknown"}${if (s.limit != null && !s.sure) " (not sure)" else ""}" +
-                (candidates.firstOrNull()?.let { " · road ${it.dist.toInt()} m away, ${it.headingDiff.toInt()}° off" } ?: ""))
+            if (sp.limit != speed.value.limit) {
+                val msg = "speed limit ${s.limit ?: "unknown"}${if (s.limit != null && !s.sure) " (not sure)" else ""}" +
+                    (candidates.firstOrNull()?.let { " · road ${it.dist.toInt()} m away, ${it.headingDiff.toInt()}° off" } ?: "") +
+                    if (t.inTunnel) " · in tunnel" else ""
+                AppLog.i("road", msg)
+                android.util.Log.i("CarLinkRoad", msg)
+            }
             speed.value = sp
         }
     }

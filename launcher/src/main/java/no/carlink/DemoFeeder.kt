@@ -54,6 +54,57 @@ object DemoFeeder {
         59.9275 to 10.7335, 59.9300 to 10.7440, 59.9268 to 10.7560, 59.9200 to 10.7610, 59.9140 to 10.7600,
     )
 
+    /**
+     * Tunneltest (simuleringen): kjører i 80 km/t gjennom Lørentunnelen (Ring 3 mot Ryen, 1153 m) med åpen veg
+     * før og etter. Som en ekte telefon mister den GPS-en like etter innkjøringen og får den tilbake like
+     * etter utkjøringen. Punktene er hentet fra tunnelens forløp i Statens vegvesens vegdatabase.
+     */
+    @Volatile var tunnelTest = false
+    private val tunnelRoute = listOf(
+        59.937919 to 10.782016,                                                   // 400 m før tunnelen (Sinsen)
+        59.936123 to 10.788238, 59.935613 to 10.789662, 59.935223 to 10.791175, 59.934804 to 10.793036,
+        59.934399 to 10.794837, 59.933890 to 10.797106, 59.933337 to 10.799009, 59.932522 to 10.800554,
+        59.931538 to 10.801541, 59.930558 to 10.801935, 59.929566 to 10.802048,  // tunnelen
+        59.926897 to 10.803016,                                                   // 300 m etter
+    )
+    private const val TUNNEL_IN = 1
+    private const val TUNNEL_OUT = 11
+
+    /** Én tur gjennom tunnelen (ca. 1,9 km i 80 km/t). GPS av fra 40 m inn i tunnelen til 20 m etter. */
+    private suspend fun tunnelDrive() {
+        val pts = tunnelRoute
+        val cum = DoubleArray(pts.size)
+        for (i in 1 until pts.size) cum[i] = cum[i - 1] + RoadGeo.distance(RoadGeo.Pt(pts[i - 1].first, pts[i - 1].second), RoadGeo.Pt(pts[i].first, pts[i].second))
+        val v = 22.2
+        var d = 0.0
+        var gpsWasOff = false
+        // Står stille ved starten i 20 s, så vegdata for området rekker å lastes ned (første gang)
+        android.util.Log.i("CarLinkDemo", "tunnel test: waiting 20 s at the start (road data)")
+        repeat(20) {
+            if (!tunnelTest || !active) return
+            Hub.remoteLocAt = SystemClock.elapsedRealtime()
+            Hub.remoteLoc.value = Hub.Loc(pts[0].first, pts[0].second, 0f, 0f, false, 5f, 100.0)
+            delay(1000)
+        }
+        android.util.Log.i("CarLinkDemo", "tunnel test: driving through Lørentunnelen")
+        while (d <= cum.last() && tunnelTest && active) {
+            var i = 0
+            while (i < pts.size - 2 && cum[i + 1] < d) i++
+            val f = ((d - cum[i]) / (cum[i + 1] - cum[i])).coerceIn(0.0, 1.0)
+            val a = RoadGeo.Pt(pts[i].first, pts[i].second); val b = RoadGeo.Pt(pts[i + 1].first, pts[i + 1].second)
+            val p = RoadGeo.Pt(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f)
+            val gpsOff = d > cum[TUNNEL_IN] + 40 && d < cum[TUNNEL_OUT] + 20
+            if (gpsOff != gpsWasOff) { gpsWasOff = gpsOff; android.util.Log.i("CarLinkDemo", if (gpsOff) "tunnel test: GPS lost (inside the tunnel)" else "tunnel test: GPS back (after the tunnel)") }
+            if (!gpsOff) {
+                Hub.remoteLocAt = SystemClock.elapsedRealtime()
+                Hub.remoteLoc.value = Hub.Loc(p.lat, p.lon, RoadGeo.bearing(a, b).toFloat(), v.toFloat(), true, 5f, 100.0)
+            }
+            d += v
+            delay(1000)
+        }
+        android.util.Log.i("CarLinkDemo", "tunnel test: done")
+    }
+
     private lateinit var covers: List<Bitmap?>
     private var arrow: Bitmap? = null
 
@@ -88,6 +139,7 @@ object DemoFeeder {
                 var seg = 0
                 var f = 0.0
                 while (isActive) {
+                    if (tunnelTest) { tunnelDrive(); seg = 0; f = 0.0; continue }
                     val (aLat, aLon) = route[seg]
                     val (bLat, bLon) = route[(seg + 1) % route.size]
                     val lat = aLat + (bLat - aLat) * f

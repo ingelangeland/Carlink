@@ -39,8 +39,10 @@ object RoadData {
     fun around(ctx: Context, p: RoadGeo.Pt, ahead: RoadGeo.Pt?): List<RoadGeo.Line> {
         val (ty, tx) = tileOf(p)
         val out = ArrayList<RoadGeo.Line>()
-        for (dy in -1..1) for (dx in -1..1) tile(ctx, ty + dy, tx + dx)?.let { out += it.lines }
-        // Rute litt lenger fram (ca. 1,5 km): hentes i forkant, så den er klar når vi kommer dit
+        // Rekkefølge for nedlasting: ruten bilen er i, så ruten ca. 1,5 km foran, så de rundt
+        tile(ctx, ty, tx)?.let { out += it.lines }
+        ahead?.let { a -> val (ay, ax) = tileOf(a); tile(ctx, ay, ax) }
+        for (dy in -1..1) for (dx in -1..1) if (dy != 0 || dx != 0) tile(ctx, ty + dy, tx + dx)?.let { out += it.lines }
         ahead?.let { a -> val (ay, ax) = tileOf(a); for (dy in -1..1) for (dx in -1..1) tile(ctx, ay + dy, ax + dx) }
         return out
     }

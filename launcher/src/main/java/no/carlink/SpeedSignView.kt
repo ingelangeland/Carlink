@@ -17,7 +17,7 @@ class SpeedSignView(ctx: Context) : View(ctx) {
         /** Størrelser å velge mellom (Settings → Map → Speed limit). */
         val sizes = floatArrayOf(0.7f, 0.85f, 1f, 1.25f, 1.5f, 1.8f)
         fun sizeIndex(ctx: Context) = ctx.prefs().getInt("speedSignSize", 2).coerceIn(0, sizes.size - 1)
-        /** 0 = øverst til høyre, 1 = over favorittene. */
+        /** 0 = øverst til høyre, 1 = over favorittene (sentrert mellom telefonstatus og hurtigknappene), 2 = der været står. */
         fun position(ctx: Context) = ctx.prefs().getInt("speedSignPos", 0)
         fun warnOn(ctx: Context) = ctx.prefs().getBoolean("speedWarn", true)
         val margins = intArrayOf(0, 3, 5, 10)

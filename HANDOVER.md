@@ -46,16 +46,19 @@ performance or smoothness on screen.
   Also check the new `road:` lines: speed limits matched (and «not sure»), tunnel dimming on/off with reason,
   area downloads/failures; `music: learned for …` lines; and whether the sign/tunnel need tuning.
 - **New in this release, untested in the car** (2026-12-07): tunnel dimming from road data + GPS; speed-limit
-  sign D (Settings → Map → Speed limit: position top right / above favourites, size 70–180 %, red when
-  too fast + margin); music learning per app (Settings → Music); Diagnose tab «Fully optimised»; signature
+  sign D (Settings → Map → Speed limit: position «Top right» (owner keeps this) / «Above the favourites»
+  (centred between phone status and shortcut buttons) / «Instead of the weather» (weather moves one step
+  left), size 70–180 %, red when too fast + margin); music learning per app (Settings → Music); Diagnose tab «Fully optimised»; signature
   check before a first install of Diagnose / CarLink. Owner installs on the car screen and sends a log after
   a few days. Speed limits from NVDB don't include temporary/variable signs (road works, motorway gantries).
 - **Key rotation – waiting for the owner to test:** 1.0.153 (first proof, old key without «permission»)
   was refused by the phone: `INSTALL_FAILED_DUPLICATE_PERMISSION … DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
   Proof remade with «permission» kept for the old key: **phone updated fine to 1.0.154 (owner, 2026-12-07)**.
   Still to do next time in the car: update CarLink on the car screen, then Diagnose (Settings → Updates;
-  the result text is shown in CarLink's Updates). **Step 2 later:** when all three run a rotated version, remake the proof
-  with `--set-permission false` (see `signing/README.md`) and test on the phone first.
+  the result text is shown in CarLink's Updates). **Step 2 – decided by the owner (2026-12-07): do it
+  automatically in the first build after the owner's first car log has arrived**, if the log shows CarLink
+  and Diagnose on the car screen both run build ≥ 154 (otherwise tell the owner to update first). Remake the
+  proof with `--set-permission false` (see `signing/README.md`) and tell the owner to test the phone first.
 - **Security, lower priority (proposed):** check Diagnose's signature before the first root install;
   pairing code for the phone↔screen link. Owner should add a 2nd backup of `CarLink-nokkel` (has cloud).
 - **Security – owner's own to-dos:** all done 2026-12-07 (2FA, hotspot password, GitHub email private +
@@ -74,6 +77,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) Speed sign positions per owner: keep «Top right»; «Above the favourites» now
+  centred between phone status and the first shortcut button; new «Instead of the weather» (weather moves
+  left). Simulation: demo drive through **Lørentunnelen** (Ring 3 → Ryen, real NVDB geometry, 80 km/h, GPS
+  lost inside) with screenshots before/inside/after and a pass/fail check (dims before GPS loss, keeps the
+  speed limit, light back after) – CI goes red if it fails. Same drive as a JUnit test (14 tests now).
+  RoadData fetches the car's own area first, then the one ahead. Tunnel/speed events also go to logcat
+  (tag `CarLinkRoad`, a few lines). Key-rotation step 2 scheduled (see Open questions).
 - **2026-12-07** (Claude Code) **Tunnel + speed limit + music learning + tests.** Owner chose tunnel = both
   (tunnel list + GPS loss), speed sign layout D with adjustable size and position (top right or above the
   favourites). Built: `RoadGeo`/`RoadParse`/`RoadLogic` (core, pure, 13 JUnit tests incl. a replayed drive

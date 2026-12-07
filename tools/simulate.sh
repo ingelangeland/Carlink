@@ -91,6 +91,31 @@ go home;  sleep 4
 adb shell input tap $NEXT_X $NEXT_Y      # «neste låt» i musikklinjen → nytt cover og nye farger
           shot 09-hjem-neste-lat 6
 
+# --- Tunnel: demoturen kjører gjennom Lørentunnelen (Ring 3) i 80 km/t og mister GPS-en inne i den.
+#     Sjekker at CarLink demper før/ved innkjøringen, beholder fartsgrensen inne og gir lyset tilbake etter.
+echo "== Tunnel"
+adb shell am start -W -n "$L" --ez demo true --ez tunneltest true --es show home $EXTRA > /dev/null
+          shot 16-tunnel-for 32
+          shot 17-tunnel-inne 28
+          shot 18-tunnel-etter 38
+# Bare linjene fra og med starten av tunnelturen (loggen tømmes ikke – den trengs til krasjsjekken)
+adb logcat -d -s CarLinkRoad:* CarLinkDemo:* 2>&1 | sed -n '/tunnel test: waiting/,$p' > "$OUT/tunnel.txt" || true
+adb shell am start -W -n "$L" --ez demo true --ez tunneltest false --es show home $EXTRA > /dev/null
+{
+  echo "Tunneltest (Lørentunnelen, 80 km/t, GPS borte inne i tunnelen):"
+  ok=1
+  dim=$(grep -n "tunnel – dimming" "$OUT/tunnel.txt" | head -1 | cut -d: -f1)
+  lost=$(grep -n "GPS lost (inside" "$OUT/tunnel.txt" | head -1 | cut -d: -f1)
+  back=$(grep -n "GPS back" "$OUT/tunnel.txt" | head -1 | cut -d: -f1)
+  over=$(grep -n "tunnel over" "$OUT/tunnel.txt" | head -1 | cut -d: -f1)
+  if [ -n "$dim" ] && [ -n "$lost" ] && [ "$dim" -lt "$lost" ]; then echo "  OK   skjermen dempes før GPS-en forsvinner (ved innkjøringen)"; else echo "  FEIL tunnelen ble ikke oppdaget før GPS-en forsvant"; ok=0; fi
+  if [ -n "$over" ] && [ -n "$back" ] && [ "$over" -gt "$back" ]; then echo "  OK   lyset tilbake etter tunnelen"; else echo "  FEIL lyset kom ikke tilbake etter tunnelen"; ok=0; fi
+  if [ -n "$lost" ] && [ -n "$back" ] && sed -n "${lost},${back}p" "$OUT/tunnel.txt" | grep -q "speed limit unknown"; then echo "  FEIL fartsgrensen forsvant inne i tunnelen"; ok=0; else echo "  OK   fartsgrensen beholdes inne i tunnelen"; fi
+  echo; echo "  Hendelser:"; grep -E "CarLinkRoad|CarLinkDemo" "$OUT/tunnel.txt" | sed 's/^/    /' | tail -25
+  [ "$ok" = 1 ] || echo "TUNNELTEST FEILET" > "$OUT/TUNNEL-FEIL-$SIM$TAG.txt"
+} > "$OUT/tunnel-rapport.txt"
+cat "$OUT/tunnel-rapport.txt"
+
 echo "== Ytelse"
 # --- Meny, kart dag/natt og joystick-opptak
 go menu;  shot 12-meny 3
@@ -189,6 +214,7 @@ adb logcat -d > "$OUT/logcat.txt"
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
+  echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null
 } > "$OUT/RAPPORT-$SIM$TAG.txt"
 cat "$OUT/RAPPORT-$SIM$TAG.txt"
 tail -400 "$OUT/logcat-stream.txt" > "$OUT/LOGG-SISTE-$SIM$TAG.txt" 2>/dev/null

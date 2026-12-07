@@ -470,6 +470,7 @@ class ReceiverActivity : AppCompatActivity() {
      */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
+        if (i.hasExtra("tunneltest")) DemoFeeder.tunnelTest = i.getBooleanExtra("tunneltest", false)
         if (i.getBooleanExtra("demo", false)) DemoFeeder.start(this)
         if (i.getBooleanExtra("carlink_update", false) && ::settings.isInitialized) {
             settings.showPage("UPDATES"); settings.open(); lifecycleScope.launch { Updater.install(this@ReceiverActivity) }

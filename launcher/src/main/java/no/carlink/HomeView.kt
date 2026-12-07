@@ -61,6 +61,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val speedTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
     /** Fartsskiltet (fartsgrense + farten under). Står øverst til høyre eller over favorittene. */
     private val speedSign = SpeedSignView(ctx)
+    /** Første hurtigknapp i toppstripen (skiltet «over favorittene» sentreres mellom telefonstatus og denne). */
+    private val quickFirst: View by lazy { roundIcon(R.drawable.ic_tune, 44) { actions.openSettings() } }
     private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k?.startsWith("speed") == true) placeSign()
     }
@@ -117,9 +119,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         top.addView(statusDot, lp(10.dp, 10.dp).apply { leftMargin = 18.dp; rightMargin = 8.dp })
         statusDot.background = rounded(C.WARN, 5)
         top.addView(statusTv, lp(WRAP, WRAP))
+        // Skiltet «over favorittene» følger midten mellom telefonstatus og hurtigknappene
+        statusTv.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { centerSignAbove() } }
+        speedSign.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol || l != ol) post { centerSignAbove() } }
         // Midten: snarveier
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(roundIcon(R.drawable.ic_tune, 44) { actions.openSettings() })
+        top.addView(quickFirst)
         top.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         top.addView(View(ctx).apply { setBackgroundColor(0x40FFFFFF) }, lp(1.dp, 26.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
         top.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })
@@ -368,15 +373,42 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     // ------------------------------------------------------------------ fartsskilt
 
     private fun signAbove() = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 1
+    private fun signCorner() = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 2
 
-    /** Setter skiltet på valgt plass med valgt størrelse (kalles også når innstillingene endres). */
+    /**
+     * Setter skiltet på valgt plass med valgt størrelse (kalles også når innstillingene endres):
+     *  0 = øverst til høyre under været · 1 = over favorittene, midt mellom telefonstatus og hurtigknappene ·
+     *  2 = der været står (været flyttes ett steg til venstre).
+     */
     private fun placeSign() {
         speedSign.scale = SpeedSignView.sizes[SpeedSignView.sizeIndex(context)]
+        speedSign.translationX = 0f
         (speedSign.parent as? android.view.ViewGroup)?.removeView(speedSign)
-        if (RoadWatch.speedSignOn(context) && !signAbove())
-            rightCol.addView(speedSign, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END))
+        if (RoadWatch.speedSignOn(context)) when (SpeedSignView.position(context)) {
+            0 -> rightCol.addView(speedSign, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END))
+            // Helt øverst til høyre på hjemmeskjermen, i høyde med toppstripen
+            2 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = 8.dp; rightMargin = 22.dp })
+        }
         layoutFavGrid()   // over favorittene settes det inn der
         updateSign()
+    }
+
+    /** Over favorittene: skyv skiltet sideveis så midten står midt mellom telefonstatusen og første hurtigknapp. */
+    private fun centerSignAbove() {
+        if (!signAbove() || speedSign.parent !== favGrid || speedSign.width == 0) return
+        val a = IntArray(2); val b = IntArray(2); val c = IntArray(2)
+        statusTv.getLocationInWindow(a); quickFirst.getLocationInWindow(b); favGrid.getLocationInWindow(c)
+        val mid = (a[0] + statusTv.width + b[0]) / 2f
+        speedSign.translationX = (mid - c[0] - speedSign.left - speedSign.width / 2f).coerceAtLeast(-speedSign.left.toFloat())
+    }
+
+    /** Der været står: været får plass til venstre for skiltet. */
+    private fun makeRoomForCornerSign() {
+        val lp = weatherTv.layoutParams as? LinearLayout.LayoutParams ?: return
+        val want = if (signCorner() && speedSign.visibility != GONE) {
+            speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); speedSign.measuredWidth + 6.dp
+        } else 0
+        if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }
     }
 
     private fun updateSign() {
@@ -388,9 +420,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         speedSign.speedKmh = kmh
         speedSign.over = SpeedSignView.warnOn(context) && s.limit != null && kmh != null && kmh > s.limit + SpeedSignView.margin(context)
         val show = on && s.limit != null
-        // Over favorittene holdes plassen mens telefonen er tilkoblet, så appene ikke hopper opp og ned
-        speedSign.visibility = when { show -> VISIBLE; signAbove() && Hub.connected.value -> INVISIBLE; else -> GONE }
+        // Over favorittene og der været står holdes plassen mens telefonen er tilkoblet, så ingenting hopper
+        speedSign.visibility = when { show -> VISIBLE; (signAbove() || signCorner()) && Hub.connected.value -> INVISIBLE; else -> GONE }
         speedTv.visibility = if (show) GONE else VISIBLE   // farten står under skiltet når det vises
+        makeRoomForCornerSign()
     }
 
     /** 2 eller 3 kolonner etter hvor mye høyde det er (f.eks. 1280×720 vs 1920×1080). */
@@ -403,6 +436,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             favGrid.addView(speedSign, LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; bottomMargin = 8.dp })
             speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
             signH = speedSign.measuredHeight + 8.dp
+            speedSign.post { centerSignAbove() }
         }
         if (n == 0) return
         val rowH = 66.dp

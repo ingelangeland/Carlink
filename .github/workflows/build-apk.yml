@@ -233,6 +233,9 @@ jobs:
             sim/KRASJ-*.txt
             sim/EMULATOR-*.txt
             sim/LOGG-SISTE-*.txt
+            sim/TUNNEL-FEIL-*.txt
 
-      - name: Feil hvis appen krasjet
-        run: test -z "$(ls sim/KRASJ-*.txt 2>/dev/null)"
+      - name: Feil hvis appen krasjet eller tunneltesten feilet
+        run: |
+          test -z "$(ls sim/KRASJ-*.txt 2>/dev/null)"
+          test -z "$(ls sim/TUNNEL-FEIL-*.txt 2>/dev/null)"

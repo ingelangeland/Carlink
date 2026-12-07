@@ -191,7 +191,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 toggle("Show the speed limit", "From the Norwegian road database and the phone's GPS. The sign turns grey when CarLink isn't sure which road you are on",
                     on) { p.edit().putBoolean("speedSign", it).apply(); post { refresh() } }
                 if (on) {
-                    choice("Position", null, listOf("Top right", "Above the favourites"), SpeedSignView.position(context)) {
+                    choice("Position", "Above the favourites: centred between the phone status and the shortcut buttons. " +
+                        "Instead of the weather: top right corner, the weather moves one step to the left",
+                        listOf("Top right", "Above the favourites", "Instead of the weather"), SpeedSignView.position(context).coerceIn(0, 2)) {
                         p.edit().putInt("speedSignPos", it).apply()
                     }
                     choice("Size", null, SpeedSignView.sizes.map { "${(it * 100).toInt()} %" }, SpeedSignView.sizeIndex(context)) {

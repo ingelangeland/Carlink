@@ -123,6 +123,46 @@ class RoadTest {
         assertTrue("not long after the exit", left - exitAt in 0..4000)
     }
 
+    /**
+     * Samme tur som simuleringens demotur: 80 km/t gjennom Lørentunnelen (Ring 3 mot Ryen) med ekte
+     * tunneldata fra vegdatabasen. GPS borte fra 40 m inn i tunnelen til 20 m etter.
+     */
+    @Test fun driveThroughLorentunnelen() {
+        val tunnels = RoadParse.parsePage(res("nvdb-67-loren.json"), RoadParse.TYPE_TUNNEL).lines
+        val route = listOf(
+            59.937919 to 10.782016,
+            59.936123 to 10.788238, 59.935613 to 10.789662, 59.935223 to 10.791175, 59.934804 to 10.793036,
+            59.934399 to 10.794837, 59.933890 to 10.797106, 59.933337 to 10.799009, 59.932522 to 10.800554,
+            59.931538 to 10.801541, 59.930558 to 10.801935, 59.929566 to 10.802048,
+            59.926897 to 10.803016,
+        ).map { RoadGeo.Pt(it.first, it.second) }
+        val cum = DoubleArray(route.size)
+        for (i in 1 until route.size) cum[i] = cum[i - 1] + RoadGeo.distance(route[i - 1], route[i])
+        val v = 22.2
+        val t = TunnelLogic()
+        var d = 0.0; var now = 0L
+        var dimAt = -1.0; var brightAt = -1.0
+        while (d <= cum.last()) {
+            var i = 0
+            while (i < route.size - 2 && cum[i + 1] < d) i++
+            val f = ((d - cum[i]) / (cum[i + 1] - cum[i])).coerceIn(0.0, 1.0)
+            val a = route[i]; val b = route[i + 1]
+            val p = RoadGeo.Pt(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f)
+            val h = RoadGeo.bearing(a, b)
+            val gpsOk = !(d > cum[1] + 40 && d < cum[11] + 20)
+            val here = if (gpsOk) RoadGeo.match(tunnels, p, h, 25.0, 45.0) else null
+            val ahead = if (gpsOk) RoadGeo.match(tunnels, RoadGeo.destination(p, h, v * 3), h, 25.0, 45.0) else null
+            val out = t.update(now, gpsOk, here, ahead, if (gpsOk) v else null, hasRoadData = true, lights = false)
+            if (out.changed && out.inTunnel && dimAt < 0) dimAt = d
+            if (out.changed && !out.inTunnel) brightAt = d
+            d += v; now += 1000
+        }
+        assertTrue("dims at or just before the tunnel mouth (dimmed at ${dimAt.toInt()} m, mouth at ${cum[1].toInt()} m)",
+            dimAt in (cum[1] - 80)..(cum[1] + 40))
+        assertTrue("light back after the tunnel (at ${brightAt.toInt()} m, exit at ${cum[11].toInt()} m)",
+            brightAt in cum[11]..(cum[11] + 120))
+    }
+
     @Test fun greyWeatherIsNotTunnel() {
         val t = TunnelLogic()
         // Lysene på, GPS i orden, ingen tunnel i nærheten: aldri tunnel
