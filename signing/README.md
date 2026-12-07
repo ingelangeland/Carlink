@@ -15,9 +15,18 @@ the old key (v2, for Android 7–8) **and** the new key + this proof (v3, Androi
 `.github/workflows/build-apk.yml`. Android 9+ then installs the update over apps signed with the old key,
 without uninstalling, and from then on trusts the new key.
 
-In the proof the old key has lost the right to grant CarLink's signature permissions, to share user ID,
-to authenticate and to install older versions («rollback»). It only keeps «installed data», which lets
-the update keep the app's settings.
+In the proof the old key has lost the right to share user ID, to authenticate and to install older versions
+(«rollback»). It keeps «installed data» (the update keeps the app's settings) and, **for now**, «permission».
+
+Why «permission» is kept: Android lets the rotated app redeclare its own signature permissions (e.g. the
+AndroidX `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, and `no.carlink.permission.DIAGNOSE`) only if the
+old key has that capability. Without it the update fails with `INSTALL_FAILED_DUPLICATE_PERMISSION`
+(seen on the phone, 2026-12-07, with the first proof).
+
+**Later (step 2):** once the car screen, the phone and Diagnose all run a rotated version, make the proof
+again with `--set-permission false` (same `apksigner rotate` command as before) and release it. Android
+combines the installed and the new proof and keeps the stricter rights, so the old key then loses
+«permission» too. Test on the phone first.
 
 The proof contains only certificates and signatures – no private keys – so it is safe in a public repo.
 It must stay here: every future release is signed with it.

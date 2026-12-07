@@ -43,12 +43,12 @@ performance or smoothness on screen.
   Claude»). Check in it: start-up SUMMARY lines, «connection ended» reasons, «screen froze» /
   «jerky screen» warnings, memory lines, how many minutes the system log now covers, and the
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
-- **Key rotation – waiting for the owner to test:** first release with the new key is **1.0.153**
-  (2026-12-07; downloaded and verified: v3 new key + proof, v2 old key). Owner
-  should update CarLink on the car screen, the phone app and Diagnose (Settings → Updates) and say if any
-  update fails («signatures don't match» / «Update not installed»). If so: the old apps keep working;
-  check `signing/README.md` and the CI signing step. Diagnose↔CarLink reports only work again once both
-  have the new key (the old key no longer grants the DIAGNOSE permission).
+- **Key rotation – waiting for the owner to test:** 1.0.153 (first proof, old key without «permission»)
+  was refused by the phone: `INSTALL_FAILED_DUPLICATE_PERMISSION … DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
+  Proof remade with «permission» kept for the old key; next release should install. Owner tests the phone
+  first, then car screen and Diagnose (Settings → Updates; the result text is at the bottom of the phone
+  app / in CarLink's Updates). **Step 2 later:** when all three run a rotated version, remake the proof
+  with `--set-permission false` (see `signing/README.md`) and test on the phone first.
 - **Security, lower priority (proposed):** check Diagnose's signature before the first root install;
   pairing code for the phone↔screen link. Owner should add a 2nd backup of `CarLink-nokkel` (has cloud).
 - **Security – owner's own to-dos:** all done 2026-12-07 (2FA, hotspot password, GitHub email private +
@@ -67,6 +67,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) Key rotation fix: phone refused 1.0.153 with INSTALL_FAILED_DUPLICATE_PERMISSION
+  (Android only lets a rotated app redeclare its own signature permissions if the old signer has the
+  «permission» capability). Lineage remade with permission=true; 1.0.153 had published nothing harmful.
 - **2026-12-07** (Claude Code) **New secret signing key + key rotation.** New key (RSA 4096, SHA-256
   `530e00b3…1935ce`) made on the owner's PC in `Documents/CarLink-nokkel/` (outside the repo, backed up by
   the owner) and stored as GitHub secrets `CARLINK_KEYSTORE_B64` / `CARLINK_KEYSTORE_PASSWORD`.
