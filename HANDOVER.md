@@ -49,11 +49,9 @@ performance or smoothness on screen.
   owner backs it up in two places; then update `EXPECTED_CERT` in the workflow. Also proposed (low):
   check Diagnose's signature before the first root install; pairing code for the phone↔screen link;
   strong hotspot password (adb 7575 with root is open to anyone on the hotspot).
-- **Security – owner's own to-dos** (told 2026-11-30): ✅ 2FA set up (owner, 2026-12-07); ✅ hotspot
-  password already fine (owner, 2026-12-07). Still open: GitHub «Keep my email private» + «Block command
-  line pushes that expose my email»; revoke the leftover «GitHub CLI» OAuth app and the `gh:github.com`
-  entries in Windows Credential Manager (keep Git Credential Manager / `git:https://github.com`);
-  back up the new key when it exists.
+- **Security – owner's own to-dos:** all done 2026-12-07 (2FA, hotspot password, GitHub email private +
+  push block, «GitHub CLI» revoked; PC now only has `git:https://github.com` stored). Only left: back up
+  the new signing key when it exists. Note: after 2FA the PC's git login had to be renewed once (done).
 
 ## Known problems not solved yet
 - **Scroll buttons sometimes jump to CarLink's home screen** (2026-11-25 23:03, three times while in
