@@ -77,7 +77,7 @@ jobs:
               --ks carlink.keystore --ks-key-alias carlink --ks-pass env:OLD_PW \
               --next-signer --ks "$CARLINK_KEYSTORE" --ks-key-alias carlink --ks-pass env:CARLINK_KEYSTORE_PASSWORD \
               --lineage signing/carlink-lineage.bin --rotation-min-sdk-version 28 \
-              --v1-signing-enabled false "$apk"
+              --v1-signing-enabled false --v4-signing-enabled false "$apk"
           done
           rm -f "$CARLINK_KEYSTORE"
 
