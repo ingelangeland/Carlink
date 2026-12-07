@@ -207,6 +207,9 @@ object Brightness {
             AppLog.i("light", "start: brightness $v → target $target")
         }
         main.removeCallbacksAndMessages(this)
+        // Billysene på: bilskjermen styrer lyset i maskinvaren – start gliingen der med en gang, samtidig med
+        // Androids, i stedet for å vente til Androids er ferdig (da ville det tatt dobbelt så lang tid)
+        if (carLights(ctx) && enabled(ctx) && !paused) writeHardware(ctx.applicationContext, target, "level")
         step(ctx.applicationContext)
     }
 
@@ -214,22 +217,40 @@ object Brightness {
     //      Da skriver CarLink nivået dit selv (root), og passer på at det blir stående.
     private const val BACKLIGHT = "/sys/class/leds/lcd-backlight/brightness"
     @Volatile private var hwBusy = false
+    @Volatile private var hwWanted = -1
     private var lastHw = -1
     private var lastHwLog = 0L
 
+    /**
+     * Skriver lysnivået rett i maskinvaren – og lar det gli dit (ca. 1,5–2 s, raskest i starten, samme form
+     * som ellers), så det ikke hopper når billysene er på (f.eks. inn og ut av tunneler). Alt skjer i én
+     * root-kommando. Kommer et nytt nivå mens det glir, tas det rett etterpå.
+     */
     private fun writeHardware(ctx: Context, v: Int, why: String) {
+        hwWanted = v
         if (hwBusy) return
         hwBusy = true
         Thread {
-            val cur = Root.run("cat $BACKLIGHT")?.lines()?.lastOrNull { it.isNotBlank() }?.trim()?.toIntOrNull()
-            if (cur != null && kotlin.math.abs(cur - v) > 3) {
-                Root.run("echo $v > $BACKLIGHT")
+            val d = "$"
+            val out = Root.run("""
+                v=$v; c=${d}(cat $BACKLIGHT); s=${d}c; echo "FROM ${d}s"
+                [ -z "${d}c" ] && exit 0
+                while [ "${d}c" -ne "${d}v" ]; do
+                  e=${d}((v-c)); a=${d}{e#-}
+                  if [ "${d}a" -le 4 ]; then c=${d}v; elif [ "${d}e" -gt 0 ]; then c=${d}((c+e/6+1)); else c=${d}((c+e/6-1)); fi
+                  echo ${d}c > $BACKLIGHT; sleep 0.08
+                done
+            """.trimIndent(), 10)
+            val from = out?.lines()?.firstOrNull { it.startsWith("FROM") }?.removePrefix("FROM")?.trim()?.toIntOrNull()
+            if (from != null && kotlin.math.abs(from - v) > 3) {
                 // Bilskjermen setter lyset tilbake jevnlig: logg bare når nivået endres, ellers høyst hvert 10. minutt
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (lastHw != v || now - lastHwLog > 600_000) { lastHwLog = now; AppLog.i("light", "screen light set directly: $cur → $v ($why)") }
+                if (lastHw != v || now - lastHwLog > 600_000) { lastHwLog = now; AppLog.i("light", "screen light glided directly: $from → $v ($why)") }
             }
             lastHw = v
             hwBusy = false
+            val next = hwWanted
+            if (next >= 0 && next != v) writeHardware(ctx, next, why)
         }.start()
     }
 
