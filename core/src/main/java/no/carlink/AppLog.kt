@@ -25,12 +25,10 @@ import java.util.Locale
  * Sendes til Claude fra Settings → Updates → «Send log to Claude».
  */
 object AppLog {
-    private const val MEM_MAX = 1500
     private const val KEEP_DAYS = 7
     private const val MAX_BYTES = 8L * 1024 * 1024
     private const val FLUSH_MS = 3000L
 
-    private val lines = ArrayDeque<String>(MEM_MAX)
     private val pending = ArrayList<String>()
     private val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -77,10 +75,6 @@ object AppLog {
 
     private fun add(text: String, urgent: Boolean) {
         val line = synchronized(fmt) { fmt.format(Date()) } + " " + text
-        synchronized(lines) {
-            lines.addLast(line)
-            while (lines.size > MEM_MAX) lines.removeFirst()
-        }
         val w = writer
         synchronized(pending) {
             pending.add(line)
@@ -92,9 +86,6 @@ object AppLog {
     }
 
     private val flushTask = Runnable { runCatching { saveNow() } }
-
-    /** De siste ca. 1500 linjene (raskt, fra minnet). */
-    fun dump(): String = synchronized(lines) { lines.joinToString("\n") }
 
     /** Hele loggen for de siste dagene (fra filene), høyst [maxChars] tegn – de nyeste beholdes. */
     fun dumpAll(maxChars: Int): String {

@@ -20,6 +20,7 @@ class CarLinkApp : Application() {
         Hub.startLocalMusic = { LocalResume.playLast(this) }
         Hub.frontApp = { JoyMouseService.instance?.frontPackage() }
         AppCatalog.start(this)
+        RoadWatch.start(this)   // fartsgrense og tunnel (står stille når bilen er av)
         Updater.apkName = "CarLink-bilskjerm.apk"
         Perf.startup("app setup done")
     }

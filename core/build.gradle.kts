@@ -18,4 +18,7 @@ dependencies {
     api("androidx.core:core-ktx:1.13.1")
     api("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Automatiske tester (kjøres på PC/GitHub, ikke i appen)
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }

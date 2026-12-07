@@ -39,6 +39,17 @@ object DiagnoseLink {
         status = "Downloading …"
         val f = File(ctx.cacheDir, "diagnose.apk")
         f.writeBytes(get(BASE + "CarLink-Diagnose.apk"))
+        // Første installasjon: Android sjekker ingen signatur da (ved oppdatering gjør Android det selv),
+        // så vi sjekker at filen er signert med CarLinks nøkkel før den installeres med root
+        if (have == null) {
+            val signer = signer(ctx, f)
+            if (signer != CARLINK_CERT) {
+                f.delete()
+                status = "Not installed: the download isn't signed with CarLink's key"
+                AppLog.w("update", "CarLink Diagnose not installed – unexpected signer ${signer ?: "(unreadable)"}")
+                return false
+            }
+        }
         status = "Installing …"
         val out = Root.run("cp '${f.absolutePath}' /data/local/tmp/carlink-diagnose.apk && chmod 644 /data/local/tmp/carlink-diagnose.apk && " +
             "pm install -r /data/local/tmp/carlink-diagnose.apk; rm -f /data/local/tmp/carlink-diagnose.apk", 120).orEmpty()
@@ -48,6 +59,17 @@ object DiagnoseLink {
         AppLog.i("update", "CarLink Diagnose: $status")
         ok
     }.getOrElse { status = "Failed: ${it.message ?: it.javaClass.simpleName}"; false }
+
+    /** SHA-256 av sertifikatet CarLink-appene signeres med (den hemmelige nøkkelen, se signing/README.md). */
+    private const val CARLINK_CERT = "530e00b3d825ea2bd53ab2f48d77489c838364656c29eb8d7399bb40361935ce"
+
+    /** Hvem en nedlastet APK-fil er signert av nå (SHA-256 av sertifikatet), eller null hvis det ikke kan leses. */
+    private fun signer(ctx: Context, f: File): String? = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 28) return null
+        val info = ctx.packageManager.getPackageArchiveInfo(f.absolutePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+        val cert = info?.signingInfo?.apkContentsSigners?.singleOrNull() ?: return null
+        java.security.MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     private fun get(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection

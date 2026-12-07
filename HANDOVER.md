@@ -31,7 +31,7 @@ performance or smoothness on screen.
   if CI takes a few minutes longer. Yes to keeping several days of log.
 
 ## Fully optimised (keep until the owner reports otherwise)
-- (nothing yet)
+- The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
 - **SIM / 4G**: owner inserted a SIM (PIN removed, screen restarted), «Mobile network» in Android
@@ -43,6 +43,13 @@ performance or smoothness on screen.
   Claude»). Check in it: start-up SUMMARY lines, «connection ended» reasons, «screen froze» /
   «jerky screen» warnings, memory lines, how many minutes the system log now covers, and the
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
+  Also check the new `road:` lines: speed limits matched (and «not sure»), tunnel dimming on/off with reason,
+  area downloads/failures; `music: learned for …` lines; and whether the sign/tunnel need tuning.
+- **New in this release, untested in the car** (2026-12-07): tunnel dimming from road data + GPS; speed-limit
+  sign D (Settings → Map → Speed limit: position top right / above favourites, size 70–180 %, red when
+  too fast + margin); music learning per app (Settings → Music); Diagnose tab «Fully optimised»; signature
+  check before a first install of Diagnose / CarLink. Owner installs on the car screen and sends a log after
+  a few days. Speed limits from NVDB don't include temporary/variable signs (road works, motorway gantries).
 - **Key rotation – waiting for the owner to test:** 1.0.153 (first proof, old key without «permission»)
   was refused by the phone: `INSTALL_FAILED_DUPLICATE_PERMISSION … DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
   Proof remade with «permission» kept for the old key: **phone updated fine to 1.0.154 (owner, 2026-12-07)**.
@@ -67,6 +74,18 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) **Tunnel + speed limit + music learning + tests.** Owner chose tunnel = both
+  (tunnel list + GPS loss), speed sign layout D with adjustable size and position (top right or above the
+  favourites). Built: `RoadGeo`/`RoadParse`/`RoadLogic` (core, pure, 13 JUnit tests incl. a replayed drive
+  through a tunnel and real NVDB responses as fixtures), `RoadData` (NVDB v4 download per area, cache 30 days),
+  `RoadWatch` (GPS → speed limit + tunnel; dims ~3 s before the tunnel mouth; GPS loss near a known tunnel or
+  with lights on while driving also counts; old lights-only rule only when there is no phone position),
+  `SpeedSignView` on the home screen, Brightness → «Dim in tunnels» toggle. `LocalResume` learns per app
+  (last 6 outcomes; opens an app sooner – 5–6 s instead of 11–15 s – only if it needed opening the last two
+  times, never while the user is using the screen). Diagnose: «Fully optimised» tab (from `OPTIMIZED.md`),
+  signature check (new key) before a first root install. CI: tests run before publishing; emulator test now
+  Android 9 (API 28) instead of 7. Removed unused code: `AppLog.dump` + its in-memory copy, `Brightness.isNight`,
+  `JoyMouseService.isBlack`. Built and tested locally (unit tests); not yet run on the car screen.
 - **2026-12-07** (Claude Code) Key rotation fix: phone refused 1.0.153 with INSTALL_FAILED_DUPLICATE_PERMISSION
   (Android only lets a rotated app redeclare its own signature permissions if the old signer has the
   «permission» capability). Lineage remade with permission=true; 1.0.153 had published nothing harmful.

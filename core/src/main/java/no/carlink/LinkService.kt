@@ -891,7 +891,7 @@ class LinkService : Service() {
             "media" -> if (!isSender) {
                 Hub.remoteMedia.value = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
             }
-            "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLoc.value = it; pushMockGps(it) }
+            "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; pushMockGps(it) }
             "navinfo" -> if (!isSender) {
                 Hub.remoteNav.value = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
             }

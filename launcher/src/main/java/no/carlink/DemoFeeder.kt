@@ -93,6 +93,7 @@ object DemoFeeder {
                     val lat = aLat + (bLat - aLat) * f
                     val lon = aLon + (bLon - aLon) * f
                     val brg = Math.toDegrees(atan2((bLon - aLon) * cos(Math.toRadians(aLat)), bLat - aLat)).let { (it + 360) % 360 }
+                    Hub.remoteLocAt = android.os.SystemClock.elapsedRealtime()
                     Hub.remoteLoc.value = Hub.Loc(lat, lon, brg.toFloat(), 16.7f, true, 5f, 20.0)
                     // segmentlengde i meter → hvor stor del av segmentet ett sekund er
                     val dy = (bLat - aLat) * 111_000.0

@@ -59,6 +59,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private val weatherTv = ctx.label("", 20f, 0xFFFFFFFF.toInt()).shadow()
     private val speedTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
+    /** Fartsskiltet (fartsgrense + farten under). Står øverst til høyre eller over favorittene. */
+    private val speedSign = SpeedSignView(ctx)
+    private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
+        if (k?.startsWith("speed") == true) placeSign()
+    }
     private val voltTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow().apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_battery, 0, 0, 0)
         compoundDrawablePadding = 5.dp
@@ -276,8 +281,13 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             }
         }
         scope.launch {
-            Hub.remoteLoc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h" }
+            Hub.remoteLoc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h"; updateSign() }
         }
+        scope.launch { RoadWatch.speed.collect { updateSign() } }
+        scope.launch { Hub.connected.collect { updateSign() } }
+        context.prefs().registerOnSharedPreferenceChangeListener(signPrefs)
+        scope.launch { try { kotlinx.coroutines.awaitCancellation() } finally { context.prefs().unregisterOnSharedPreferenceChangeListener(signPrefs) } }
+        placeSign()
         scope.launch {
             combine(Hub.connected, Hub.peerName, Hub.audioStreaming) { c, p, a -> Triple(c, p, a) }.collect { (c, p, a) ->
                 statusDot.background = rounded(if (c) C.OK else C.WARN, 5)
@@ -355,14 +365,49 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         applyTheme(Ambient.theme.value)
     }
 
+    // ------------------------------------------------------------------ fartsskilt
+
+    private fun signAbove() = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 1
+
+    /** Setter skiltet på valgt plass med valgt størrelse (kalles også når innstillingene endres). */
+    private fun placeSign() {
+        speedSign.scale = SpeedSignView.sizes[SpeedSignView.sizeIndex(context)]
+        (speedSign.parent as? android.view.ViewGroup)?.removeView(speedSign)
+        if (RoadWatch.speedSignOn(context) && !signAbove())
+            rightCol.addView(speedSign, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END))
+        layoutFavGrid()   // over favorittene settes det inn der
+        updateSign()
+    }
+
+    private fun updateSign() {
+        val on = RoadWatch.speedSignOn(context)
+        val s = RoadWatch.speed.value
+        val kmh = Hub.remoteLoc.value?.let { (it.speed * 3.6f).roundToInt() }
+        speedSign.limit = s.limit
+        speedSign.sure = s.sure
+        speedSign.speedKmh = kmh
+        speedSign.over = SpeedSignView.warnOn(context) && s.limit != null && kmh != null && kmh > s.limit + SpeedSignView.margin(context)
+        val show = on && s.limit != null
+        // Over favorittene holdes plassen mens telefonen er tilkoblet, så appene ikke hopper opp og ned
+        speedSign.visibility = when { show -> VISIBLE; signAbove() && Hub.connected.value -> INVISIBLE; else -> GONE }
+        speedTv.visibility = if (show) GONE else VISIBLE   // farten står under skiltet når det vises
+    }
+
     /** 2 eller 3 kolonner etter hvor mye høyde det er (f.eks. 1280×720 vs 1920×1080). */
     private fun layoutFavGrid() {
         val n = favPills.size
-        if (n == 0) { favGrid.removeAllViews(); return }
-        val rowH = 66.dp
-        val rows = (favGrid.height / rowH).coerceAtLeast(1)
-        val cols = if (favGrid.height == 0) 2 else ((n + rows - 1) / rows).coerceIn(2, 3)
         favGrid.removeAllViews()
+        var signH = 0
+        if (signAbove()) {
+            (speedSign.parent as? android.view.ViewGroup)?.removeView(speedSign)
+            favGrid.addView(speedSign, LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; bottomMargin = 8.dp })
+            speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            signH = speedSign.measuredHeight + 8.dp
+        }
+        if (n == 0) return
+        val rowH = 66.dp
+        val rows = ((favGrid.height - signH) / rowH).coerceAtLeast(1)
+        val cols = if (favGrid.height == 0) 2 else ((n + rows - 1) / rows).coerceIn(2, 3)
         favPills.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         val shown = if (favGrid.height == 0) favPills else favPills.take(rows * cols)
         shown.chunked(cols).forEach { chunk ->

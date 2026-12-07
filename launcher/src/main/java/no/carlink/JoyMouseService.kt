@@ -958,7 +958,6 @@ class JoyMouseService : AccessibilityService() {
         if (blackRawX < 0) { blackRawX = x; blackRawY = y; return false }
         return abs(x - blackRawX) + abs(y - blackRawY) > 12
     }
-    val isBlack get() = black != null
 
     /** Svart skjerm og lyset av. Musikken spiller videre. Beveg joysticken eller trykk for å vekke. */
     fun blackout(on: Boolean) = main.post { if (on) showBlack() else hideBlack() }

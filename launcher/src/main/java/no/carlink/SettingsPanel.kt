@@ -156,8 +156,14 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     private fun music() {
         toggle("Play and pause on connect and disconnect", "Music resumes where it left off when the phone connects",
             AutoPlay.enabled(context)) { context.prefs().edit().putBoolean("autoPlay", it).apply() }
-        toggle("Resume music on the screen when the car starts", "The app that was playing when you switched the car off (YouTube Music, Tidal …) continues",
-            LocalResume.enabled(context)) { context.prefs().edit().putBoolean("resumeLocal", it).apply() }
+        toggle("Resume music on the screen when the car starts", "The app that was playing when you switched the car off (YouTube Music, NRK Radio, Tidal …) continues",
+            LocalResume.enabled(context)) { context.prefs().edit().putBoolean("resumeLocal", it).apply(); post { refresh() } }
+        if (LocalResume.enabled(context)) {
+            toggle("Learn what works for each app", LocalResume.learnedSummary(context), LocalResume.learnOn(context)) {
+                context.prefs().edit().putBoolean("resumeLearn", it).apply()
+            }
+            action("Reset what it has learned about music apps", null) { LocalResume.resetLearning(context); refresh() }
+        }
         val buf = intArrayOf(300, 600, 1000, 1500, 2500)
         choice("Audio buffer (audio over Wi-Fi)", "A larger buffer gives fewer glitches but slightly slower response",
             listOf("0.3 s", "0.6 s", "1 s", "1.5 s", "2.5 s"), buf.indexOf(context.prefs().getInt("audioBufferMs", 600)).coerceAtLeast(0)) {
@@ -171,10 +177,39 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     }
 
     private fun map() {
-        choice("Day and night", "Auto follows the car's lights if available, otherwise the sun",
-            DayNight.Mode.entries.map { it.label }, DayNight.mode(context).ordinal) { DayNight.setMode(context, DayNight.Mode.entries[it]) }
-        toggle("Phone GPS in all apps", "Google Maps on the screen also uses the phone's location",
-            context.prefs().getBoolean("mockGps", false)) { context.prefs().edit().putBoolean("mockGps", it).apply(); host.mockGpsChanged(it) }
+        val p = context.prefs()
+        when (sub) {
+            null -> {
+                choice("Day and night", "Auto follows the car's lights if available, otherwise the sun",
+                    DayNight.Mode.entries.map { it.label }, DayNight.mode(context).ordinal) { DayNight.setMode(context, DayNight.Mode.entries[it]) }
+                toggle("Phone GPS in all apps", "Google Maps on the screen also uses the phone's location",
+                    p.getBoolean("mockGps", false)) { p.edit().putBoolean("mockGps", it).apply(); host.mockGpsChanged(it) }
+                submenu("Speed limit", if (RoadWatch.speedSignOn(context)) "Sign on the home screen · " + RoadData.summary(context) else "Off")
+            }
+            "Speed limit" -> {
+                val on = RoadWatch.speedSignOn(context)
+                toggle("Show the speed limit", "From the Norwegian road database and the phone's GPS. The sign turns grey when CarLink isn't sure which road you are on",
+                    on) { p.edit().putBoolean("speedSign", it).apply(); post { refresh() } }
+                if (on) {
+                    choice("Position", null, listOf("Top right", "Above the favourites"), SpeedSignView.position(context)) {
+                        p.edit().putInt("speedSignPos", it).apply()
+                    }
+                    choice("Size", null, SpeedSignView.sizes.map { "${(it * 100).toInt()} %" }, SpeedSignView.sizeIndex(context)) {
+                        p.edit().putInt("speedSignSize", it).apply()
+                    }
+                    toggle("Red speed when too fast", "Your speed under the sign turns red above the limit", SpeedSignView.warnOn(context)) {
+                        p.edit().putBoolean("speedWarn", it).apply(); post { refresh() }
+                    }
+                    if (SpeedSignView.warnOn(context)) choice("Turns red at", null, SpeedSignView.margins.map { if (it == 0) "The limit" else "+$it km/h" },
+                        SpeedSignView.margins.indexOf(SpeedSignView.margin(context)).coerceAtLeast(0)) {
+                        p.edit().putInt("speedWarnMargin", SpeedSignView.margins[it]).apply()
+                    }
+                }
+                action("Road data", RoadData.summary(context) + " · downloaded as you drive and kept for 30 days. Tap to delete it") {
+                    RoadData.clear(context); refresh()
+                }
+            }
+        }
     }
 
     private fun joystick() {
@@ -269,13 +304,18 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                         context.prefs().edit().putInt("brightNight", night[it]).apply(); Brightness.preview(context, night[it])
                     }
                     val after = intArrayOf(30, 45, 60, 75, 90, 120)
-                    choice("Dusk and dawn", "After sunset the light glides down to the night level over this time, and up again the same time before sunrise. In daylight the car's lights dim it (tunnels)",
+                    choice("Dusk and dawn", "After sunset the light glides down to the night level over this time, and up again the same time before sunrise",
                         after.map { "$it min" }, after.indexOf(Brightness.nightAfter(context)).let { if (it < 0) 0 else it }) {
                         context.prefs().edit().putInt("brightNightAfter", after[it]).apply(); Brightness.tick(context)
                     }
                     choice("Curve", "How the light moves through dusk and dawn",
                         Brightness.curves.toList(), Brightness.curve(context)) {
                         context.prefs().edit().putInt("brightCurve", it).apply(); Brightness.tick(context)
+                    }
+                    toggle("Dim in tunnels", "Uses the tunnel list from the Norwegian road database and the phone's GPS: " +
+                        "dims just before the tunnel and all the way through long tunnels. Without the phone, the car's lights decide (max 3 min)",
+                        RoadWatch.tunnelDimOn(context)) {
+                        context.prefs().edit().putBoolean("tunnelDim", it).apply(); Brightness.tick(context)
                     }
                 }
             }

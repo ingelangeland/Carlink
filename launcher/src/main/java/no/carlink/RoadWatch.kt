@@ -1,0 +1,89 @@
+package no.carlink
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Følger telefonens posisjon mot vegdata: hvilken fartsgrense som gjelder, og om bilen er (eller
+ * straks kommer) inn i en tunnel – da dempes skjermen (Brightness). Reglene ligger i [SpeedLimitLogic]
+ * og [TunnelLogic] og testes automatisk. Står stille når bilen er av, og når ingen av funksjonene er på.
+ */
+object RoadWatch {
+    data class Speed(val limit: Int?, val sure: Boolean)
+
+    val speed = MutableStateFlow(Speed(null, false))
+    val inTunnel = MutableStateFlow(false)
+
+    private val speedLogic = SpeedLimitLogic()
+    private val tunnelLogic = TunnelLogic()
+    private val main = Handler(Looper.getMainLooper())
+    private var job: Job? = null
+    @Volatile private var lastGoodAt = -1_000_000_000L
+    private var lastReason = ""
+
+    fun speedSignOn(ctx: Context) = ctx.prefs().getBoolean("speedSign", true)
+    fun tunnelDimOn(ctx: Context) = ctx.prefs().getBoolean("tunnelDim", true)
+
+    /** Vet vi hvor bilen er (god GPS siste 30 min, telefonen tilkoblet)? Ellers brukes reserveregelen for lys. */
+    fun positionKnown(): Boolean = Hub.connected.value && SystemClock.elapsedRealtime() - lastGoodAt < 30 * 60_000L
+
+    fun start(ctx: Context) {
+        if (job != null) return
+        val app = ctx.applicationContext
+        job = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            launch { Hub.remoteLoc.collect { runCatching { step(app) } } }
+            // Også uten nye posisjoner (GPS-en borte i tunnelen): sjekk annethvert sekund
+            while (isActive) { delay(2000); runCatching { step(app) } }
+        }
+    }
+
+    @Synchronized private fun step(ctx: Context) {
+        if (Hub.parked.value) return
+        if (!speedSignOn(ctx) && !tunnelDimOn(ctx)) return
+        val now = SystemClock.elapsedRealtime()
+        val l = Hub.remoteLoc.value
+        val gpsOk = l != null && now - Hub.remoteLocAt < 5000 && l.accuracy <= 40f
+        val heading = if (l != null && l.hasBearing && l.speed > 2f) l.bearing.toDouble() else null
+        var candidates: List<RoadGeo.Match> = emptyList()
+        var here: RoadGeo.Match? = null
+        var ahead: RoadGeo.Match? = null
+        var hasData = false
+        if (gpsOk && l != null) {
+            lastGoodAt = now
+            val p = RoadGeo.Pt(l.lat, l.lon)
+            val lines = RoadData.around(ctx, p, heading?.let { RoadGeo.destination(p, it, 1500.0) })
+            hasData = RoadData.has(p)
+            val speedLines = lines.filter { it.kind == RoadGeo.Kind.SPEED }
+            val tunnelLines = lines.filter { it.kind == RoadGeo.Kind.TUNNEL }
+            candidates = RoadGeo.candidates(speedLines, p, heading)
+            if (tunnelLines.isNotEmpty()) {
+                here = RoadGeo.match(tunnelLines, p, heading, 25.0, 45.0)
+                if (heading != null) ahead = RoadGeo.match(tunnelLines, RoadGeo.destination(p, heading, l.speed * 3.0), heading, 25.0, 45.0)
+            }
+        }
+        val t = tunnelLogic.update(now, gpsOk, here, ahead, if (gpsOk) l?.speed?.toDouble() else null, hasData, Brightness.carLights(ctx))
+        if (t.changed) {
+            inTunnel.value = t.inTunnel
+            AppLog.i("road", if (t.inTunnel) "tunnel – dimming the screen (${t.reason})" else "tunnel over – light back (${t.reason})")
+            main.post { Brightness.tick(ctx) }
+        } else if (t.inTunnel && t.reason != lastReason) AppLog.i("road", "tunnel: ${t.reason}")
+        lastReason = t.reason
+        val s = speedLogic.update(now, gpsOk, candidates, t.inTunnel)
+        val sp = Speed(s.limit, s.sure)
+        if (sp != speed.value) {
+            if (sp.limit != speed.value.limit) AppLog.i("road", "speed limit ${s.limit ?: "unknown"}${if (s.limit != null && !s.sure) " (not sure)" else ""}" +
+                (candidates.firstOrNull()?.let { " · road ${it.dist.toInt()} m away, ${it.headingDiff.toInt()}° off" } ?: ""))
+            speed.value = sp
+        }
+    }
+}

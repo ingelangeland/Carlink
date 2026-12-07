@@ -25,8 +25,13 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 | `diagnose` | `no.carlink.diagnose` – CarLink Diagnose (tests, mouse test, report). No services, no background work, never blocks sleep | car screen |
 
 - Phone and screen talk over Wi-Fi (phone hotspot). Phone app auto-starts on the car's Bluetooth.
-- Logs: `AppLog` (CarLink's own log, 1500 lines, `files/carlink-log.txt`), `ConnTimeline` (connection
-  steps, «timeline: SUMMARY …» lines). «Send log to Claude» sends CarLink log + system log to the phone.
+- Logs: `AppLog` (CarLink's own log, one file per day in `files/logs/`, 7 days), `Perf` (start-up, freezes,
+  jank, memory), `ConnTimeline` (connection steps, «timeline: SUMMARY …» lines), `road:` lines (speed limit,
+  tunnel). «Send log to Claude» sends CarLink log + system log to the phone, which adds its own log.
+- Road data: `RoadData` downloads speed limits (NVDB type 105) and tunnels (type 67) from Statens vegvesen's
+  NVDB API v4 in ~2×2 km areas as the car drives (header `X-Client` is required), kept 30 days in
+  `files/roads/`. `RoadWatch` matches the phone's GPS to it; rules in `core/RoadLogic.kt`, tested in
+  `core/src/test` (CI runs them before publishing). «Fully optimised» list: `OPTIMIZED.md` (shown in Diagnose).
 
 ## The car screen (head unit)
 - Qualcomm msm8953, really Android 9 / API 28 (claims «Android 12»), 1920×720, **rooted**.

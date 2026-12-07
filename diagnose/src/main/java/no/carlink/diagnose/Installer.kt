@@ -25,12 +25,28 @@ object Installer {
         status("Downloading $apk …")
         val f = File(ctx.cacheDir, "install.apk")
         f.writeBytes(get(BASE + apk))
+        // Første installasjon (appen finnes ikke): sjekk at filen er signert med CarLinks nøkkel.
+        // Ved oppdatering sjekker Android signaturen selv.
+        val pkg = runCatching { ctx.packageManager.getPackageArchiveInfo(f.absolutePath, 0)?.packageName }.getOrNull()
+        if (pkg != null && version(ctx, pkg) == null && signer(ctx, f) != CARLINK_CERT) {
+            f.delete(); return@runCatching "Not installed: the download isn't signed with CarLink's key"
+        }
         status("Installing …")
         val tmp = "/data/local/tmp/carlink-install.apk"
         val out = Sh.run("cp '${f.absolutePath}' $tmp && chmod 644 $tmp && pm install -r $tmp; rm -f $tmp", 150)
         f.delete()
         if (out.contains("Success")) "Installed" else "Install failed: ${out.trim().lines().lastOrNull() ?: "?"}"
     }.getOrElse { "Failed: ${it.message ?: it.javaClass.simpleName}" }
+
+    /** SHA-256 av sertifikatet CarLink-appene signeres med (den hemmelige nøkkelen). */
+    private const val CARLINK_CERT = "530e00b3d825ea2bd53ab2f48d77489c838364656c29eb8d7399bb40361935ce"
+
+    private fun signer(ctx: Context, f: File): String? = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 28) return null
+        val info = ctx.packageManager.getPackageArchiveInfo(f.absolutePath, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+        val cert = info?.signingInfo?.apkContentsSigners?.singleOrNull() ?: return null
+        java.security.MessageDigest.getInstance("SHA-256").digest(cert.toByteArray()).joinToString("") { "%02x".format(it) }
+    }.getOrNull()
 
     private fun get(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection

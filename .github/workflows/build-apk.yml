@@ -36,6 +36,11 @@ jobs:
       - name: Godta Android-lisenser
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      # Automatiske tester (vegdata, fartsgrense, tunnel – med en avspilt kjøretur). Feiler en test,
+      # stopper bygget her og ingenting publiseres, så en feil som er rettet ikke kommer tilbake.
+      - name: Kjør automatiske tester
+        run: gradle :core:testDebugUnitTest --stacktrace
+
       - name: Hent den hemmelige signeringsnøkkelen
         env:
           KEY_B64: ${{ secrets.CARLINK_KEYSTORE_B64 }}
@@ -177,8 +182,8 @@ jobs:
           # Bilskjermen: 1920x720 med to vanlige tettheter, og telefonen (S24 Ultra-lik)
           - { sim: "bil-240dpi", skin: "1920x720",  dens: "240", gpu: "swiftshader_indirect", tag: "", extra: "" }
           - { sim: "bil-160dpi", skin: "1920x720",  dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "" }
-          # Older car head units: Android 7.0 (API 24)
-          - { sim: "bil-android7", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 24 }
+          # Same Android as the real car screen: Android 9 (API 28). (Android 7 ran out of time every build.)
+          - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0

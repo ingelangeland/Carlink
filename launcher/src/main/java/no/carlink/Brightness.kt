@@ -57,7 +57,8 @@ object Brightness {
 
     /**
      * Hvor mørkt skjermen skal være: 0 = dagnivå, 1 = nattnivå.
-     * - Sola oppe: dag. Slår bilens lys seg på (tunnel) → natt, høyst 3 min; står de mye på (grått vær) → dag.
+     * - Sola oppe: dag. I tunnel (se [tunnel]) → natt. Uten posisjon: bilens lys på → natt, høyst 3 min;
+     *   står de mye på (grått vær) → dag.
      * - Etter solnedgang: glir jevnt ned til natt over valgt tid. Før soloppgang: jevnt opp igjen.
      *   Regnes ut fra klokka, så det stemmer også når bilen slås på midt i overgangen.
      *   Bilens lys betyr ingenting her (de slår seg på automatisk i skumringen).
@@ -94,8 +95,6 @@ object Brightness {
         return null
     }
 
-    fun isNight(ctx: Context): Boolean = darkness(ctx) >= 1.0
-
     // ---- Bilens lys om dagen: kort tid på etter å ha vært av = tunnel (demp). Har lysene stått på
     //      mesteparten av de siste 10 minuttene, eller i over 3 minutter i strekk, er det bare grått vær
     //      (lysene slår seg på automatisk) – da holdes dagslyset.
@@ -119,7 +118,17 @@ object Brightness {
         lightsHist.addLast(on); while (lightsHist.size > 60) lightsHist.removeFirst()
     }
 
+    /**
+     * Tunnel om dagen. Vet vi hvor bilen er (telefonens GPS), avgjør vegdata og GPS det (RoadWatch:
+     * tunnellisten fra Statens vegvesen, demper litt før innkjøringen og hele veien gjennom lange tunneler,
+     * og GPS borte med lysene på som reserve). Uten posisjon brukes den gamle regelen med bilens lys.
+     */
     private fun tunnel(ctx: Context): Boolean {
+        if (RoadWatch.tunnelDimOn(ctx) && RoadWatch.positionKnown()) { noteLights(carLights(ctx)); return RoadWatch.inTunnel.value }
+        return lightsTunnel(ctx)
+    }
+
+    private fun lightsTunnel(ctx: Context): Boolean {
         val on = carLights(ctx); noteLights(on)
         if (!on) return false
         val onFor = if (lightsOnSince < 0) 0L else android.os.SystemClock.elapsedRealtime() - lightsOnSince
@@ -135,6 +144,7 @@ object Brightness {
         val since = minutesSinceSunset(ctx)
         val d = darkness(ctx)
         return when {
+            since < 0 && d >= 1.0 && RoadWatch.inTunnel.value && RoadWatch.positionKnown() -> "dark (tunnel)"
             since < 0 && d >= 1.0 -> "dark (car lights on in daylight – tunnel?)"
             since < 0 && carLights(ctx) -> "day (car lights on for a while – grey weather, not a tunnel)"
             since < 0 -> "day"

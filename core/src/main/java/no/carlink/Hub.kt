@@ -57,6 +57,8 @@ object Hub {
     val remoteMedia = MutableStateFlow<Media?>(null)
     /** Posisjon mottatt fra senderen. */
     val remoteLoc = MutableStateFlow<Loc?>(null)
+    /** Når siste posisjon kom fra telefonen (elapsedRealtime) – samme posisjon to ganger gir ingen ny verdi i [remoteLoc]. */
+    @Volatile var remoteLocAt = -1_000_000L
     /** Sving-for-sving fra Google Maps på denne enheten (telefonen). */
     val localNav = MutableStateFlow<NavInfo?>(null)
     /** Sving-for-sving mottatt fra telefonen (bilskjermen). */
