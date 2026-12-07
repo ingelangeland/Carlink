@@ -70,18 +70,35 @@ object Brightness {
         return (minOf(since, until).toDouble() / nightAfter(ctx)).coerceIn(0.0, 1.0)
     }
 
-    /** Formen på overgangen i skumringen (morgenen er speilvendt). */
-    val curves = arrayOf("Even", "Gentle start", "Quick start", "Smooth")
+    /** Formen på overgangen om kvelden (fra dag til natt), med navn som sier hva som skjer. */
+    val curves = arrayOf("Steady", "Slow, then fast", "Fast, then slow", "Soft at both ends")
     fun curve(ctx: Context) = ctx.prefs().getInt("brightCurve", 0).coerceIn(0, curves.size - 1)
-    private fun shape(ctx: Context, x: Double) = when (curve(ctx)) {
-        1 -> x * x                              // holder seg lys lenge, demper mest mot slutten
-        2 -> 1 - (1 - x) * (1 - x)              // demper mest med en gang
+
+    /** Hvor langt overgangen har kommet (0–1) → hvor langt lyset har endret seg (0–1). */
+    fun shapeOf(curve: Int, x: Double) = when (curve) {
+        1 -> x * x                              // endrer seg lite først, mest mot slutten
+        2 -> 1 - (1 - x) * (1 - x)              // endrer seg mest med en gang
         3 -> x * x * (3 - 2 * x)                // rolig – raskest i midten – rolig
         else -> x                               // jevnt
     }
 
+    /**
+     * Morgenen: false (som før) = kvelden baklengs i tid («Slow, then fast» om kvelden blir «Fast, then slow»
+     * om morgenen). true = samme følelse som kvelden: starter like rolig fra natt som kvelden starter fra dag.
+     * Gjør bare en forskjell for «Slow, then fast» og «Fast, then slow».
+     */
+    fun dawnSame(ctx: Context) = ctx.prefs().getBoolean("brightDawnSame", false)
+
+    /** Navnet på hva som skjer om morgenen med valgt kurve og morgenvalg. */
+    fun dawnCurve(curve: Int, same: Boolean) = if (same) curve else when (curve) { 1 -> 2; 2 -> 1; else -> curve }
+
     fun levelNow(ctx: Context): Int {
-        val d = darkness(ctx).let { if (it > 0.0 && it < 1.0) shape(ctx, it) else it }
+        val x = darkness(ctx)
+        val d = if (x <= 0.0 || x >= 1.0) x else {
+            val dawn = minutesSinceSunset(ctx).let { since -> since >= 0 && minutesUntilSunrise(ctx) < since }
+            // Om morgenen går x fra 1 (natt) mot 0 (dag): «samme som kvelden» = samme form regnet fra natt
+            if (dawn && dawnSame(ctx)) 1 - shapeOf(curve(ctx), 1 - x) else shapeOf(curve(ctx), x)
+        }
         return Math.round(dayLevel(ctx) + (nightLevel(ctx) - dayLevel(ctx)) * d).toInt()
     }
 

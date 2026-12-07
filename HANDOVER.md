@@ -77,11 +77,17 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) Brightness curves renamed so they say what they do, each with a tiny curve
+  drawing (`CurveIcon`): «Steady», «Slow, then fast», «Fast, then slow», «Soft at both ends» (pref values
+  unchanged). New «Morning (night to day)» choice, shown only for the two uneven curves: its options are named
+  after what happens in the morning; default = as before (evening backwards in time), other = same feel as
+  the evening (pref `brightDawnSame`). Owner wants names that need no explaining – keep that style.
+  Simulation now screenshots Screen → Brightness (12i/12j) and Map → Speed limit (12k).
 - **2026-12-07** (Claude Code) Brightness: when the car's lights are on (vendor sets the backlight in hardware),
   CarLink now **glides** the hardware level too (one root shell, ~19 steps × 80 ms, same ease as the Android
   setting) and starts at once instead of jumping after the Android glide. Log line «screen light glided
   directly: A → B». Owner asked whether dawn mirrors dusk: today it is mirrored in time (gentle start at dusk
-  = quick start at dawn); owner wants an option for «same feel as the evening» – offered, waiting for «ja».
+  = quick start at dawn); owner wants an option for «same feel as the evening» – built, see entry above.
 - **2026-12-07** (Claude Code) Speed sign positions per owner: keep «Top right»; «Above the favourites» now
   centred between phone status and the first shortcut button; new «Instead of the weather» (weather moves
   left). Simulation: demo drive through **Lørentunnelen** (Ring 3 → Ryen, real NVDB geometry, 80 km/h, GPS

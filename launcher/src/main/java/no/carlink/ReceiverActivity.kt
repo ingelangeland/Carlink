@@ -490,7 +490,14 @@ class ReceiverActivity : AppCompatActivity() {
             "apps" -> setLayout(listOf(PaneType.APPS))
             "drawer" -> { showHome(); drawer.open() }
             "recents" -> { showHome(); recents.open() }
-            "menu" -> { showHome(); i.getStringExtra("menupage")?.let { settings.showPage(it) }; settings.open() }
+            "menu" -> {
+                showHome()
+                // Simuleringen: vis lysstyrkevalgene (bare i demomodus slås automatisk lysstyrke på for bildet)
+                if (DemoFeeder.active && i.getBooleanExtra("brightdemo", false))
+                    prefs().edit().putBoolean("brightAuto", true).putInt("brightCurve", 1).apply()
+                i.getStringExtra("menupage")?.let { settings.showPage(it, i.getStringExtra("menusub")) }
+                settings.open()
+            }
             "joystick" -> startActivity(Intent(this, JoystickActivity::class.java))
         }
     }

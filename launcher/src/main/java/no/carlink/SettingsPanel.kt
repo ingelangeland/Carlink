@@ -112,8 +112,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     override fun onOpening() = build()
 
     /** Åpne direkte på en gruppe (brukes av simuleringen). */
-    fun showPage(name: String) {
-        runCatching { Group.valueOf(name) }.getOrNull()?.let { current = it; sub = null; if (isOpen) build() }
+    fun showPage(name: String, subPage: String? = null) {
+        runCatching { Group.valueOf(name) }.getOrNull()?.let { current = it; sub = subPage; if (isOpen) build() }
     }
 
     override fun onTheme(t: Ambient.Theme) {
@@ -310,9 +310,22 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                         after.map { "$it min" }, after.indexOf(Brightness.nightAfter(context)).let { if (it < 0) 0 else it }) {
                         context.prefs().edit().putInt("brightNightAfter", after[it]).apply(); Brightness.tick(context)
                     }
-                    choice("Curve", "How the light moves through dusk and dawn",
-                        Brightness.curves.toList(), Brightness.curve(context)) {
+                    // Kvelden: lyset fra dag (oppe) til natt (nede) i løpet av tiden over
+                    choice("Evening (day to night)", "How the light goes down during that time",
+                        Brightness.curves.toList(), Brightness.curve(context),
+                        curve = { c -> { t -> 1 - Brightness.shapeOf(c, t) } }) {
                         context.prefs().edit().putInt("brightCurve", it).apply(); Brightness.tick(context)
+                    }
+                    // Morgenen: bare der det gjør en forskjell. Valgene heter det som faktisk skjer om morgenen.
+                    val c = Brightness.curve(context)
+                    if (c == 1 || c == 2) {
+                        val opts = listOf(false, true)   // false = som før (kvelden baklengs), true = samme som kvelden
+                        choice("Morning (night to day)", "How the light comes back before sunrise",
+                            opts.map { Brightness.curves[Brightness.dawnCurve(c, it)] },
+                            if (Brightness.dawnSame(context)) 1 else 0,
+                            curve = { i -> { t -> Brightness.shapeOf(Brightness.dawnCurve(c, opts[i]), t) } }) {
+                            context.prefs().edit().putBoolean("brightDawnSame", opts[it]).apply(); Brightness.tick(context)
+                        }
                     }
                     toggle("Dim in tunnels", "Uses the tunnel list from the Norwegian road database and the phone's GPS: " +
                         "dims just before the tunnel and all the way through long tunnels. Without the phone, the car's lights decide (max 3 min)",
@@ -453,16 +466,23 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             LayoutParams(24.dp, 24.dp, Gravity.CENTER_VERTICAL or if (on) Gravity.END else Gravity.START).apply { setMargins(3.dp, 0, 3.dp, 0) })
     }
 
-    private fun choice(title: String, sub: String?, options: List<String>, selected: Int, pick: (Int) -> Unit) {
+    /** [curve]: valgfri liten kurve foran hvert valg – lysnivået (0 = mørkt, 1 = lyst) over tid (0–1). */
+    private fun choice(title: String, sub: String?, options: List<String>, selected: Int,
+                       curve: ((Int) -> ((Double) -> Double))? = null, pick: (Int) -> Unit) {
         val r = rowBox()
         r.addView(texts(title, sub))
         val chips = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 0) }
         val darkText = ColorUtils.calculateLuminance(theme.accent) > 0.5
         options.forEachIndexed { i, o ->
             val on = i == selected
-            chips.addView(context.label(o, 14f, if (on && darkText) 0xFF101418.toInt() else C.TEXT, on).apply {
+            val fg = if (on && darkText) 0xFF101418.toInt() else C.TEXT
+            chips.addView(context.label(o, 14f, fg, on).apply {
                 gravity = Gravity.CENTER
-                setPadding(18.dp, 9.dp, 18.dp, 9.dp)
+                setPadding(if (curve != null) 14.dp else 18.dp, 9.dp, 18.dp, 9.dp)
+                curve?.let { f ->
+                    setCompoundDrawablesRelativeWithIntrinsicBounds(CurveIcon(f(i), fg, resources.displayMetrics.density), null, null, null)
+                    compoundDrawablePadding = 8.dp
+                }
                 background = rounded(if (on) theme.accent else 0x1FFFFFFF, 18)
                 setOnClickListener { if (!on) { pick(i); build() } }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = 8.dp })

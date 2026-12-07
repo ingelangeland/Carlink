@@ -127,6 +127,13 @@ for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-kart SCREEN:12f-meny-skjer
   adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ${pg%%:*} $EXTRA > /dev/null
   shot ${pg#*:} 3
 done
+# Lysstyrke: kurvene for kveld og morgen (automatisk lysstyrke slås på i demoen for bildet)
+adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage SCREEN --es menusub Brightness --ez brightdemo true $EXTRA > /dev/null
+          shot 12i-meny-lysstyrke 3
+adb shell input swipe $((W * 6 / 10)) $((H * 8 / 10)) $((W * 6 / 10)) $((H * 3 / 10)) 600
+          shot 12j-meny-lysstyrke-rullet 2
+adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage MAP --es menusub "Speed limit" $EXTRA > /dev/null
+          shot 12k-meny-fartsgrense 3
 adb shell input keyevent 4
           shot 12c-meny-lukket 2
 adb shell am start -W -n "$L" --ez demo true --es show map --es mapmode DAY $EXTRA > /dev/null
