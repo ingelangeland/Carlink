@@ -45,6 +45,9 @@ performance or smoothness on screen.
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
   Also check the new `road:` lines: speed limits matched (and «not sure»), tunnel dimming on/off with reason,
   area downloads/failures; `music: learned for …` lines; and whether the sign/tunnel need tuning.
+  Joystick: `joystick: miss in …` lines (where, how far from the nearest button, 2nd-tap offset, magnet,
+  learned boost) and `joystick: day status …` (taps, misses %, learning state) – use them to tune snap /
+  smoothing / slip, and mark the mouse «fully optimised» in `OPTIMIZED.md` when misses stop falling.
 - **New in this release, untested in the car** (2026-12-07): tunnel dimming from road data + GPS; speed-limit
   sign D (Settings → Map → Speed limit: position «Top right» (owner keeps this) / «Above the favourites»
   (centred between phone status and shortcut buttons) / «Instead of the weather» (weather moves one step
@@ -77,6 +80,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) Joystick mouse gets the same log-driven tuning as the rest (owner asked): every
+  miss is logged with context (app, position on screen, distance from nearest button, offset of the 2nd tap
+  or Back, magnet level, whether it held a button, learned boost; max 150/day) and a daily status line
+  (taps, misses %, learning state, top magnet boosts). Before, only totals were known.
 - **2026-12-07** (Claude Code) Brightness curves renamed so they say what they do, each with a tiny curve
   drawing (`CurveIcon`): «Steady», «Slow, then fast», «Fast, then slow», «Soft at both ends» (pref values
   unchanged). New «Morning (night to day)» choice, shown only for the two uneven curves: its options are named

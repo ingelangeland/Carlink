@@ -711,15 +711,23 @@ class JoyMouseService : AccessibilityService() {
     private var lastTapY = 0f
     private var lastTapPkg: String? = null
     private var lastTapJudged = true
+    /** Til loggen ved bom: hvor langt det første klikket var fra nærmeste knapp, og om magneten holdt en knapp. */
+    private var lastTapNearest = -1f
+    private var lastTapSnapped = false
+    private var missLogs = 0
+    private var missLogDay = ""
     private val judgeHit = Runnable { if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) } }
 
     private fun judgeTap(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         if (!lastTapJudged && now - lastTapAt < 1500 && hypot(x - lastTapX, y - lastTapY) < 140f) {
             lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = true); log("LEARN miss in $lastTapPkg")
+            logMiss("tapped again", now - lastTapAt, x - lastTapX, y - lastTapY)
         } else if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) }
         main.removeCallbacks(judgeHit)
         lastTapAt = now; lastTapX = x; lastTapY = y; lastTapPkg = currentPkg; lastTapJudged = false
+        lastTapNearest = targets.minOfOrNull { dist(it, x, y) } ?: -1f
+        lastTapSnapped = snapTarget != null
         main.postDelayed(judgeHit, 1600)
     }
 
@@ -727,7 +735,29 @@ class JoyMouseService : AccessibilityService() {
         if (!lastTapJudged && SystemClock.uptimeMillis() - lastTapAt < 2000) {
             lastTapJudged = true; main.removeCallbacks(judgeHit); learn?.tapResult(lastTapPkg, miss = true)
             log("LEARN miss (back) in $lastTapPkg")
+            logMiss("pressed Back", SystemClock.uptimeMillis() - lastTapAt, null, null)
         }
+    }
+
+    /**
+     * Én linje i CarLinks logg per bom (høyst 150 per dag), så det kan ses hvor og hvorfor du bommer:
+     * appen, hvor på skjermen, hvor langt fra nærmeste knapp, hvor du trykket i stedet, og magneten.
+     */
+    private fun logMiss(how: String, afterMs: Long, dx: Float?, dy: Float?) {
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        if (day != missLogDay) { missLogDay = day; missLogs = 0 }
+        if (missLogs++ >= 150) return
+        val app = lastTapPkg?.substringAfterLast('.') ?: "?"
+        val where = "at ${(lastTapX * 100 / screenW.coerceAtLeast(1f)).toInt()} % across, ${(lastTapY * 100 / screenH.coerceAtLeast(1f)).toInt()} % down"
+        val near = when {
+            lastTapNearest < 0f -> "no buttons known"
+            lastTapNearest == 0f -> "on a button"
+            else -> "${lastTapNearest.toInt()} px from the nearest button"
+        }
+        val moved = if (dx != null && dy != null) " · 2nd tap ${dx.toInt().let { if (it >= 0) "+$it" else "$it" }},${dy.toInt().let { if (it >= 0) "+$it" else "$it" }} px" else ""
+        val magnet = listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
+        AppLog.i("joystick", "miss in $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
+            "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}")
     }
 
     private fun tap(x: Float, y: Float, duration: Long) {

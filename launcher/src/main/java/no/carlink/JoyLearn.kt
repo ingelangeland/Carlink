@@ -89,6 +89,32 @@ class JoyLearn(private val ctx: Context) {
     private fun maybeSave() {
         val now = SystemClock.elapsedRealtime()
         if (dirty && now - savedAt > 30_000) save()
+        daily()
+    }
+
+    // ---------------------------------------------------------------- daglig status i loggen
+
+    private var lastDailyCheck = 0L
+
+    /**
+     * Én linje i loggen per dag med bruk (første gang musa brukes en ny dag): klikk og bom siden forrige
+     * status, og hva læringen står på nå – så utviklingen over flere dager kan ses i loggen.
+     */
+    fun daily() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastDailyCheck < 60_000 && lastDailyCheck != 0L) return
+        lastDailyCheck = now
+        val p = ctx.prefs()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        val day = p.getString("joyDay", null)
+        if (day == today) return
+        if (day != null) {
+            val t = taps - p.getInt("joyDayTaps", 0); val m = misses - p.getInt("joyDayMisses", 0)
+            if (t > 0) AppLog.i("joystick", "day status ($day): $t taps, $m misses (${m * 100 / t} %) · now: ${summary()}" +
+                (boost.filterValues { it > 0.05f }.entries.sortedByDescending { it.value }.take(5)
+                    .joinToString(", ") { "${it.key.substringAfterLast('.')} ${"%.2f".format(it.value)}" }.takeIf { it.isNotBlank() }?.let { " · magnet boost: $it" } ?: ""))
+        }
+        p.edit().putString("joyDay", today).putInt("joyDayTaps", taps).putInt("joyDayMisses", misses).apply()
     }
 
     fun save() {
@@ -114,7 +140,8 @@ class JoyLearn(private val ctx: Context) {
     fun reset() {
         loX = 10f; hiX = 245f; loY = 10f; hiY = 245f; noise = 1.5f; slip = 25f
         boost.clear(); taps = 0; misses = 0
-        ctx.prefs().edit().remove("joyLearnData").apply()
+        ctx.prefs().edit().remove("joyLearnData").remove("joyDay").remove("joyDayTaps").remove("joyDayMisses").apply()
+        AppLog.i("joystick", "learning reset by user")
     }
 
     fun summary(): String {
