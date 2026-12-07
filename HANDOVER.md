@@ -45,9 +45,9 @@ performance or smoothness on screen.
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
 - **Key rotation – waiting for the owner to test:** 1.0.153 (first proof, old key without «permission»)
   was refused by the phone: `INSTALL_FAILED_DUPLICATE_PERMISSION … DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
-  Proof remade with «permission» kept for the old key; next release should install. Owner tests the phone
-  first, then car screen and Diagnose (Settings → Updates; the result text is at the bottom of the phone
-  app / in CarLink's Updates). **Step 2 later:** when all three run a rotated version, remake the proof
+  Proof remade with «permission» kept for the old key: **phone updated fine to 1.0.154 (owner, 2026-12-07)**.
+  Still to do next time in the car: update CarLink on the car screen, then Diagnose (Settings → Updates;
+  the result text is shown in CarLink's Updates). **Step 2 later:** when all three run a rotated version, remake the proof
   with `--set-permission false` (see `signing/README.md`) and test on the phone first.
 - **Security, lower priority (proposed):** check Diagnose's signature before the first root install;
   pairing code for the phone↔screen link. Owner should add a 2nd backup of `CarLink-nokkel` (has cloud).
