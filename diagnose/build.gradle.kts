@@ -15,20 +15,23 @@ android {
         versionName = "1.0.$run"
     }
     signingConfigs {
-        create("carlink") {
-            storeFile = rootProject.file("carlink.keystore")
-            storePassword = "carlink123"
-            keyAlias = "carlink"
-            keyPassword = "carlink123"
+        // Hemmelig nøkkel utenfor repoet – se rotens build.gradle.kts
+        (rootProject.extra["carlinkKey"] as Map<*, *>?)?.let { k ->
+            create("carlink") {
+                storeFile = file(k["file"] as String)
+                storePassword = k["password"] as String
+                keyAlias = "carlink"
+                keyPassword = k["password"] as String
+            }
         }
     }
     buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("carlink") }
+        getByName("debug") { signingConfigs.findByName("carlink")?.let { signingConfig = it } }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("carlink")
+            signingConfigs.findByName("carlink")?.let { signingConfig = it }
         }
     }
     compileOptions {

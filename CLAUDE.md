@@ -59,27 +59,31 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
   using the screen (`Hub.userActiveAt`, `Hub.frontApp`).
 
 ## Building
-- Gradle, Kotlin, JDK 17, compileSdk 35, minSdk 24. All apps are signed with `carlink.keystore` (in repo).
+- Gradle, Kotlin, JDK 17, compileSdk 35, minSdk 24. All apps are signed with the **new secret key** (not in
+  the repo) and, in CI, with key rotation from the old public `carlink.keystore` – see `signing/README.md`.
 - CI: `.github/workflows` builds launcher, sender and diagnose on every push to `main` and publishes them to
   the GitHub release **`siste`** (`CarLink-bilskjerm.apk`, `CarLink-Sender-telefon.apk`,
   `CarLink-Diagnose.apk`, `version.json`). versionCode = GitHub run number. The apps update themselves from there.
 - There is no `gradlew` script in the repo: CI uses Gradle **8.11.1**. Locally, install Gradle 8.11.1 (or generate
   the wrapper with it: `gradle wrapper --gradle-version 8.11.1`) and the Android SDK (platform 35, build-tools).
-- Local test build: `gradle :launcher:assembleDebug` (debug is signed with the same key), then
+- Local test build: `gradle :launcher:assembleDebug` (signed with the new key from `Documents/CarLink-nokkel/`;
+  installs only over a version that already came through CI with the rotation), then
   `adb install -r -d launcher/build/outputs/apk/debug/launcher-debug.apk`. A local build has versionCode 1,
   so the app will later offer the GitHub version as an update – that is fine.
 - When something works locally, commit and push to `main` so CI makes the real version.
   End commit messages with a Co-Authored-By line for Claude.
 
 ## Secrets
-- `nokkel-til-github.txt` in the owner's PC folder is **not** a GitHub token: it is the signing keystore
-  (`carlink.keystore`) in base64. Never print it, never commit it, never put it in a file in this repo
-  (the repo is public). Git pushes log in through Git Credential Manager (browser login), not this file.
+- **Signing key:** the new secret key lives in `C:\Users\<owner>\Documents\CarLink-nokkel\` (outside the repo:
+  `carlink-ny.p12`, `passord.txt`, a copy of the lineage) and as GitHub secrets `CARLINK_KEYSTORE_B64` /
+  `CARLINK_KEYSTORE_PASSWORD`. Never print the password, never copy the key or password into the repo.
+- `nokkel-til-github.txt` in the repo folder is the **old** public keystore in base64 (obsolete, ignored by
+  git). Git pushes log in through Git Credential Manager (browser login).
 - The PC folder *is* the repo and holds the owner's own tools, results and ROM files. `.gitignore` keeps
   them out – still never use `git add -A` / `git add .`; add the files you changed by name.
-- `carlink.keystore` and its password are in the public repo (since 2026-11-22), so the key is effectively
-  public. Planned fix (needs the owner): new secret key with APK v3 key rotation, kept as a GitHub secret
-  and backed up by the owner. Until then CI checks that releases are signed with the expected key.
+- `carlink.keystore` (old key) and its password are public in the repo since 2026-11-22. It stays there only
+  as the «old signer» for the key rotation (`signing/carlink-lineage.bin`, which must never be removed).
+  CI refuses to publish unless every APK has the new key + the rotation proof.
 
 ## Planned (not built yet)
 - YouTube Music playlists/queue in CarLink via the YouTube Data API (owner's own Google account).

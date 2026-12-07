@@ -43,15 +43,16 @@ performance or smoothness on screen.
   Claude»). Check in it: start-up SUMMARY lines, «connection ended» reasons, «screen froze» /
   «jerky screen» warnings, memory lines, how many minutes the system log now covers, and the
   «busiest tags» list (silence the top noisy ones in `LogSender.QUIET`). Then step 2: Wi-Fi learning.
-- **Security – new signing key (needs the owner):** `carlink.keystore` + password `carlink123` are public
-  in the repo since 2026-11-22, so anyone could sign an APK Android accepts as a CarLink update. Plan:
-  new secret key, APK v3 key rotation (Android 9+, so no uninstall needed), key as a GitHub Actions secret,
-  owner backs it up in two places; then update `EXPECTED_CERT` in the workflow. Also proposed (low):
-  check Diagnose's signature before the first root install; pairing code for the phone↔screen link;
-  strong hotspot password (adb 7575 with root is open to anyone on the hotspot).
+- **Key rotation – waiting for the owner to test:** first release with the new key (2026-12-07). Owner
+  should update CarLink on the car screen, the phone app and Diagnose (Settings → Updates) and say if any
+  update fails («signatures don't match» / «Update not installed»). If so: the old apps keep working;
+  check `signing/README.md` and the CI signing step. Diagnose↔CarLink reports only work again once both
+  have the new key (the old key no longer grants the DIAGNOSE permission).
+- **Security, lower priority (proposed):** check Diagnose's signature before the first root install;
+  pairing code for the phone↔screen link. Owner should add a 2nd backup of `CarLink-nokkel` (has cloud).
 - **Security – owner's own to-dos:** all done 2026-12-07 (2FA, hotspot password, GitHub email private +
-  push block, «GitHub CLI» revoked; PC now only has `git:https://github.com` stored). Only left: back up
-  the new signing key when it exists. Note: after 2FA the PC's git login had to be renewed once (done).
+  push block, «GitHub CLI» revoked, key folder backed up to cloud). After 2FA the PC's git login had to be
+  renewed once (done).
 
 ## Known problems not solved yet
 - **Scroll buttons sometimes jump to CarLink's home screen** (2026-11-25 23:03, three times while in
@@ -65,6 +66,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-07** (Claude Code) **New secret signing key + key rotation.** New key (RSA 4096, SHA-256
+  `530e00b3…1935ce`) made on the owner's PC in `Documents/CarLink-nokkel/` (outside the repo, backed up by
+  the owner) and stored as GitHub secrets `CARLINK_KEYSTORE_B64` / `CARLINK_KEYSTORE_PASSWORD`.
+  `signing/carlink-lineage.bin` = proof old → new key; in it the old key keeps only «installed data» (no
+  permission/rollback/auth/shared-uid). CI signs v2 with the old key (Android 7–8) and v3 with new key +
+  proof (Android 9+), and refuses to publish unless every APK has both. Gradle reads the key from env /
+  the PC key folder; passwords removed from the build files. Tested locally with apksigner; not yet on
+  the real devices. Details: `signing/README.md`.
 - **2026-11-30** (Claude Code) **Security review + first fixes.** Found: signing key public (see Open
   questions); `nokkel-til-github.txt` is the keystore in base64, not a GitHub token (CLAUDE.md corrected);
   the owner's PC files (scripts, results, ROM, key file) sat unprotected in the repo folder. Fixed:

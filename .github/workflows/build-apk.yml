@@ -36,7 +36,17 @@ jobs:
       - name: Godta Android-lisenser
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      - name: Hent den hemmelige signeringsnøkkelen
+        env:
+          KEY_B64: ${{ secrets.CARLINK_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEY_B64" ]; then echo "::error::Mangler hemmeligheten CARLINK_KEYSTORE_B64 (Settings → Secrets and variables → Actions)"; exit 1; fi
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/carlink-ny.p12"
+          echo "CARLINK_KEYSTORE=$RUNNER_TEMP/carlink-ny.p12" >> "$GITHUB_ENV"
+
       - name: Bygg appene (optimalisert)
+        env:
+          CARLINK_KEYSTORE_PASSWORD: ${{ secrets.CARLINK_KEYSTORE_PASSWORD }}
         run: gradle :launcher:assembleRelease :sender:assembleRelease :diagnose:assembleRelease --stacktrace
 
       - name: Gi filene tydelige navn
@@ -49,20 +59,47 @@ jobs:
           echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"1.0.${GITHUB_RUN_NUMBER}\"}" > ut/version.json
           ls -l ut
 
+      # Nøkkelbytte (APK Signature Scheme v3): Android 9+ ser den nye, hemmelige nøkkelen sammen med et
+      # bevis (signing/carlink-lineage.bin) for at den gamle nøkkelen har godkjent den. Da installeres
+      # oppdateringen oppå appene som er signert med den gamle nøkkelen, uten avinstallering.
+      # Den gamle nøkkelen (offentlig, carlink.keystore) har i beviset mistet retten til å gi tilgang til
+      # CarLinks interne funksjoner og til å installere eldre versjoner. Eldre Android (7–8) ser fortsatt
+      # den gamle nøkkelen. Passordet til den gamle nøkkelen er ikke hemmelig (den er offentlig uansett).
+      - name: Signer med nøkkelbytte (gammel → ny nøkkel)
+        env:
+          CARLINK_KEYSTORE_PASSWORD: ${{ secrets.CARLINK_KEYSTORE_PASSWORD }}
+          OLD_PW: carlink123
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          for apk in ut/*.apk; do
+            "$BT/apksigner" sign \
+              --ks carlink.keystore --ks-key-alias carlink --ks-pass env:OLD_PW \
+              --next-signer --ks "$CARLINK_KEYSTORE" --ks-key-alias carlink --ks-pass env:CARLINK_KEYSTORE_PASSWORD \
+              --lineage signing/carlink-lineage.bin --rotation-min-sdk-version 28 \
+              --v1-signing-enabled false "$apk"
+          done
+          rm -f "$CARLINK_KEYSTORE"
+
       - name: Sjekk signatur og filer før publisering
         env:
-          # SHA-256 av sertifikatet appene skal være signert med (nå: carlink.keystore). Endres ved nøkkelbytte.
-          EXPECTED_CERT: 77c5f8e3dc4449698bb3387f1a266714f814ac63872da0b5a8b3ad4cce449349
+          # SHA-256 av den nye, hemmelige nøkkelen (Android 9+) og den gamle (bare i beviset / eldre Android)
+          NEW_CERT: 530e00b3d825ea2bd53ab2f48d77489c838364656c29eb8d7399bb40361935ce
+          OLD_CERT: 77c5f8e3dc4449698bb3387f1a266714f814ac63872da0b5a8b3ad4cce449349
         run: |
           set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           for apk in ut/*.apk; do
             "$BT/apksigner" verify "$apk"
-            cert=$("$BT/apksigner" verify --print-certs "$apk" | grep -i "certificate SHA-256 digest" | awk '{print $NF}' | sort -u | tr -d '\n')
-            if [ "$cert" != "$EXPECTED_CERT" ]; then
-              echo "::error::$apk er signert med feil nøkkel ($cert) – stopper før publisering"; exit 1
+            cert=$("$BT/apksigner" verify --print-certs --min-sdk-version 28 "$apk" | grep -i "certificate SHA-256 digest" | awk '{print $NF}' | sort -u | tr -d '\n')
+            if [ "$cert" != "$NEW_CERT" ]; then
+              echo "::error::$apk er ikke signert med den nye nøkkelen for Android 9+ ($cert) – stopper før publisering"; exit 1
             fi
-            echo "OK: $apk er signert med riktig nøkkel"
+            lineage=$("$BT/apksigner" lineage --in "$apk" --print-certs | grep -i "in lineage certificate SHA-256 digest" | awk '{print $NF}' | tr '\n' ' ')
+            if [ "$lineage" != "$OLD_CERT $NEW_CERT " ]; then
+              echo "::error::$apk mangler beviset for nøkkelbyttet ($lineage) – stopper før publisering"; exit 1
+            fi
+            echo "OK: $apk er signert med den nye nøkkelen og har beviset for nøkkelbyttet"
           done
           expected="CarLink-Diagnose.apk CarLink-Sender-telefon.apk CarLink-bilskjerm.apk version.json"
           actual=$(ls ut | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')
