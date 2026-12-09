@@ -608,7 +608,7 @@ class LinkService : Service() {
         val wm = applicationContext.getSystemService(WifiManager::class.java) ?: return
         while (coroutineContext.isActive) {
             while (coroutineContext.isActive && (Hub.parked.value || !getSystemService(PowerManager::class.java).isInteractive)) delay(2000)
-            var last = ""; var seen = false; var lastKick = -10_000L; var kicks = 0; var wifiOnAsked = false
+            var last = ""; var seen = false; var lastKick = -10_000L; var lastLook = -10_000L; var kicks = 0; var wifiOnAsked = false
             val t0 = android.os.SystemClock.elapsedRealtime()
             while (coroutineContext.isActive && !Hub.connected.value && android.os.SystemClock.elapsedRealtime() - t0 < 90_000) {
                 @Suppress("DEPRECATION")
@@ -642,30 +642,39 @@ class LinkService : Service() {
                 }
                 // Be Android koble til hotspoten med en gang (i stedet for å vente på neste runde av seg selv).
                 // NB: ingen ekstra søk – et nytt søk avbryter tilkoblingen, og Android kobler til så snart søket er ferdig.
-                if (wm.isWifiEnabled && el - lastKick > 6000 && kicks < 5 &&
+                // Telefonens hotspot kommer først ca. 8 s etter Bluetooth, så: let raskt (under ett sekund, bare på
+                // hotspotens kanaler) annethvert sekund, og be om tilkobling i det øyeblikket hotspoten er synlig.
+                // Ber vi før den finnes, starter Android et langt søk på alle kanaler som bare er i veien.
+                if (wm.isWifiEnabled && el < 60_000 && el - lastLook > 2000 && el - lastKick > 3500 && kicks < 12 &&
                     st in setOf("Wi-Fi on, not connected", "Wi-Fi searching")) {
-                    lastKick = el; kicks++
-                    // Rask leting: bare på kanalen hotspoten brukte sist (+ de vanlige 2,4 GHz-kanalene 1, 6 og 11).
-                    // Tar under et sekund, i stedet for at Android går gjennom alle kanalene på begge båndene.
-                    if (kicks <= 2) {
-                        val freqs = (listOfNotNull(prefs().getInt("hotspotFreq", 0).takeIf { it > 0 }) + listOf(2412, 2437, 2462)).distinct()
-                        val out = withContext(Dispatchers.IO) { rootSh("wpa_cli -i wlan0 scan freq=${freqs.joinToString(",")} 2>&1") }
-                            .lines().lastOrNull { it.isNotBlank() }?.trim()?.take(30) ?: "?"
-                        ConnTimeline.mark("quick search on the hotspot's channel (${freqs.first()} MHz: $out)")
-                        delay(800)
+                    lastLook = el
+                    val freqs = (listOfNotNull(prefs().getInt("hotspotFreq", 0).takeIf { it > 0 }) + listOf(2412, 2437, 2462)).distinct()
+                    val out = withContext(Dispatchers.IO) {
+                        rootSh("wpa_cli -i wlan0 scan freq=${freqs.joinToString(",")} 2>&1 | tail -1\nsleep 0.9\necho RESULTS\nwpa_cli -i wlan0 scan_results 2>&1")
                     }
-                    val note = runCatching {
-                        @Suppress("DEPRECATION")
-                        val cfg = wm.configuredNetworks?.firstOrNull { it.SSID?.trim('"') == ssid }
-                        if (cfg == null) "no saved hotspot yet" else {
-                            @Suppress("DEPRECATION") val a = wm.enableNetwork(cfg.networkId, true)
-                            @Suppress("DEPRECATION") val b = wm.reconnect()
-                            if (a && b) "ok" else "refused"
-                        }
-                    }.getOrElse { it.javaClass.simpleName }
-                    ConnTimeline.mark("asked Android to join the hotspot (#$kicks: $note)")
+                    ConnTimeline.mark("quick search on the hotspot's channel (${freqs.first()} MHz)")
+                    // Kolonnene er adresse, frekvens, styrke, flagg, navn (tabulator mellom)
+                    val found = ssid != null && out.substringAfter("RESULTS", "").lines().any { l ->
+                        val f = l.split('\t'); f.size >= 5 && f[4].trim() == ssid
+                    }
+                    if (found && !seen) { seen = true; ConnTimeline.mark("hotspot visible") }
+                    // Reserve: be om tilkobling hvert 8. sekund uansett (navnet kan se annerledes ut i søket)
+                    if (found || el - lastKick > 8000 && el > 5000) {
+                        lastKick = android.os.SystemClock.elapsedRealtime() - t0; kicks++
+                        val note = runCatching {
+                            @Suppress("DEPRECATION")
+                            val cfg = wm.configuredNetworks?.firstOrNull { it.SSID?.trim('"') == ssid }
+                            if (cfg == null) "no saved hotspot yet" else {
+                                @Suppress("DEPRECATION") val a = wm.enableNetwork(cfg.networkId, true)
+                                @Suppress("DEPRECATION") val b = wm.reconnect()
+                                if (a && b) "ok" else "refused"
+                            }
+                        }.getOrElse { it.javaClass.simpleName }
+                        ConnTimeline.mark("asked Android to join the hotspot (#$kicks: $note${if (found) "" else ", not seen yet"})")
+                    }
                 }
                 if (st == "Wi-Fi has an address") {
+                    wifiUpAt = android.os.SystemClock.elapsedRealtime()      // prøv telefonen ofte de neste sekundene
                     @Suppress("DEPRECATION")
                     val ss = wm.connectionInfo?.ssid?.trim('"')?.takeIf { it.isNotBlank() && it != "<unknown ssid>" }
                         ?: withContext(Dispatchers.IO) { rootSh("wpa_cli -i wlan0 status 2>/dev/null | grep '^ssid='").substringAfter("ssid=").trim().ifBlank { null } }
@@ -691,6 +700,9 @@ class LinkService : Service() {
         val out = p.inputStream.bufferedReader().readText()
         p.waitFor(); out
     }.getOrDefault("failed")
+
+    /** Når Wi-Fi fikk adresse (elapsedRealtime). */
+    @Volatile private var wifiUpAt = -1_000_000L
 
     /** Prøver telefonen direkte på Wi-Fi: hotspot-«ruteren» og siste kjente adresse. Billig: ett forsøk hvert 3. s. */
     private suspend fun wifiProbeLoop(incoming: Channel<Pair<Socket, Network?>>) {
@@ -749,7 +761,12 @@ class LinkService : Service() {
                     } finally { s?.let { runCatching { it.close() } } }   // lukk mislykkede forsøk (ingen lekkasje)
                 }
             }
-            delay(3000)
+            // Vanligvis hvert 3. sekund. Straks Wi-Fi har fått adresse (og de neste 15 s): hvert halve sekund.
+            val w0 = android.os.SystemClock.elapsedRealtime()
+            while (android.os.SystemClock.elapsedRealtime() - w0 < 3000) {
+                delay(500)
+                if (!rxBusy.get() && android.os.SystemClock.elapsedRealtime() - wifiUpAt < 15_000) break
+            }
         }
     }
 

@@ -73,6 +73,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         visibility = GONE
     }
     private val topBar = LinearLayout(ctx)
+    private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52) { actions.openApps() } }
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
 
@@ -116,7 +117,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // ---------- toppstripe
         val top = topBar.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         // Venstre: alle apper + telefonstatus
-        top.addView(roundIcon(R.drawable.ic_grid, 52) { actions.openApps() })
+        top.addView(appsBtn)
         top.addView(statusDot, lp(10.dp, 10.dp).apply { leftMargin = 18.dp; rightMargin = 8.dp })
         statusDot.background = rounded(C.WARN, 5)
         top.addView(statusTv, lp(WRAP, WRAP))
@@ -391,8 +392,22 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             // Over favorittene og helt til venstre: samme høyde som i hjørnet til høyre
             1, 3 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply { topMargin = signTop; leftMargin = signSide })
         }
+        placeAppsButton()
         post { arrangeSign() }
         updateSign()
+    }
+
+    /** Skiltet øverst til venstre: appknappen står da til venstre for innstillinger-knappen. Ellers helt til venstre. */
+    private fun placeAppsButton() {
+        val byShortcuts = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 3
+        topBar.removeView(appsBtn)
+        if (byShortcuts) {
+            val p = (44 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
+            topBar.addView(appsBtn, topBar.indexOfChild(quickFirst), lp(44.dp, 44.dp).apply { rightMargin = 14.dp })
+        } else {
+            val p = (52 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
+            topBar.addView(appsBtn, 0, lp(52.dp, 52.dp))
+        }
     }
 
     /** Mål fra kanten av hjemmeskjermen til skiltet når det står helt oppe. */
@@ -407,7 +422,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val w = speedSign.measuredWidth
         val bottom = signTop + speedSign.measuredHeight
 
-        // Der været står: været ett steg til venstre. Helt oppe til venstre: appknappen og telefonstatusen til høyre.
+        // Der været står: været ett steg til venstre. Helt oppe til venstre: telefonstatusen til høyre.
         (weatherTv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
             val want = if (pos == 2) w + 6.dp else 0
             if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }

@@ -762,7 +762,9 @@ class JoyMouseService : AccessibilityService() {
 
     private fun judgeTap(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
-        if (!lastTapJudged && now - lastTapAt < 1500 && hypot(x - lastTapX, y - lastTapY) < 140f) {
+        // Samme punkt igjen (under 10 px) er dobbelttrykk eller en app som er treg – ikke en bom
+        val moved = hypot(x - lastTapX, y - lastTapY)
+        if (!lastTapJudged && now - lastTapAt < 1500 && moved >= 10f && moved < 140f) {
             lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = true); log("LEARN miss in $lastTapPkg")
             logMiss("tapped again", now - lastTapAt, x - lastTapX, y - lastTapY)
         } else if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) }
@@ -774,6 +776,8 @@ class JoyMouseService : AccessibilityService() {
     }
 
     private fun backAfterTap() {
+        // Tilbake i samme øyeblikk som trykket (3–4 ms) er ikke et menneske som angrer
+        if (SystemClock.uptimeMillis() - lastTapAt < 250) return
         if (!lastTapJudged && SystemClock.uptimeMillis() - lastTapAt < 2000) {
             lastTapJudged = true; main.removeCallbacks(judgeHit); learn?.tapResult(lastTapPkg, miss = true)
             log("LEARN miss (back) in $lastTapPkg")

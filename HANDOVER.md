@@ -83,6 +83,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code, from the 19:02 car log) **Light:** the backlight file reads 145 right after CarLink writes 12,
+  every time (~930 rewrites per 30 s) – so 145 is most likely just how our 12 reads back, NOT the car taking over.
+  The visible hops were therefore probably CarLink's own glide (1fb6c2e) starting from the read value 145. Keeper now
+  learns the read-back value, real hops only are counted; the start-up fallback sets the level without gliding.
+  **Wi-Fi:** cold connects 3–21 s, mostly 18. Phone's hotspot comes ~8 s after Bluetooth. Now a quick search every 2 s
+  and join the moment it is seen (safety ask every 8 s); phone probed every 0.5 s once Wi-Fi has an address.
+  **Joystick:** 7 % misses today (84 taps) vs 14 % before; Back within 250 ms / same spot no longer count as misses.
+  **Home:** sign top left → apps button moves to the left of the settings button.
 - **2026-12-09** (Claude Code) Light: without the phone only sun + clock decide (the old «car lights in daylight =
   tunnel» rule is removed; it also kept dimming when «Dim in tunnels» was off). Speed sign: new position «Top left»;
   «Above the favourites» now at the very top like the corners. `HomeView.arrangeSign()` makes room. Simulation

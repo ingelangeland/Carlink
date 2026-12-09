@@ -16,12 +16,26 @@ object LightKeeper {
     private val file = File("/sys/class/leds/lcd-backlight/brightness")
     private val lock = Any()
     private var want = -1
-    /** Det maskinvaren svarer etter at [want] er skrevet. Bare en liten avrunding godtas – ellers har bilen skrevet imens. */
+    /**
+     * Det maskinvaren svarer når [want] står inne (-1 = ikke kjent ennå). Svaret er ikke alltid det samme tallet:
+     * bilskjermen svarte 145 hver gang rett etter at 12 var skrevet (loggen 9. desember). Derfor læres svaret:
+     * samme svar rett etter tre skrivinger på rad = det er slik vårt nivå ser ut.
+     */
     private var settled = -1
     private var after = -1
+    private var same = 0
+    private var putAt = 0L
 
     private fun read() = runCatching { file.readText().trim().toInt() }.getOrDefault(-1)
-    private fun put(v: Int) { runCatching { file.writeText(v.toString()) }; after = read(); settled = if (kotlin.math.abs(after - v) <= 3) after else -1 }
+    private fun put(v: Int) {
+        runCatching { file.writeText(v.toString()) }
+        val before = after
+        after = read()
+        same = if (after == before) same + 1 else 1
+        if (kotlin.math.abs(after - v) <= 3 || same >= 3) settled = after
+        putAt = android.os.SystemClock.elapsedRealtime()
+    }
+    private fun set(v: Int) { want = v; settled = -1; same = 0; after = -1; if (read() > 0) put(v) }
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -33,7 +47,15 @@ object LightKeeper {
                 synchronized(lock) {
                     if (want > 0) {
                         val c = read()
-                        if (c > 0 && c != want && c != settled) { put(want); hops++; level = c }
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (c > 0 && c != want && c != settled) {
+                            // Et hopp er bare når vi visste hvordan vårt nivå ser ut, og det endret seg
+                            if (settled >= 0) { hops++; level = c; settled = -1; same = 0; after = -1 }
+                            put(want)
+                        } else if (c > 0 && now - putAt > 2000) {
+                            // For sikkerhets skyld: skriv nivået på nytt annethvert sekund (uten at det synes)
+                            runCatching { file.writeText(want.toString()) }; putAt = now
+                        }
                     }
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -46,7 +68,7 @@ object LightKeeper {
                 synchronized(lock) {
                     if (l.startsWith("SET ")) {
                         val v = l.substring(4).trim().toIntOrNull() ?: -1
-                        if (v > 0) { want = v; if (read() > 0) put(v) else settled = -1 }
+                        if (v > 0) set(v)
                     } else if (l.startsWith("OFF")) { want = -1; settled = -1 }
                 }
             }

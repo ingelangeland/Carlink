@@ -197,9 +197,7 @@ object Brightness {
     private var lastHwLog = 0L
 
     /**
-     * Skriver lysnivået rett i maskinvaren – og lar det gli dit (ca. 1,5–2 s, raskest i starten, samme form
-     * som ellers), så det ikke hopper når billysene er på (f.eks. inn og ut av tunneler). Alt skjer i én
-     * root-kommando. Kommer et nytt nivå mens det glir, tas det rett etterpå.
+     * Skriver lysnivået rett i maskinvaren. Brukes bare til lysvakten ([LightHold]) er i gang; den gjør gliingen.
      */
     private fun writeHardware(ctx: Context, v: Int, why: String) {
         if (LightHold.active) return
@@ -207,21 +205,18 @@ object Brightness {
         if (hwBusy) return
         hwBusy = true
         Thread {
+            // Settes rett på, uten å gli: det maskinvaren svarer er ikke alltid det som sist ble skrevet, så en
+            // glidning fra svaret kunne starte på et mye sterkere lys – det ga lyshoppene 9. desember.
             val d = "$"
             val out = Root.run("""
-                v=$v; c=${d}(cat $BACKLIGHT); s=${d}c; echo "FROM ${d}s"
-                [ -z "${d}c" ] && exit 0
-                while [ "${d}c" -ne "${d}v" ]; do
-                  e=${d}((v-c)); a=${d}{e#-}
-                  if [ "${d}a" -le 4 ]; then c=${d}v; elif [ "${d}e" -gt 0 ]; then c=${d}((c+e/6+1)); else c=${d}((c+e/6-1)); fi
-                  echo ${d}c > $BACKLIGHT; sleep 0.08
-                done
+                c=${d}(cat $BACKLIGHT); echo "FROM ${d}c"
+                [ "${d}c" -gt 0 ] && echo $v > $BACKLIGHT
             """.trimIndent(), 10)
             val from = out?.lines()?.firstOrNull { it.startsWith("FROM") }?.removePrefix("FROM")?.trim()?.toIntOrNull()
             if (from != null && kotlin.math.abs(from - v) > 3) {
                 // Bilskjermen setter lyset tilbake jevnlig: logg bare når nivået endres, ellers høyst hvert 10. minutt
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (lastHw != v || now - lastHwLog > 600_000) { lastHwLog = now; AppLog.i("light", "screen light glided directly: $from → $v ($why)") }
+                if (lastHw != v || now - lastHwLog > 600_000) { lastHwLog = now; AppLog.i("light", "screen light set directly: $v (it read $from before) ($why)") }
             }
             lastHw = v
             hwBusy = false
