@@ -476,6 +476,9 @@ class ReceiverActivity : AppCompatActivity() {
             settings.showPage("UPDATES"); settings.open(); lifecycleScope.launch { Updater.install(this@ReceiverActivity) }
         }
         i.getStringExtra("mapmode")?.let { m -> runCatching { DayNight.setMode(this, DayNight.Mode.valueOf(m)) } }
+        // Simuleringen: prøv skiltets plasseringer og størrelser (bare i demomodus)
+        if (DemoFeeder.active && i.hasExtra("signpos")) prefs().edit().putInt("speedSignPos", i.getIntExtra("signpos", 0))
+            .putInt("speedSignSize", i.getIntExtra("signsize", 2)).apply()
         val show = i.getStringExtra("show") ?: return
         DemoFeeder.showNav = show == "nav"
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)

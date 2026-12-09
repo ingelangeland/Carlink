@@ -83,6 +83,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code) Light: without the phone only sun + clock decide (the old «car lights in daylight =
+  tunnel» rule is removed; it also kept dimming when «Dim in tunnels» was off). Speed sign: new position «Top left»;
+  «Above the favourites» now at the very top like the corners. `HomeView.arrangeSign()` makes room. Simulation
+  shots 19a–19d show both at 100 % and 180 %.
 - **2026-12-09** (Claude Code) **Owner's rule: what CarLink does always overrides what the screen/car wants.**
   Light switch off/on at 17:55 let the car take the light for 13 s (keeper released at lights-off, then a 10 s restart
   block). `LightKeeper` now holds the whole time auto brightness is on and the car is on, whatever the lights do;

@@ -116,6 +116,14 @@ adb shell am start -W -n "$L" --ez demo true --ez tunneltest false --es show hom
 } > "$OUT/tunnel-rapport.txt"
 cat "$OUT/tunnel-rapport.txt"
 
+# --- Fartsskiltet i de ulike plasseringene (1 = over favorittene, 3 = øverst til venstre), vanlig og størst
+for v in 1:2:19a-skilt-over-favoritter 1:5:19b-skilt-over-favoritter-stor 3:2:19c-skilt-venstre 3:5:19d-skilt-venstre-stor; do
+  IFS=: read -r p z n <<< "$v"
+  adb shell am start -W -n "$L" --ez demo true --ei signpos "$p" --ei signsize "$z" --es show home $EXTRA > /dev/null
+  shot "$n" 8
+done
+adb shell am start -W -n "$L" --ez demo true --ei signpos 0 --ei signsize 2 --es show home $EXTRA > /dev/null
+
 echo "== Ytelse"
 # --- Meny, kart dag/natt og joystick-opptak
 go menu;  shot 12-meny 3

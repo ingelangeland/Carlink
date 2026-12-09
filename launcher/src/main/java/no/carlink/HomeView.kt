@@ -72,6 +72,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         gravity = Gravity.CENTER_VERTICAL
         visibility = GONE
     }
+    private val topBar = LinearLayout(ctx)
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
 
@@ -113,15 +114,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(28.dp, 16.dp, 28.dp, 18.dp) }
 
         // ---------- toppstripe
-        val top = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val top = topBar.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         // Venstre: alle apper + telefonstatus
         top.addView(roundIcon(R.drawable.ic_grid, 52) { actions.openApps() })
         top.addView(statusDot, lp(10.dp, 10.dp).apply { leftMargin = 18.dp; rightMargin = 8.dp })
         statusDot.background = rounded(C.WARN, 5)
         top.addView(statusTv, lp(WRAP, WRAP))
         // Skiltet «over favorittene» følger midten mellom telefonstatus og hurtigknappene
-        statusTv.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { centerSignAbove() } }
-        speedSign.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol || l != ol) post { centerSignAbove() } }
+        statusTv.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { arrangeSign() } }
+        speedSign.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol || l != ol) post { arrangeSign() } }
+        quickFirst.addOnLayoutChangeListener { _, l, _, _, _, ol, _, _, _ -> if (l != ol) post { arrangeSign() } }
         // Midten: snarveier
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         top.addView(quickFirst)
@@ -372,8 +374,6 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     // ------------------------------------------------------------------ fartsskilt
 
-    private fun signAbove() = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 1
-    private fun signCorner() = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 2
 
     /**
      * Setter skiltet på valgt plass med valgt størrelse (kalles også når innstillingene endres):
@@ -387,29 +387,51 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (RoadWatch.speedSignOn(context)) when (SpeedSignView.position(context)) {
             0 -> rightCol.addView(speedSign, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END))
             // Helt øverst til høyre på hjemmeskjermen, i høyde med toppstripen
-            2 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = 8.dp; rightMargin = 22.dp })
+            2 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = signTop; rightMargin = signSide })
+            // Over favorittene og helt til venstre: samme høyde som i hjørnet til høyre
+            1, 3 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply { topMargin = signTop; leftMargin = signSide })
         }
-        layoutFavGrid()   // over favorittene settes det inn der
+        post { arrangeSign() }
         updateSign()
     }
 
-    /** Over favorittene: skyv skiltet sideveis så midten står midt mellom telefonstatusen og første hurtigknapp. */
-    private fun centerSignAbove() {
-        if (!signAbove() || speedSign.parent !== favGrid || speedSign.width == 0) return
-        val a = IntArray(2); val b = IntArray(2); val c = IntArray(2)
-        statusTv.getLocationInWindow(a); quickFirst.getLocationInWindow(b); favGrid.getLocationInWindow(c)
-        val mid = (a[0] + statusTv.width + b[0]) / 2f
-        speedSign.translationX = (mid - c[0] - speedSign.left - speedSign.width / 2f).coerceAtLeast(-speedSign.left.toFloat())
+    /** Mål fra kanten av hjemmeskjermen til skiltet når det står helt oppe. */
+    private val signTop get() = 8.dp
+    private val signSide get() = 22.dp
+
+    /** Lag plass til skiltet der det står helt oppe, så det ikke dekker klokka, favorittene eller toppstripen. */
+    private fun arrangeSign() {
+        val taken = speedSign.parent === this && speedSign.visibility != GONE
+        val pos = if (taken) SpeedSignView.position(context) else -1
+        if (taken) speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        val w = speedSign.measuredWidth
+        val bottom = signTop + speedSign.measuredHeight
+
+        // Der været står: været ett steg til venstre. Helt oppe til venstre: appknappen og telefonstatusen til høyre.
+        (weatherTv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            val want = if (pos == 2) w + 6.dp else 0
+            if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }
+        }
+        val topPad = if (pos == 3) (signSide + w + 6.dp - 28.dp).coerceAtLeast(0) else 0
+        if (topBar.paddingLeft != topPad) topBar.setPadding(topPad, 0, 0, 0)
+
+        // Over favorittene: midt mellom telefonstatusen og første hurtigknapp
+        speedSign.translationX = if (pos == 1 && quickFirst.width > 0)
+            ((xIn(statusTv) + statusTv.width + xIn(quickFirst)) / 2f - w / 2f - signSide) else 0f
+
+        // Er skiltet høyere enn toppstripen: flytt det som står under, akkurat så mye som trengs
+        val left = pos == 1 || pos == 3
+        val colPad = if (left && !ultraWide) (bottom - yIn(leftCol)).coerceAtLeast(0) else 0
+        if (leftCol.paddingTop != colPad) leftCol.setPadding(0, colPad, 0, 0)
+        val favPad = if (pos == 1 && ultraWide) (bottom - yIn(leftCol)).coerceAtLeast(0) else 0
+        if (favGrid.paddingTop != favPad) { favGrid.setPadding(0, favPad, 0, 0); post { layoutFavGrid() } }
+        val clockTop = yIn(leftCol) + clockCard.top + FEATHER.dp
+        val room = (leftCol.height - clockCard.bottom + FEATHER.dp).coerceAtLeast(0)
+        clockCard.translationY = if (pos == 3 && ultraWide) (bottom - clockTop).coerceIn(0, room).toFloat() else 0f
     }
 
-    /** Der været står: været får plass til venstre for skiltet. */
-    private fun makeRoomForCornerSign() {
-        val lp = weatherTv.layoutParams as? LinearLayout.LayoutParams ?: return
-        val want = if (signCorner() && speedSign.visibility != GONE) {
-            speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); speedSign.measuredWidth + 6.dp
-        } else 0
-        if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }
-    }
+    private fun xIn(v: View): Int { val a = IntArray(2); val b = IntArray(2); v.getLocationInWindow(a); getLocationInWindow(b); return a[0] - b[0] }
+    private fun yIn(v: View): Int { val a = IntArray(2); val b = IntArray(2); v.getLocationInWindow(a); getLocationInWindow(b); return a[1] - b[1] }
 
     private fun updateSign() {
         val on = RoadWatch.speedSignOn(context)
@@ -421,26 +443,18 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         speedSign.over = SpeedSignView.warnOn(context) && s.limit != null && kmh != null && kmh > s.limit + SpeedSignView.margin(context)
         val show = on && s.limit != null
         // Over favorittene og der været står holdes plassen mens telefonen er tilkoblet, så ingenting hopper
-        speedSign.visibility = when { show -> VISIBLE; (signAbove() || signCorner()) && Hub.connected.value -> INVISIBLE; else -> GONE }
+        speedSign.visibility = when { show -> VISIBLE; SpeedSignView.position(context) != 0 && on && Hub.connected.value -> INVISIBLE; else -> GONE }
         speedTv.visibility = if (show) GONE else VISIBLE   // farten står under skiltet når det vises
-        makeRoomForCornerSign()
+        arrangeSign()
     }
 
     /** 2 eller 3 kolonner etter hvor mye høyde det er (f.eks. 1280×720 vs 1920×1080). */
     private fun layoutFavGrid() {
         val n = favPills.size
         favGrid.removeAllViews()
-        var signH = 0
-        if (signAbove()) {
-            (speedSign.parent as? android.view.ViewGroup)?.removeView(speedSign)
-            favGrid.addView(speedSign, LinearLayout.LayoutParams(WRAP, WRAP).apply { gravity = Gravity.START; bottomMargin = 8.dp })
-            speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
-            signH = speedSign.measuredHeight + 8.dp
-            speedSign.post { centerSignAbove() }
-        }
         if (n == 0) return
         val rowH = 66.dp
-        val rows = ((favGrid.height - signH) / rowH).coerceAtLeast(1)
+        val rows = ((favGrid.height - favGrid.paddingTop) / rowH).coerceAtLeast(1)
         val cols = if (favGrid.height == 0) 2 else ((n + rows - 1) / rows).coerceIn(2, 3)
         favPills.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         val shown = if (favGrid.height == 0) favPills else favPills.take(rows * cols)
@@ -507,6 +521,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
         leftCol.requestLayout()
         (leftCol.parent as? View)?.requestLayout()
+        post { arrangeSign() }
     }
 
 

@@ -191,9 +191,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 toggle("Show the speed limit", "From the Norwegian road database and the phone's GPS. The sign turns grey when CarLink isn't sure which road you are on",
                     on) { p.edit().putBoolean("speedSign", it).apply(); post { refresh() } }
                 if (on) {
-                    choice("Position", "Above the favourites: centred between the phone status and the shortcut buttons. " +
+                    choice("Position", "Top left: in the corner, the apps button and phone status move to the right. Above the favourites: at the top, between the phone status and the shortcut buttons. " +
                         "Instead of the weather: top right corner, the weather moves one step to the left",
-                        listOf("Top right", "Above the favourites", "Instead of the weather"), SpeedSignView.position(context).coerceIn(0, 2)) {
+                        listOf("Top right", "Above the favourites", "Instead of the weather", "Top left"), SpeedSignView.position(context).coerceIn(0, 3)) {
                         p.edit().putInt("speedSignPos", it).apply()
                     }
                     choice("Size", null, SpeedSignView.sizes.map { "${(it * 100).toInt()} %" }, SpeedSignView.sizeIndex(context)) {
@@ -331,7 +331,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                         }
                     }
                     toggle("Dim in tunnels", "Uses the tunnel list from the Norwegian road database and the phone's GPS: " +
-                        "dims just before the tunnel and all the way through long tunnels. Without the phone, the car's lights decide (max 3 min)",
+                        "dims just before the tunnel and all the way through long tunnels. Needs the phone; without it only the sun and the clock decide",
                         RoadWatch.tunnelDimOn(context)) {
                         context.prefs().edit().putBoolean("tunnelDim", it).apply(); Brightness.tick(context)
                     }
