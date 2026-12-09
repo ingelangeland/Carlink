@@ -313,13 +313,13 @@ class JoyMouseService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         Hub.userActiveAt = now
         when (code) {
-            0x2a -> if (black != null) main.post { hideBlack() } else onMenu(state)
+            0x2a -> if (!wakePress(0x2a, state)) onMenu(state)
             0x32, 0x33 -> {
                 scrollKeyAt = now
                 if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32) }
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
-            0x34 -> { homeKeyAt = now; if (black != null) main.post { hideBlack() } else homeButton.on(state) }
+            0x34 -> { homeKeyAt = now; if (!wakePress(0x34, state)) homeButton.on(state) }
         }
     }
 
@@ -401,6 +401,19 @@ class JoyMouseService : AccessibilityService() {
                 }
             }
         }
+    }
+
+    private var wakeCode = 0
+    /**
+     * Trykket som vekker den svarte skjermen, skal bare vekke. Da må også slippet av samme knapp overses – ellers ble
+     * det regnet som «holdt inne» siden forrige trykk (loggen 9. desember: «held 38113 ms»).
+     */
+    private fun wakePress(code: Int, state: Int): Boolean {
+        if (state == 1) wakeCode = 0
+        if (black != null) { wakeCode = code; main.post { hideBlack() }; return true }
+        if (wakeCode != code) return false
+        if (state == 0) wakeCode = 0
+        return true
     }
 
     private val menuButton = CarButton("Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG)

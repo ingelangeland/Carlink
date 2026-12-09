@@ -65,6 +65,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
     fun open() {
         if (isOpen) return
         isOpen = true
+        cover(false)                           // en annen meny kan ha satt bakgrunnen på pause
         if (oldAndroid) snapshotBehind()
         visibility = VISIBLE
         onOpening()
@@ -77,6 +78,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
         isOpen = false
         onClosing()
         openCount = (openCount - 1).coerceAtLeast(0); Ambient.overlayOpen = openCount > 0
+        cover(false)
         if (immediate) { anim?.cancel(); setProgress(0f); visibility = INVISIBLE; frost.setImageDrawable(null); return }
         animateTo(0f, 130)
     }
@@ -92,12 +94,16 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
             addListener(object : AnimatorListenerAdapter() {
                 override fun onAnimationEnd(a: Animator) {
                     body.setLayerType(LAYER_TYPE_NONE, null)
+                    // Menyen er helt åpen over et ferdig bilde: hvil tegningen av alt bak
+                    if (isOpen && progress >= 0.999f && oldAndroid && frost.drawable != null) cover(true)
                     if (!isOpen && progress <= 0.001f) { visibility = INVISIBLE; frost.setImageDrawable(null) }
                 }
             })
             start()
         }
     }
+
+    private fun cover(on: Boolean) { (blurTarget as? CoverableFrame)?.covered = on }
 
     /** p = 0 (skjult) … 1 (helt åpen): uskarphet, røyk og innhold følger hverandre. */
     private fun setProgress(p: Float) {

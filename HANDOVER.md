@@ -83,6 +83,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code, 20:24 car log) Jerky screen, safe round (owner chose not to move the waves to the GPU):
+  content behind a fully open menu isn't drawn (`CoverableFrame`, only on Android < 12 where the blurred still covers
+  it); soft panels are cached alpha masks; waves drawn by the CPU at 60 % resolution, then shown as a picture. «jerky
+  screen» lines now say where slow pictures spend time. Baseline: driving 2–8 % slow, start-up/menus 10–40 %.
+  Wi-Fi: one cold start with the new method, 15.2 s (11 s after Bluetooth; before 13–18) – the hotspot (~8 s after
+  Bluetooth) is the limit. The safety ask at 8 s starts Android's slow search and may be in the way – review with
+  more data.
 - **2026-12-09** (Claude Code) Home top bar: shortcuts row now lies on top of the bar with its divider always at the
   centre of the screen; speed/battery/weather lifted so their ink tops line up with the shortcut icons (`alignTop()`).
 - **2026-12-09** (Claude Code, from the 19:02 car log) **Light:** the backlight file reads 145 right after CarLink writes 12,

@@ -45,6 +45,12 @@ class VisualizerView(ctx: Context) : View(ctx) {
     private val path = Path()
     private val rect = RectF()
 
+    private var buf: android.graphics.Bitmap? = null
+    private var bufCanvas: Canvas? = null
+    private val bufPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val xs = FloatArray(n + 2)
+    private val ys = FloatArray(n + 2)
+
     private val frame = object : Runnable {
         override fun run() {
             if (!isAttachedToWindow) return
@@ -58,9 +64,8 @@ class VisualizerView(ctx: Context) : View(ctx) {
     }
 
     init {
-        // Tegnes i et eget programvarelag: et lite felt som er billig å tegne med prosessoren,
-        // og som unngår feil i enkelte grafikkdrivere (oppdaget i emulator-simuleringen).
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
+        // Bølgene tegnes av prosessoren i et eget bilde (se onDraw): det unngår feil i enkelte
+        // grafikkdrivere (oppdaget i emulator-simuleringen). Grafikkbrikken viser bare det ferdige bildet.
         setOnClickListener {
             style = if (style == Style.WAVE) Style.CAPSULES else Style.WAVE
             context.prefs().edit().putString("vizStyle", style.name).apply()
@@ -72,6 +77,7 @@ class VisualizerView(ctx: Context) : View(ctx) {
     override fun onDetachedFromWindow() { live -= this; removeCallbacks(frame); super.onDetachedFromWindow() }
 
     companion object {
+        private const val RES = 0.6f
         private val live = mutableSetOf<VisualizerView>()
         /** Stilen er endret i innstillingene: oppdater lydbølgene som vises. */
         fun styleChanged(ctx: Context) {
@@ -128,10 +134,21 @@ class VisualizerView(ctx: Context) : View(ctx) {
     override fun onDraw(c: Canvas) {
         if (width == 0 || height == 0) return
         ensureShaders()
+        // Tegnes i 60 % oppløsning og vises i full størrelse: omtrent en tredel av arbeidet
+        val bw = (width * RES).toInt().coerceAtLeast(1); val bh = (height * RES).toInt().coerceAtLeast(1)
+        val b = buf?.takeIf { it.width == bw && it.height == bh }
+            ?: android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888).also {
+                buf = it
+                bufCanvas = Canvas(it).apply { scale(bw / width.toFloat(), bh / height.toFloat()) }
+            }
+        b.eraseColor(0)
+        val bc = bufCanvas ?: return
         when (style) {
-            Style.WAVE -> drawWave(c)
-            Style.CAPSULES -> drawCapsules(c)
+            Style.WAVE -> drawWave(bc)
+            Style.CAPSULES -> drawCapsules(bc)
         }
+        rect.set(0f, 0f, width.toFloat(), height.toFloat())
+        c.drawBitmap(b, null, rect, bufPaint)
     }
 
     /** Glatt kurve gjennom punktene (Catmull-Rom → Bézier), speilet rundt midten. */
@@ -140,11 +157,11 @@ class VisualizerView(ctx: Context) : View(ctx) {
         val cy = height / 2f
         val amp = height / 2f * 0.92f
         val m = n + 2
-        val xs = FloatArray(m) { it * w / (m - 1) }
-        val ys = FloatArray(m) { j ->
+        for (j in 0 until m) {
+            xs[j] = j * w / (m - 1)
             val i = (j - 1).coerceIn(0, n - 1)
             val v = if (j == 0 || j == m - 1) 0f else h[i] * scale * (0.85f + 0.15f * sin(t * 3f + i * 0.7f + phase))
-            cy - v * amp
+            ys[j] = cy - v * amp
         }
         path.reset()
         path.moveTo(xs[0], cy)

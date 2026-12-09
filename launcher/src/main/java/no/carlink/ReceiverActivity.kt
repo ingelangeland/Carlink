@@ -224,7 +224,7 @@ class ReceiverActivity : AppCompatActivity() {
         val frame = PointerRoot(this).apply { setBackgroundColor(C.BG); refresh() }
         pointerRoot = frame
         // «content» = alt som blir uskarpt bak app-oversikten
-        val content = FrameLayout(this)
+        val content = CoverableFrame(this)
         frame.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         content.addView(ArtBackground(this), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

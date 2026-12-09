@@ -147,7 +147,7 @@ object Perf {
         runCatching {
             activity.window.addOnFrameMetricsAvailableListener(Window.OnFrameMetricsAvailableListener { _, m, _ ->
                 if (Build.VERSION.SDK_INT >= 26 && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
-                stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000)
+                stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, m)
             }, h)
         }
     }
@@ -156,7 +156,16 @@ object Perf {
         var start = SystemClock.uptimeMillis(); var total = 0; var slow = 0; var freeze = 0
         var worst = 0L; var worstWhere = ""
 
-        fun add(ms: Long) {
+        /** Hvor tiden gikk i de trege bildene (nanosekunder), så loggen sier hva som bør gjøres lettere. */
+        private val stages = linkedMapOf(
+            "waiting for the app" to FrameMetrics.UNKNOWN_DELAY_DURATION, "touch" to FrameMetrics.INPUT_HANDLING_DURATION,
+            "animation" to FrameMetrics.ANIMATION_DURATION, "layout" to FrameMetrics.LAYOUT_MEASURE_DURATION,
+            "drawing" to FrameMetrics.DRAW_DURATION, "handing over pictures" to FrameMetrics.SYNC_DURATION,
+            "graphics commands" to FrameMetrics.COMMAND_ISSUE_DURATION, "graphics chip" to FrameMetrics.SWAP_BUFFERS_DURATION)
+        private val spent = HashMap<String, Long>()
+
+        fun add(ms: Long, m: FrameMetrics) {
+            if (ms > 34) for ((k, id) in stages) spent[k] = (spent[k] ?: 0L) + m.getMetric(id).coerceAtLeast(0)
             val now = SystemClock.uptimeMillis()
             if (now - start > 60_000) report(now)
             total++
@@ -167,7 +176,10 @@ object Perf {
 
         private fun report(now: Long) {
             if (slow >= 5 || freeze > 0) AppLog.w("perf", "jerky screen: $slow of $total pictures slow (>34 ms), $freeze over 200 ms, " +
-                "worst $worst ms${if (worstWhere.isNotBlank()) " (showing: $worstWhere)" else ""}")
+                "worst $worst ms${if (worstWhere.isNotBlank()) " (showing: $worstWhere)" else ""}" +
+                spent.entries.sortedByDescending { it.value }.take(4).filter { slow > 0 }
+                    .joinToString(", ", " · slow ones spent on average: ") { "${it.key} ${it.value / slow / 1_000_000} ms" })
+            spent.clear()
             start = now; total = 0; slow = 0; freeze = 0; worst = 0; worstWhere = ""
         }
     }
