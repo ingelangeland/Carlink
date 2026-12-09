@@ -25,7 +25,7 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) {
 
-    private data class Task(val pkg: String, val label: String, val icon: android.graphics.drawable.Drawable?)
+    private data class Task(val pkg: String, val ids: List<Int>, val label: String, val icon: android.graphics.drawable.Drawable?)
 
     private val panel = LinearLayout(ctx)
     private val monitor = ResourceMonitor(ctx)
@@ -104,6 +104,7 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
         val pm = context.packageManager
         val skip = setOf(context.packageName, "com.android.systemui", "android", JoyMouseService.CAR_SYSTEM)
         val seen = LinkedHashSet<String>()
+        val ids = HashMap<String, MutableList<Int>>()
         // Hver oppgave: appen og når den sist var i bruk. Apper du har lukket her vises ikke igjen
         // før du har åpnet dem på nytt (Android beholder oppgaven i listen selv om appen er stoppet).
         out.split(Regex("""\n\s*\* Recent #""")).forEach { block ->
@@ -114,6 +115,8 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
                 if (active != null && active > closedAt) closed.remove(pkg) else return@forEach
             }
             seen.add(pkg)
+            // Oppgavenummeret («TaskRecord{8c9f5b1 #43 …») – trengs for å lukke appen slik Android selv gjør
+            Regex("""TaskRecord\{\S+ #(\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull()?.let { ids.getOrPut(pkg) { ArrayList() } += it }
         }
         val homes = runCatching {
             pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }.toSet()
@@ -121,7 +124,7 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
         return seen.filter { it !in skip && it !in homes && pm.getLaunchIntentForPackage(it) != null }.mapNotNull { p ->
             runCatching {
                 val ai = pm.getApplicationInfo(p, 0)
-                Task(p, pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai))
+                Task(p, ids[p].orEmpty(), pm.getApplicationLabel(ai).toString(), pm.getApplicationIcon(ai))
             }.getOrNull()
         }
     }
@@ -182,13 +185,28 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
         closed[t.pkg] = android.os.SystemClock.elapsedRealtime()
         tasks = tasks.filter { it.pkg != t.pkg }
         layoutGrid()
-        Thread { Root.run("am force-stop ${t.pkg}") }.start()
+        remove(listOf(t))
     }
 
     private fun closeAllApps() {
-        val all = tasks.map { it.pkg }
-        val t = android.os.SystemClock.elapsedRealtime(); all.forEach { closed[it] = t }
+        val all = tasks
+        val t = android.os.SystemClock.elapsedRealtime(); all.forEach { closed[it.pkg] = t }
         tasks = emptyList(); layoutGrid()
-        Thread { Root.run(all.joinToString("\n") { "am force-stop $it" }) }.start()
+        remove(all)
+    }
+
+    /** Lukk appene slik Androids egen app-veksler gjør: fjern vinduene deres. Går ikke det, stoppes appen med makt (som før). */
+    private fun remove(list: List<Task>) {
+        val apk = context.applicationInfo.sourceDir
+        Thread {
+            val ids = list.flatMap { it.ids }
+            val out = if (ids.isEmpty()) "" else
+                Root.run("CLASSPATH=$apk app_process /system/bin no.carlink.TaskCloser ${ids.joinToString(" ")}").orEmpty()
+            val done = Regex("""(?m)^REMOVED (\d+)""").findAll(out).map { it.groupValues[1].toInt() }.toSet()
+            val left = list.filter { t -> t.ids.isEmpty() || t.ids.none { it in done } }
+            if (left.isNotEmpty()) Root.run(left.joinToString("\n") { "am force-stop ${it.pkg}" })
+            (list - left.toSet()).forEach { closed.remove(it.pkg) }     // borte fra Androids liste: ikke noe å skjule lenger
+            AppLog.i("app", "app switcher closed: " + list.joinToString(", ") { it.label + if (it in left) " (force-stopped)" else "" })
+        }.start()
     }
 }

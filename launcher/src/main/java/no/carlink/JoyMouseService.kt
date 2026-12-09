@@ -155,6 +155,8 @@ class JoyMouseService : AccessibilityService() {
         }.getOrDefault(emptySet())
     }
     private var homeRedirectAt = 0L
+    /** Androids egen app-veksler vises. */
+    private var androidRecents = false
     private var accOffAt = 0L
     @Volatile private var accOnAt = 0L
 
@@ -243,7 +245,11 @@ class JoyMouseService : AccessibilityService() {
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
             } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)") }
             if (pkg != null && pkg != SCREEN_SAVER && pkg != "com.android.systemui" && Hub.parked.value) setParked(false)
-            if (pkg != null && pkg in otherHomes) otherHomeShown(pkg)
+            // Androids egen app-veksler ligger i samme app som fabrikkens hjemmeskjerm: den skal få stå
+            val cls = event.className?.toString().orEmpty()
+            if ("Recents" in cls) androidRecents = true
+            else if (pkg != null && pkg !in otherHomes && pkg != "com.android.systemui" || cls.endsWith(".Launcher")) androidRecents = false
+            if (pkg != null && pkg in otherHomes && !androidRecents) otherHomeShown(pkg)
             if (pkg == CAR_SYSTEM) startupCarSystem()
             if (pkg != null && pkg != "com.android.systemui" && pkg != packageName + ".none") {
                 if (pkg != CAR_SYSTEM && pkg != packageName && pkg !in otherHomes) { lastAppPkg = pkg; lastAppAt = SystemClock.elapsedRealtime() }

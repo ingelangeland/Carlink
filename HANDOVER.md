@@ -83,6 +83,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code, 23:13 report) App switcher closes apps like Android's own: `removeTask` via root (`TaskCloser`), force-stop
+  only as fallback. Android's own switcher (launcher3 `RecentsActivity`) is no longer thrown out as «factory home».
+  Screen off with the car's backlight switch confirmed working incl. reverse (23:08:23, light back in 10 ms). Screen
+  much smoother (0–3 % slow pictures). Menu feels slow because one press waits 0.45 s for a possible second press (Menu
+  two presses = All apps) – offered the owner to fix.
 - **2026-12-09** (Claude Code) **Wi-Fi learning** (owner): four ways to find/join the hotspot (`WifiWays`, pure rules with
   tests; `WifiLearn` stores). Each tried twice on cold starts (Wi-Fi off), then the fastest by median; every 8th
   start another one is retried. Times over 40 s don't count. Off/reset: Settings → Connection. Log tag `wifi:`.
