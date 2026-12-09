@@ -888,7 +888,7 @@ class LinkService : Service() {
             Hub.connected.value = false
             Hub.remoteMedia.value = null
             Hub.remoteNav.value = null
-            if (isSender) { audioJob?.cancel(); audioReminder(false) } else { stopAudioPlayback(); stopMockGps() }
+            if (isSender) { audioJob?.cancel(); audioReminder(false) } else { stopAudioPlayback(); stopMockGps(); Hub.onCall?.invoke(false) }
             val auto = if (isSender) peerAutoPlay else AutoPlay.enabled(this@LinkService)
             if (auto) { main.removeCallbacks(pauseLater); main.postDelayed(pauseLater, 5000) }
             holdLocks(false)
@@ -912,6 +912,7 @@ class LinkService : Service() {
             }
             "cmd" -> if (isSender && Hub.shareMusic.value) MediaListener.control(o.optString("a"))
             "timeline" -> if (isSender) o.optJSONArray("steps")?.let { ConnTimeline.logRemote(o.optString("start"), it) }
+            "call" -> if (!isSender) Hub.onCall?.invoke(o.optBoolean("on"))
             "joylog" -> if (isSender) JoyLog.received(this, o.optString("name", "CarLink-joystick.txt"), o.optString("text"))
             "cfg" -> if (isSender) {
                 peerAutoPlay = o.optBoolean("autoPlay", false)
@@ -948,6 +949,19 @@ class LinkService : Service() {
                     Hub.send(withContext(Dispatchers.Default) { Protocol.media(m, withArt) })
                 }
             }
+        }
+        // Si fra til skjermen når en telefonsamtale ringer/pågår og når den er slutt (bare av/på – ikke hvem eller hva)
+        if (Build.VERSION.SDK_INT >= 31) launch {
+            val am = getSystemService(AudioManager::class.java)
+            var last = false
+            fun push(m: Int) {
+                val on = m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION
+                if (on != last) { last = on; Hub.send(JSONObject().put("t", "call").put("on", on)) }
+            }
+            val l = AudioManager.OnModeChangedListener { push(it) }
+            am.addOnModeChangedListener(mainExecutor, l)
+            push(am.mode)
+            try { awaitCancellation() } finally { am.removeOnModeChangedListener(l) }
         }
         var lastIcon = Int.MIN_VALUE
         launch {

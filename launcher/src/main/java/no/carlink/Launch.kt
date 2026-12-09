@@ -12,6 +12,14 @@ import android.widget.Toast
 
 /** Åpne andre apper: fullskjerm, ved siden av (Androids delte skjerm) eller som flytende vindu. */
 object Launch {
+    /** Merke på åpninger du har bedt om selv, så vakten (StartGuard) ikke stopper dem. */
+    const val BY_USER = "no.carlink.category.BY_USER"
+
+    /** Skal denne appen åpnes fordi du valgte den? Bilskjermens telefonapp merkes, så den ikke stoppes. */
+    fun byUser(i: Intent): Intent = i.apply {
+        if ((component?.packageName ?: getPackage()) == JoyMouseService.PHONE_APP) { addCategory(BY_USER); JoyMouseService.phoneOpenedByUser() }
+    }
+
     const val MAPS = "com.google.android.apps.maps"
 
     /** FULL = hele skjermen, RIGHT_THIRD = vindu i høyre tredjedel, ADJACENT = Androids delte skjerm, WINDOW = flytende vindu. */
@@ -32,6 +40,7 @@ object Launch {
             runCatching { android.provider.Settings.Global.getInt(ctx.contentResolver, "enable_freeform_support", 0) != 0 }.getOrDefault(false)
 
     private fun prepare(ctx: Context, i: Intent, mode: Mode): android.os.Bundle? {
+        byUser(i)
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (mode == Mode.ADJACENT) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
         if (mode == Mode.RIGHT_THIRD) {

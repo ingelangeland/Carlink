@@ -130,6 +130,9 @@ object Hub {
     /** Bilskjermen: start musikken på skjermen fra bunnen av (også etter en kald start). Settes av CarLinkApp. */
     @Volatile var startLocalMusic: (() -> Boolean)? = null
     /** Bilskjermen: appen som vises nå (settes av CarLinkApp). */
+    /** Skjermen: telefonen sier fra at en samtale ringer/pågår (true) eller er slutt (false). */
+    @Volatile var onCall: ((Boolean) -> Unit)? = null
+
     @Volatile var frontApp: (() -> String?)? = null
     /** Sist du trykket eller beveget joysticken/knappene (elapsedRealtime). */
     @Volatile var userActiveAt = 0L

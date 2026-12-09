@@ -83,6 +83,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10** (Claude Code) **The screen's own phone app (`com.spd.bt`)** came up when the owner answered/hung up on the
+  steering wheel (calls are handled by the Lexus; the phone isn't paired with the screen). StartGuard blocks it
+  (stdin `PHONEBLOCK`; opened from CarLink it carries category `BY_USER` and passes), with a fallback that goes back.
+  The phone app tells the screen when a call starts/ends (`t:call`, only on/off, from `AudioManager` mode, no new
+  permission); after a call CarLink returns to what was on the screen if the phone app or the car's own system is up.
+  Toggle: Joystick → Car buttons → «Keep the car screen's phone app away». Unknown car buttons are logged
+  («unknown car button: 21 xx s») – use it to find the answer/hang-up codes. Unverified in the car.
+  Owner keeps the 0.45 s wait on the Menu button.
 - **2026-12-09** (Claude Code, 23:13 report) App switcher closes apps like Android's own: `removeTask` via root (`TaskCloser`), force-stop
   only as fallback. Android's own switcher (launcher3 `RecentsActivity`) is no longer thrown out as «factory home».
   Screen off with the car's backlight switch confirmed working incl. reverse (23:08:23, light back in 10 ms). Screen

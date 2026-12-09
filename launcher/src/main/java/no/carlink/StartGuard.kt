@@ -27,6 +27,8 @@ object StartGuard {
     @Volatile private var carBlock = true
     /** Stopp bilens eget «Hjem» rett etter Hjem-knappen (når knappen har fått andre valg i CarLink). */
     @Volatile private var homeBlock = false
+    /** Stopp bilskjermens egen telefonapp (svar/legg på på rattet åpner den). Åpner du den selv i CarLink, slipper den igjennom. */
+    @Volatile private var phoneBlock = false
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -72,6 +74,7 @@ object StartGuard {
             System.`in`.bufferedReader().forEachLine { l ->
                 when {
                     l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
+                    l.startsWith("PHONEBLOCK") -> phoneBlock = l.trim().endsWith("1")
                     l.startsWith("HOMEBLOCK") -> homeBlock = l.trim().endsWith("1")
                 }
             }
@@ -92,6 +95,11 @@ object StartGuard {
                 return false
             }
             return true
+        }
+        if (phoneBlock && pkg == JoyMouseService.PHONE_APP && intent?.hasCategory(Launch.BY_USER) != true) {
+            Log.i(TAG, "blocked the screen's own phone app")
+            println("PHONE-BLOCKED ${intent?.component?.shortClassName ?: ""}")
+            return false
         }
         if (!carBlock) return true
         if (pkg != CAR || intent == null) return true

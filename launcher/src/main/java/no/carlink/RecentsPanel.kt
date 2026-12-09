@@ -177,7 +177,7 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
     private fun switchTo(t: Task) {
         val i = context.packageManager.getLaunchIntentForPackage(t.pkg) ?: return
         // Åpner appens eksisterende vindu der du var (ikke en ny start)
-        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
+        runCatching { context.startActivity(Launch.byUser(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
         close(immediate = true)
     }
 

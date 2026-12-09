@@ -42,6 +42,11 @@ class JoyMouseService : AccessibilityService() {
         @Volatile var instance: JoyMouseService? = null
         @Volatile var lastFrameAt = 0L
         const val CAR_SYSTEM = "com.spd.xhsntg"
+        /** Bilskjermens egen telefonapp. Brukes ikke (samtaler går i bilens eget system), men rattknappene åpner den. */
+        const val PHONE_APP = "com.spd.bt"
+        @Volatile private var phoneUserAt = -1_000_000L
+        fun phoneOpenedByUser() { phoneUserAt = SystemClock.elapsedRealtime() }
+        fun phoneBlock(ctx: Context) = ctx.prefs().getBoolean("phoneBlock", true)
         fun wanted(ctx: Context) = ctx.prefs().getBoolean("joyMouse", false)
         /** Bilens eget system bare ved dobbeltklikk på Hjem (scrolleknappene ruller i stedet). */
         fun homeOnly(ctx: Context) = ctx.prefs().getBoolean("carHomeOnly", true)
@@ -87,12 +92,13 @@ class JoyMouseService : AccessibilityService() {
     @Volatile private var proc: Process? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "showBars" ||
+        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "showBars" ||
             MenuButton.Press.entries.any { it.key == key }) main.post { apply() }
     }
 
     override fun onServiceConnected() {
         instance = this
+        Hub.onCall = { on -> main.post { callChanged(on) } }
         AppLog.init(this); AppLog.i("joystick", "mouse service connected"); Perf.startup("mouse service connected")
         learn = JoyLearn(this)
         DayNight.onSystem(this, resources.configuration)
@@ -135,6 +141,7 @@ class JoyMouseService : AccessibilityService() {
         stop()
         stopGuard()
         PanelOff.on(this)
+        Hub.onCall = null
         instance = null
         super.onDestroy()
     }
@@ -237,6 +244,7 @@ class JoyMouseService : AccessibilityService() {
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
                 SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }
+            if (pkg == PHONE_APP && currentPkg != PHONE_APP) phoneAppShown()
             if (pkg == CAR_SYSTEM) carSystemShown()
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
@@ -278,6 +286,7 @@ class JoyMouseService : AccessibilityService() {
                     for (l in lines) {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
+                        if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
                     }
                 }
@@ -299,7 +308,7 @@ class JoyMouseService : AccessibilityService() {
         val g = guard ?: return
         val car = homeOnly(this); val home = MenuButton.homeBlockWanted(this)
         Thread {
-            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
+            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
         }.start()
         AppLog.i("joystick", "start guard: car system after arrows ${if (car) "stopped" else "allowed"}, car's own Home after the Home button ${if (home) "stopped" else "allowed"}")
     }
@@ -307,7 +316,7 @@ class JoyMouseService : AccessibilityService() {
     private fun apply() {
         if (Hub.parked.value) { stop(); stopGuard(); return }
         val homeBlock = MenuButton.homeBlockWanted(this)
-        if (homeOnly(this) || homeBlock) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
+        if (homeOnly(this) || homeBlock || phoneBlock(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
         if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged()) start() else stop()
         if (wanted(this)) addOverlay() else removeOverlay()
         dot?.refresh()
@@ -459,6 +468,50 @@ class JoyMouseService : AccessibilityService() {
         return true
     }
 
+    // ---- Telefonsamtaler: de tas i bilens eget system, så bilskjermens telefonapp skal ikke bli liggende på skjermen
+
+    /** Appen som var fremme før telefonappen eller samtalen. */
+    private var beforePhone: String? = null
+    private var callOn = false
+
+    private fun phoneAppShown() {
+        val now = SystemClock.elapsedRealtime()
+        if (!callOn) beforePhone = currentPkg
+        if (!phoneBlock(this) || now - phoneUserAt < 8000) return
+        // Vakten skulle ha stoppet den – den rakk det ikke
+        AppLog.i("joystick", "the car screen's own phone app came up – going back")
+        main.postDelayed({ leavePhone() }, 300)
+    }
+
+    /** Telefonen sier fra når en samtale ringer eller starter, og når den er slutt. */
+    private fun callChanged(on: Boolean) {
+        if (on == callOn) return
+        callOn = on
+        AppLog.i("link", if (on) "phone call started (showing: ${currentPkg ?: "?"})" else "phone call ended (showing: ${currentPkg ?: "?"})")
+        if (on) { if (currentPkg != PHONE_APP) beforePhone = currentPkg; return }
+        if (!phoneBlock(this)) return
+        // Bilen kan bytte bilde litt etter at du har lagt på: sjekk to ganger
+        main.postDelayed({ leavePhone() }, 700)
+        main.postDelayed({ if (!callOn) leavePhone() }, 2500)
+    }
+
+    /** Vises telefonappen eller bilens eget system (og det gjorde det ikke før)? Tilbake til det du hadde på skjermen. */
+    private fun leavePhone() {
+        val front = currentPkg
+        val back = beforePhone
+        val leave = front == PHONE_APP && SystemClock.elapsedRealtime() - phoneUserAt > 8000 || front == CAR_SYSTEM && back != CAR_SYSTEM && !callOn
+        if (!leave) return
+        val app = back?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it !in otherHomes }
+            ?.let { packageManager.getLaunchIntentForPackage(it) }
+        AppLog.i("joystick", "after the phone → back to ${if (app != null) back else "CarLink"}")
+        runCatching {
+            if (app != null) startActivity(app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            // CarLink står der du forlot den (hjemmeskjerm, kart, delt skjerm …)
+            else startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+    }
+
     /** Bilens system åpnet av scrolleknappen: gå rett tilbake. (Ryggekamera og dobbel Hjem får være.) */
     private fun carSystemShown() {
         val now = SystemClock.elapsedRealtime()
@@ -545,6 +598,8 @@ class JoyMouseService : AccessibilityService() {
         }
     }
 
+    private val unknownKeys = HashMap<String, Int>()
+
     private fun parse(line: String) {
         if (line.contains("rxData:")) frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
         if (line.startsWith("voltage=")) {          // bilens batterispenning (ca. hvert 20. sekund)
@@ -557,6 +612,12 @@ class JoyMouseService : AccessibilityService() {
         val parts = line.substring(i + 7, end).trim().split(' ')
         if (parts.size < 4) return
         val b = IntArray(parts.size) { parts[it].toIntOrNull(16) ?: -1 }
+        // Ukjente knapper (f.eks. svar og legg på på rattet): skriv i loggen, så de kan tas i bruk
+        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
+            SystemClock.elapsedRealtime() - readerStartedAt > 800) {
+            val k = "${parts[0]} ${parts[2]} ${parts[3]}"
+            if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
+        }
         when {
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
             // Trykk-melding (byte 8 = 0): ta fokus før bilens Enter kommer

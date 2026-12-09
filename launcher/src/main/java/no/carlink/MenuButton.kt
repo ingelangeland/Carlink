@@ -54,7 +54,7 @@ object MenuButton {
         when {
             v == "none" -> Unit
             v.startsWith("app:") -> ctx.packageManager.getLaunchIntentForPackage(v.removePrefix("app:"))?.let {
-                runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
+                runCatching { ctx.startActivity(Launch.byUser(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
             }
             v == "back" -> svc?.back()
             v == "screenoff" -> svc?.blackout(true)

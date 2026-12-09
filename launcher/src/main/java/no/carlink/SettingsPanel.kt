@@ -267,6 +267,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
                 }
+                toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
+                    "you get back what was on the screen. You can still open it yourself",
+                    JoyMouseService.phoneBlock(context)) { context.prefs().edit().putBoolean("phoneBlock", it).apply() }
                 // Hver knapp og hvert trykk kan velges fritt (en funksjon eller en app)
                 MenuButton.Press.entries.forEach { p ->
                     val v = MenuButton.get(context, p)
