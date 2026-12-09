@@ -122,6 +122,7 @@ object DemoFeeder {
         Hub.peerName.value = "Demo phone"
         Hub.status.value = "Demo mode – simulated phone"
         Hub.connected.value = true
+        Hub.voltage.value = 142
         Hub.audioStreaming.value = true
         idx = 0; playing = true; posMs = 0; posAt = SystemClock.elapsedRealtime()
         publish()

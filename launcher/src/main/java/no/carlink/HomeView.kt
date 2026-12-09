@@ -73,6 +73,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         visibility = GONE
     }
     private val topBar = LinearLayout(ctx)
+    /** Snarveiene midt oppe. Ligger oppå toppstripen, så skillestreken alltid kan stå midt på skjermen. */
+    private val shortcuts = LinearLayout(ctx)
+    private val divider = View(ctx)
     private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52) { actions.openApps() } }
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
@@ -126,19 +129,24 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         speedSign.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol || l != ol) post { arrangeSign() } }
         quickFirst.addOnLayoutChangeListener { _, l, _, _, _, ol, _, _, _ -> if (l != ol) post { arrangeSign() } }
         // Midten: snarveier
-        top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(quickFirst)
-        top.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        top.addView(View(ctx).apply { setBackgroundColor(0x40FFFFFF) }, lp(1.dp, 26.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
-        top.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })
-        top.addView(roundIcon(R.drawable.ic_recent, 44) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        top.addView(roundIcon(R.drawable.ic_power, 44) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        mids.addView(quickFirst)
+        mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(divider.apply { setBackgroundColor(0x40FFFFFF) }, lp(1.dp, 26.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
+        mids.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })
+        mids.addView(roundIcon(R.drawable.ic_recent, 44) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(roundIcon(R.drawable.ic_power, 44) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         // Høyre: fart + vær
         top.addView(speedTv)
         top.addView(voltTv, lp(WRAP, WRAP).apply { leftMargin = 18.dp })
         top.addView(weatherTv, lp(WRAP, WRAP).apply { leftMargin = 18.dp })
-        col.addView(top, lp(MATCH, 56.dp))
+        val topFrame = FrameLayout(ctx).apply { clipChildren = false }
+        topFrame.addView(top, FrameLayout.LayoutParams(MATCH, MATCH))
+        topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
+        val align = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignTop() }
+        top.addOnLayoutChangeListener(align); mids.addOnLayoutChangeListener(align)
+        col.addView(topFrame, lp(MATCH, 56.dp))
 
         // ---------- midten
         val mid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 14.dp) }
@@ -397,13 +405,32 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         updateSign()
     }
 
+    /** Skillestreken midt på skjermen, og toppen av fart, batteri og vær på linje med toppen av snarveiene. */
+    private fun alignTop() {
+        val frame = topBar.parent as? View ?: return
+        if (frame.width == 0 || shortcuts.width == 0) return
+        val tx = frame.width * 0.5f - (divider.left + divider.width * 0.5f)
+        if (shortcuts.translationX != tx) { shortcuts.translationX = tx; post { arrangeSign() } }
+        val iconTop = shortcuts.top + quickFirst.top
+        for (tv in arrayOf(speedTv, voltTv, weatherTv)) {
+            if (tv.visibility == GONE || tv.length() == 0 || tv.layout == null) continue
+            val t = tv.text.toString()
+            tv.paint.getTextBounds(t, 0, t.length, textBounds)
+            var inkTop = tv.baseline + textBounds.top        // toppen av selve bokstavene, ikke av tekstfeltet
+            tv.compoundDrawablesRelative[0]?.let { inkTop = minOf(inkTop, (tv.height - it.bounds.height()) / 2) }
+            val ty = (iconTop - tv.top - inkTop).toFloat()
+            if (tv.translationY != ty) tv.translationY = ty
+        }
+    }
+    private val textBounds = android.graphics.Rect()
+
     /** Skiltet øverst til venstre: appknappen står da til venstre for innstillinger-knappen. Ellers helt til venstre. */
     private fun placeAppsButton() {
         val byShortcuts = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 3
-        topBar.removeView(appsBtn)
+        (appsBtn.parent as? android.view.ViewGroup)?.removeView(appsBtn)
         if (byShortcuts) {
             val p = (44 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
-            topBar.addView(appsBtn, topBar.indexOfChild(quickFirst), lp(44.dp, 44.dp).apply { rightMargin = 14.dp })
+            shortcuts.addView(appsBtn, shortcuts.indexOfChild(quickFirst), lp(44.dp, 44.dp).apply { rightMargin = 14.dp })
         } else {
             val p = (52 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
             topBar.addView(appsBtn, 0, lp(52.dp, 52.dp))

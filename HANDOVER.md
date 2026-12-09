@@ -83,6 +83,8 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code) Home top bar: shortcuts row now lies on top of the bar with its divider always at the
+  centre of the screen; speed/battery/weather lifted so their ink tops line up with the shortcut icons (`alignTop()`).
 - **2026-12-09** (Claude Code, from the 19:02 car log) **Light:** the backlight file reads 145 right after CarLink writes 12,
   every time (~930 rewrites per 30 s) – so 145 is most likely just how our 12 reads back, NOT the car taking over.
   The visible hops were therefore probably CarLink's own glide (1fb6c2e) starting from the read value 145. Keeper now
