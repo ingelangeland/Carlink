@@ -139,7 +139,7 @@ class VisualizerView(ctx: Context) : View(ctx) {
         val b = buf?.takeIf { it.width == bw && it.height == bh }
             ?: android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888).also {
                 buf = it
-                bufCanvas = Canvas(it).apply { scale(bw / width.toFloat(), bh / height.toFloat()) }
+                bufCanvas = Canvas(it).also { cv -> cv.scale(bw.toFloat() / width, bh.toFloat() / height) }
             }
         b.eraseColor(0)
         val bc = bufCanvas ?: return
