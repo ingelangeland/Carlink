@@ -199,6 +199,21 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Bilskjermen (Android 9): maskinvaren er lest av i bilen med CarLink Diagnose → Hardware
+      - name: Bilskjermens maskinvare
+        id: hw
+        env:
+          SIM: ${{ matrix.sim }}
+        run: |
+          ram=4096; cores=2; heap=""
+          if [ "$SIM" = "bil-android9" ]; then
+            val() { grep -E "^$1=[0-9]+$" tools/hardware/carscreen.conf | tail -1 | cut -d= -f2 | tr -d "\r"; }
+            r=$(val RAM_MB); c=$(val CORES); h=$(val HEAP_MB)
+            ram=$(( ${r:-4096} > 6144 ? 6144 : ${r:-4096} )); cores=$(( ${c:-2} > 4 ? 4 : ${c:-2} )); heap="${h:+${h}M}"
+          fi
+          echo "ram=${ram}M" >> "$GITHUB_OUTPUT"; echo "cores=$cores" >> "$GITHUB_OUTPUT"; echo "heap=$heap" >> "$GITHUB_OUTPUT"
+          echo "minne ${ram} MB, $cores kjerner, app-minne ${heap:-standard}"
+
       - name: Kjør simulering (${{ matrix.sim }}${{ matrix.tag }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
@@ -210,7 +225,9 @@ jobs:
           api-level: ${{ matrix.api || 34 }}
           arch: x86_64
           target: google_apis
-          ram-size: 4096M
+          ram-size: ${{ steps.hw.outputs.ram }}
+          cores: ${{ steps.hw.outputs.cores }}
+          heap-size: ${{ steps.hw.outputs.heap }}
           disable-animations: false
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.skin }}
           script: bash tools/simulate.sh

@@ -83,6 +83,16 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code, 20:54 car log) **Screen off = completely dark** (owner saw a faint glow). The vendor's own
+  (pull-down) does `SpdService-BKLight req:isOn=false reason=0x1` → MCU UART + `SpdHalService BackLightSetBrightness 0`
+  + a black window; any key turns it on. CarLink now turns the panel off with `SurfaceControl.setDisplayPowerMode`
+  (root app_process `PanelPower`, started by `PanelOff`; comes back if CarLink dies; wakes when the car turns its
+  backlight on or on reverse (`DVR onHandleReverseAndAvm arg1≠0`, `com.spd.*` window)). Toggle: Screen → «Screen off:
+  completely dark». **Unverified in the car – also check that the reversing camera shows.** If it isn't dark: the
+  Hardware tab lists the vendor service's method names, so its own backlight call could be used instead.
+  Backlight reads 139 + Android value × 116/255, so 145 = our 12. «Screen off» was already a choice for all 6 presses;
+  releasing the button that turned it off no longer wakes it.
+  **Diagnose → Hardware** (read-only); simulator `bil-android9` uses `tools/hardware/carscreen.conf` (RAM, cores, heap).
 - **2026-12-09** (Claude Code, 20:24 car log) Jerky screen, safe round (owner chose not to move the waves to the GPU):
   content behind a fully open menu isn't drawn (`CoverableFrame`, only on Android < 12 where the blurred still covers
   it); soft panels are cached alpha masks; waves drawn by the CPU at 60 % resolution, then shown as a picture. «jerky

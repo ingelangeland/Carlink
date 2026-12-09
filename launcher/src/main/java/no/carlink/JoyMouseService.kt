@@ -134,6 +134,7 @@ class JoyMouseService : AccessibilityService() {
         learn?.save()
         stop()
         stopGuard()
+        PanelOff.on(this)
         instance = null
         super.onDestroy()
     }
@@ -212,7 +213,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release()
+            stop(); stopGuard(); LightHold.release(); hideBlack()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -231,6 +232,9 @@ class JoyMouseService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
+            // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
+            if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
+                SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }
             if (pkg == CAR_SYSTEM) carSystemShown()
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
@@ -410,7 +414,11 @@ class JoyMouseService : AccessibilityService() {
      */
     private fun wakePress(code: Int, state: Int): Boolean {
         if (state == 1) wakeCode = 0
-        if (black != null) { wakeCode = code; main.post { hideBlack() }; return true }
+        if (black != null) {
+            // Bare et nytt trykk vekker – ikke slippet av knappen som nettopp slo skjermen av («hold inne» = Screen off)
+            if (state == 1) { wakeCode = code; main.post { hideBlack() } }
+            return true
+        }
         if (wakeCode != code) return false
         if (state == 0) wakeCode = 0
         return true
@@ -1075,12 +1083,18 @@ class JoyMouseService : AccessibilityService() {
         blackAt = SystemClock.uptimeMillis(); blackRawX = lastRawX; blackRawY = lastRawY
         dot?.alpha = 0f
         Brightness.blackout(this, true)
+        blackPkg = currentPkg
+        // Svart bilde er ikke nok (baklyset skinner svakt gjennom): slå selve panelet av også
+        PanelOff.off(this) { main.post { hideBlack() } }
         AppLog.i("screen", "screen off")
     }
+
+    private var blackPkg: String? = null
 
     private fun hideBlack() {
         val v = black ?: return
         black = null
+        PanelOff.on(this)
         runCatching { wm?.removeView(v) }
         Brightness.blackout(this, false)
         AppLog.i("screen", "screen on")

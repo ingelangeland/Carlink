@@ -28,7 +28,7 @@ class DiagnoseActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        sections = listOf(Overview(this) { sendReport() }, Joystick(this), Learning(this), Light(this), Music(this), Network(this), Sleep(this), Performance(this), Optimised(this))
+        sections = listOf(Overview(this) { sendReport() }, Joystick(this), Learning(this), Light(this), Music(this), Network(this), Sleep(this), Performance(this), Hardware(this), Optimised(this))
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(C.BG); setPadding(20.dp, 20.dp, 0, 0) }
         val rail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rail.add(label("CarLink Diagnose", 20f, C.ACCENT, true).apply { setPadding(8.dp, 0, 0, 14.dp) })
