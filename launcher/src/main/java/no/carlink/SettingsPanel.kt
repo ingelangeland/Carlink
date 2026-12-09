@@ -290,7 +290,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 submenu("Brightness", if (Brightness.enabled(context)) Brightness.status(context) else "Automatic brightness is off")
                 submenu("Car screen", "Start screen, climate pop-up and side panel")
                 submenu("Display", "Text size, animations and system bars")
-                toggle("Screen off: completely dark", "Turns the panel and the backlight off, not just a black picture. Touch, joystick or any button wakes it; so does reversing",
+                toggle("Screen off: completely dark", "Turns the backlight off, not just a black picture. Touch, joystick or any button wakes it; so does reversing",
                     PanelOff.wanted(context)) { context.prefs().edit().putBoolean("panelOff", it).apply() }
             }
             "Brightness" -> {

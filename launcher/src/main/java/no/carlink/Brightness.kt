@@ -324,9 +324,12 @@ object Brightness {
             current = 0; target = 0; write(ctx, 0)
         } else {
             paused = false
-            current = 0; waking = true
+            // Rett på riktig nivå, uten å gli opp fra mørkt: du (eller ryggekameraet) trenger bildet nå
+            waking = false
+            current = if (enabled(ctx)) (levelNow(ctx).coerceIn(1, 100) * 255 / 100).coerceIn(3, 255) else if (before > 0) before else 200
+            target = current
+            write(ctx, current)
             if (enabled(ctx)) { lastPhase = null; tick(ctx) }
-            else { target = if (before > 0) before else 200; step(ctx.applicationContext) }
         }
     }
 }

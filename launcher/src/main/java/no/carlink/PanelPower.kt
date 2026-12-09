@@ -7,32 +7,59 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Kjøres som eget program med root (app_process), startet av [PanelOff] når du trykker «Screen off»: slår selve
- * skjermpanelet (og baklyset) av, mens Android, musikken og joysticken går videre som før.
+ * Kjøres som eget program med root (app_process), startet av [PanelOff] når du trykker «Screen off»: slår baklyset
+ * helt av, mens Android, musikken og joysticken går videre som før.
  *
- * Slår ALLTID panelet på igjen når CarLink ber om det, og også hvis CarLink stopper (forbindelsen lukkes).
- * Sier fra («WAKE») når bilen selv vil ha lys på skjermen: baklyset slås på, eller ryggekameraet starter.
- * Startet med «on»: slår bare panelet på (reserve).
+ *  1) Bilskjermens egen baklysfunksjon (spd.Hal SetBackLightBrightness 0/1 – den samme som knappen i bilens
+ *     nedtrekksmeny ender i). Kommer på igjen med en gang.
+ *  2) Reserve hvis den ikke svarer: Android slår av hele panelet. Da tar det ca. 2 s å komme på igjen.
+ *
+ * Slår ALLTID på igjen når CarLink ber om det, og også hvis CarLink stopper (forbindelsen lukkes).
+ * Sier fra («WAKE») når bilen selv vil ha lys på skjermen: baklyset slås på, eller bilen settes i revers.
+ * Startet med «on»: slår bare på, begge veier (reserve).
  */
 object PanelPower {
     private const val TAG = "CarLinkPanel"
+    @Volatile private var viaCar = false
 
     @JvmStatic
     fun main(args: Array<String>) {
-        if (args.firstOrNull() == "on") { report(set(true), "PANEL-ON"); System.exit(0) }
-        val ok = set(false)
+        if (args.firstOrNull() == "on") { carLight(true); report(panel(true), "PANEL-ON"); System.exit(0) }
+        viaCar = carLight(false)
+        val ok = viaCar || panel(false)
         report(ok, "PANEL-OFF")
-        if (!ok) { set(true); System.exit(1) }
+        if (!ok) { carLight(true); panel(true); System.exit(1) }
+        println("METHOD ${if (viaCar) "the car's own backlight switch" else "display power (slow to come back)"}")
         Thread({ watchCar() }, "panel-log").apply { isDaemon = true; start() }
         val asked = runCatching { System.`in`.bufferedReader().readLine() }.getOrNull() == "ON"
         // Forbindelsen brutt uten beskjed (CarLink stoppet): på igjen, med mindre Android selv har skjermen av (bilen av)
-        if (asked || interactive()) report(set(true), "PANEL-ON")
+        if (asked || interactive()) report(lightOn(), "PANEL-ON")
         System.exit(0)
     }
 
+    private fun lightOn() = if (viaCar) carLight(true) || carLight(true) else panel(true)
+
     private fun report(ok: Boolean, what: String) { println(if (ok) what else "$what-FAILED"); Log.i(TAG, "$what ${if (ok) "ok" else "failed"}") }
 
-    private fun set(on: Boolean): Boolean = runCatching {
+    /** Bilskjermens egen bryter for baklyset. Høyst 1,5 s ventetid, så den aldri kan henge. */
+    private fun carLight(on: Boolean): Boolean {
+        var ok = false
+        val t = Thread {
+            runCatching {
+                val b = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "spd.Hal") as? IBinder
+                requireNotNull(b) { "spd.Hal not found" }
+                val hal = Class.forName("android.spd.ISpdHalService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, b)
+                Class.forName("android.spd.ISpdHalService").getMethod("SetBackLightBrightness", Int::class.javaPrimitiveType).invoke(hal, if (on) 1 else 0)
+                ok = true
+            }.onFailure { Log.e(TAG, "car backlight", it); println("PANEL-ERROR ${it.cause ?: it}") }
+        }.apply { isDaemon = true; start() }
+        t.join(1500)
+        if (!ok && t.isAlive) println("PANEL-ERROR the car's backlight switch did not answer")
+        return ok
+    }
+
+    /** Hele panelet via Android (reserve). */
+    private fun panel(on: Boolean): Boolean = runCatching {
         val sc = Class.forName("android.view.SurfaceControl")
         val token = if (android.os.Build.VERSION.SDK_INT >= 29) sc.getMethod("getInternalDisplayToken").invoke(null)
             else sc.getMethod("getBuiltInDisplay", Int::class.javaPrimitiveType).invoke(null, 0)
@@ -47,17 +74,20 @@ object PanelPower {
         pm.javaClass.getMethod("isInteractive").invoke(pm) as Boolean
     }.getOrDefault(true)
 
-    /** Bilens egne meldinger mens panelet er av: baklys på, eller rygging/kamera rundt bilen. */
+    /** «onHandleReverseAndAvm:100 arg1=1» = revers (bekreftet i bilen 9. desember). De andre numrene er noe annet. */
+    private val reverse = Regex("onHandleReverseAndAvm:100 arg1=[1-9]")
+
+    /** Bilens egne meldinger mens lyset er av: baklys på, eller revers. */
     private fun watchCar() = runCatching {
         val now = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
         val p = ProcessBuilder("logcat", "-v", "brief", "-T", now, "-s", "SpdService-BKLight:I", "DVR:I").start()
         p.inputStream.bufferedReader().forEachLine { l ->
             val why = when {
                 l.contains("req:isOn = true") -> "the car turned its backlight on"
-                l.contains("onHandleReverseAndAvm") && !l.trimEnd().endsWith("arg1=0") -> "reversing"
+                reverse.containsMatchIn(l) -> "reversing"
                 else -> null
             }
-            if (why != null) { set(true); println("WAKE $why") }
+            if (why != null) { println("WAKE $why"); lightOn() }
         }
     }
 }

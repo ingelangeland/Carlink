@@ -24,8 +24,9 @@ object PanelOff {
                 p.inputStream.bufferedReader().forEachLine { l ->
                     when {
                         l.startsWith("PANEL-ERROR") || l.contains("-FAILED") -> AppLog.w("screen", "panel: $l")
-                        l.startsWith("PANEL-OFF") -> AppLog.i("screen", "panel and backlight off")
-                        l.startsWith("PANEL-ON") -> { isOn = true; AppLog.i("screen", "panel on") }
+                        l.startsWith("PANEL-OFF") -> AppLog.i("screen", "backlight off")
+                        l.startsWith("PANEL-ON") -> { isOn = true; AppLog.i("screen", "backlight on") }
+                        l.startsWith("METHOD") -> AppLog.i("screen", "turned off with ${l.removePrefix("METHOD ")}")
                         l.startsWith("WAKE") -> { AppLog.i("screen", "waking: ${l.removePrefix("WAKE ")}"); wake() }
                     }
                 }
@@ -35,14 +36,14 @@ object PanelOff {
         }, "carlink-panel-out").apply { isDaemon = true; start() }
     }
 
-    /** Panelet på igjen. Svarer ikke programmet innen 1,5 s, startes et nytt som bare slår på. */
+    /** Panelet på igjen. Svarer ikke programmet innen 4 s, startes et nytt som bare slår på. */
     fun on(ctx: Context) {
         val p = proc ?: return
         proc = null
         val apk = ctx.applicationInfo.sourceDir
         worker.execute {
             runCatching { p.outputStream.write("ON\n".toByteArray()); p.outputStream.close() }
-            val until = android.os.SystemClock.elapsedRealtime() + 1500
+            val until = android.os.SystemClock.elapsedRealtime() + 4000
             while (!isOn && android.os.SystemClock.elapsedRealtime() < until) Thread.sleep(50)
             if (!isOn) {
                 AppLog.w("screen", "panel did not answer – turning it on again")

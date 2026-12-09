@@ -83,6 +83,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code, 22:10 report) Screen off worked but took 2.1 s to come back (the panel's own start-up
+  time with display power mode). Diagnose → Hardware showed the vendor interface: CarLink now calls
+  `spd.Hal` (`android.spd.ISpdHalService`) **`SetBackLightBrightness(0/1)`** – the same call the pull-down button ends
+  in – only that method, with a 1.5 s limit; display power is the fallback. Check the log: «turned off with the
+  car's own backlight switch». Reverse confirmed in the car: `DVR onHandleReverseAndAvm:100 arg1=1`; the other numbers
+  are ignored now. Light comes back at the right level at once instead of gliding up. (The no-`dumpsys` rule for
+  spd services still stands.)
 - **2026-12-09** (Claude Code, 20:54 car log) **Screen off = completely dark** (owner saw a faint glow). The vendor's own
   (pull-down) does `SpdService-BKLight req:isOn=false reason=0x1` → MCU UART + `SpdHalService BackLightSetBrightness 0`
   + a black window; any key turns it on. CarLink now turns the panel off with `SurfaceControl.setDisplayPowerMode`
