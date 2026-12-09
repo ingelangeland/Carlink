@@ -83,6 +83,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code) **Wi-Fi learning** (owner): four ways to find/join the hotspot (`WifiWays`, pure rules with
+  tests; `WifiLearn` stores). Each tried twice on cold starts (Wi-Fi off), then the fastest by median; every 8th
+  start another one is retried. Times over 40 s don't count. Off/reset: Settings → Connection. Log tag `wifi:`.
+  Also: no join request when the join already happened during the search. Expected gain is small (1–2 s): the phone's
+  hotspot comes ~8 s after Bluetooth. No light sensor in the car's data so far (only lights on/off, on in daylight too).
+  Likely CAN frames (not verified): `11` = engine rpm (bytes 3–4), `2a` byte 5 = volume, `12` byte 3 0x40 = engine on,
+  `25` = climate. Learning judged not needed for light, buttons, screen off.
 - **2026-12-09** (Claude Code, 22:10 report) Screen off worked but took 2.1 s to come back (the panel's own start-up
   time with display power mode). Diagnose → Hardware showed the vendor interface: CarLink now calls
   `spd.Hal` (`android.spd.ISpdHalService`) **`SetBackLightBrightness(0/1)`** – the same call the pull-down button ends

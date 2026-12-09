@@ -420,6 +420,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     fun refresh() { if (isOpen) build() }
 
     private fun link() {
+        toggle("Learn the fastest Wi-Fi start", WifiLearn.summary(context), WifiLearn.on(context)) {
+            context.prefs().edit().putBoolean("wifiLearn", it).apply(); post { refresh() }
+        }
+        action("Reset what it has learned about Wi-Fi", null) { WifiLearn.reset(context); refresh() }
         action("Restart the connection", null) { host.restartLink() }
         action("Make the screen visible for Bluetooth", "For 5 minutes, to pair a new phone") { host.makeDiscoverable() }
         action("Bluetooth settings", null) { host.openBluetoothSettings() }

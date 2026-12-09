@@ -610,6 +610,10 @@ class LinkService : Service() {
             while (coroutineContext.isActive && (Hub.parked.value || !getSystemService(PowerManager::class.java).isInteractive)) delay(2000)
             var last = ""; var seen = false; var lastKick = -10_000L; var lastLook = -10_000L; var kicks = 0; var wifiOnAsked = false
             val t0 = android.os.SystemClock.elapsedRealtime()
+            // Læring: hvilken måte å koble til på som brukes denne gangen. Måles bare når Wi-Fi starter helt fra av.
+            val way = WifiLearn.choose(this@LinkService)
+            val firstAsk = way.firstAsk(WifiLearn.usual(this@LinkService))
+            var cold = false
             while (coroutineContext.isActive && !Hub.connected.value && android.os.SystemClock.elapsedRealtime() - t0 < 90_000) {
                 @Suppress("DEPRECATION")
                 val st = when {
@@ -636,6 +640,7 @@ class LinkService : Service() {
                 // Wi-Fi av (bilskjermen slår det av i hvile): slå på med en gang
                 if (st == "Wi-Fi off" && !wifiOnAsked) {
                     wifiOnAsked = true
+                    if (el < 2000) { cold = true; AppLog.i("wifi", "this start: ${way.label}") }
                     @Suppress("DEPRECATION") val ok = runCatching { wm.setWifiEnabled(true) }.getOrDefault(false)
                     if (!ok) withContext(Dispatchers.IO) { rootSh("svc wifi enable") }
                     ConnTimeline.mark("turned Wi-Fi on")
@@ -645,12 +650,12 @@ class LinkService : Service() {
                 // Telefonens hotspot kommer først ca. 8 s etter Bluetooth, så: let raskt (under ett sekund, bare på
                 // hotspotens kanaler) annethvert sekund, og be om tilkobling i det øyeblikket hotspoten er synlig.
                 // Ber vi før den finnes, starter Android et langt søk på alle kanaler som bare er i veien.
-                if (wm.isWifiEnabled && el < 60_000 && el - lastLook > 2000 && el - lastKick > 3500 && kicks < 12 &&
+                if (wm.isWifiEnabled && el < 60_000 && el - lastLook > way.lookEvery && el - lastKick > 2500 && kicks < 12 &&
                     st in setOf("Wi-Fi on, not connected", "Wi-Fi searching")) {
                     lastLook = el
                     val freqs = (listOfNotNull(prefs().getInt("hotspotFreq", 0).takeIf { it > 0 }) + listOf(2412, 2437, 2462)).distinct()
                     val out = withContext(Dispatchers.IO) {
-                        rootSh("wpa_cli -i wlan0 scan freq=${freqs.joinToString(",")} 2>&1 | tail -1\nsleep 0.9\necho RESULTS\nwpa_cli -i wlan0 scan_results 2>&1")
+                        rootSh("wpa_cli -i wlan0 scan freq=${freqs.joinToString(",")} 2>&1 | tail -1\nsleep 0.8\necho RESULTS\nwpa_cli -i wlan0 scan_results 2>&1")
                     }
                     ConnTimeline.mark("quick search on the hotspot's channel (${freqs.first()} MHz)")
                     // Kolonnene er adresse, frekvens, styrke, flagg, navn (tabulator mellom)
@@ -658,8 +663,14 @@ class LinkService : Service() {
                         val f = l.split('\t'); f.size >= 5 && f[4].trim() == ssid
                     }
                     if (found && !seen) { seen = true; ConnTimeline.mark("hotspot visible") }
-                    // Reserve: be om tilkobling hvert 8. sekund uansett (navnet kan se annerledes ut i søket)
-                    if (found || el - lastKick > 8000 && el > 5000) {
+                    // Ble den tilkoblet mens vi lette? Da må vi ikke be på nytt – det kan bryte forbindelsen.
+                    @Suppress("DEPRECATION")
+                    val busy = wm.connectionInfo?.supplicantState.let { it == android.net.wifi.SupplicantState.COMPLETED ||
+                        it == android.net.wifi.SupplicantState.ASSOCIATING || it == android.net.wifi.SupplicantState.ASSOCIATED ||
+                        it == android.net.wifi.SupplicantState.AUTHENTICATING || it == android.net.wifi.SupplicantState.FOUR_WAY_HANDSHAKE ||
+                        it == android.net.wifi.SupplicantState.GROUP_HANDSHAKE }
+                    // Reserve: be om tilkobling innimellom uansett (navnet kan se annerledes ut i søket)
+                    if (!busy && (found || el - lastKick > way.askEvery && el >= firstAsk)) {
                         lastKick = android.os.SystemClock.elapsedRealtime() - t0; kicks++
                         val note = runCatching {
                             @Suppress("DEPRECATION")
@@ -688,6 +699,7 @@ class LinkService : Service() {
             }
             // Vent til forbindelsen har vært oppe og falt igjen, og skjermen er på (ikke i hvile), før neste runde
             Hub.connected.first { it }
+            if (cold) WifiLearn.done(this@LinkService, way, android.os.SystemClock.elapsedRealtime() - t0)
             Hub.connected.first { !it }
             while (coroutineContext.isActive && (Hub.parked.value || !getSystemService(PowerManager::class.java).isInteractive)) delay(2000)
         }
