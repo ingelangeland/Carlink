@@ -19,7 +19,7 @@ object RoadData {
     private const val TILE_LAT = 0.02
     private const val TILE_LON = 0.04
     private const val MAX_AGE_MS = 30L * 86_400_000L
-    private const val MEMORY_TILES = 30
+    private const val MEMORY_TILES = 48
 
     private class Tile(val lines: List<RoadGeo.Line>, val fetchedAt: Long)
 
@@ -45,6 +45,12 @@ object RoadData {
         for (dy in -1..1) for (dx in -1..1) if (dy != 0 || dx != 0) tile(ctx, ty + dy, tx + dx)?.let { out += it.lines }
         ahead?.let { a -> val (ay, ax) = tileOf(a); for (dy in -1..1) for (dx in -1..1) tile(ctx, ay + dy, ax + dx) }
         return out
+    }
+
+    /** Hent rutene rundt [p] på forhånd (f.eks. enden av en tunnel). */
+    fun prefetch(ctx: Context, p: RoadGeo.Pt) {
+        val (ty, tx) = tileOf(p)
+        for (dy in -1..1) for (dx in -1..1) tile(ctx, ty + dy, tx + dx)
     }
 
     /** Har vi vegdata for ruten der [p] ligger? */

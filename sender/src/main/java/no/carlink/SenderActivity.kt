@@ -88,7 +88,7 @@ class SenderActivity : AppCompatActivity() {
             // Flere dagers logg leses fra fil i bakgrunnen, så knappen ikke henger
             Thread {
                 runCatching { JoyLog.received(this, "CarLink-phone-log.txt", AppLog.dumpAll(2_500_000)) }
-                runOnUiThread { runCatching { startActivity(JoyLog.shareIntent(this)) } }
+                runOnUiThread { runCatching { startActivity(JoyLog.sharePhone(this)) } }
             }.start()
         }, wrap(10))
 

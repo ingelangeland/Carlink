@@ -212,7 +212,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard()
+            stop(); stopGuard(); LightHold.release()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()

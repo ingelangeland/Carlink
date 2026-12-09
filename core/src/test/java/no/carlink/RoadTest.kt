@@ -178,4 +178,38 @@ class RoadTest {
         u.update(0, true, null, null, 25.0, hasRoadData = false, lights = false)
         assertFalse(u.update(5000, false, null, null, null, hasRoadData = false, lights = false).inTunnel)
     }
+
+    // ---------------------------------------------------------------- feil sett i bilen 9. desember
+
+    @Test fun samePositionTwiceIsNotOutOfTunnel() {
+        val t = TunnelLogic()
+        val m = RoadGeo.match(listOf(tunnel), RoadGeo.Pt(60.005, 10.0), 0.0, 25.0, 45.0)
+        assertTrue(t.update(0, true, m, m, 20.0, true, lights = true).inTunnel)
+        // GPS-en driver 30 m til siden like innenfor munningen, og samme posisjon regnes flere ganger
+        for (i in 1..5) assertTrue(t.update(i * 1000L, true, null, null, 20.0, true, lights = true, fresh = true, near = true).inTunnel)
+        for (i in 6..9) assertTrue(t.update(i * 1000L, true, null, null, 20.0, true, lights = true, fresh = false).inTunnel)
+        t.update(10_000, true, null, null, 20.0, true, lights = true)
+        assertFalse(t.update(11_000, true, null, null, 20.0, true, lights = true).inTunnel)
+    }
+
+    @Test fun shortGpsGapWithRoadDataIsNotTunnel() {
+        val t = TunnelLogic()
+        t.update(0, true, null, null, 20.0, true, lights = true)
+        assertFalse(t.update(6000, false, null, null, null, true, lights = true).inTunnel)
+        assertTrue(t.update(12_000, false, null, null, null, true, lights = true).inTunnel)
+    }
+
+    @Test fun limitDoesNotFlipBetweenParallelRoads() {
+        val s = SpeedLimitLogic()
+        val side = RoadGeo.Line(RoadGeo.Kind.SPEED, 40, "", listOf(RoadGeo.Pt(60.0, 10.0001), RoadGeo.Pt(60.01, 10.0001)))
+        val both = listOf(north, side)
+        s.update(0, true, RoadGeo.candidates(both, RoadGeo.Pt(60.001, 10.0), 0.0), false)
+        for (i in 1..3) assertEquals(80, s.update(i * 1000L, true, RoadGeo.candidates(both, RoadGeo.Pt(60.001 + i * 0.0002, 10.00006), 0.0), false).limit)
+    }
+
+    @Test fun limitKeptInTunnelWithoutRoadHit() {
+        val s = SpeedLimitLogic()
+        s.update(0, true, RoadGeo.candidates(listOf(north), RoadGeo.Pt(60.002, 10.0), 0.0), false)
+        assertEquals(80, s.update(60_000, true, emptyList(), inTunnel = true).limit)
+    }
 }

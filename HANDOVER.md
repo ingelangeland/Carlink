@@ -54,6 +54,9 @@ performance or smoothness on screen.
   left), size 70–180 %, red when too fast + margin); music learning per app (Settings → Music); Diagnose tab «Fully optimised»; signature
   check before a first install of Diagnose / CarLink. Owner installs on the car screen and sends a log after
   a few days. Speed limits from NVDB don't include temporary/variable signs (road works, motorway gantries).
+- **Key rotation step 2 is in the release of 2026-12-09** (old key lost «permission»). Waiting for the owner to
+  update the **phone first**, then CarLink and Diagnose on the car screen. If refused: `carlink-lineage-steg1.bin`
+  in the key folder is the previous proof. History:
 - **Key rotation – waiting for the owner to test:** 1.0.153 (first proof, old key without «permission»)
   was refused by the phone: `INSTALL_FAILED_DUPLICATE_PERMISSION … DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
   Proof remade with «permission» kept for the old key: **phone updated fine to 1.0.154 (owner, 2026-12-07)**.
@@ -80,6 +83,21 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code) First car report (Diagnose report, build 161 everywhere; CarLink's log only from 16:38).
+  **Light hops:** the vendor rewrites the backlight to 139–145 while CarLink wants 12, and CarLink only checked
+  every 10 s. New `LightKeeper` (root app_process, 30 ms check, started by `LightHold` only while the car's lights are
+  on) puts it back at once; with lights on the glide goes straight to the hardware and Android's value is written
+  last. Log: «light keeper active», «the car changed the screen light N time(s)». Never touches 0 (vendor screen off).
+  **Tunnel:** was ignored after sunset (only the clock counted) – now always night level. GPS drift just inside the
+  mouth / the same position counted twice ended the tunnel early (Bømlafjordtunnelen 16:44:07) – fixed; 10 s
+  instead of 5 s GPS loss needed when road data shows no tunnel; road data fetched for both tunnel ends on entry;
+  «GPS lost at …» log line. Owner didn't say which tunnel was missed. **Speed limit:** flipped 40/50 between
+  parallel roads – needs 4 hits now. **Reports on the phone:** each has its own file/name (the phone-log button used
+  to overwrite the car's report). **Key rotation step 2** done. Menu button reads correctly (one press = settings,
+  hold = switcher is the owner's own choice). Owner asked for Google Maps speed data: not available to apps;
+  OpenStreetMap proposed instead if NVDB turns out to have holes.
+  Next: Wi-Fi (2nd/3rd join attempt costs 5–6 s each → 12–18 s instead of 3 s), jerky home screen (5–15 % slow
+  pictures), mouse 21 % misses in 265 clicks on 9 December.
 - **2026-12-07** (Claude Code) **Car buttons, free choice** (owner): Menu and Home button each have one press /
   two presses / hold, any CarLink function or an app (Settings → Joystick → Car buttons). New function «Back».
   Defaults unchanged (Menu: switcher / all apps / settings; Home: home / car system toggle / nothing). The car

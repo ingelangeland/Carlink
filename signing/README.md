@@ -16,14 +16,15 @@ the old key (v2, for Android 7–8) **and** the new key + this proof (v3, Androi
 without uninstalling, and from then on trusts the new key.
 
 In the proof the old key has lost the right to share user ID, to authenticate and to install older versions
-(«rollback»). It keeps «installed data» (the update keeps the app's settings) and, **for now**, «permission».
+(«rollback»). It keeps only «installed data» (the update keeps the app's settings). Step 2 (removing «permission») was done
+2026-12-09.
 
-Why «permission» is kept: Android lets the rotated app redeclare its own signature permissions (e.g. the
+Why «permission» was kept at first: Android lets the rotated app redeclare its own signature permissions (e.g. the
 AndroidX `…DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, and `no.carlink.permission.DIAGNOSE`) only if the
 old key has that capability. Without it the update fails with `INSTALL_FAILED_DUPLICATE_PERMISSION`
 (seen on the phone, 2026-12-07, with the first proof).
 
-**Later (step 2):** once the car screen, the phone and Diagnose all run a rotated version, make the proof
+**Step 2 (done 2026-12-09):** once the car screen, the phone and Diagnose all run a rotated version, make the proof
 again with `--set-permission false` (same `apksigner rotate` command as before) and release it. Android
 combines the installed and the new proof and keeps the stricter rights, so the old key then loses
 «permission» too. Test on the phone first.

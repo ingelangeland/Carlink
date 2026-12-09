@@ -66,6 +66,7 @@ object Brightness {
     fun darkness(ctx: Context, now: Long = System.currentTimeMillis()): Double {
         val since = minutesSinceSunset(ctx, now)
         if (since < 0) return if (tunnel(ctx)) 1.0 else 0.0
+        if (knownTunnel(ctx)) return 1.0      // tunnel i skumringen: nattnivå med en gang, ikke bare det klokka sier
         val until = minutesUntilSunrise(ctx, now)
         return (minOf(since, until).toDouble() / nightAfter(ctx)).coerceIn(0.0, 1.0)
     }
@@ -145,6 +146,9 @@ object Brightness {
         return lightsTunnel(ctx)
     }
 
+    /** Tunnel ifølge posisjon og vegdata (gjelder også etter solnedgang, før det er helt natt). */
+    private fun knownTunnel(ctx: Context) = RoadWatch.tunnelDimOn(ctx) && RoadWatch.positionKnown() && RoadWatch.inTunnel.value
+
     private fun lightsTunnel(ctx: Context): Boolean {
         val on = carLights(ctx); noteLights(on)
         if (!on) return false
@@ -161,7 +165,7 @@ object Brightness {
         val since = minutesSinceSunset(ctx)
         val d = darkness(ctx)
         return when {
-            since < 0 && d >= 1.0 && RoadWatch.inTunnel.value && RoadWatch.positionKnown() -> "dark (tunnel)"
+            knownTunnel(ctx) -> "dark (tunnel)"
             since < 0 && d >= 1.0 -> "dark (car lights on in daylight – tunnel?)"
             since < 0 && carLights(ctx) -> "day (car lights on for a while – grey weather, not a tunnel)"
             since < 0 -> "day"
@@ -204,6 +208,7 @@ object Brightness {
 
     fun tick(ctx: Context) {
         sampleLights(ctx)
+        if (!enabled(ctx) || paused || Hub.parked.value || !carLights(ctx)) LightHold.release()
         if (!enabled(ctx) || paused || android.os.SystemClock.uptimeMillis() < previewUntil) return
         if (!tookOver) { tookOver = true; takeOver(ctx, true) }
         val ph = phase(ctx)
@@ -226,7 +231,8 @@ object Brightness {
         main.removeCallbacksAndMessages(this)
         // Billysene på: bilskjermen styrer lyset i maskinvaren – start gliingen der med en gang, samtidig med
         // Androids, i stedet for å vente til Androids er ferdig (da ville det tatt dobbelt så lang tid)
-        if (carLights(ctx) && enabled(ctx) && !paused) writeHardware(ctx.applicationContext, target, "level")
+        // (bare hvis lysvakten ikke er i gang – den gjør gliingen selv, se [step])
+        if (carLights(ctx) && enabled(ctx) && !paused && !LightHold.active) writeHardware(ctx.applicationContext, target, "level")
         step(ctx.applicationContext)
     }
 
@@ -244,6 +250,7 @@ object Brightness {
      * root-kommando. Kommer et nytt nivå mens det glir, tas det rett etterpå.
      */
     private fun writeHardware(ctx: Context, v: Int, why: String) {
+        if (LightHold.active) return
         hwWanted = v
         if (hwBusy) return
         hwBusy = true
@@ -275,6 +282,7 @@ object Brightness {
     fun carLightsChanged(ctx: Context) {
         tick(ctx)
         if (!enabled(ctx) || paused) return
+        watchHardware(ctx)
         main.postDelayed({ if (target >= 0 && carLights(ctx)) writeHardware(ctx, target, "car lights") }, 700)
         main.postDelayed({ if (target >= 0 && carLights(ctx)) writeHardware(ctx, target, "car lights") }, 2500)
     }
@@ -282,21 +290,38 @@ object Brightness {
     /** Hvert 10. sekund mens bilens lys er på: står lyset fortsatt der vi satte det? */
     fun watchHardware(ctx: Context) {
         if (!enabled(ctx) || paused || target < 0 || !carLights(ctx)) return
-        writeHardware(ctx, target, "watch")
+        val old = LightHold.active
+        LightHold.hold(ctx, current.coerceAtLeast(1))
+        if (!old) writeHardware(ctx, target, "watch")
     }
 
     private fun step(ctx: Context) {
+        val held = !paused && Hub.parked.value.not() && enabled(ctx) && carLights(ctx)
         if (current == target || target < 0) {
-            if (target >= 0 && carLights(ctx) && enabled(ctx)) writeHardware(ctx, target, "level")
+            waking = false
+            if (target >= 0 && target != written) write(ctx, target)
+            if (target > 0 && held) {
+                LightHold.hold(ctx, target)
+                if (!LightHold.active) writeHardware(ctx, target, "level")
+            }
             return
         }
         val d = target - current
         current += if (abs(d) <= 4) d else d / 6 + (if (d > 0) 1 else -1)
-        write(ctx, current)
+        // Billysene på: gli rett i maskinvaren, og skriv Androids verdi først når vi er framme. Hver gang
+        // Androids verdi endres, kan bilskjermen sette sitt eget, sterke lys – det ga blink under dempingen.
+        if (held && LightHold.active && !waking && current > 0) LightHold.hold(ctx, current)
+        else { write(ctx, current); if (held && current > 0) LightHold.hold(ctx, current) }
         main.postAtTime({ step(ctx) }, this, android.os.SystemClock.uptimeMillis() + 80)
     }
 
+    /** Siste verdi skrevet til Android. */
+    private var written = -1
+    /** Skjermen er på vei opp fra helt av: da må Androids verdi skrives hele veien. */
+    private var waking = false
+
     private fun write(ctx: Context, v: Int) {
+        written = v
         runCatching {
             Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
             Settings.System.putInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS, v)
@@ -326,7 +351,9 @@ object Brightness {
         val v = runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(target)
         if (abs(v - target) > 6 && current == target) {
             AppLog.i("light", "screen changed brightness to $v – setting it back to $target")
-            current = v; step(ctx.applicationContext)
+            written = v
+            if (LightHold.active && carLights(ctx)) step(ctx.applicationContext)   // rett tilbake, uten å gli
+            else { current = v; step(ctx.applicationContext) }
         }
     }
 
@@ -343,13 +370,14 @@ object Brightness {
     fun blackout(ctx: Context, on: Boolean) {
         if (on) {
             paused = true
+            LightHold.release()
             ensurePermission(ctx)
             before = runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(200)
             main.removeCallbacksAndMessages(this)
             current = 0; target = 0; write(ctx, 0)
         } else {
             paused = false
-            current = 0
+            current = 0; waking = true
             if (enabled(ctx)) { lastPhase = null; tick(ctx) }
             else { target = if (before > 0) before else 200; step(ctx.applicationContext) }
         }

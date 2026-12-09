@@ -30,6 +30,9 @@ object RoadWatch {
     private var job: Job? = null
     @Volatile private var lastGoodAt = -1_000_000_000L
     private var lastReason = ""
+    private var lastLocAt = -1L
+    private var hasData = false
+    private var gpsLostLogged = false
 
     fun speedSignOn(ctx: Context) = ctx.prefs().getBoolean("speedSign", true)
     fun tunnelDimOn(ctx: Context) = ctx.prefs().getBoolean("tunnelDim", true)
@@ -52,12 +55,15 @@ object RoadWatch {
         if (!speedSignOn(ctx) && !tunnelDimOn(ctx)) return
         val now = SystemClock.elapsedRealtime()
         val l = Hub.remoteLoc.value
+        val locAt = Hub.remoteLocAt
+        val fresh = locAt != lastLocAt
+        lastLocAt = locAt
         val gpsOk = l != null && now - Hub.remoteLocAt < 5000 && l.accuracy <= 40f
         val heading = if (l != null && l.hasBearing && l.speed > 2f) l.bearing.toDouble() else null
         var candidates: List<RoadGeo.Match> = emptyList()
         var here: RoadGeo.Match? = null
         var ahead: RoadGeo.Match? = null
-        var hasData = false
+        var near = false
         if (gpsOk && l != null) {
             lastGoodAt = now
             val p = RoadGeo.Pt(l.lat, l.lon)
@@ -67,11 +73,19 @@ object RoadWatch {
             val tunnelLines = lines.filter { it.kind == RoadGeo.Kind.TUNNEL }
             candidates = RoadGeo.candidates(speedLines, p, heading)
             if (tunnelLines.isNotEmpty()) {
+                if (inTunnel.value) near = RoadGeo.match(tunnelLines, p, null, 45.0, 90.0) != null
                 here = RoadGeo.match(tunnelLines, p, heading, 25.0, 45.0)
                 if (heading != null) ahead = RoadGeo.match(tunnelLines, RoadGeo.destination(p, heading, l.speed * 3.0), heading, 25.0, 45.0)
+                // Hent vegdata ved begge endene av tunnelen nå, mens det er dekning – så neste tunnel er kjent ved utkjøring
+                (here ?: ahead)?.line?.pts?.let { pts -> RoadData.prefetch(ctx, pts.first()); RoadData.prefetch(ctx, pts.last()) }
             }
         }
-        val t = tunnelLogic.update(now, gpsOk, here, ahead, if (gpsOk) l?.speed?.toDouble() else null, hasData, Brightness.carLights(ctx))
+        val t = tunnelLogic.update(now, gpsOk, here, ahead, if (gpsOk) l?.speed?.toDouble() else null, hasData, Brightness.carLights(ctx), fresh, near)
+        // Til feilsøking av tunneler som ikke ble dimmet: når GPS-en forsvinner i fart, og hva CarLink gjorde
+        if (!gpsOk && !gpsLostLogged && now - lastGoodAt in 5_000..60_000 && l != null && l.speed > 5f) {
+            gpsLostLogged = true
+            AppLog.i("road", "GPS lost at ${(l.speed * 3.6f).toInt()} km/h (accuracy ${l.accuracy.toInt()} m, car lights ${if (Brightness.carLights(ctx)) "on" else "off"}, road data ${if (hasData) "yes" else "no"}) – ${if (t.inTunnel) "tunnel" else "not a tunnel"}")
+        } else if (gpsOk && gpsLostLogged) { gpsLostLogged = false; AppLog.i("road", "GPS back") }
         if (t.changed) {
             inTunnel.value = t.inTunnel
             val msg = if (t.inTunnel) "tunnel – dimming the screen (${t.reason})" else "tunnel over – light back (${t.reason})"
@@ -80,7 +94,7 @@ object RoadWatch {
             main.post { Brightness.tick(ctx) }
         } else if (t.inTunnel && t.reason != lastReason) AppLog.i("road", "tunnel: ${t.reason}")
         lastReason = t.reason
-        val s = speedLogic.update(now, gpsOk, candidates, t.inTunnel)
+        val s = speedLogic.update(now, gpsOk, candidates, t.inTunnel, fresh)
         val sp = Speed(s.limit, s.sure)
         if (sp != speed.value) {
             if (sp.limit != speed.value.limit) {
