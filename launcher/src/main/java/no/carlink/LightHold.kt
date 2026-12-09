@@ -4,7 +4,7 @@ import android.content.Context
 import android.os.SystemClock
 import java.util.concurrent.Executors
 
-/** Starter og styrer [LightKeeper] – holder skjermlyset der CarLink vil ha det mens bilens lys er på. */
+/** Starter og styrer [LightKeeper] – holder skjermlyset der CarLink vil ha det hele tiden bilen er på. */
 object LightHold {
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-light").apply { isDaemon = true } }
     @Volatile private var proc: Process? = null
@@ -27,6 +27,7 @@ object LightHold {
     fun release() {
         if (want < 0 && proc == null) return
         want = -1; ready = false
+        startedAt = -1_000_000L      // sluppet med vilje: kan startes igjen med en gang
         val p = proc; proc = null
         if (p != null) worker.execute { runCatching { p.outputStream.write("OFF\n".toByteArray()); p.outputStream.close() } }
     }
@@ -53,7 +54,7 @@ object LightHold {
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) when {
                         l.startsWith("LIGHT-OK") -> if (proc === p) {
-                            ready = true; AppLog.i("light", "light keeper active (holds the level while the car's lights are on)")
+                            ready = true; AppLog.i("light", "light keeper active (CarLink decides the screen light, whatever the car's lights do)")
                             if (want > 0) send("SET $want")
                         }
                         l.startsWith("LIGHT-FAIL") -> AppLog.w("light", "light keeper failed: $l")
@@ -61,8 +62,8 @@ object LightHold {
                             val f = l.split(' ')
                             hopsSum += f.getOrNull(1)?.toIntOrNull() ?: 0
                             val t = SystemClock.elapsedRealtime()
-                            if (t - hopsLogged > 60_000) {
-                                AppLog.i("light", "the car changed the screen light $hopsSum time(s) (last to ${f.getOrNull(2)}) – put back to $want at once")
+                            if (t - hopsLogged > 30_000) {
+                                AppLog.i("light", "the car changed the screen light $hopsSum time(s) (last to ${f.getOrNull(2)}) – put back to $want at once (reads ${f.getOrNull(3)} after)")
                                 hopsLogged = t; hopsSum = 0
                             }
                         }

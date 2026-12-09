@@ -23,7 +23,7 @@ object DayNight {
     fun mode(ctx: Context): Mode =
         runCatching { Mode.valueOf(ctx.prefs().getString("mapMode", "AUTO")!!) }.getOrDefault(Mode.AUTO)
 
-    fun setMode(ctx: Context, m: Mode) { ctx.prefs().edit().putString("mapMode", m.name).apply(); update(ctx) }
+    fun setMode(ctx: Context, m: Mode) { settling = false; ctx.prefs().edit().putString("mapMode", m.name).apply(); update(ctx) }
 
     /** Kalles ved oppstart og når Android bytter dag/natt. Et bytte mens appen kjører = bilen har lyssignal. */
     fun onSystem(ctx: Context, cfg: Configuration) {
@@ -31,20 +31,27 @@ object DayNight {
         val prev = systemNight
         systemNight = n
         if (prev != null && prev != n) ctx.prefs().edit().putBoolean("carNightSignal", true).apply()
-        update(ctx)
+        // Lysbryteren av og på i rask rekkefølge: vent litt, så kartet ikke blinker mellom dag og natt
+        main.removeCallbacksAndMessages(null)
+        if (prev == null) update(ctx) else { settling = true; val app = ctx.applicationContext; main.postDelayed({ settling = false; update(app) }, 4000) }
     }
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var settling = false
 
     fun update(ctx: Context) {
         val p = ctx.prefs()
         Hub.remoteLoc.value?.let { p.edit().putFloat("lastLat", it.lat.toFloat()).putFloat("lastLon", it.lon.toFloat()).apply() }
+        if (settling) return
         night.value = when (mode(ctx)) {
             Mode.DAY -> false
             Mode.NIGHT -> true
             Mode.AUTO -> {
                 val sys = systemNight
-                if (sys != null && p.getBoolean("carNightSignal", false)) sys
-                else sunElevation(p.getFloat("lastLat", 59.91f).toDouble(), p.getFloat("lastLon", 10.75f).toDouble(),
+                val dark = sunElevation(p.getFloat("lastLat", 59.91f).toDouble(), p.getFloat("lastLon", 10.75f).toDouble(),
                     System.currentTimeMillis()) < -3.0   // litt etter solnedgang / før soloppgang
+                // Er det mørkt ute, er kartet mørkt uansett hva lysbryteren står på
+                if (!dark && sys != null && p.getBoolean("carNightSignal", false)) sys else dark
             }
         }
     }

@@ -208,7 +208,7 @@ object Brightness {
 
     fun tick(ctx: Context) {
         sampleLights(ctx)
-        if (!enabled(ctx) || paused || Hub.parked.value || !carLights(ctx)) LightHold.release()
+        if (!enabled(ctx) || paused || Hub.parked.value) LightHold.release()
         if (!enabled(ctx) || paused || android.os.SystemClock.uptimeMillis() < previewUntil) return
         if (!tookOver) { tookOver = true; takeOver(ctx, true) }
         val ph = phase(ctx)
@@ -287,28 +287,28 @@ object Brightness {
         main.postDelayed({ if (target >= 0 && carLights(ctx)) writeHardware(ctx, target, "car lights") }, 2500)
     }
 
-    /** Hvert 10. sekund mens bilens lys er på: står lyset fortsatt der vi satte det? */
+    /** Hvert 10. sekund, uansett om bilens lys er av eller på: pass på at lysvakten holder lyset der vi vil ha det. */
     fun watchHardware(ctx: Context) {
-        if (!enabled(ctx) || paused || target < 0 || !carLights(ctx)) return
-        val old = LightHold.active
+        if (!enabled(ctx) || paused || Hub.parked.value || target <= 0) return
         LightHold.hold(ctx, current.coerceAtLeast(1))
-        if (!old) writeHardware(ctx, target, "watch")
+        if (!LightHold.active && carLights(ctx)) writeHardware(ctx, target, "watch")
     }
 
     private fun step(ctx: Context) {
-        val held = !paused && Hub.parked.value.not() && enabled(ctx) && carLights(ctx)
+        // CarLink bestemmer lyset hele tiden bilen er på – ikke bare når billysene er på (eier, 9. desember)
+        val held = !paused && !Hub.parked.value && enabled(ctx)
         if (current == target || target < 0) {
             waking = false
             if (target >= 0 && target != written) write(ctx, target)
             if (target > 0 && held) {
                 LightHold.hold(ctx, target)
-                if (!LightHold.active) writeHardware(ctx, target, "level")
+                if (!LightHold.active && carLights(ctx)) writeHardware(ctx, target, "level")
             }
             return
         }
         val d = target - current
         current += if (abs(d) <= 4) d else d / 6 + (if (d > 0) 1 else -1)
-        // Billysene på: gli rett i maskinvaren, og skriv Androids verdi først når vi er framme. Hver gang
+        // Gli rett i maskinvaren, og skriv Androids verdi først når vi er framme. Hver gang
         // Androids verdi endres, kan bilskjermen sette sitt eget, sterke lys – det ga blink under dempingen.
         if (held && LightHold.active && !waking && current > 0) LightHold.hold(ctx, current)
         else { write(ctx, current); if (held && current > 0) LightHold.hold(ctx, current) }
@@ -352,7 +352,7 @@ object Brightness {
         if (abs(v - target) > 6 && current == target) {
             AppLog.i("light", "screen changed brightness to $v – setting it back to $target")
             written = v
-            if (LightHold.active && carLights(ctx)) step(ctx.applicationContext)   // rett tilbake, uten å gli
+            if (LightHold.active) step(ctx.applicationContext)   // rett tilbake, uten å gli
             else { current = v; step(ctx.applicationContext) }
         }
     }

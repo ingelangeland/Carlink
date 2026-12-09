@@ -83,6 +83,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-09** (Claude Code) **Owner's rule: what CarLink does always overrides what the screen/car wants.**
+  Light switch off/on at 17:55 let the car take the light for 13 s (keeper released at lights-off, then a 10 s restart
+  block). `LightKeeper` now holds the whole time auto brightness is on and the car is on, whatever the lights do;
+  still lets go when parked / screen off, and never touches 0. It also no longer accepts the car's value as «settled»
+  (only ±3 rounding); hop log shows the value read back – check it: the 18:00 report read 145 while 12 was
+  wanted though the owner saw correct light. Map Auto: dark outside = always night map; light-switch changes
+  wait 4 s.
 - **2026-12-09** (Claude Code) First car report (Diagnose report, build 161 everywhere; CarLink's log only from 16:38).
   **Light hops:** the vendor rewrites the backlight to 139–145 while CarLink wants 12, and CarLink only checked
   every 10 s. New `LightKeeper` (root app_process, 30 ms check, started by `LightHold` only while the car's lights are

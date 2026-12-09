@@ -223,7 +223,7 @@ class JoyMouseService : AccessibilityService() {
         override fun run() {
             if (Hub.parked.value) { main.postDelayed(this, 10_000); return }
             Brightness.tick(this@JoyMouseService)   // hvert 10. sekund: jevn overgang i skumringen
-            Brightness.watchHardware(this@JoyMouseService)                    // hvert 10. sekund (bare med bilens lys på)
+            Brightness.watchHardware(this@JoyMouseService)                    // hvert 10. sekund
             main.postDelayed(this, 10_000)
         }
     }
