@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – Faster after start-up; door strip while reversing.** Door warning shows at once (no reverse check first). While
+  reversing it is a narrow strip at the top (no dimming, stays until out of reverse), so the owner sees an open door before
+  moving. Battery: last `voltage=` line from the system log (max 2 min old). Weather: last weather shown if under 2 h old, retry
+  every 4 s until there is internet. The PC (Snapdragon, Windows on ARM) has no emulator installed.
 - **2026-12-10 – The car screen's own home screen never shows.** Owner: it must never be seen. Cause (log 1930): the vendor
   force-stops CarLink at ACC off; if an old window of `com.spd.home` / `launcher3` lies underneath, that one is shown at ACC on
   (14 s, of which ~3 s was the reverse check added today). In log 1430 (no such window) Android started CarLink directly in

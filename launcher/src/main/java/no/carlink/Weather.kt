@@ -20,11 +20,22 @@ object Weather {
     data class Now(val tempC: Int, val symbol: String)
 
     val now = MutableStateFlow<Now?>(null)
-    private var lastFetch = 0L
+    private var lastFetch = -100_000_000L     // ikke 0: klokka starter på 0 etter en omstart
+
+    /** Er det hentet nytt vær siden CarLink startet (siste kvarter)? */
+    fun fresh() = now.value != null && SystemClock.elapsedRealtime() - lastFetch < 15 * 60_000
+
+    /** Vis det siste været med en gang, hvis det er under to timer gammelt. Nytt hentes så snart nettet er oppe. */
+    fun loadLast(ctx: Context) {
+        if (now.value != null) return
+        val p = ctx.prefs()
+        val age = System.currentTimeMillis() - p.getLong("weatherAt", 0)
+        if (age in 0..2 * 3_600_000L) now.value = Now(p.getInt("weatherTemp", 0), p.getString("weatherSym", "").orEmpty())
+    }
 
     @SuppressLint("MissingPermission")
     suspend fun refresh(ctx: Context) = withContext(Dispatchers.IO) {
-        if (now.value != null && SystemClock.elapsedRealtime() - lastFetch < 15 * 60_000) return@withContext
+        if (fresh()) return@withContext
         val pos = Hub.remoteLoc.value?.let { it.lat to it.lon } ?: run {
             if (!Perms.has(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)) return@withContext
             val lm = ctx.getSystemService(LocationManager::class.java)
@@ -44,6 +55,7 @@ object Weather {
             val sym = data.optJSONObject("next_1_hours")?.optJSONObject("summary")?.optString("symbol_code").orEmpty()
             now.value = Now(temp.roundToInt(), sym)
             lastFetch = SystemClock.elapsedRealtime()
+            ctx.prefs().edit().putInt("weatherTemp", temp.roundToInt()).putString("weatherSym", sym).putLong("weatherAt", System.currentTimeMillis()).apply()
         } catch (_: Exception) {}
     }
 

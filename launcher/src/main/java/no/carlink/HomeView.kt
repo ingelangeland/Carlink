@@ -369,7 +369,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             }
         }
         scope.launch { Weather.now.collect { w -> weatherTv.text = w?.let { "${Weather.icon(it.symbol)}  ${it.tempC}°" } ?: "" } }
-        scope.launch { while (isActive) { Weather.refresh(context); delay(60_000) } }
+        Weather.loadLast(context)
+        // Nettet er ofte ikke oppe når bilen starter: prøv ofte de første to minuttene, så hvert minutt
+        scope.launch { var tries = 0; while (isActive) { Weather.refresh(context); delay(if (!Weather.fresh() && tries++ < 30) 4_000 else 60_000) } }
         scope.launch { Favorites.changed.collect { loadFavorites() } }
     }
 

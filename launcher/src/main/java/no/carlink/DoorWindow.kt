@@ -68,8 +68,10 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
     private val timeout = Runnable { hide() }
 
     /** [opened] = det som nettopp ble åpnet (bestemmer hvilken side av bilen som vises). [added] kalles når vinduet er nytt. */
-    fun show(mask: Int, opened: Int, added: () -> Unit) {
+    fun show(mask: Int, opened: Int, reversing: Boolean = false, added: () -> Unit) {
         wanted = mask
+        if (reversing) { showStrip(added); return }
+        if (strip) hideView()
         val last = listOf(Doors.BOOT, Doors.FL, Doors.FR, Doors.RL, Doors.RR)
         val pick = if (opened != 0) opened else if (mask and side != 0) side else mask
         side = last.first { pick and it != 0 }
@@ -82,11 +84,37 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         add(w, h, added)
     }
 
-    fun hide() {
-        wanted = 0
+    /** Vises den lille stripen (under rygging)? */
+    var strip = false; private set
+
+    /** Under rygging: en smal stripe øverst, uten å gjøre skjermen mørkere, så ryggekameraet er fritt. Står til du er ferdig. */
+    private fun showStrip(added: () -> Unit) {
+        hideView()
+        val bar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(22.dp, 10.dp, 26.dp, 10.dp)
+            background = rounded(Ambient.alpha(Ambient.deep(Ambient.theme.value.dark), 0xF2), 24, 0x8CFFFFFF.toInt())
+            addView(View(ctx).apply { background = rounded(DoorCarView.ACCENT, 6) }, LinearLayout.LayoutParams(12.dp, 12.dp).apply { rightMargin = 14.dp })
+            addView(ctx.label(Doors.names(wanted).joinToString(" · ") + " open", 19f, Color.WHITE, true).apply { maxLines = 1 })
+            setOnClickListener { hide() }
+        }
+        bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val lp = WindowManager.LayoutParams(bar.measuredWidth, bar.measuredHeight, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 12.dp
+        }
+        if (runCatching { wm.addView(bar, lp) }.isFailure) return
+        view = bar; strip = true
+        main.postDelayed(timeout, 180_000)     // i tilfelle meldingen om at du er ute av revers uteblir
+        added()
+    }
+
+    fun hide() { wanted = 0; hideView() }
+
+    private fun hideView() {
         main.removeCallbacks(timeout)
         view?.let { v -> runCatching { wm.removeView(v) } }
-        view = null
+        view = null; strip = false
     }
 
     @SuppressLint("ClickableViewAccessibility")

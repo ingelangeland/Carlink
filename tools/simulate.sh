@@ -237,6 +237,10 @@ for d in 128:20f-dor-forer 80:20g-dor-hoyre 8:20h-bagasje; do   # førerdør, be
   adb shell am start -W -n "$L" --ez demo true --ei doordemo ${d%%:*} --es show home $EXTRA > /dev/null
   shot ${d#*:} 3
 done
+# Samme varsel under rygging: bare en smal stripe øverst
+adb shell am start -W -n "$L" --ez demo true --ei doordemo 0 --es show home $EXTRA > /dev/null
+adb shell am start -W -n "$L" --ez demo true --ei doordemo 136 --ez doorrev true --es show home $EXTRA > /dev/null
+          shot 20i-dor-rygging 3
 adb logcat -d > "$OUT/logcat.txt"
 {
   echo "CarLink – simuleringsrapport ($SIM)"

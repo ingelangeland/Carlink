@@ -530,9 +530,15 @@ class JoyMouseService : AccessibilityService() {
         AppLog.i("app", "doors: ${Doors.names(mask).joinToString().ifEmpty { "all closed" }}")
         val w = doorWindow ?: return
         if (mask == 0 || !Doors.on(this)) { w.hide(); return }
-        if (black != null || Reversing.known || Hub.parked.value) return   // aldri over ryggekameraet
-        val show = { w.show(mask, mask and before.inv()) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } } }
-        if (justStarted()) Reversing.whenNot("door warning", { doorMask == mask && !Reversing.known }, show) else show()
+        if (black != null || Hub.parked.value) return
+        showDoors(mask and before.inv(), Reversing.known)
+        // Like etter start kan meldingen om revers ha kommet før CarLink: bytt til den lille stripen hvis du rygger
+        if (justStarted() && !Reversing.known) Reversing.ifReversing { if (doorMask > 0 && !w.strip) showDoors(0, true) }
+    }
+
+    private fun showDoors(opened: Int, reversing: Boolean) {
+        if (doorMask <= 0 || !Doors.on(this)) return
+        doorWindow?.show(doorMask, opened, reversing) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } }
     }
 
     // ---- Revers: ryggekameraet får stå, og CarLink er tilbake med en gang bilen er ute av revers
@@ -545,12 +551,15 @@ class JoyMouseService : AccessibilityService() {
             if (reverseNow) return
             reverseNow = true
             carBeforeReverse = currentPkg == CAR_SYSTEM && !justStarted() && SystemClock.elapsedRealtime() - carCameAt > 4000
-            doorWindow?.hide()
+            // Er noe åpent, skal du se det når du rygger – som en smal stripe, så kameraet er fritt
+            if (doorMask > 0 && Doors.on(this)) showDoors(0, true) else doorWindow?.hide()
             AppLog.i("app", "reversing")
             return
         }
         val had = reverseNow
         reverseNow = false
+        // Ute av revers: stripen bort. Er noe fortsatt åpent, kommer det vanlige varselet.
+        if (doorWindow?.strip == true) { if (doorMask > 0) showDoors(0, false) else doorWindow?.hide() }
         if (had) AppLog.i("app", "out of reverse (showing: ${currentPkg ?: "?"})")
         if (currentPkg != CAR_SYSTEM || carBeforeReverse || SystemClock.elapsedRealtime() < allowCarUntil || callOn && !CarPhone.stayOn(this)) return
         if (!prefs().getBoolean("replaceFactoryHome", true) || SystemClock.elapsedRealtime() < Hub.introUntil) return
@@ -684,6 +693,7 @@ class JoyMouseService : AccessibilityService() {
         if (readerOn) return
         readerOn = true
         reader = Thread({ readLoop() }, "carlink-joymouse").apply { isDaemon = true; start() }
+        if (Hub.voltage.value == null) Thread({ lastVoltage() }, "carlink-voltage").apply { isDaemon = true; start() }
     }
 
     private fun stop() {
@@ -692,6 +702,15 @@ class JoyMouseService : AccessibilityService() {
         proc = null
         reader?.interrupt(); reader = null
         removeOverlay()
+    }
+
+    /** Bilen melder batterispenningen bare hvert 20. sekund: hent den siste meldingen, så den vises med en gang (høyst 2 min gammel). */
+    private fun lastVoltage() {
+        val out = Root.run("logcat -d -v epoch -s SpdService-HandlerManager:I | grep 'voltage=' | tail -n 1", 8) ?: return
+        val m = Regex("""^\s*(\d+)\.\d+.*\bvoltage=(\d+)""").find(out.trim()) ?: return
+        val age = System.currentTimeMillis() / 1000 - m.groupValues[1].toLong()
+        val v = m.groupValues[2].toIntOrNull()?.takeIf { it in 50..200 } ?: return
+        if (age in -5..120 && Hub.voltage.value == null) Hub.voltage.value = v
     }
 
     /** Leser bilens meldinger fra systemloggen. Starter på nytt hvis noe stopper. */
