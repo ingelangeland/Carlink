@@ -298,6 +298,7 @@ class JoyMouseService : AccessibilityService() {
                     for (l in lines) {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
+                        if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
                         if (l.startsWith("REVERSE")) reversing = l.trim().endsWith("1")
                         if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
@@ -652,8 +653,8 @@ class JoyMouseService : AccessibilityService() {
         val parts = line.substring(i + 7, end).trim().split(' ')
         if (parts.size < 4) return
         val b = IntArray(parts.size) { parts[it].toIntOrNull(16) ?: -1 }
-        // Ukjente knapper (f.eks. svar og legg på på rattet): skriv i loggen, så de kan tas i bruk
-        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
+        // Ukjente knapper på rattet og ved joysticken (21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
+        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x04, 0x05, 0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
             SystemClock.elapsedRealtime() - readerStartedAt > 800) {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }

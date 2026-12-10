@@ -32,6 +32,15 @@ object StartGuard {
     /** Under en samtale: bilens eget system skal ikke ta over skjermen (men ryggekameraet slipper alltid igjennom). */
     @Volatile private var callBlock = false
     @Volatile private var reversing = false
+    @Volatile private var callBlockedAt = -1_000_000L
+
+    /** Bilen går inn i eller ut av revers. Ble bildet stoppet like før meldingen kom, må det åpnes likevel. */
+    private fun reverse(on: Boolean) {
+        if (on == reversing) return
+        reversing = on
+        println("REVERSE ${if (on) 1 else 0}")
+        if (on && SystemClock.elapsedRealtime() - callBlockedAt < 4000) println("MISSED-REVERSE")
+    }
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -105,9 +114,13 @@ object StartGuard {
             println("PHONE-BLOCKED ${intent?.component?.shortClassName ?: ""}")
             return false
         }
-        // Revers åpner bilens system uten «LAUNCHER» og med pakkenavnet satt (loggen 9. desember) – stopp aldri det
-        val forReverse = reversing || intent?.categories.isNullOrEmpty() && intent?.`package` == CAR
-        if (callBlock && pkg == CAR && intent?.action == null && !forReverse) {
+        // En samtale åpner bilens system på samme måte som parkeringssensorene («ntg.radar.START», loggen 10. desember).
+        // Revers åpner det likt, men bilen melder fra om revers rett før: vent litt på den meldingen, og stopp aldri revers.
+        if (callBlock && pkg == CAR && intent?.action == null) {
+            val deadline = SystemClock.elapsedRealtime() + 250
+            while (!reversing && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(10)
+            if (reversing) return true
+            callBlockedAt = SystemClock.elapsedRealtime()
             Log.i(TAG, "blocked car system during a call")
             println("CALL-BLOCKED")
             return false
@@ -128,13 +141,11 @@ object StartGuard {
     private fun readCarFrames() {
         while (true) {
             runCatching {
-                val p = ProcessBuilder("logcat", "-v", "raw", "-T", "1", "-s", "XCarBusLexusCar:D", "DVR:I").start()
+                val p = ProcessBuilder("logcat", "-v", "raw", "-T", "1", "-s", "XCarBusLexusCar:D", "DVR:I", "ReverseBroadcast:D").start()
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
-                        if (l.startsWith("onHandleReverseAndAvm:100 arg1=")) {
-                            val r = !l.trimEnd().endsWith("arg1=0")
-                            if (r != reversing) { reversing = r; println("REVERSE ${if (r) 1 else 0}") }
-                        }
+                        if (l.startsWith("onHandleReverseAndAvm:100 arg1=")) reverse(!l.trimEnd().endsWith("arg1=0"))
+                        if ("ntg.reverse.START" in l) reverse(true) else if ("ntg.reverse.STOP" in l) reverse(false)
                         val i = l.indexOf("rxData:22 2 3")
                         if (i >= 0) {
                             val parts = l.substring(i + 7).split(' ', ',')

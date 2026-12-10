@@ -86,6 +86,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10** (Claude Code, 10:51/11:04 car logs, 1.0.176) Calls: the car's own picture flashed ~0.3 s on every call. Cause:
+  for a call the car sends `com.spd.action.ntg.radar.START` («startNTGParkRadar:true», sReverse 0) – the same start
+  form as reverse, so the reverse exemption let it through. Now only a real reverse signal passes during a call
+  (`DVR onHandleReverseAndAvm:100 arg1=1` or `ntg.reverse.START`; the guard waits up to 250 ms for it, and opens
+  the picture itself if the signal came late). Side effect: the parking-sensor picture without reverse is also
+  stopped during a call. `com.spd.bt` was stopped once (10:50:33, key 424 = answer, frame `21 04`; hang up = `21 05`,
+  key 425); no trace of it on screen. GPS sharing with other apps works since 10:48:05. Wi-Fi learning: 2 of 8.
 - **2026-12-10** (Claude Code) Clean-up round: CarLink's own notification was re-posted every second (mock-GPS refused, 208 times in
   3.5 min) – now it asks Android once via root (`appops … mock_location allow`), retries at most every minute, and
   `setStatus` only notifies on change. `LightKeeper` keeps the file open and checks 10 times/s. Diagnose strips the
