@@ -86,6 +86,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – The car screen's own home screen never shows.** Owner: it must never be seen. Cause (log 1930): the vendor
+  force-stops CarLink at ACC off; if an old window of `com.spd.home` / `launcher3` lies underneath, that one is shown at ACC on
+  (14 s, of which ~3 s was the reverse check added today). In log 1430 (no such window) Android started CarLink directly in
+  0.7 s. Now: `SystemFix.clearOtherHomes()` removes those windows (12 s and 40 s after start, and when one shows) – the packages
+  stay enabled; `StartGuard` stops them from opening while CarLink lives (`OTHERHOME`); no waiting for the reverse check when the
+  factory home is in front (checked right after; the car's picture is brought back if in reverse). Off switch: Settings → Screen
+  → Car screen → CarLink is the only home screen. Not yet tried in the car; check «the car screen's own home screen: CLEARED …».
 - **2026-12-10 – Music and update faults from log 1702.** (1) Opening the Lexus menu paused YouTube Music and CarLink took it as the
   owner's own pause → no resume at next start. Now `LocalResume.carSystemShown()` marks it «paused by the car's own system».
   (2) After three restarts in a row CarLink no longer saw the music (no cover, skipped songs): `MediaListener.check()` every 5 s

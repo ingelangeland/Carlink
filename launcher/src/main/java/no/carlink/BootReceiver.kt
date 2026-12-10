@@ -75,6 +75,28 @@ object SystemFix {
         }.start()
     }
 
+    /** Bilskjermens egne hjemmeskjermer. De er på (com.spd.home styrer oppstarten), men skal ikke vises. */
+    val OTHER_HOMES = listOf("com.spd.home", "com.android.launcher3")
+    fun homesAway(ctx: Context) = ctx.prefs().getBoolean("replaceFactoryHome", true)
+    @Volatile private var clearing = false
+
+    /**
+     * Når bilen slås av, stopper bilskjermen CarLink. Ligger originalens vindu igjen under, er det DET som kommer fram
+     * når bilen slås på (loggen 10. desember 19:25: synlig i 14 s). Er det borte, åpner Android CarLink direkte.
+     */
+    fun clearOtherHomes(ctx: Context) {
+        if (!homesAway(ctx) || clearing) return
+        clearing = true
+        val apk = ctx.applicationInfo.sourceDir
+        Thread {
+            val out = Root.run("CLASSPATH=$apk app_process /system/bin no.carlink.TaskCloser homes ${OTHER_HOMES.joinToString(" ")}\nsleep 1\necho \"CLEARED-CHECK com.spd.home ${'$'}(pidof com.spd.home >/dev/null && echo still running || echo not running)\"", 12)
+            clearing = false
+            val lines = out?.lines().orEmpty().filter { "CLEARED" in it || it.startsWith("ERROR") }
+            // Bare når noe faktisk ble ryddet (eller feilet), så loggen ikke fylles
+            if (lines.any { !it.startsWith("CLEARED-CHECK") }) lines.forEach { AppLog.i("app", "the car screen's own home screen: ${it.trim()}") }
+        }.start()
+    }
+
     /** Musestyringen skal kjøre, men tjenesten er ikke i gang (f.eks. etter en oppdatering): slå den på igjen. */
     fun healMediaListener(ctx: Context) {
         if (MediaListener.connected()) return

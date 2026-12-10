@@ -21,6 +21,11 @@ object Reversing {
     /** Kjør [go] når bilen ikke står i revers, så lenge [still] fortsatt gjelder. Begge kjøres på hovedtråden. */
     fun whenNot(what: String, still: () -> Boolean, go: () -> Unit) = step(what, still, go, 0)
 
+    /** Sjekk i bakgrunnen, og kjør [go] bare hvis bilen står i revers. */
+    fun ifReversing(go: () -> Unit) {
+        Thread({ if (ask()) main.post(go) }, "carlink-reverse").apply { isDaemon = true; start() }
+    }
+
     private fun step(what: String, still: () -> Boolean, go: () -> Unit, tries: Int) {
         Thread({
             val r = ask()

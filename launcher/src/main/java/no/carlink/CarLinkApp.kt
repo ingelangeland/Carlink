@@ -17,6 +17,8 @@ class CarLinkApp : Application() {
         // Musikk-lytteren (ser hva som spilles på skjermen) kan mangle etter en full omstart:
         // da tror CarLink at bare telefonen spiller og viser telefonens cover. Koble den til igjen.
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ SystemFix.healMediaListener(this) }, 8000)
+        // Rydd bort vinduene til bilskjermens egne hjemmeskjermer, så de ikke kommer fram neste gang bilen slås på
+        for (ms in longArrayOf(12_000, 40_000)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ SystemFix.clearOtherHomes(this) }, ms)
         Hub.startLocalMusic = { LocalResume.playLast(this) }
         Hub.frontApp = { JoyMouseService.instance?.frontPackage() }
         AppCatalog.start(this)

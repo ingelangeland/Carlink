@@ -354,6 +354,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     AppLog.i("app", "climate pop-up ${if (v == 1) "shown" else "hidden"}")
                     Thread { Root.run("settings put system SETTING_FACTORY_AIR $v") }.start()
                 }
+                toggle("CarLink is the only home screen", "The car screen's own home screen never shows. It still comes back by itself if CarLink stops working",
+                    SystemFix.homesAway(context)) { context.prefs().edit().putBoolean("replaceFactoryHome", it).apply() }
                 choice("Open-door warning", "CarLink: your own car in the middle of the screen. The car screen's own warning and climate panel are then turned off",
                     listOf("CarLink", "Car screen's own"), if (Doors.on(context)) 0 else 1) {
                     context.prefs().edit().putBoolean("doorCard", it == 0).apply()

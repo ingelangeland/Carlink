@@ -31,6 +31,8 @@ object StartGuard {
     @Volatile private var phoneBlock = false
     /** Under en samtale: bilens eget system skal ikke ta over skjermen (men ryggekameraet slipper alltid igjennom). */
     @Volatile private var callBlock = false
+    /** Bilskjermens egne hjemmeskjermer skal ikke åpne seg. Vakten lever bare mens CarLink gjør det, så de er fortsatt reserven. */
+    @Volatile private var otherHome = false
     @Volatile private var reversing = false
     @Volatile private var callBlockedAt = -1_000_000L
 
@@ -87,6 +89,7 @@ object StartGuard {
             System.`in`.bufferedReader().forEachLine { l ->
                 when {
                     l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
+                    l.startsWith("OTHERHOME") -> otherHome = l.trim().endsWith("1")
                     l.startsWith("CALLBLOCK") -> callBlock = l.trim().endsWith("1")
                     l.startsWith("PHONEBLOCK") -> phoneBlock = l.trim().endsWith("1")
                     l.startsWith("HOMEBLOCK") -> homeBlock = l.trim().endsWith("1")
@@ -98,6 +101,11 @@ object StartGuard {
     }
 
     private fun allow(intent: Intent?, pkg: String?): Boolean {
+        if (otherHome && (pkg == "com.spd.home" || pkg == "com.android.launcher3") && "Recents" !in (intent?.component?.className ?: "")) {
+            Log.i(TAG, "blocked the screen's own home screen")
+            println("OTHER-HOME ${intent?.component?.flattenToShortString() ?: pkg}")
+            return false
+        }
         // Bilens eget «Hjem» rett etter Hjem-knappen: CarLink utfører det valgte i stedet (Back, en app …).
         // Bare når knappen er trykket (siste 1,2 s) – alle andre veier hjem slipper igjennom.
         if (homeBlock && intent != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
