@@ -49,8 +49,11 @@ if [ "$SIM" = "telefon" ]; then
   shot 01b-sender-batteri-sporsmal 4
   adb shell input keyevent 4
   shot 01c-sender 3
-  adb shell input swipe 540 1800 540 600 400
-  shot 02-sender-rullet 3
+  # De fire fanene
+  for t in 0:02a-home 1:02b-car 2:02c-reports 3:02d-setup; do
+    adb shell am start -W -n "$S" --ei tab ${t%%:*} > /dev/null; shot ${t#*:} 3
+    adb shell input keyevent 4; sleep 1
+  done
   adb shell dumpsys meminfo no.carlink.sender > "$OUT/minne-telefon.txt"
   { echo "CarLink Sender på telefon (S24 Ultra-lik skjerm)"; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; } > "$OUT/RAPPORT-$SIM.txt"
   exit 0

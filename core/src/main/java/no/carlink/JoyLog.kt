@@ -43,6 +43,12 @@ object JoyLog {
         }
     }
 
+    /** «Log · 10 Dec 11:04» for siste rapport fra bilen, eller null. */
+    fun latestInfo(ctx: Context): String? = latest(ctx)?.let { f ->
+        val what = when { "diagnose" in f.name -> "Diagnose report"; "-log-" in f.name -> "Log"; else -> "Report" }
+        "$what · " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.ENGLISH).format(java.util.Date(f.lastModified()))
+    }
+
     fun exists(ctx: Context) = latest(ctx) != null
 
     /** Del siste rapport fra bilen. */
