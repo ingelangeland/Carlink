@@ -62,6 +62,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
     private val ctx = UiScale.wrap(service)
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
+    private var cardW = 0
     private var wanted = 0
     private var side = Doors.FL
     private val timeout = Runnable { hide() }
@@ -77,6 +78,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         view?.let { v -> fill((v as FrameLayout).getChildAt(v.childCount - 1) as LinearLayout); return }
         val pt = Point(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(pt)
         val w = (pt.x * 0.4f).toInt(); val h = (pt.y * 0.4f).toInt()
+        cardW = w
         add(w, h, added)
     }
 
@@ -101,7 +103,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         val deep = Ambient.deep(Ambient.theme.value.dark)
         // Tett kort, litt lysere enn skjermen bak (som gjøres mørkere), med tydelig kant
         card.background = rounded(androidx.core.graphics.ColorUtils.blendARGB(deep, Color.WHITE, 0.10f), 28, 0x8CFFFFFF.toInt())
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(22.dp, 18.dp, 26.dp, 18.dp) }
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(22.dp, 18.dp, 22.dp, 18.dp) }
         card.addView(row, FrameLayout.LayoutParams(fill, fill))
         fill(row)
         val lp = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -118,8 +120,9 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
     }
 
     private fun fill(row: LinearLayout) {
+        // Bilen og teksten er én gruppe som alltid står midt på varselet
         row.removeAllViews()
-        row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.42f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
         val names = Doors.names(wanted)
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         names.forEach { n ->
@@ -130,7 +133,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 5.dp })
         }
         txt.addView(ctx.label("Open", 18f, 0xCCFFFFFF.toInt()).apply { setPadding(23.dp, 0, 0, 0) })
-        row.addView(txt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f).apply { leftMargin = 24.dp })
+        row.addView(txt, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = 24.dp })
     }
 }
 

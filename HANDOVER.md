@@ -89,7 +89,7 @@ performance or smoothness on screen.
 - **2026-12-10 – Home double press and smaller door warning.** Log 1605 (1.0.183): door warning, original off and reversing work
   in the car. Bug: double-pressing Home in the Lexus menu reopened it (16:05:17–16:05:41) – CarLink's own overlay (mouse dot)
   reported itself as the front app. Now the real top window is asked (`topApp()`), and overlay events are ignored; log line
-  «from … → the car system». Door warning 20 % smaller (40 % × 40 %), new photo (owner's, plate blank), thin lines, dim 0.38.
+  «from … → the car system». Door warning 20 % smaller (40 % × 40 %), car + text centred as one group (1.0.185), new photo (owner's, plate blank), thin lines, dim 0.38.
   Also: missing `rxData` lines in the saved system log prove nothing (Android prunes them) – joystick case stays open.
 - **2026-12-10 – Door warning clearer, bigger battery/weather.** Owner chose: screen behind only darker (live, `dimAmount` 0.5), **no
   blur**. Card lighter with a clear edge; car stands on its shadow and is turned a little more to the side. Battery and weather
