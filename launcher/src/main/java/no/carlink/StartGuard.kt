@@ -36,7 +36,8 @@ object StartGuard {
 
     /** Bilen går inn i eller ut av revers. Ble bildet stoppet like før meldingen kom, må det åpnes likevel. */
     private fun reverse(on: Boolean) {
-        if (on == reversing) return
+        // «Ut av revers» meldes alltid videre: vakten kan ha startet mens bilen alt sto i revers
+        if (on && reversing) return
         reversing = on
         println("REVERSE ${if (on) 1 else 0}")
         if (on && SystemClock.elapsedRealtime() - callBlockedAt < 4000) println("MISSED-REVERSE")

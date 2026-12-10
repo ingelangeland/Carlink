@@ -94,7 +94,7 @@ class JoyMouseService : AccessibilityService() {
     @Volatile private var proc: Process? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "phoneUiStay" || key == "showBars" ||
+        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "phoneUiStay" || key == "showBars" || key == "doorCard" ||
             MenuButton.Press.entries.any { it.key == key }) main.post { apply() }
     }
 
@@ -134,6 +134,7 @@ class JoyMouseService : AccessibilityService() {
         }
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!)
+        doorWindow = DoorWindow(this, wm!!)
         phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
             s.launch { CarPhone.call.collect { showCall(it) } }
         }
@@ -150,6 +151,7 @@ class JoyMouseService : AccessibilityService() {
         Hub.onCall = null
         phoneScope?.cancel(); phoneScope = null
         callWindow?.show(null); callWindow = null
+        doorWindow?.hide(); doorWindow = null
         instance = null
         super.onDestroy()
     }
@@ -237,7 +239,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); CarPhone.forget()
+            stop(); stopGuard(); LightHold.release(); hideBlack(); CarPhone.forget(); doorWindow?.hide(); doorMask = -1
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -306,7 +308,7 @@ class JoyMouseService : AccessibilityService() {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
-                        if (l.startsWith("REVERSE")) Reversing.known = l.trim().endsWith("1")
+                        if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); Reversing.known = on; main.post { reverseChanged(on) } }
                         if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
@@ -339,7 +341,7 @@ class JoyMouseService : AccessibilityService() {
         if (Hub.parked.value) { stop(); stopGuard(); return }
         val homeBlock = MenuButton.homeBlockWanted(this)
         if (homeOnly(this) || homeBlock || phoneBlock(this) || CarPhone.stayOn(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
-        if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged()) start() else stop()
+        if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged() || Doors.on(this)) start() else stop()
         if (wanted(this)) addOverlay() else removeOverlay()
         dot?.refresh()
     }
@@ -496,6 +498,55 @@ class JoyMouseService : AccessibilityService() {
     private var callWindow: CallWindow? = null
 
     /** Samtalevinduet (hvem, Svar / Legg på) over alt annet. Museprikken legges øverst igjen, så den ikke havner bak. */
+    // ---- Åpen dør eller bagasjeluke
+    private var doorWindow: DoorWindow? = null
+    private var doorMask = -1
+
+    /** Bilen melder hvilke dører som er åpne (0 = alle lukket). */
+    fun doorsChanged(mask: Int) {
+        if (mask == doorMask) return
+        val before = maxOf(doorMask, 0)
+        doorMask = mask
+        AppLog.i("app", "doors: ${Doors.names(mask).joinToString().ifEmpty { "all closed" }}")
+        val w = doorWindow ?: return
+        if (mask == 0 || !Doors.on(this)) { w.hide(); return }
+        if (black != null || Reversing.known || Hub.parked.value) return   // aldri over ryggekameraet
+        val show = { w.show(mask, mask and before.inv()) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } } }
+        if (justStarted()) Reversing.whenNot("door warning", { doorMask == mask && !Reversing.known }, show) else show()
+    }
+
+    // ---- Revers: ryggekameraet får stå, og CarLink er tilbake med en gang bilen er ute av revers
+    private var reverseNow = false
+    /** Bilens eget system sto framme allerede før du rygget: da skal det stå etterpå også. */
+    private var carBeforeReverse = false
+
+    private fun reverseChanged(on: Boolean) {
+        if (on) {
+            if (reverseNow) return
+            reverseNow = true
+            carBeforeReverse = currentPkg == CAR_SYSTEM && !justStarted() && SystemClock.elapsedRealtime() - carCameAt > 4000
+            doorWindow?.hide()
+            AppLog.i("app", "reversing")
+            return
+        }
+        val had = reverseNow
+        reverseNow = false
+        if (had) AppLog.i("app", "out of reverse (showing: ${currentPkg ?: "?"})")
+        if (currentPkg != CAR_SYSTEM || carBeforeReverse || SystemClock.elapsedRealtime() < allowCarUntil || callOn && !CarPhone.stayOn(this)) return
+        if (!prefs().getBoolean("replaceFactoryHome", true) || SystemClock.elapsedRealtime() < Hub.introUntil) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - reverseBackAt < 1500) return
+        reverseBackAt = now
+        val app = beforeCar?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
+            ?.let { packageManager.getLaunchIntentForPackage(it) }
+        AppLog.i("app", "out of reverse → ${if (app != null) beforeCar else "CarLink"}")
+        runCatching {
+            startActivity((app ?: android.content.Intent(this, ReceiverActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
+    }
+    private var reverseBackAt = -1_000_000L
+
     private fun showCall(c: CarPhone.Call?) {
         val call = c?.takeIf { CarPhone.windowOn(this) }
         if (call != null && black != null) hideBlack()
@@ -664,6 +715,7 @@ class JoyMouseService : AccessibilityService() {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
+        if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }
         when {
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
             // Trykk-melding (byte 8 = 0): ta fokus før bilens Enter kommer

@@ -86,6 +86,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – Open-door warning in CarLink, faster back after reversing, Phone under Connection.** Doors come from the car
+  frame `a 4 80 XX` (80 driver, 40 passenger, 20 rear left, 10 rear right, 08 boot – confirmed in log 1430). `DoorWindow.kt`:
+  a card of 50 % × 50 % in the middle, cut-out photos of the owner's own car (plate blank; owner chose photos), open doors in
+  orange, text to the right, lightly blurred background (`screencap`). Never over the reversing camera. After the first card,
+  the car screen's own warning is turned off (`pm disable-user com.spd.aircondition` – doors + climate panel; owner does not use
+  the climate panel). Undo: Settings → Screen → Car screen → Open-door warning. «REVERSE 0» from the guard brings CarLink (or
+  the previous app) back at once; a glimpse of the Lexus menu may remain. Nothing of this tried in the car yet. Look for
+  `doors:`, `the car screen's own door warning off`, `blurred background ready`, `out of reverse`.
 - **2026-12-10 – Reversing camera never covered by CarLink.** The car log (9 Dec 21:54:17) showed CarLink taking the screen
   back while in reverse: within 45 s of its own start it sent the car's picture away without checking. New `Reversing.kt`
   asks the screen's log (`core/ReverseLog.kt`, 5 tests) before CarLink takes the screen by itself (start-up, factory home,

@@ -53,7 +53,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     private enum class Group(val label: String, val icon: Int) {
         MUSIC("Music", R.drawable.ic_music), MAP("Map", R.drawable.ic_map),
         JOYSTICK("Joystick", R.drawable.ic_joystick), SCREEN("Screen", R.drawable.ic_screen),
-        PHONE("Phone", R.drawable.ic_phone), LINK("Connection", R.drawable.ic_wifi), ACCESS("Permissions", R.drawable.ic_lock), UPDATES("Updates", R.drawable.ic_update), ANDROID("Android settings", R.drawable.ic_settings),
+        LINK("Connection", R.drawable.ic_wifi), ACCESS("Permissions", R.drawable.ic_lock), UPDATES("Updates", R.drawable.ic_update), ANDROID("Android settings", R.drawable.ic_settings),
     }
 
     private val box = LinearLayout(ctx)
@@ -113,7 +113,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     /** Åpne direkte på en gruppe (brukes av simuleringen). */
     fun showPage(name: String, subPage: String? = null) {
-        runCatching { Group.valueOf(name) }.getOrNull()?.let { current = it; sub = subPage; if (isOpen) build() }
+        // «Phone» er en undermeny i «Connection»
+        val phone = name == "PHONE"
+        runCatching { Group.valueOf(if (phone) "LINK" else name) }.getOrNull()?.let { current = it; sub = if (phone) "Phone" else subPage; if (isOpen) build() }
     }
 
     override fun onTheme(t: Ambient.Theme) {
@@ -146,7 +148,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             Group.MAP -> map()
             Group.JOYSTICK -> joystick()
             Group.SCREEN -> screen()
-            Group.PHONE -> phone()
             Group.LINK -> link()
             Group.ACCESS -> access()
             Group.UPDATES -> updates()
@@ -289,7 +290,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         when (sub) {
             null -> {
                 submenu("Brightness", if (Brightness.enabled(context)) Brightness.status(context) else "Automatic brightness is off")
-                submenu("Car screen", "Start screen, climate pop-up and side panel")
+                submenu("Car screen", "Start screen, door warning, climate pop-up and side panel")
                 submenu("Display", "Text size, animations and system bars")
                 toggle("Screen off: completely dark", "Turns the backlight off, not just a black picture. Touch, joystick or any button wakes it; so does reversing",
                     PanelOff.wanted(context)) { context.prefs().edit().putBoolean("panelOff", it).apply() }
@@ -347,11 +348,16 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 }
                 // Bilskjermens eget klimapanel (dukker opp ved endringer i klimaanlegget). Dør-varselet er en egen innstilling og røres ikke.
                 val airOn = runCatching { android.provider.Settings.System.getInt(context.contentResolver, "SETTING_FACTORY_AIR") }.getOrDefault(1) != 0
-                choice("Climate pop-up", "The car screen's own climate panel. Open-door warnings are always shown",
+                choice("Climate pop-up", "The car screen's own climate panel",
                     listOf("Show", "Hide"), if (airOn) 0 else 1) {
                     val v = if (it == 0) 1 else 0
                     AppLog.i("app", "climate pop-up ${if (v == 1) "shown" else "hidden"}")
                     Thread { Root.run("settings put system SETTING_FACTORY_AIR $v") }.start()
+                }
+                choice("Open-door warning", "CarLink: your own car in the middle of the screen. The car screen's own warning and climate panel are then turned off",
+                    listOf("CarLink", "Car screen's own"), if (Doors.on(context)) 0 else 1) {
+                    context.prefs().edit().putBoolean("doorCard", it == 0).apply()
+                    if (it == 1) Doors.original(context, true)
                 }
                 choice("Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
                     listOf("Show", "Hide"), if (context.prefs().getBoolean("hideSidePanel", false)) 1 else 0) {
@@ -439,6 +445,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     }
 
     private fun link() {
+        if (sub == "Phone") { phone(); return }
+        submenu("Phone", "Calls and text messages from the phone")
         toggle("Learn the fastest Wi-Fi start", WifiLearn.summary(context), WifiLearn.on(context)) {
             context.prefs().edit().putBoolean("wifiLearn", it).apply(); post { refresh() }
         }
