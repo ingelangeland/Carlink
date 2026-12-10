@@ -130,6 +130,9 @@ object Hub {
     /** Bilskjermen: start musikken på skjermen fra bunnen av (også etter en kald start). Settes av CarLinkApp. */
     @Volatile var startLocalMusic: (() -> Boolean)? = null
     /** Bilskjermen: appen som vises nå (settes av CarLinkApp). */
+    /** Telefonen: varsler (samtaler og SMS) mens skjermen er tilkoblet. true = nytt/endret, false = borte. */
+    @Volatile var onNotif: ((android.service.notification.StatusBarNotification, Boolean) -> Unit)? = null
+
     /** Skjermen: telefonen sier fra at en samtale ringer/pågår (true) eller er slutt (false). */
     @Volatile var onCall: ((Boolean) -> Unit)? = null
 

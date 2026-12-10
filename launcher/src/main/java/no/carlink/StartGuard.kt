@@ -29,6 +29,9 @@ object StartGuard {
     @Volatile private var homeBlock = false
     /** Stopp bilskjermens egen telefonapp (svar/legg på på rattet åpner den). Åpner du den selv i CarLink, slipper den igjennom. */
     @Volatile private var phoneBlock = false
+    /** Under en samtale: bilens eget system skal ikke ta over skjermen (men ryggekameraet slipper alltid igjennom). */
+    @Volatile private var callBlock = false
+    @Volatile private var reversing = false
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -74,6 +77,7 @@ object StartGuard {
             System.`in`.bufferedReader().forEachLine { l ->
                 when {
                     l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
+                    l.startsWith("CALLBLOCK") -> callBlock = l.trim().endsWith("1")
                     l.startsWith("PHONEBLOCK") -> phoneBlock = l.trim().endsWith("1")
                     l.startsWith("HOMEBLOCK") -> homeBlock = l.trim().endsWith("1")
                 }
@@ -101,6 +105,13 @@ object StartGuard {
             println("PHONE-BLOCKED ${intent?.component?.shortClassName ?: ""}")
             return false
         }
+        // Revers åpner bilens system uten «LAUNCHER» og med pakkenavnet satt (loggen 9. desember) – stopp aldri det
+        val forReverse = reversing || intent?.categories.isNullOrEmpty() && intent?.`package` == CAR
+        if (callBlock && pkg == CAR && intent?.action == null && !forReverse) {
+            Log.i(TAG, "blocked car system during a call")
+            println("CALL-BLOCKED")
+            return false
+        }
         if (!carBlock) return true
         if (pkg != CAR || intent == null) return true
         if (intent.action != null) return true            // CarLinks lange Hjem-trykk, og andre som starter den vanlig
@@ -117,9 +128,13 @@ object StartGuard {
     private fun readCarFrames() {
         while (true) {
             runCatching {
-                val p = ProcessBuilder("logcat", "-v", "raw", "-T", "1", "-s", "XCarBusLexusCar:D").start()
+                val p = ProcessBuilder("logcat", "-v", "raw", "-T", "1", "-s", "XCarBusLexusCar:D", "DVR:I").start()
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
+                        if (l.startsWith("onHandleReverseAndAvm:100 arg1=")) {
+                            val r = !l.trimEnd().endsWith("arg1=0")
+                            if (r != reversing) { reversing = r; println("REVERSE ${if (r) 1 else 0}") }
+                        }
                         val i = l.indexOf("rxData:22 2 3")
                         if (i >= 0) {
                             val parts = l.substring(i + 7).split(' ', ',')

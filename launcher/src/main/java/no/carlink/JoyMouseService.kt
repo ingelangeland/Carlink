@@ -1,5 +1,7 @@
 package no.carlink
 
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
@@ -92,7 +94,7 @@ class JoyMouseService : AccessibilityService() {
     @Volatile private var proc: Process? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "showBars" ||
+        if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "phoneUiStay" || key == "showBars" ||
             MenuButton.Press.entries.any { it.key == key }) main.post { apply() }
     }
 
@@ -131,6 +133,10 @@ class JoyMouseService : AccessibilityService() {
                 })
         }
         wm = getSystemService(WindowManager::class.java)
+        callWindow = CallWindow(this, wm!!)
+        phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
+            s.launch { CarPhone.call.collect { showCall(it) } }
+        }
         prefs().registerOnSharedPreferenceChangeListener(prefListener)
         apply()
     }
@@ -142,6 +148,8 @@ class JoyMouseService : AccessibilityService() {
         stopGuard()
         PanelOff.on(this)
         Hub.onCall = null
+        phoneScope?.cancel(); phoneScope = null
+        callWindow?.show(null); callWindow = null
         instance = null
         super.onDestroy()
     }
@@ -222,7 +230,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack()
+            stop(); stopGuard(); LightHold.release(); hideBlack(); CarPhone.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -245,6 +253,10 @@ class JoyMouseService : AccessibilityService() {
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
                 SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }
             if (pkg == PHONE_APP && currentPkg != PHONE_APP) phoneAppShown()
+            if (pkg == CAR_SYSTEM && currentPkg != CAR_SYSTEM) {
+                if (SystemClock.elapsedRealtime() >= allowCarUntil) { carCameAt = SystemClock.elapsedRealtime(); beforeCar = currentPkg }
+                if (callOn && CarPhone.stayOn(this)) main.postDelayed({ if (callOn) leavePhone() }, 250)
+            }
             if (pkg == CAR_SYSTEM) carSystemShown()
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
@@ -286,6 +298,8 @@ class JoyMouseService : AccessibilityService() {
                     for (l in lines) {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
+                        if (l.startsWith("REVERSE")) reversing = l.trim().endsWith("1")
+                        if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
                     }
@@ -308,7 +322,7 @@ class JoyMouseService : AccessibilityService() {
         val g = guard ?: return
         val car = homeOnly(this); val home = MenuButton.homeBlockWanted(this)
         Thread {
-            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
+            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\nCALLBLOCK ${if (callOn && CarPhone.stayOn(this)) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
         }.start()
         AppLog.i("joystick", "start guard: car system after arrows ${if (car) "stopped" else "allowed"}, car's own Home after the Home button ${if (home) "stopped" else "allowed"}")
     }
@@ -316,7 +330,7 @@ class JoyMouseService : AccessibilityService() {
     private fun apply() {
         if (Hub.parked.value) { stop(); stopGuard(); return }
         val homeBlock = MenuButton.homeBlockWanted(this)
-        if (homeOnly(this) || homeBlock || phoneBlock(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
+        if (homeOnly(this) || homeBlock || phoneBlock(this) || CarPhone.stayOn(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
         if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged()) start() else stop()
         if (wanted(this)) addOverlay() else removeOverlay()
         dot?.refresh()
@@ -470,6 +484,22 @@ class JoyMouseService : AccessibilityService() {
 
     // ---- Telefonsamtaler: de tas i bilens eget system, så bilskjermens telefonapp skal ikke bli liggende på skjermen
 
+    private var phoneScope: kotlinx.coroutines.CoroutineScope? = null
+    private var callWindow: CallWindow? = null
+
+    /** Samtalevinduet (hvem, Svar / Legg på) over alt annet. Museprikken legges øverst igjen, så den ikke havner bak. */
+    private fun showCall(c: CarPhone.Call?) {
+        val call = c?.takeIf { CarPhone.windowOn(this) }
+        if (call != null && black != null) hideBlack()
+        if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+    }
+
+    /** Bilen rygger (fra vakten). */
+    @Volatile private var reversing = false
+    /** Når bilens system sist kom fram uten at du ba om det, og hva som var fremme før. */
+    private var carCameAt = -1_000_000L
+    private var beforeCar: String? = null
+
     /** Appen som var fremme før telefonappen eller samtalen. */
     private var beforePhone: String? = null
     private var callOn = false
@@ -488,8 +518,17 @@ class JoyMouseService : AccessibilityService() {
         if (on == callOn) return
         callOn = on
         AppLog.i("link", if (on) "phone call started (showing: ${currentPkg ?: "?"})" else "phone call ended (showing: ${currentPkg ?: "?"})")
-        if (on) { if (currentPkg != PHONE_APP) beforePhone = currentPkg; return }
-        if (!phoneBlock(this)) return
+        val stay = CarPhone.stayOn(this)
+        if (on) {
+            // Kom bilens system fram rett før telefonen rakk å si fra? Da er det appen før den som gjelder
+            beforePhone = if (currentPkg == CAR_SYSTEM && SystemClock.elapsedRealtime() - carCameAt < 8000) beforeCar
+                else if (currentPkg != PHONE_APP) currentPkg else beforePhone
+            sendGuardFlags()
+            if (stay) for (ms in longArrayOf(300, 1500, 4000)) main.postDelayed({ if (callOn) leavePhone() }, ms)
+            return
+        }
+        main.postDelayed({ if (!callOn) sendGuardFlags() }, 4000)
+        if (!phoneBlock(this) && !stay) return
         // Bilen kan bytte bilde litt etter at du har lagt på: sjekk to ganger
         main.postDelayed({ leavePhone() }, 700)
         main.postDelayed({ if (!callOn) leavePhone() }, 2500)
@@ -499,7 +538,8 @@ class JoyMouseService : AccessibilityService() {
     private fun leavePhone() {
         val front = currentPkg
         val back = beforePhone
-        val leave = front == PHONE_APP && SystemClock.elapsedRealtime() - phoneUserAt > 8000 || front == CAR_SYSTEM && back != CAR_SYSTEM && !callOn
+        val leave = front == PHONE_APP && SystemClock.elapsedRealtime() - phoneUserAt > 8000 ||
+            front == CAR_SYSTEM && back != CAR_SYSTEM && !reversing && SystemClock.elapsedRealtime() >= allowCarUntil && (!callOn || CarPhone.stayOn(this))
         if (!leave) return
         val app = back?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it !in otherHomes }
             ?.let { packageManager.getLaunchIntentForPackage(it) }

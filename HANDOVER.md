@@ -83,6 +83,16 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10** (Claude Code) **Calls and messages in CarLink** (owner asked for all of it). Phone: `PhoneShare` (off until the owner
+  taps «Calls and messages in the car» in CarLink Sender while connected; then only the screen whose secret `key` was
+  in its hello gets anything; dialling only numbers from the list just sent; names, numbers and texts are never
+  logged). SMS and caller name come from the notification access; answer/hang up via `TelecomManager` or the notification's
+  own buttons. Screen: `CarPhone` (memory only), `CallWindow` (accessibility overlay), `PhonePanel` (messages / calls),
+  SMS + phone buttons on the home screen, Settings → **Phone**. `StartGuard` CALLBLOCK stops `com.spd.xhsntg` (the
+  car's own picture) while a call is on; reverse always passes (DVR signal, or the start without LAUNCHER category).
+  Owner's 9 Dec calls (15:04 incoming, 15:16 outgoing) both showed xhsntg. **Unverified in the car: does the sound
+  stay in the speakers when the picture is blocked, and reverse during a call.**
+  Local builds: something locks files under Documents – build a copy in the scratchpad instead.
 - **2026-12-10** (Claude Code) **The screen's own phone app (`com.spd.bt`)** came up when the owner answered/hung up on the
   steering wheel (calls are handled by the Lexus; the phone isn't paired with the screen). StartGuard blocks it
   (stdin `PHONEBLOCK`; opened from CarLink it carries category `BY_USER` and passes), with a fallback that goes back.

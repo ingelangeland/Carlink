@@ -124,6 +124,16 @@ for v in 1:2:19a-skilt-over-favoritter 1:5:19b-skilt-over-favoritter-stor 3:2:19
 done
 adb shell am start -W -n "$L" --ez demo true --ei signpos 0 --ei signsize 2 --es show home $EXTRA > /dev/null
 
+# --- Telefon: meldinger, samtaler og menyen (liksom-data)
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
+          shot 20a-hjem-telefon 4
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show messages $EXTRA > /dev/null
+          shot 20b-meldinger 3
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show calls $EXTRA > /dev/null
+          shot 20c-samtaler 3
+adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage PHONE $EXTRA > /dev/null
+          shot 20d-meny-telefon 3
+
 echo "== Ytelse"
 # --- Meny, kart dag/natt og joystick-opptak
 go menu;  shot 12-meny 3
@@ -210,6 +220,12 @@ adb shell top -b -d 5 -n 2 -o PID,%CPU,%MEM,RES,NAME | grep -E "carlink|PID" | t
 adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-bilskjerm.txt"
 
 
+# Samtalevinduet ligger over alt og trenger CarLinks musetjeneste (slås på helt til slutt)
+adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+adb shell settings put secure accessibility_enabled 1
+sleep 4
+adb shell am start -W -n "$L" --ez demo true --es phonedemo ring --es show home $EXTRA > /dev/null
+          shot 20e-samtalevindu 4
 adb logcat -d > "$OUT/logcat.txt"
 {
   echo "CarLink – simuleringsrapport ($SIM)"

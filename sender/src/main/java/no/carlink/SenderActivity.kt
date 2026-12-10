@@ -50,6 +50,17 @@ class SenderActivity : AppCompatActivity() {
     private lateinit var triggerList: LinearLayout
     private lateinit var bgLocBtn: TextView
     private lateinit var joyBtn: TextView
+    private lateinit var phoneBtn: TextView
+    private val phonePerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (!PhoneShare.allow(this)) Toast.makeText(this, "Connect to the car screen first, then tap again", Toast.LENGTH_LONG).show()
+        updatePhoneBtn()
+    }
+
+    private fun updatePhoneBtn() {
+        val on = PhoneShare.on(this)
+        phoneBtn.text = if (on) "✓ Calls and messages in the car – tap to turn off" else "Calls and messages in the car – tap to allow"
+        phoneBtn.background = rounded(C.PANEL2, 22)
+    }
     private lateinit var updateBtn: TextView
     private lateinit var versionTv: TextView
     private val bgLocLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { updateBgLoc(); guide.next() }
@@ -140,6 +151,13 @@ class SenderActivity : AppCompatActivity() {
             isChecked = prefs().getBoolean("audioReminder", false)
             setOnCheckedChangeListener { _, c -> prefs().edit().putBoolean("audioReminder", c).apply() }
         }, wrap(6))
+
+        phoneBtn = pill("Calls and messages in the car") {
+            if (PhoneShare.on(this)) { PhoneShare.disallow(this); updatePhoneBtn() } else phonePerms.launch(PhoneShare.perms)
+        }
+        col.addView(phoneBtn, wrap(12))
+        col.addView(label("Shows text messages and who is calling on the car screen, with answer, hang up, favourites and recent calls. " +
+            "Tap while connected to the car: only that screen gets them.", 12f, C.SUB).apply { setPadding(0, 6.dp, 0, 0) })
 
         col.section("3 · The screen (optional Bluetooth to the screen)")
         spinner = Spinner(this).apply { background = rounded(C.PANEL, 14); setPadding(8.dp, 8.dp, 8.dp, 8.dp) }
@@ -287,6 +305,7 @@ class SenderActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        updatePhoneBtn()
         val ok = MediaListener.isEnabled(this)
         notifBtn.text = if (ok) "✓ Access to music and navigation granted" else "Allow access to music and navigation"
         notifBtn.background = rounded(if (ok) C.PANEL2 else C.WARN, 22)

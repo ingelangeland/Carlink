@@ -35,6 +35,8 @@ class MediaListener : NotificationListenerService() {
         fun hasSession(pkg: String): Boolean = instance?.let { l ->
             runCatching { l.msm?.getActiveSessions(l.cn())?.any { it.packageName == pkg } }.getOrNull()
         } ?: false
+        /** Varslene som ligger på enheten nå. */
+        fun active(): List<StatusBarNotification> = runCatching { instance?.activeNotifications?.toList() }.getOrNull().orEmpty()
         const val MAPS_PKG = "com.google.android.apps.maps"
         fun isEnabled(ctx: Context) = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
     }
@@ -66,6 +68,7 @@ class MediaListener : NotificationListenerService() {
     private var navKey: String? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        runCatching { Hub.onNotif?.invoke(sbn, true) }
         if (sbn.packageName != MAPS_PKG) return
         val n = sbn.notification
         val isNav = n.category == Notification.CATEGORY_NAVIGATION ||
@@ -85,6 +88,7 @@ class MediaListener : NotificationListenerService() {
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        runCatching { Hub.onNotif?.invoke(sbn, false) }
         if (sbn.key == navKey) { navKey = null; Hub.localNav.value = null }
     }
 

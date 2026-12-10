@@ -209,6 +209,18 @@ object DemoFeeder {
 
     private fun currentPos() = if (playing) posMs + (SystemClock.elapsedRealtime() - posAt) else posMs
 
+    /** Simuleringen: liksom-meldinger og liksom-samtale, så vinduene kan ses på bildene. */
+    fun phoneDemo(what: String) {
+        CarPhone.allowed.value = true
+        val now = System.currentTimeMillis()
+        CarPhone.sms.value = listOf(CarPhone.Sms("1", "Kari Nordmann", "Hei! Kan du handle litt melk på vei hjem?", now - 120_000),
+            CarPhone.Sms("2", "Tannlegen", "Påminnelse: Du har time i morgen kl. 10:15. Ring oss hvis det ikke passer.", now - 5_400_000))
+        CarPhone.unread.value = 2
+        CarPhone.book.value = CarPhone.Book(listOf(CarPhone.Person("Kari Nordmann", "1", "", 0), CarPhone.Person("Ola Nordmann", "2", "", 0)),
+            listOf(CarPhone.Person("Verkstedet", "3", "missed", now - 3_600_000), CarPhone.Person("Kari Nordmann", "1", "out", now - 7_200_000)), true)
+        CarPhone.call.value = if (what == "ring") CarPhone.Call("ring", "Kari Nordmann") else null
+    }
+
     private fun onCommand(a: String) {
         when (a) {
             "toggle" -> { posMs = currentPos(); posAt = SystemClock.elapsedRealtime(); playing = !playing; Hub.audioStreaming.value = playing }

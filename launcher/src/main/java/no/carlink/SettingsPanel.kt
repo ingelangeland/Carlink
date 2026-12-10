@@ -53,7 +53,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     private enum class Group(val label: String, val icon: Int) {
         MUSIC("Music", R.drawable.ic_music), MAP("Map", R.drawable.ic_map),
         JOYSTICK("Joystick", R.drawable.ic_joystick), SCREEN("Screen", R.drawable.ic_screen),
-        LINK("Connection", R.drawable.ic_wifi), ACCESS("Permissions", R.drawable.ic_lock), UPDATES("Updates", R.drawable.ic_update), ANDROID("Android settings", R.drawable.ic_settings),
+        PHONE("Phone", R.drawable.ic_phone), LINK("Connection", R.drawable.ic_wifi), ACCESS("Permissions", R.drawable.ic_lock), UPDATES("Updates", R.drawable.ic_update), ANDROID("Android settings", R.drawable.ic_settings),
     }
 
     private val box = LinearLayout(ctx)
@@ -146,6 +146,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             Group.MAP -> map()
             Group.JOYSTICK -> joystick()
             Group.SCREEN -> screen()
+            Group.PHONE -> phone()
             Group.LINK -> link()
             Group.ACCESS -> access()
             Group.UPDATES -> updates()
@@ -267,9 +268,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
                 }
-                toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
-                    "you get back what was on the screen. You can still open it yourself",
-                    JoyMouseService.phoneBlock(context)) { context.prefs().edit().putBoolean("phoneBlock", it).apply() }
                 // Hver knapp og hvert trykk kan velges fritt (en funksjon eller en app)
                 MenuButton.Press.entries.forEach { p ->
                     val v = MenuButton.get(context, p)
@@ -421,6 +419,24 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     /** Oppdater visningen (f.eks. når du kommer tilbake fra Android-innstillingene). */
     fun refresh() { if (isOpen) build() }
+
+    private fun phone() {
+        if (!CarPhone.allowed.value) page.addView(context.label(
+            if (!Hub.connected.value) "The phone is not connected" else "Not allowed on the phone yet: open CarLink Sender on the phone and tap «Calls and messages in the car».",
+            14f, 0xFFFFC83D.toInt()).apply { setPadding(0, 4.dp, 0, 8.dp) })
+        val p = context.prefs()
+        toggle("Call window", "Shows who is calling, with Answer, Decline and Hang up. The sound still goes through the car",
+            CarPhone.windowOn(context)) { p.edit().putBoolean("phoneUiWindow", it).apply() }
+        toggle("Stay in CarLink during calls", "The car's own picture doesn't take over the screen when you call or answer. The reversing camera still comes up",
+            CarPhone.stayOn(context)) { p.edit().putBoolean("phoneUiStay", it).apply() }
+        toggle("Messages button", "On the home screen, with a red dot when there is a new text message",
+            CarPhone.smsOn(context)) { p.edit().putBoolean("phoneUiSms", it).apply() }
+        toggle("Phone button", "On the home screen: call your favourites and recent calls",
+            CarPhone.phoneOn(context)) { p.edit().putBoolean("phoneUiCalls", it).apply() }
+        toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
+            "you get back what was on the screen. You can still open it yourself",
+            JoyMouseService.phoneBlock(context)) { p.edit().putBoolean("phoneBlock", it).apply() }
+    }
 
     private fun link() {
         toggle("Learn the fastest Wi-Fi start", WifiLearn.summary(context), WifiLearn.on(context)) {

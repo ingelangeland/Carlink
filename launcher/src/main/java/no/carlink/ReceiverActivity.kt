@@ -40,6 +40,7 @@ class ReceiverActivity : AppCompatActivity() {
     private lateinit var home: HomeView
     private lateinit var drawer: AppDrawer
     private lateinit var recents: RecentsPanel
+    private lateinit var phonePanel: PhonePanel
 
     /** «Skjerm av» uten musetjenesten: svart flate i CarLink, trykk eller tast vekker. */
     private fun blackoutHere() {
@@ -245,6 +246,8 @@ class ReceiverActivity : AppCompatActivity() {
             }
             override fun openSettings() = showSettings()
             override fun openRecents() { recents.open(); AppLog.i("ui", "app switcher opened") }
+            override fun openMessages() { phonePanel.show(PhonePanel.Mode.MESSAGES); AppLog.i("ui", "messages opened") }
+            override fun openCalls() { phonePanel.show(PhonePanel.Mode.CALLS); AppLog.i("ui", "calls opened") }
             override fun screenOff() {
                 val svc = JoyMouseService.instance
                 if (svc != null) svc.blackout(true) else blackoutHere()
@@ -257,13 +260,15 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(drawer, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         recents = RecentsPanel(this, content)
         frame.addView(recents, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        phonePanel = PhonePanel(this, content)
+        frame.addView(phonePanel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         settings = SettingsPanel(this, content, settingsHost)
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         setContentView(frame)
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (settings.isOpen) settings.close() else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() }
+            override fun handleOnBackPressed() { if (settings.isOpen) settings.close() else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close() }
         })
 
         loadState()
@@ -429,6 +434,7 @@ class ReceiverActivity : AppCompatActivity() {
         val open = listOfNotNull(
             "settings".takeIf { ::settings.isInitialized && settings.isOpen },
             "app drawer".takeIf { ::drawer.isInitialized && drawer.isOpen },
+            "phone window".takeIf { ::phonePanel.isInitialized && phonePanel.isOpen },
             "app switcher".takeIf { ::recents.isInitialized && recents.isOpen })
         base + open.joinToString("") { ", $it open" }
     }.getOrDefault("")
@@ -461,7 +467,7 @@ class ReceiverActivity : AppCompatActivity() {
     /** Hjem-knappen på enheten tar deg alltid tilbake til hjemmeskjermen. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); showHome() }
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); showHome() }
         handleIntent(intent)
     }
 
@@ -483,6 +489,8 @@ class ReceiverActivity : AppCompatActivity() {
         DemoFeeder.showNav = show == "nav"
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
         if (show != "recents" && ::recents.isInitialized) recents.close(immediate = true)
+        if (show != "messages" && show != "calls" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
+        if (DemoFeeder.active && i.hasExtra("phonedemo")) DemoFeeder.phoneDemo(i.getStringExtra("phonedemo").orEmpty())
         if (show != "menu" && ::settings.isInitialized) settings.close(immediate = true)
         when (show) {
             "home", "nav" -> showHome()
@@ -493,6 +501,8 @@ class ReceiverActivity : AppCompatActivity() {
             "apps" -> setLayout(listOf(PaneType.APPS))
             "drawer" -> { showHome(); drawer.open() }
             "recents" -> { showHome(); recents.open() }
+            "messages" -> { showHome(); phonePanel.show(PhonePanel.Mode.MESSAGES) }
+            "calls" -> { showHome(); phonePanel.show(PhonePanel.Mode.CALLS) }
             "menu" -> {
                 showHome()
                 // Simuleringen: vis lysstyrkevalgene (bare i demomodus slås automatisk lysstyrke på for bildet)

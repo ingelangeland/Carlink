@@ -830,7 +830,9 @@ class LinkService : Service() {
             for (line in out) { w.write(line); w.newLine(); w.flush() }
         }
         out.trySend(JSONObject().put("t", "hello").put("name", Build.MODEL)
-            .put("tz", java.util.TimeZone.getDefault().id).toString())
+            .put("tz", java.util.TimeZone.getDefault().id)
+            .apply { if (!isSender) put("key", CarPhone.key(this@LinkService)) }.toString())
+        if (isSender) Hub.onNotif = { sbn, posted -> if (posted) PhoneShare.posted(this@LinkService, sbn) else PhoneShare.removed(this@LinkService, sbn) }
         ConnTimeline.finish(if (isSender) "connected to the screen" else "connected to the phone")?.let { steps ->
             // Skjermen sender sin tidslinje til telefonen, så telefonens logg har begge sider
             if (!isSender) out.trySend(JSONObject().put("t", "timeline").put("start", ConnTimeline.startReason()).put("steps", steps).toString())
@@ -888,7 +890,7 @@ class LinkService : Service() {
             Hub.connected.value = false
             Hub.remoteMedia.value = null
             Hub.remoteNav.value = null
-            if (isSender) { audioJob?.cancel(); audioReminder(false) } else { stopAudioPlayback(); stopMockGps(); Hub.onCall?.invoke(false) }
+            if (isSender) { audioJob?.cancel(); audioReminder(false); Hub.onNotif = null; PhoneShare.ended() } else { stopAudioPlayback(); stopMockGps(); CarPhone.disconnected(); Hub.onCall?.invoke(false) }
             val auto = if (isSender) peerAutoPlay else AutoPlay.enabled(this@LinkService)
             if (auto) { main.removeCallbacks(pauseLater); main.postDelayed(pauseLater, 5000) }
             holdLocks(false)
@@ -907,11 +909,14 @@ class LinkService : Service() {
                     Hub.peerName.value = it
                     setStatus(if (isSender) "Connected to screen $it" else "Connected to phone $it")
                 }
+                if (isSender) PhoneShare.hello(this, o.optString("key"))
                 // Bilskjermen bruker telefonens tidssone (den var satt til Kina fra fabrikken)
                 if (!isSender) o.optString("tz").takeIf { it.isNotBlank() }?.let { TimeZoneSync.apply(this, it) }
             }
             "cmd" -> if (isSender && Hub.shareMusic.value) MediaListener.control(o.optString("a"))
             "timeline" -> if (isSender) o.optJSONArray("steps")?.let { ConnTimeline.logRemote(o.optString("start"), it) }
+            "callcmd" -> if (isSender) main.post { PhoneShare.command(this, o) }
+            "phone", "callinfo", "sms", "book" -> if (!isSender) CarPhone.received(this, o)
             "call" -> if (!isSender) Hub.onCall?.invoke(o.optBoolean("on"))
             "joylog" -> if (isSender) JoyLog.received(this, o.optString("name", "CarLink-joystick.txt"), o.optString("text"))
             "cfg" -> if (isSender) {
@@ -958,7 +963,7 @@ class LinkService : Service() {
                 val on = m == AudioManager.MODE_RINGTONE || m == AudioManager.MODE_IN_CALL || m == AudioManager.MODE_IN_COMMUNICATION
                 if (on != last) { last = on; Hub.send(JSONObject().put("t", "call").put("on", on)) }
             }
-            val l = AudioManager.OnModeChangedListener { push(it) }
+            val l = AudioManager.OnModeChangedListener { push(it); PhoneShare.callState(this@LinkService) }
             am.addOnModeChangedListener(mainExecutor, l)
             push(am.mode)
             try { awaitCancellation() } finally { am.removeOnModeChangedListener(l) }

@@ -45,6 +45,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         fun openSplit()
         fun openSettings()
         fun openRecents()
+        fun openMessages()
+        fun openCalls()
         fun screenOff()
     }
 
@@ -65,6 +67,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val quickFirst: View by lazy { roundIcon(R.drawable.ic_tune, 44) { actions.openSettings() } }
     private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k?.startsWith("speed") == true) placeSign()
+        if (k?.startsWith("phoneUi") == true) placePhoneButtons()
     }
     private val voltTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow().apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_battery, 0, 0, 0)
@@ -76,6 +79,21 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     /** Snarveiene midt oppe. Ligger oppå toppstripen, så skillestreken alltid kan stå midt på skjermen. */
     private val shortcuts = LinearLayout(ctx)
     private val divider = View(ctx)
+    private val phoneBtn: View by lazy { roundIcon(R.drawable.ic_phone, 44) { actions.openCalls() } }
+    private val smsBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
+    private val smsBtn: View by lazy {
+        FrameLayout(context).apply {
+            clipChildren = false
+            addView(roundIcon(R.drawable.ic_sms, 44) { actions.openMessages() }, FrameLayout.LayoutParams(44.dp, 44.dp))
+            addView(smsBadge, FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.TOP or Gravity.END))
+        }
+    }
+
+    /** Knappene for telefon og meldinger vises bare når de er slått på (Settings → Phone). */
+    private fun placePhoneButtons() {
+        phoneBtn.visibility = if (CarPhone.phoneOn(context)) VISIBLE else GONE
+        smsBtn.visibility = if (CarPhone.smsOn(context)) VISIBLE else GONE
+    }
     private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52) { actions.openApps() } }
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
@@ -132,7 +150,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         mids.addView(quickFirst)
         mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(divider.apply { setBackgroundColor(0x40FFFFFF) }, lp(1.dp, 26.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
+        mids.addView(smsBtn, lp(44.dp, 44.dp).apply { rightMargin = 14.dp })
+        placePhoneButtons()
         mids.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })
         mids.addView(roundIcon(R.drawable.ic_recent, 44) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_power, 44) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
@@ -300,6 +321,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             Hub.remoteLoc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h"; updateSign() }
         }
         scope.launch { RoadWatch.speed.collect { updateSign() } }
+        scope.launch { CarPhone.unread.collect { n -> smsBadge.text = if (n > 9) "9+" else "$n"; smsBadge.visibility = if (n > 0) VISIBLE else GONE } }
         scope.launch { Hub.connected.collect { updateSign() } }
         context.prefs().registerOnSharedPreferenceChangeListener(signPrefs)
         scope.launch { try { kotlinx.coroutines.awaitCancellation() } finally { context.prefs().unregisterOnSharedPreferenceChangeListener(signPrefs) } }
