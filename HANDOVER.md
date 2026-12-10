@@ -34,6 +34,9 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
+- **Version 2.0** (owner, 2026-12-10): suggest it unprompted when most of this is confirmed in car logs: calls + SMS (sound,
+  reversing camera), light + tunnel on a long drive, speed sign on a whole drive, Wi-Fi learning done (8 cold starts), a week
+  without faults. Already confirmed: screen off, smooth screen. Not required: 4G, automatic logs. The owner decides.
 - **SIM / 4G**: owner inserted a SIM (PIN removed, screen restarted), «Mobile network» in Android
   Settings is still greyed out. Proposed: a read-only adb script for the PC folder (SIM state, operator,
   signal, airplane/mobile data, modem config in firmware `ro.baseband`, separate USB 4G module?), or a
