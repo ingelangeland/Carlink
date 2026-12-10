@@ -34,11 +34,19 @@ object LocalResume {
         if (t - carOffAt < 30_000) return
         carOffAt = t
         val lm = Hub.localMedia.value
-        val mine = lm != null && lm.playing != true && pausedAt > 0 && t - pausedAt > 5_000
+        val mine = lm != null && lm.playing != true && pausedAt > 0 && t - pausedAt > 5_000 && !carPaused
         ctx.prefs().edit().putBoolean(USER_PAUSED, mine).apply()
         AppLog.i("music", if (mine) "car off – you had paused ${lm?.app} ${(t - pausedAt) / 1000} s before, it won't start by itself"
                           else "car off – music will start by itself next time")
     }
+    /** Bilens eget system kom fram på skjermen: det pauser gjerne musikken av seg selv. Da er det ikke du som har pauset. */
+    fun carSystemShown() {
+        carSystemAt = SystemClock.elapsedRealtime()
+        if (pausedAt > 0 && carSystemAt - pausedAt < 3_000) carPaused = true   // pausen ble sett like før bildet kom
+    }
+    @Volatile private var carSystemAt = -1_000_000L
+    @Volatile private var carPaused = false
+
     private val main = Handler(Looper.getMainLooper())
     private var offAt = 0L
     private var startedOnce = false
@@ -53,13 +61,26 @@ object LocalResume {
         // Skjermen kan sove uten å si fra (bilen av en kort stund): da står «oppetiden» stille
         // mens klokka går. Et hopp i forskjellen betyr at den nettopp våknet.
         var slept = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+        var lost = 0
 
         while (coroutineContext.isActive) {
             // Pauset du musikken selv (pause i mer enn 10 s mens bilen er på)? Da skal den ikke startes
             // av seg selv neste gang. (Bilskjermens egen pause når bilen slås av varer bare et øyeblikk.)
             val lm = Hub.localMedia.value
-            if (lm?.playing == true) { wasPlaying = true; pausedAt = 0 }
-            else if (lm != null && wasPlaying && pausedAt == 0L) pausedAt = SystemClock.elapsedRealtime()
+            if (lm?.playing == true) { wasPlaying = true; pausedAt = 0; carPaused = false }
+            else if (lm != null && wasPlaying && pausedAt == 0L) {
+                pausedAt = SystemClock.elapsedRealtime()
+                carPaused = pausedAt - carSystemAt < 8_000
+                if (carPaused) AppLog.i("music", "paused by the car's own system, not by you")
+            }
+            // Ser CarLink fortsatt musikken? (og er tjenesten som ser den, i gang?)
+            MediaListener.check()
+            if (MediaListener.connected() || !MediaListener.isEnabled(ctx)) lost = 0
+            else if (++lost >= 6) {
+                lost = 0
+                AppLog.i("music", "music listener not connected – asking Android to connect it again")
+                runCatching { android.service.notification.NotificationListenerService.requestRebind(android.content.ComponentName(ctx, MediaListener::class.java)) }
+            }
             val s = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
             if (s - slept > 30_000) {
                 AppLog.i("music", "screen woke from sleep (${(s - slept) / 1000} s)")
@@ -72,7 +93,8 @@ object LocalResume {
             if (now - lastWrite >= 15_000) {
                 lastWrite = now
                 val p = ctx.prefs().edit().putLong("resumeAliveAt", now)
-                Hub.localMedia.value?.takeIf { it.playing && it.pkg.isNotBlank() && it.pkg != ctx.packageName }?.let {
+                // Pauset av bilens system: regnes som om den spilte, så den starter av seg selv neste gang
+                Hub.localMedia.value?.takeIf { (it.playing || carPaused) && it.pkg.isNotBlank() && it.pkg != ctx.packageName }?.let {
                     p.putLong("resumePlayingAt", now).putString("resumePkg", it.pkg)
                 }
                 p.apply()
@@ -209,6 +231,9 @@ object LocalResume {
 
     private fun playLoop(ctx: Context, pkg: String, a: Attempt) {
         val now = SystemClock.elapsedRealtime()
+        MediaListener.check()
+        // Det kommer allerede lyd, selv om CarLink ikke ser hvilken sang: aldri «neste», og ikke åpne appen
+        val sound = a.step >= 1 && runCatching { ctx.getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
         if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) {
             AppLog.i("music", "$pkg is playing (after ${(now - a.start) / 1000} s${if (a.opened > 0) ", app was shown" else ""})")
             if (Hub.localMedia.value?.playing == true) learn(ctx, pkg, when {
@@ -220,11 +245,11 @@ object LocalResume {
             a.readyAt = now
             if (now - a.start > 500) AppLog.i("music", "$pkg is ready after ${(now - a.start) / 1000} s")
         }
-        if (now - a.start > 40_000) { AppLog.i("music", "$pkg still not playing – giving up"); learn(ctx, pkg, "failed", now - a.start); backHome(ctx, pkg); disconnectBrowser(); return }
+        if (now - a.start > 40_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); backHome(ctx, pkg); disconnectBrowser(); return }
         // Lært: denne appen har bare startet etter å ha blitt åpnet de siste gangene → ikke vent så lenge
         val early = opensEarly(ctx, pkg)
         when {
-            a.opened > 0 -> if (now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg) }
+            a.opened > 0 -> if (!sound && now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg) }
             a.readyAt == 0L -> {
                 if (now - a.start > (if (early) 6_000 else 15_000)) openApp(ctx, pkg, a, if (early) "never got ready (learned: it needs to be opened)" else "never got ready")
                 else if (now - a.lastSend >= 3000) { a.lastSend = now; playButton(ctx, pkg) }
@@ -233,6 +258,7 @@ object LocalResume {
                 val since = now - a.readyAt
                 when {
                     a.step == 0 -> { a.step = 1; play(ctx, pkg) }
+                    sound -> Unit
                     a.step == 1 && since >= 2000 -> { a.step = 2; play(ctx, pkg) }
                     a.step == 2 && since >= 4000 -> { a.step = 3; play(ctx, pkg) }
                     a.step == 3 && since >= 6000 -> {

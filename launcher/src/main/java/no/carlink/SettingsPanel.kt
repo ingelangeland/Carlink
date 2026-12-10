@@ -405,9 +405,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     private fun updates() {
         val (code, name) = Updater.currentVersion(context)
-        action("Installed version", "$name (build $code)" + (Updater.status.value.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")) { host.checkUpdates() }
+        action("Installed version", "$name (build $code)" + (Updater.status.value.takeIf { it.isNotBlank() && !Updater.busy() }?.let { " · $it" } ?: "")) { host.checkUpdates() }
         Updater.available.value?.let { u ->
-            action("Update to version ${u.versionName}", "Downloads and installs the new version") { host.installUpdate() }
+            if (Updater.busy()) action("Installing version ${u.versionName} …", Updater.status.value.ifBlank { null }) { host.installUpdate() }
+            else action("Update to version ${u.versionName}", "Downloads and installs the new version") { host.installUpdate() }
         }
         action("Check for updates", null) { host.checkUpdates() }
         toggle("Check automatically", "Looks for a new version when CarLink starts and every 6 hours",

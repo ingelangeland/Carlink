@@ -28,6 +28,11 @@ class MediaListener : NotificationListenerService() {
         @Volatile private var instance: MediaListener? = null
         /** Er lytteren (som ser musikken som spilles på denne enheten) koblet til? */
         fun connected() = instance != null
+        /** Ser CarLink det som faktisk spilles? Kobler seg til musikken på nytt hvis ikke (kan svikte etter en oppdatering). */
+        fun check() { Handler(Looper.getMainLooper()).post { instance?.checkSessions() } }
+        private fun playing(s: Int?) = s in setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING,
+            PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
+            PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM, PlaybackState.STATE_CONNECTING)
         fun control(action: String) { Handler(Looper.getMainLooper()).post { instance?.doControl(action) } }
         /** Styr akkurat denne appen (ikke bare den som er valgt nå). Gir false hvis appen ikke har noen aktiv økt. */
         fun controlPkg(pkg: String, action: String): Boolean = instance?.doControlPkg(pkg, action) ?: false
@@ -58,7 +63,8 @@ class MediaListener : NotificationListenerService() {
     override fun onListenerConnected() {
         instance = this
         msm = getSystemService(MediaSessionManager::class.java)
-        try { msm?.addOnActiveSessionsChangedListener(sessionsListener, cn(), main) } catch (_: SecurityException) {}
+        try { msm?.addOnActiveSessionsChangedListener(sessionsListener, cn(), main) }
+        catch (e: SecurityException) { AppLog.w("music", "could not follow the music: ${e.message}") }
         select(null)
         try { activeNotifications?.forEach { onNotificationPosted(it) } } catch (_: Exception) {}
     }
@@ -96,16 +102,44 @@ class MediaListener : NotificationListenerService() {
         try { msm?.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) {}
         current?.unregisterCallback(callback)
         current = null
+        // En ny utgave av tjenesten kan alt være koblet til (flere oppstarter på rad): ikke ødelegg for den
+        if (instance !== this) return
         instance = null
         Hub.localMedia.value = null
     }
 
-    private fun select(list: List<MediaController>?) {
-        val ctrls = list ?: try { msm?.getActiveSessions(cn()) } catch (_: SecurityException) { null } ?: emptyList()
+    private fun pick(ctrls: List<MediaController>): MediaController? {
         // Hopp over tomme økter (f.eks. Google-appen uten noe som spilles)
         val real = ctrls.filter { it.packageName != packageName }.filter { !it.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() ||
             it.playbackState?.state == PlaybackState.STATE_PLAYING }
-        val best = real.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: real.firstOrNull()
+        return real.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: real.firstOrNull()
+    }
+
+    private var mismatches = 0
+
+    /** Loggen 10. desember: etter tre oppstarter på rad spilte YouTube Music uten at CarLink fikk vite det. */
+    private fun checkSessions() {
+        val ctrls = runCatching { msm?.getActiveSessions(cn()) }.getOrNull() ?: return
+        val best = pick(ctrls)
+        val shown = Hub.localMedia.value
+        val ok = if (best == null) shown == null else shown != null && shown.pkg == best.packageName &&
+            shown.playing == playing(best.playbackState?.state) &&
+            (best.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE).isNullOrBlank() || shown.title == best.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE))
+        if (ok) { mismatches = 0; return }
+        if (++mismatches < 2) return          // kan være midt i et sangbytte: sjekk én gang til
+        mismatches = 0
+        AppLog.i("music", "CarLink had lost track of the music (${best?.packageName ?: "nothing playing"}) – connected again")
+        runCatching { msm?.removeOnActiveSessionsChangedListener(sessionsListener) }
+        runCatching { msm?.addOnActiveSessionsChangedListener(sessionsListener, cn(), main) }
+            .onFailure { AppLog.w("music", "could not follow the music: ${it.message}") }
+        runCatching { current?.unregisterCallback(callback) }
+        current = null
+        select(ctrls)
+    }
+
+    private fun select(list: List<MediaController>?) {
+        val ctrls = list ?: try { msm?.getActiveSessions(cn()) } catch (_: SecurityException) { null } ?: emptyList()
+        val best = pick(ctrls)
         if (best?.sessionToken != current?.sessionToken) {
             current?.unregisterCallback(callback)
             current = best
@@ -130,9 +164,7 @@ class MediaListener : NotificationListenerService() {
         if (art == null && title.isNotBlank()) art = artCache["$title|$artist"] ?: run { findArt(c, md, "$title|$artist"); null }
         val album = md?.getString(MediaMetadata.METADATA_KEY_ALBUM) ?: ""
         // Bytte av sang (buffring/hopping) regnes som «spiller», så visningen ikke blinker mellom sangene
-        val playing = ps?.state in setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING,
-            PlaybackState.STATE_SKIPPING_TO_NEXT, PlaybackState.STATE_SKIPPING_TO_PREVIOUS,
-            PlaybackState.STATE_SKIPPING_TO_QUEUE_ITEM, PlaybackState.STATE_CONNECTING)
+        val playing = playing(ps?.state)
         var pos = ps?.position ?: 0L
         if (ps?.state == PlaybackState.STATE_PLAYING && ps.lastPositionUpdateTime > 0) {
             pos += ((SystemClock.elapsedRealtime() - ps.lastPositionUpdateTime) * ps.playbackSpeed).toLong()

@@ -86,6 +86,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – Music and update faults from log 1702.** (1) Opening the Lexus menu paused YouTube Music and CarLink took it as the
+  owner's own pause → no resume at next start. Now `LocalResume.carSystemShown()` marks it «paused by the car's own system».
+  (2) After three restarts in a row CarLink no longer saw the music (no cover, skipped songs): `MediaListener.check()` every 5 s
+  connects again («had lost track of the music»), and «next»/opening the app is never sent while there is sound. (3) The Play
+  Store updated itself, so Google's check delayed the install a minute and the owner tapped three times: extra taps are now
+  ignored for 3 min with an explaining text, old install sessions are cleaned up. Not yet seen in the car.
 - **2026-12-10 – Home double press and smaller door warning.** Log 1605 (1.0.183): door warning, original off and reversing work
   in the car. Bug: double-pressing Home in the Lexus menu reopened it (16:05:17–16:05:41) – CarLink's own overlay (mouse dot)
   reported itself as the front app. Now the real top window is asked (`topApp()`), and overlay events are ignored; log line

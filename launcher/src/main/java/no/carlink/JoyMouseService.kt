@@ -275,7 +275,7 @@ class JoyMouseService : AccessibilityService() {
                 if (SystemClock.elapsedRealtime() >= allowCarUntil) { carCameAt = SystemClock.elapsedRealtime(); beforeCar = currentPkg }
                 if (callOn && CarPhone.stayOn(this)) main.postDelayed({ if (callOn) leavePhone() }, 250)
             }
-            if (pkg == CAR_SYSTEM) carSystemShown()
+            if (pkg == CAR_SYSTEM) { LocalResume.carSystemShown(); carSystemShown() }
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L

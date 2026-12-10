@@ -29,6 +29,7 @@ import java.net.URL
 object Updater {
     private const val BASE = "https://github.com/ingelangeland/Carlink/releases/download/siste/"
     private const val NOTIF = 45
+    internal const val WAIT = "Installing – after you tap Install, Google checks the app first. It can take a minute or two; no need to tap again"
 
     data class Info(val versionCode: Long, val versionName: String, val apk: String)
 
@@ -37,6 +38,11 @@ object Updater {
     val available = MutableStateFlow<Info?>(null)
     val status = MutableStateFlow("")
     @Volatile private var lastCheck = 0L
+    /** En installering er i gang (Android venter på deg eller på Googles sjekk). Flere trykk ville installert flere ganger. */
+    @Volatile private var busyUntil = 0L
+    @Volatile internal var session = -1
+    fun busy() = SystemClock.elapsedRealtime() < busyUntil
+    internal fun done() { busyUntil = 0L }
 
     fun currentVersion(ctx: Context): Pair<Long, String> = runCatching {
         val p = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
@@ -71,6 +77,11 @@ object Updater {
 
     /** Downloads and installs the update. Asks once for "install unknown apps" if needed. */
     suspend fun install(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+        if (busy()) {
+            status.value = WAIT
+            AppLog.i("update", "already installing – extra tap ignored")
+            return@withContext false
+        }
         val info = available.value ?: check(ctx) ?: return@withContext false
         if (Build.VERSION.SDK_INT >= 26 && !ctx.packageManager.canRequestPackageInstalls()) {
             status.value = "Allow CarLink to install updates, then tap Update again"
@@ -80,6 +91,7 @@ object Updater {
             }
             return@withContext false
         }
+        busyUntil = SystemClock.elapsedRealtime() + 180_000
         try {
             status.value = "Downloading version ${info.versionName} …"
             val file = File(ctx.cacheDir, "update.apk")
@@ -98,11 +110,14 @@ object Updater {
             } }
             status.value = "Installing …"; AppLog.i("update", "installing ${info.versionName}")
             val pi = ctx.packageManager.packageInstaller
+            // Rydd bort tidligere forsøk som aldri ble fullført
+            runCatching { pi.mySessions.forEach { s -> runCatching { pi.abandonSession(s.sessionId) } } }
             val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
                 setAppPackageName(ctx.packageName)
                 if (Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
             val id = pi.createSession(params)
+            session = id
             pi.openSession(id).use { s ->
                 s.openWrite("base.apk", 0, file.length()).use { out -> file.inputStream().use { it.copyTo(out) }; s.fsync(out) }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
@@ -111,6 +126,7 @@ object Updater {
             }
             true
         } catch (e: Exception) {
+            done()
             status.value = "Update failed: ${e.message ?: e.javaClass.simpleName}"; AppLog.e("update", "failed", e)
             false
         }
@@ -139,13 +155,20 @@ class UpdateReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                Updater.status.value = "Confirm the update"
+                Updater.status.value = Updater.WAIT
                 IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)?.let {
                     runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> { Updater.status.value = "Updated"; Updater.available.value = null; Updater.clearNotification(ctx) }
-            else -> Updater.status.value = "Update not installed: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "cancelled")
+            PackageInstaller.STATUS_SUCCESS -> { Updater.done(); Updater.status.value = "Updated"; Updater.available.value = null; Updater.clearNotification(ctx) }
+            else -> {
+                // Svar om et eldre forsøk som ble ryddet bort: gjelder ikke det som pågår nå
+                val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+                if (Updater.busy() && Updater.session != -1 && id != -1 && id != Updater.session) return
+                Updater.done()
+                Updater.status.value = "Update not installed: " + (intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "cancelled")
+                AppLog.i("update", Updater.status.value)
+            }
         }
     }
 }
