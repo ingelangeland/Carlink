@@ -6,7 +6,7 @@ import java.io.File
  * Kjøres som eget program med root (app_process), startet av [LightHold] hele tiden bilen er på.
  *
  * Bilskjermen setter skjermlyset (særlig når billysene slås av og på) rett i maskinvaren (til ca. 145 av 255) når den selv vil. Dette
- * programmet ser etter 33 ganger i sekundet og setter CarLinks nivå tilbake med en gang, så hoppet ikke
+ * programmet ser etter 10 ganger i sekundet og setter CarLinks nivå tilbake med en gang, så hoppet ikke
  * rekker å synes. Er lyset helt av (0), røres det ikke: da har bilen slått skjermen av.
  *
  * Får linjer på standard inn: «SET 12» = hold dette nivået, «OFF» = slipp. Stopper av seg selv når
@@ -26,9 +26,17 @@ object LightKeeper {
     private var same = 0
     private var putAt = 0L
 
-    private fun read() = runCatching { file.readText().trim().toInt() }.getOrDefault(-1)
+    /** Filen holdes åpen: å åpne den på nytt hver gang var unødig arbeid og fylte systemloggen. */
+    private var raf: java.io.RandomAccessFile? = null
+    private val buf = ByteArray(16)
+    private fun <T> withFile(block: (java.io.RandomAccessFile) -> T): T? = runCatching {
+        block(raf ?: java.io.RandomAccessFile(file, "rw").also { raf = it })
+    }.getOrElse { runCatching { raf?.close() }; raf = null; null }
+
+    private fun read(): Int = withFile { f -> f.seek(0); val n = f.read(buf); if (n > 0) String(buf, 0, n).trim().toInt() else -1 } ?: -1
+    private fun store(v: Int) { withFile { f -> f.seek(0); f.write(v.toString().toByteArray()) } }
     private fun put(v: Int) {
-        runCatching { file.writeText(v.toString()) }
+        store(v)
         val before = after
         after = read()
         same = if (after == before) same + 1 else 1
@@ -54,13 +62,13 @@ object LightKeeper {
                             put(want)
                         } else if (c > 0 && now - putAt > 2000) {
                             // For sikkerhets skyld: skriv nivået på nytt annethvert sekund (uten at det synes)
-                            runCatching { file.writeText(want.toString()) }; putAt = now
+                            store(want); putAt = now
                         }
                     }
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (hops > 0 && now - reportAt > 5000) { println("HOP $hops $level $after"); hops = 0; reportAt = now }
-                Thread.sleep(30)
+                Thread.sleep(100)
             }
         }, "light-keeper").apply { isDaemon = true; start() }
         runCatching {

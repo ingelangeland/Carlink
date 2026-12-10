@@ -83,6 +83,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10** (Claude Code) Clean-up round: CarLink's own notification was re-posted every second (mock-GPS refused, 208 times in
+  3.5 min) – now it asks Android once via root (`appops … mock_location allow`), retries at most every minute, and
+  `setStatus` only notifies on change. `LightKeeper` keeps the file open and checks 10 times/s. Diagnose strips the
+  `current_uid` line that the screen's `su` prints (Uptime «?», car lights). Owner declined a «frame generator»/
+  smoothness guard. Idea left: merge the root helper programs (guard, light, panel) – after calls are tested.
 - **2026-12-10** (Claude Code) **Calls and messages in CarLink** (owner asked for all of it). Phone: `PhoneShare` (off until the owner
   taps «Calls and messages in the car» in CarLink Sender while connected; then only the screen whose secret `key` was
   in its hello gets anything; dialling only numbers from the list just sent; names, numbers and texts are never

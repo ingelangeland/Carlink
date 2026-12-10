@@ -304,7 +304,11 @@ class LinkService : Service() {
         }
     }
 
+    private var notifiedStatus = ""
+
     private fun setStatus(s: String) {
+        if (Hub.status.value == s && notifiedStatus == s) return      // ikke oppdater varselet når ingenting er nytt
+        notifiedStatus = s
         if (Hub.status.value != s) AppLog.i("link", s)
         Hub.status.value = s
         try { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(s)) } catch (_: Exception) {}
@@ -1335,6 +1339,8 @@ class LinkService : Service() {
     @Suppress("DEPRECATION")
     private fun pushMockGps(l: Hub.Loc) {
         if (!prefs().getBoolean("mockGps", false)) { if (mockReady) stopMockGps(); return }
+        // Nektet sist: ikke prøv igjen hvert sekund (det ga mye unødig arbeid), bare hvert minutt
+        if (!mockReady && SystemClock.elapsedRealtime() < mockRetryAt) return
         val lm = getSystemService(LocationManager::class.java)
         val p = LocationManager.GPS_PROVIDER
         try {
@@ -1343,6 +1349,7 @@ class LinkService : Service() {
                 lm.addTestProvider(p, false, true, false, false, true, true, true, 1, 1)
                 lm.setTestProviderEnabled(p, true)
                 mockReady = true
+                AppLog.i("link", "sharing the phone's GPS with other apps on the screen")
             }
             val loc = Location(p).apply {
                 latitude = l.lat; longitude = l.lon; altitude = l.altitude
@@ -1355,9 +1362,22 @@ class LinkService : Service() {
             lm.setTestProviderLocation(p, loc)
         } catch (e: SecurityException) {
             mockReady = false
-            setStatus("Select CarLink as the mock location app in developer options")
+            mockRetryAt = SystemClock.elapsedRealtime() + 60_000
+            if (!mockAsked) {
+                // Samme som å velge CarLink under utviklervalgene – bilskjermen har root, så det kan gjøres herfra
+                mockAsked = true
+                mockRetryAt = SystemClock.elapsedRealtime() + 5000
+                Thread { rootSh("appops set $packageName android:mock_location allow"); AppLog.i("link", "asked Android to let CarLink share the phone's GPS with other apps") }.start()
+            } else if (!mockWarned) {
+                mockWarned = true
+                AppLog.w("link", "the phone's GPS can't be shared with other apps: select CarLink as the mock location app in developer options")
+            }
         } catch (_: Exception) {}
     }
+
+    private var mockRetryAt = 0L
+    private var mockAsked = false
+    private var mockWarned = false
 
     private fun stopMockGps() {
         if (!mockReady) return

@@ -11,7 +11,8 @@ object Sh {
         p.outputStream.bufferedWriter().use { it.write(script); it.write("\nexit\n") }
         if (!p.waitFor(timeoutS, TimeUnit.SECONDS)) { p.destroy(); return@runCatching out.toString() + "\n(timed out)" }
         reader.join(2000)
-        out.toString()
+        // Bilskjermens «su» skriver selv en linje («current_uid 10082») først – den er ikke en del av svaret
+        out.toString().lineSequence().filterNot { it.startsWith("current_uid ") }.joinToString("\n")
     }.getOrDefault("(root not available)")
 
     /** Starter en root-prosess som skriver linjer fortløpende (f.eks. logcat). Stoppes med destroy(). */
