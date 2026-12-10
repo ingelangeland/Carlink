@@ -86,7 +86,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
-- **2026-12-10** (Claude Code) Phone app reorganised (owner): four tabs – Home (status, music, route), Car (what is shared, sound over
+- **2026-12-10** (Claude Code) Phone app reorganised and given the car screen's look (owner: recognisable, not a copy): blurred cover + colours from it (`Look.kt`), glass cards, round buttons, same icons (owner): four tabs – Home (status, music, route), Car (what is shared, sound over
   Wi-Fi), Reports (car / phone log kept apart), Setup (permissions, automatic start, connection, updates). One clear
   «Fix it» card on Home only when something is missing; switches; help texts behind a small «i»; window insets
   handled. All settings keep their keys. Connection code untouched. Simulation shots telefon-02a–02d.

@@ -48,6 +48,12 @@ class SenderActivity : AppCompatActivity() {
         REPORTS("Reports", R.drawable.ic_tab_reports), SETUP("Setup", R.drawable.ic_tab_setup)
     }
 
+    /** Farger fra coveret, som på bilskjermen. Alt som skal skifte farge, legger seg til i [tints]. */
+    private var look = Look.DEFAULT
+    private val tints = ArrayList<(Look) -> Unit>()
+    private lateinit var backdrop: LookBackground
+    private var lastArt: android.graphics.Bitmap? = null
+
     private val pages = ArrayList<ScrollView>()
     private val tabViews = ArrayList<LinearLayout>()
     private var tab = 0
@@ -63,6 +69,7 @@ class SenderActivity : AppCompatActivity() {
     private lateinit var cover: ImageView
     private lateinit var title: TextView
     private lateinit var artist: TextView
+    private lateinit var sourceTv: TextView
     private lateinit var playBtn: ImageButton
 
     // Car
@@ -103,7 +110,14 @@ class SenderActivity : AppCompatActivity() {
         AppLog.init(this)
         Updater.apkName = "CarLink-Sender-telefon.apk"
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(C.BG) }
+        // Bakgrunnen går helt ut til kantene, bak statuslinjen – som på bilskjermen
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0 }
+        val frame = FrameLayout(this)
+        backdrop = LookBackground(this)
+        frame.addView(backdrop, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        frame.addView(root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val content = FrameLayout(this)
         listOf(home(), car(), reports(), setup()).forEach { col ->
             val s = ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(col) }
@@ -111,14 +125,15 @@ class SenderActivity : AppCompatActivity() {
             content.addView(s, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
         root.addView(content, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(tabBar(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 68.dp))
+        root.addView(tabBar(), LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 84.dp))
         // Nyere Android tegner appen under statuslinjen og navigasjonen: hold innholdet unna dem (og tastaturet)
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, i ->
             val b = i.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
             v.setPadding(b.left, b.top, b.right, b.bottom)
             WindowInsetsCompat.CONSUMED
         }
-        setContentView(root)
+        setContentView(frame)
+        applyLook(Look.DEFAULT)
         show(intent?.getIntExtra("tab", -1)?.takeIf { it >= 0 } ?: savedInstanceState?.getInt("tab") ?: 0)
 
         lifecycleScope.launch {
@@ -134,7 +149,7 @@ class SenderActivity : AppCompatActivity() {
                         dot.background = rounded(if (on) C.OK else C.SUB, 8)
                     }
                 }
-                launch { Hub.localMedia.collect { renderMedia(it) } }
+                launch { Hub.localMedia.collect { if (!demoLook) renderMedia(it) } }
                 launch {
                     kotlinx.coroutines.flow.combine(Updater.available, Updater.status) { a, s -> a to s }.collect { (a, s) ->
                         updateBtn.visibility = if (a != null) View.VISIBLE else View.GONE
@@ -146,7 +161,7 @@ class SenderActivity : AppCompatActivity() {
                 launch {
                     Hub.audioStreaming.collect { on ->
                         audioBtn.text = if (on) "■ Stop the sound on the screen" else "Play the sound on the screen"
-                        audioBtn.background = rounded(if (on) C.WARN else C.ACCENT, 22)
+                        audioBtn.background = rounded(if (on) C.WARN else look.accent, 22)
                     }
                 }
             }
@@ -168,6 +183,7 @@ class SenderActivity : AppCompatActivity() {
                 "Choose \"Allow all the time\" on the next page.",
             done = { !autoOn() || bgLocOk() },
             action = { askBgLoc() }))
+        if (intent?.getBooleanExtra("demolook", false) == true) showDemoLook()
         if (intent?.getBooleanExtra("carlink_audio", false) == true) toggleAudio()
         if (intent?.getBooleanExtra("carlink_update", false) == true) lifecycleScope.launch { Updater.install(this@SenderActivity) }
         if (intent?.getBooleanExtra("autoconnect", false) == true) connect()
@@ -197,13 +213,14 @@ class SenderActivity : AppCompatActivity() {
 
     private fun tabBar() = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        setBackgroundColor(C.PANEL)
         Tab.entries.forEachIndexed { i, t ->
             val v = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
                 isClickable = true; contentDescription = t.label
-                addView(ImageView(context).apply { setImageResource(t.icon) }, LinearLayout.LayoutParams(24.dp, 24.dp))
-                addView(label(t.label, 12f, C.SUB).apply { setPadding(0, 4.dp, 0, 0) })
+                // Rund knapp som snarveiene på bilskjermen, med navnet midt under
+                addView(ImageView(context).apply { setImageResource(t.icon); setPadding(11.dp, 11.dp, 11.dp, 11.dp) }, LinearLayout.LayoutParams(46.dp, 46.dp))
+                addView(label(t.label, 12f, C.TEXT).apply { gravity = Gravity.CENTER; setPadding(0, 5.dp, 0, 0) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                 setOnClickListener { show(i) }
             }
             tabViews += v
@@ -212,15 +229,19 @@ class SenderActivity : AppCompatActivity() {
     }
 
     private fun show(i: Int) {
+        val changed = i != tab
         tab = i.coerceIn(0, pages.size - 1)
         pages.forEachIndexed { k, p -> p.visibility = if (k == tab) View.VISIBLE else View.GONE }
         tabViews.forEachIndexed { k, v ->
-            val col = if (k == tab) C.ACCENT else C.SUB
-            (v.getChildAt(0) as ImageView).setColorFilter(col)
-            (v.getChildAt(1) as TextView).setTextColor(col)
+            val on = k == tab
+            (v.getChildAt(0) as ImageView).apply {
+                setColorFilter(if (on) look.onAccent else 0xFFFFFFFF.toInt())
+                background = if (on) rounded(look.accent, 23) else rounded(Look.alpha(look.dark, 0x8C), 23, 0x29FFFFFF)
+            }
+            (v.getChildAt(1) as TextView).setTextColor(if (on) look.accent else 0xB3FFFFFF.toInt())
         }
         // Tastaturet bort når du bytter fane
-        currentFocus?.let { f ->
+        if (changed) currentFocus?.let { f ->
             f.clearFocus()
             getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(f.windowToken, 0)
         }
@@ -229,7 +250,7 @@ class SenderActivity : AppCompatActivity() {
     // ---------------------------------------------------------------- Home
 
     private fun home() = page("CarLink") {
-        updateBtn = pill("Update", C.ACCENT) { lifecycleScope.launch { Updater.install(this@SenderActivity) } }
+        updateBtn = primary("Update") { lifecycleScope.launch { Updater.install(this@SenderActivity) } }
         updateBtn.visibility = View.GONE
         addView(updateBtn, full(0, 12))
 
@@ -250,50 +271,55 @@ class SenderActivity : AppCompatActivity() {
                 bigStatus = label("Not connected", 22f, C.TEXT, true)
                 addView(bigStatus)
             })
-            statusTv = label("", 14f, C.SUB).apply { setPadding(0, 8.dp, 0, 0) }
+            statusTv = label("", 14f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 8.dp, 0, 0) }
             addView(statusTv)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
-                addView(pill("Connect", C.ACCENT) { connect() }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 10.dp })
-                addView(pill("Disconnect") { LinkService.stop(this@SenderActivity) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(primary("Connect") { connect() }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = 10.dp })
+                addView(second("Disconnect") { LinkService.stop(this@SenderActivity) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }, full(16))
         }
 
         card {
-            heading("Playing now")
+            sourceTv = label("", 11f, C.ACCENT, true).apply { letterSpacing = 0.08f }
+            tints += { l -> sourceTv.setTextColor(l.accent) }
+            addView(sourceTv)
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 cover = ImageView(context).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(C.PANEL2, 12)
+                    scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(0x33FFFFFF, 12)
                     outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
                 }
-                addView(cover, LinearLayout.LayoutParams(84.dp, 84.dp))
+                addView(cover, LinearLayout.LayoutParams(64.dp, 64.dp))
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(14.dp, 0, 0, 0)
                     title = label("", 16f, C.TEXT, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
-                    artist = label("", 13f, C.SUB).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+                    artist = label("", 13f, 0xB3FFFFFF.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
                     addView(title); addView(artist)
-                    addView(LinearLayout(context).apply {
-                        orientation = LinearLayout.HORIZONTAL; setPadding(0, 8.dp, 0, 0)
-                        addView(ctrl(android.R.drawable.ic_media_previous, "prev"))
-                        playBtn = ctrl(android.R.drawable.ic_media_play, "toggle"); addView(playBtn)
-                        addView(ctrl(android.R.drawable.ic_media_next, "next"))
-                    })
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }, full(10))
+            // Samme knapper som musikklinjen på bilskjermen: rund spill-knapp i coverets farge
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
+                addView(ctrl(R.drawable.ic_prev, "prev", 48))
+                playBtn = ctrl(R.drawable.ic_play, "toggle", 60)
+                tints += { l -> playBtn.background = rounded(l.accent, 30); playBtn.setColorFilter(l.onAccent) }
+                addView(playBtn, LinearLayout.LayoutParams(60.dp, 60.dp).apply { leftMargin = 18.dp; rightMargin = 18.dp })
+                addView(ctrl(R.drawable.ic_next, "next", 48))
+            }, full(14))
         }
 
         card {
             heading("Send a route to the car", "Navigation in Google Maps on the phone shows on the car screen by itself. " +
                 "You can also tap Share on a place in Google Maps and choose «Send to car».")
             val dest = EditText(context).apply {
-                hint = "Address or place"; setHintTextColor(C.SUB); setTextColor(C.TEXT)
-                background = rounded(C.PANEL2, 14); setPadding(14.dp, 12.dp, 14.dp, 12.dp); isSingleLine = true
+                hint = "Address or place"; setHintTextColor(0x99FFFFFF.toInt()); setTextColor(C.TEXT)
+                background = rounded(0x1FFFFFFF, 14); setPadding(14.dp, 12.dp, 14.dp, 12.dp); isSingleLine = true
             }
             addView(dest, full(10))
-            addView(pill("Start navigation in the car", C.ACCENT) {
+            addView(primary("Start navigation in the car") {
                 val q = dest.text.toString().trim()
-                if (q.isEmpty()) return@pill
+                if (q.isEmpty()) return@primary
                 if (Hub.send(JSONObject().put("t", "nav").put("q", q))) toast("Sent to the car") else toast("Not connected")
             }, full(10))
         }
@@ -317,7 +343,7 @@ class SenderActivity : AppCompatActivity() {
         }
         card {
             heading("Sound over Wi-Fi", "Plays the phone's sound on the car screen. Android asks for permission each time.")
-            audioBtn = pill("Play the sound on the screen", C.ACCENT) { toggleAudio() }
+            audioBtn = primary("Play the sound on the screen") { toggleAudio() }
             addView(audioBtn, full(10))
             muteSwitch = switch("Mute the phone meanwhile", null, prefs().getBoolean("mute", true)) { c -> prefs().edit().putBoolean("mute", c).apply() }
             switch("Ask when CarLink starts by itself", "Shows a notification you can tap to start the sound",
@@ -332,15 +358,15 @@ class SenderActivity : AppCompatActivity() {
     private fun reports() = page("Reports") {
         card {
             heading("From the car", "In the car: Settings → Updates → «Send log to Claude», or the report in CarLink Diagnose.")
-            carReportTv = label("", 15f, C.SUB).apply { setPadding(0, 4.dp, 0, 0) }
+            carReportTv = label("", 15f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 4.dp, 0, 0) }
             addView(carReportTv)
-            joyBtn = pill("Share the car's report", C.ACCENT) { runCatching { startActivity(JoyLog.shareIntent(this@SenderActivity)) } }
+            joyBtn = primary("Share the car's report") { runCatching { startActivity(JoyLog.shareIntent(this@SenderActivity)) } }
             addView(joyBtn, full(12))
         }
         card {
             heading("From the phone")
-            addView(label("The phone's own log. Only needed if you are asked for it.", 15f, C.SUB).apply { setPadding(0, 4.dp, 0, 0) })
-            addView(pill("Share the phone's log") {
+            addView(label("The phone's own log. Only needed if you are asked for it.", 15f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 4.dp, 0, 0) })
+            addView(second("Share the phone's log") {
                 // Flere dagers logg leses fra fil i bakgrunnen, så knappen ikke henger
                 Thread {
                     runCatching { JoyLog.received(this@SenderActivity, "CarLink-phone-log.txt", AppLog.dumpAll(2_500_000)) }
@@ -378,17 +404,17 @@ class SenderActivity : AppCompatActivity() {
         card {
             heading("Connection", "Normally nothing to change here: the car screen finds the phone by itself on the phone's hotspot.")
             addView(label("Bluetooth to the car screen", 15f, C.TEXT).apply { setPadding(0, 10.dp, 0, 6.dp) })
-            spinner = Spinner(context).apply { background = rounded(C.PANEL2, 14); setPadding(8.dp, 8.dp, 8.dp, 8.dp) }
+            spinner = Spinner(context).apply { background = rounded(0x1FFFFFFF, 14); setPadding(8.dp, 8.dp, 8.dp, 8.dp) }
             addView(spinner, full(0))
-            addView(pill("Bluetooth settings") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, full(10))
+            addView(second("Bluetooth settings") { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, full(10))
             hotspotSwitch = switch("Direct Wi-Fi from the phone", "Only if you don't use the phone's hotspot. The screen then gets no internet.",
                 prefs().getBoolean("hotspot", false)) { }
         }
         card {
             heading("Updates")
-            versionTv = label("", 14f, C.SUB).apply { setPadding(0, 4.dp, 0, 0) }
+            versionTv = label("", 14f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 4.dp, 0, 0) }
             addView(versionTv)
-            addView(pill("Check for updates") { lifecycleScope.launch { Updater.check(this@SenderActivity) } }, full(12))
+            addView(second("Check for updates") { lifecycleScope.launch { Updater.check(this@SenderActivity) } }, full(12))
         }
     }
 
@@ -444,11 +470,11 @@ class SenderActivity : AppCompatActivity() {
         // Utløsere: flere enheter kan velges. De valgte står først.
         triggerList.removeAllViews()
         val chosen = BtTrigger.triggers(this).toMutableSet()
-        if (devices.isEmpty()) triggerList.addView(label("No paired Bluetooth devices yet", 14f, C.SUB).apply { setPadding(0, 8.dp, 0, 8.dp) })
+        if (devices.isEmpty()) triggerList.addView(label("No paired Bluetooth devices yet", 14f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 8.dp, 0, 8.dp) })
         for ((name, addr) in devices.sortedBy { it.second !in chosen }) {
             triggerList.addView(CheckBox(this).apply {
                 text = name; setTextColor(C.TEXT); textSize = 15f
-                buttonTintList = ColorStateList.valueOf(C.ACCENT)
+                buttonTintList = ColorStateList.valueOf(look.accent)
                 isChecked = addr in chosen
                 setOnCheckedChangeListener { _, c ->
                     if (c) chosen += addr else chosen -= addr
@@ -499,28 +525,51 @@ class SenderActivity : AppCompatActivity() {
         projLauncher.launch(i)
     }
 
+    /** Simuleringen: et liksom-cover, så fargene kan ses på bildene. */
+    private var demoLook = false
+    private fun showDemoLook() {
+        demoLook = true
+        val b = android.graphics.Bitmap.createBitmap(256, 256, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF2B0A3D.toInt(), 0xFF155E75.toInt(), 0xFF4ECCB4.toInt())).apply { setBounds(0, 0, 256, 256); draw(android.graphics.Canvas(b)) }
+        renderMedia(Hub.Media(title = "Night Drive", artist = "Northern Lights Express", playing = true, art = b, artId = 1, app = "YouTube Music"))
+    }
+
     private fun renderMedia(m: Hub.Media?) {
         if (m == null) {
-            title.text = "Nothing playing"; artist.text = ""
-            cover.setImageDrawable(null); playBtn.setImageResource(android.R.drawable.ic_media_play); return
+            title.text = "Nothing playing"; artist.text = ""; sourceTv.text = "MUSIC"
+            cover.setImageDrawable(null); playBtn.setImageResource(R.drawable.ic_play)
+            if (lastArt != null) { lastArt = null; applyLook(Look.DEFAULT) }
+            return
         }
         title.text = m.title.ifBlank { "Unknown title" }
-        artist.text = listOf(m.artist, m.app).filter { it.isNotBlank() }.joinToString(" · ")
+        artist.text = m.artist
+        sourceTv.text = m.app.uppercase().ifBlank { "MUSIC" }
         cover.setImageBitmap(m.art)
-        playBtn.setImageResource(if (m.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        playBtn.setImageResource(if (m.playing) R.drawable.ic_pause else R.drawable.ic_play)
+        if (m.art !== lastArt) { lastArt = m.art; applyLook(m.art?.let { Look.from(it) } ?: Look.DEFAULT) }
+    }
+
+    /** Ta i bruk farger (og bakgrunn) fra coveret. */
+    private fun applyLook(l: Look) {
+        look = l
+        backdrop.set(lastArt, l)
+        tints.forEach { it(l) }
+        audioBtn.background = rounded(if (Hub.audioStreaming.value) C.WARN else l.accent, 22)
+        show(tab)
     }
 
     // ---------------------------------------------------------------- byggeklosser
 
     private fun page(name: String, fill: LinearLayout.() -> Unit) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL; setPadding(18.dp, 18.dp, 18.dp, 28.dp)
-        addView(label(name, 28f, C.TEXT, true).apply { setPadding(4.dp, 0, 0, 14.dp) })
+        addView(label(name, 26f, C.TEXT, true).apply { setPadding(4.dp, 0, 0, 14.dp) })
         fill()
     }
 
     private fun LinearLayout.card(fill: LinearLayout.() -> Unit): LinearLayout {
         val c = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; background = rounded(C.PANEL, 20); setPadding(18.dp, 16.dp, 18.dp, 16.dp)
+            orientation = LinearLayout.VERTICAL; background = rounded(0x1AFFFFFF, 18, 0x29FFFFFF); setPadding(18.dp, 16.dp, 18.dp, 16.dp)
             fill()
         }
         addView(c, full(0, 14))
@@ -538,13 +587,13 @@ class SenderActivity : AppCompatActivity() {
     }
 
     private fun infoDot() = label("i", 13f, C.SUB, true).apply {
-        gravity = Gravity.CENTER; background = rounded(C.PANEL2, 13); contentDescription = "More information"
+        gravity = Gravity.CENTER; background = rounded(0x1FFFFFFF, 13); contentDescription = "More information"
         layoutParams = LinearLayout.LayoutParams(26.dp, 26.dp).apply { leftMargin = 10.dp }
     }
 
     /** Forklaringen under en rad: skjult til du trykker på raden (eller på «i»). */
     private fun LinearLayout.addHelp(row: LinearLayout, help: String) {
-        val h = label(help, 14f, C.SUB).apply { visibility = View.GONE; setPadding(0, 6.dp, 0, 2.dp) }
+        val h = label(help, 14f, 0xB3FFFFFF.toInt()).apply { visibility = View.GONE; setPadding(0, 6.dp, 0, 2.dp) }
         addView(h)
         row.isClickable = true
         row.setOnClickListener { h.visibility = if (h.visibility == View.GONE) View.VISIBLE else View.GONE }
@@ -554,8 +603,8 @@ class SenderActivity : AppCompatActivity() {
     private fun LinearLayout.switch(text: String, help: String?, on: Boolean, change: (Boolean) -> Unit): SwitchCompat {
         val sw = SwitchCompat(context).apply {
             isChecked = on
-            thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFFFFFFF.toInt(), C.SUB))
-            trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(C.ACCENT, C.DIV))
+            thumbTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt()))
+            tints += { l -> trackTintList = ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(l.accent, 0x66FFFFFF)) }
             setOnCheckedChangeListener { _, c -> change(c) }
         }
         val row = LinearLayout(context).apply {
@@ -572,11 +621,19 @@ class SenderActivity : AppCompatActivity() {
         return sw
     }
 
-    private fun ctrl(icon: Int, action: String) = ImageButton(this).apply {
-        setImageResource(icon); setColorFilter(C.TEXT); background = rounded(C.PANEL2, 20)
-        layoutParams = LinearLayout.LayoutParams(44.dp, 44.dp).apply { rightMargin = 8.dp }
+    private fun ctrl(icon: Int, action: String, size: Int) = ImageButton(this).apply {
+        setImageResource(icon); setColorFilter(0xFFFFFFFF.toInt()); background = null
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        val p = (size * 0.26f).toInt().dp; setPadding(p, p, p, p)
+        layoutParams = LinearLayout.LayoutParams(size.dp, size.dp)
         setOnClickListener { MediaListener.control(action) }
     }
+
+    /** Hovedknapp i coverets farge, og vanlig knapp i glass. */
+    private fun primary(text: String, click: () -> Unit) = pill(text, look.accent, click).apply {
+        tints += { l -> background = rounded(l.accent, 22); setTextColor(l.onAccent) }
+    }
+    private fun second(text: String, click: () -> Unit) = pill(text, 0x1FFFFFFF, click)
 
     private fun full(top: Int = 0, bottom: Int = 0) = LinearLayout.LayoutParams(
         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT

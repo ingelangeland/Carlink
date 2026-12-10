@@ -49,10 +49,12 @@ if [ "$SIM" = "telefon" ]; then
   shot 01b-sender-batteri-sporsmal 4
   adb shell input keyevent 4
   shot 01c-sender 3
-  # De fire fanene
+  # De fire fanene (med tillatelsene gitt, så veiviseren ikke dekker dem)
+  adb shell cmd notification allow_listener no.carlink.sender/no.carlink.MediaListener 2>/dev/null || true
+  adb shell dumpsys deviceidle whitelist +no.carlink.sender > /dev/null 2>&1 || true
+  adb shell am force-stop no.carlink.sender
   for t in 0:02a-home 1:02b-car 2:02c-reports 3:02d-setup; do
-    adb shell am start -W -n "$S" --ei tab ${t%%:*} > /dev/null; shot ${t#*:} 3
-    adb shell input keyevent 4; sleep 1
+    adb shell am start -W -f 0x20000000 -n "$S" --ez demolook true --ei tab ${t%%:*} > /dev/null; shot ${t#*:} 3
   done
   adb shell dumpsys meminfo no.carlink.sender > "$OUT/minne-telefon.txt"
   { echo "CarLink Sender på telefon (S24 Ultra-lik skjerm)"; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; } > "$OUT/RAPPORT-$SIM.txt"
