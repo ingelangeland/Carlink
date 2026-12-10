@@ -59,7 +59,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val glass = mutableListOf<Glass>()
     private val favGlass = mutableListOf<Glass>()
 
-    private val weatherTv = ctx.label("", 20f, 0xFFFFFFFF.toInt()).shadow()
+    private val weatherTv = ctx.label("", 20f, 0xFFFFFFFF.toInt(), true).shadow()
     private val speedTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
     /** Fartsskiltet (fartsgrense + farten under). Står øverst til høyre eller over favorittene. */
     private val speedSign = SpeedSignView(ctx)
@@ -68,6 +68,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k?.startsWith("speed") == true) placeSign()
         if (k?.startsWith("phoneUi") == true) placePhoneButtons()
+        if (k == "topStatusSize") sizeTopStatus()
     }
     private val voltTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow().apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_battery, 0, 0, 0)
@@ -160,8 +161,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         // Høyre: fart + vær
         top.addView(speedTv)
-        top.addView(voltTv, lp(WRAP, WRAP).apply { leftMargin = 18.dp })
-        top.addView(weatherTv, lp(WRAP, WRAP).apply { leftMargin = 18.dp })
+        top.addView(voltTv, lp(WRAP, WRAP).apply { leftMargin = 8.dp })
+        top.addView(weatherTv, lp(WRAP, WRAP))
+        sizeTopStatus()
         val topFrame = FrameLayout(ctx).apply { clipChildren = false }
         topFrame.addView(top, FrameLayout.LayoutParams(MATCH, MATCH))
         topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
@@ -297,6 +299,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val radius = (3f + 9f * need) * resources.displayMetrics.density
         val alpha = (0x38 + (0xD0 - 0x38) * need).toInt()
         val shadow = Ambient.alpha(Ambient.deep(t.dark), alpha)
+        // Batteri og vær: en myk, mørk flate bak, så de synes også på lyse cover
+        for (tv in arrayOf(voltTv, weatherTv)) tv.background =
+            SoftPanelDrawable(Ambient.alpha(Ambient.deep(t.dark), 0x78 + (0x40 * need).toInt()), 14f * resources.displayMetrics.density, 7f * resources.displayMetrics.density)
         speedTv.setShadowLayer(radius, 0f, 0f, shadow)
         voltTv.setShadowLayer(radius, 0f, 0f, shadow)
         weatherTv.setShadowLayer(radius, 0f, 0f, shadow)
@@ -425,6 +430,18 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         placeAppsButton()
         post { arrangeSign() }
         updateSign()
+    }
+
+    /** Størrelsen på batteri og vær øverst til høyre (Settings → Screen → Display). */
+    private fun sizeTopStatus() {
+        val f = STATUS_SIZES[statusSize(context)]
+        voltTv.textSize = 15f * f
+        weatherTv.textSize = 20f * f
+        for (tv in arrayOf(voltTv, weatherTv)) tv.setPadding(12.dp, 6.dp, 12.dp, 6.dp)
+        voltTv.compoundDrawablesRelative[0]?.let { d ->
+            d.setBounds(0, 0, (d.intrinsicWidth * f).toInt(), (d.intrinsicHeight * f).toInt())
+            voltTv.setCompoundDrawablesRelative(d, null, null, null)
+        }
     }
 
     /** Skillestreken midt på skjermen, og toppen av fart, batteri og vær på linje med toppen av snarveiene. */
@@ -631,7 +648,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private fun TextView.shadow() = apply { setShadowLayer(10f, 0f, 2f, 0x99000000.toInt()) }
 
-    private companion object {
+    companion object {
+        val STATUS_SIZES = floatArrayOf(1f, 1.2f, 1.4f)
+        fun statusSize(ctx: Context) = ctx.prefs().getInt("topStatusSize", 1).coerceIn(0, STATUS_SIZES.size - 1)
         const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
         /** Hvor bred den myke fadingen rundt klokkekortet er (dp). */

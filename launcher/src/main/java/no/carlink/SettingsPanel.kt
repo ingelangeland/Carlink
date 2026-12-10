@@ -369,6 +369,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     UiScale.factors.indexOfFirst { it == UiScale.factor(context) }.coerceAtLeast(1)) {
                     context.prefs().edit().putFloat("uiScale", UiScale.factors[it]).apply(); host.uiScaleChanged()
                 }
+                choice("Battery and weather", "At the top right of the home screen",
+                    listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
+                    context.prefs().edit().putInt("topStatusSize", it).apply()
+                }
                 choice("Android animations", "Speed of opening apps and switching screens in the whole system",
                     listOf("Normal", "Fast", "Off"), context.prefs().getInt("sysAnim", 0)) {
                     context.prefs().edit().putInt("sysAnim", it).apply(); host.systemAnimationsChanged(it)

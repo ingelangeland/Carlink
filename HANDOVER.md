@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – Door warning clearer, bigger battery/weather.** Owner chose: screen behind only darker (live, `dimAmount` 0.5), **no
+  blur**. Card lighter with a clear edge; car stands on its shadow and is turned a little more to the side. Battery and weather
+  bigger, bold, soft dark panel behind; size in Settings → Screen → Display → Battery and weather.
 - **2026-12-10 – Open-door warning in CarLink, faster back after reversing, Phone under Connection.** Doors come from the car
   frame `a 4 80 XX` (80 driver, 40 passenger, 20 rear left, 10 rear right, 08 boot – confirmed in log 1430). `DoorWindow.kt`:
   a card of 50 % × 50 % in the middle, cut-out photos of the owner's own car (plate blank; owner chose photos), open doors in
