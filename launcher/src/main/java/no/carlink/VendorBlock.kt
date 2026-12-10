@@ -29,8 +29,11 @@ object VendorBlock {
         Thread({ if (on(app)) install(app) else remove() }, "carlink-block").apply { isDaemon = true; start() }
     }
 
-    @Synchronized private fun install(ctx: Context) {
-        val out = rules(emptyList())
+    private val lock = Any()
+
+    private fun install(ctx: Context) {
+        // Slått av igjen imens? Da skal ikke reglene legges inn.
+        val out = synchronized(lock) { if (on(ctx)) rules(emptyList()) else return }
         if (out == null) { summary = "Not possible – no root access"; AppLog.w("privacy", "block of $HOST: no answer from root"); return }
         val byName = "WEB iptables" in out
         if (byName) {
@@ -44,7 +47,7 @@ object VendorBlock {
                 if (!on(ctx)) return
                 val ips = runCatching { InetAddress.getAllByName(HOST).mapNotNull { it.hostAddress } }.getOrDefault(emptyList())
                 if (ips.isNotEmpty()) {
-                    val ok = rules(ips)?.contains("IP ") == true
+                    val ok = synchronized(lock) { if (on(ctx)) rules(ips) else return }?.contains("IP ") == true
                     summary = if (ok) "On (by address)" else "Could not be set"
                     AppLog.i("privacy", "block of $HOST by address: ${if (ok) "active" else "failed"}")
                     break
@@ -76,8 +79,8 @@ object VendorBlock {
         return out.lines().mapNotNull { Regex("""^\s*(\d+)\s+\d+\s+(DROP|REJECT)""").find(it)?.groupValues?.get(1)?.toLongOrNull() }.sum()
     }
 
-    @Synchronized private fun remove() {
-        Root.run("for t in iptables ip6tables; do \$t -w -D OUTPUT -j $CHAIN; \$t -w -F $CHAIN; \$t -w -X $CHAIN; done 2>/dev/null", 10)
+    private fun remove() {
+        synchronized(lock) { Root.run("for t in iptables ip6tables; do \$t -w -D OUTPUT -j $CHAIN; \$t -w -F $CHAIN; \$t -w -X $CHAIN; done 2>/dev/null", 10) }
         summary = ""
         AppLog.i("privacy", "block of $HOST switched off")
     }
