@@ -11,9 +11,11 @@ import android.content.Intent
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         AppLog.init(ctx); AppLog.i("app", "boot: ${i.action}")
-        runCatching {
-            ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+        Reversing.whenNot("CarLink after boot", { true }) {
+            runCatching {
+                ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+            }
         }
         SystemFix.apply(ctx)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ SystemFix.healJoystick(ctx) }, 2500)

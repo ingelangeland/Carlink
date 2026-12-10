@@ -1,0 +1,36 @@
+package no.carlink
+
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * Står bilen i revers? Da skal CarLink aldri ta skjermen fra bilens eget bilde (ryggekameraet).
+ * [known] kommer fra vakten mens den går. Like etter start kan vakten ha gått glipp av meldingen,
+ * derfor spørres bilskjermens logg direkte før CarLink tar over skjermen av seg selv.
+ */
+object Reversing {
+    @Volatile var known = false
+    private val main = Handler(Looper.getMainLooper())
+
+    private fun ask(): Boolean {
+        if (known) return true
+        val out = Root.run("logcat -d -v raw -s DVR:I ReverseBroadcast:D | grep -E '${ReverseLog.GREP}' | tail -n 5", 4)
+        return known || out != null && ReverseLog.last(out) == true
+    }
+
+    /** Kjør [go] når bilen ikke står i revers, så lenge [still] fortsatt gjelder. Begge kjøres på hovedtråden. */
+    fun whenNot(what: String, still: () -> Boolean, go: () -> Unit) = step(what, still, go, 0)
+
+    private fun step(what: String, still: () -> Boolean, go: () -> Unit, tries: Int) {
+        Thread({
+            val r = ask()
+            main.post {
+                if (!still()) return@post
+                if (!r) { go(); return@post }
+                if (tries == 0) AppLog.i("app", "reversing – the car's own picture stays ($what waits)")
+                // Opptil 3 minutter. Etter det lar CarLink skjermen være i fred.
+                if (tries < 120) main.postDelayed({ if (still()) step(what, still, go, tries + 1) }, 1500)
+            }
+        }, "carlink-reverse").apply { isDaemon = true; start() }
+    }
+}

@@ -56,9 +56,10 @@ object CarIntro {
         AppLog.i("app", "car switched on – showing the car's start screen for $secs s")
         runCatching { app.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         main.postDelayed({
-            val front = JoyMouseService.instance?.frontPackage()
-            // Har du selv gått videre (ryggekamera, en app), lar vi det være
-            if (front == null || front == JoyMouseService.CAR_SYSTEM) {
+            // Har du selv gått videre til en app, lar vi det være. Rygger du, får ryggekameraet stå.
+            Reversing.whenNot("CarLink after the start screen", {
+                JoyMouseService.instance?.frontPackage().let { it == null || it == JoyMouseService.CAR_SYSTEM }
+            }) {
                 runCatching {
                     app.startActivity(Intent(app, ReceiverActivity::class.java)
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))

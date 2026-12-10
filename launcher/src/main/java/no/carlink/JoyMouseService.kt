@@ -196,7 +196,7 @@ class JoyMouseService : AccessibilityService() {
         val delayMs = maxOf(delayMs0, CarIntro.fromCarSystem(this))
         main.postDelayed({
             if (SystemClock.elapsedRealtime() < Hub.introUntil) return@postDelayed   // bilens startbilde vises med vilje
-            if (currentPkg == CAR_SYSTEM && SystemClock.elapsedRealtime() >= allowCarUntil) {
+            Reversing.whenNot("CarLink at startup", { currentPkg == CAR_SYSTEM && SystemClock.elapsedRealtime() >= allowCarUntil }) {
                 AppLog.i("app", "car system at startup – showing CarLink")
                 runCatching {
                     startActivity(android.content.Intent(this, ReceiverActivity::class.java)
@@ -213,11 +213,18 @@ class JoyMouseService : AccessibilityService() {
         if (now - homeRedirectAt < 3000) return
         homeRedirectAt = now
         AppLog.i("app", "factory home ($pkg) came up – showing CarLink")
-        main.postDelayed({
+        val show = {
             runCatching {
                 startActivity(android.content.Intent(this, ReceiverActivity::class.java)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
+            Unit
+        }
+        main.postDelayed({
+            // Like etter start kan bilen stå i revers: da skal ryggekameraet få stå
+            if (justStarted() || Reversing.known) Reversing.whenNot("CarLink's home screen",
+                { currentPkg.let { it == null || it == CAR_SYSTEM || it in otherHomes } && SystemClock.elapsedRealtime() >= allowCarUntil }, show)
+            else show()
         }, 300)
     }
 
@@ -299,14 +306,14 @@ class JoyMouseService : AccessibilityService() {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
-                        if (l.startsWith("REVERSE")) reversing = l.trim().endsWith("1")
+                        if (l.startsWith("REVERSE")) Reversing.known = l.trim().endsWith("1")
                         if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
                     }
                 }
             }
-            guardOk = false; guard = null
+            guardOk = false; guard = null; Reversing.known = false
             AppLog.i("joystick", "start guard stopped – restarting")
             main.postDelayed({ if (guardWanted && guard == null && instance != null) startGuard() }, 3000)
         }, "carlink-guard").apply { isDaemon = true; start() }
@@ -495,8 +502,6 @@ class JoyMouseService : AccessibilityService() {
         if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
     }
 
-    /** Bilen rygger (fra vakten). */
-    @Volatile private var reversing = false
     /** Når bilens system sist kom fram uten at du ba om det, og hva som var fremme før. */
     private var carCameAt = -1_000_000L
     private var beforeCar: String? = null
@@ -540,7 +545,7 @@ class JoyMouseService : AccessibilityService() {
         val front = currentPkg
         val back = beforePhone
         val leave = front == PHONE_APP && SystemClock.elapsedRealtime() - phoneUserAt > 8000 ||
-            front == CAR_SYSTEM && back != CAR_SYSTEM && !reversing && SystemClock.elapsedRealtime() >= allowCarUntil && (!callOn || CarPhone.stayOn(this))
+            front == CAR_SYSTEM && back != CAR_SYSTEM && !Reversing.known && SystemClock.elapsedRealtime() >= allowCarUntil && (!callOn || CarPhone.stayOn(this))
         if (!leave) return
         val app = back?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it !in otherHomes }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
@@ -558,7 +563,7 @@ class JoyMouseService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         val arrow = now - scrollKeyAt < 2500
         AppLog.i("joystick", "car system shown (guard=${guardOk}, recent arrow=$arrow)")
-        if (!homeOnly(this) || now < allowCarUntil || !arrow) return
+        if (!homeOnly(this) || now < allowCarUntil || !arrow || Reversing.known) return
         // Vakten skulle ha stoppet dette – den rakk det ikke. Tilbake til appen du var i.
         if (!backToLastApp("car system after arrow button")) performGlobalAction(GLOBAL_ACTION_BACK)
     }

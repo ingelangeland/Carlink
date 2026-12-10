@@ -130,9 +130,10 @@ object StartGuard {
         if (intent.action != null) return true            // CarLinks lange Hjem-trykk, og andre som starter den vanlig
         // Bilens programvare starter med en tom handling. Vent litt på loggen hvis trykket ikke er sett ennå.
         val deadline = SystemClock.elapsedRealtime() + 400
-        while (SystemClock.elapsedRealtime() - arrowAt > 1500 && SystemClock.elapsedRealtime() < deadline) {
+        while (!reversing && SystemClock.elapsedRealtime() - arrowAt > 1500 && SystemClock.elapsedRealtime() < deadline) {
             SystemClock.sleep(10)
         }
+        if (reversing) return true                       // ryggekameraet slipper alltid igjennom
         val block = SystemClock.elapsedRealtime() - arrowAt <= 1500
         if (block) Log.i(TAG, "blocked car system after arrow button")
         return !block

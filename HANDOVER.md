@@ -86,6 +86,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – Reversing camera never covered by CarLink.** The car log (9 Dec 21:54:17) showed CarLink taking the screen
+  back while in reverse: within 45 s of its own start it sent the car's picture away without checking. New `Reversing.kt`
+  asks the screen's log (`core/ReverseLog.kt`, 5 tests) before CarLink takes the screen by itself (start-up, factory home,
+  start screen, boot) and waits while in reverse; the scroll-key guard also lets reverse through. Not yet seen in the car:
+  look for «reversing – the car's own picture stays». **Joystick dead 13:38–13:39:41 on 10 Dec** (log 1340): no car
+  frames in the system log until 13:39:41, 25 s before CarLink restarted – cause unknown. Owner: **wait** with a watchdog
+  (first time ever); if it happens again, they send a log at once.
 - **2026-12-10** (Claude Code) Phone app reorganised and given the car screen's look (owner: recognisable, not a copy): blurred cover + colours from it (`Look.kt`), glass cards, round buttons, same icons (owner): four tabs – Home (status, music, route), Car (what is shared, sound over
   Wi-Fi), Reports (car / phone log kept apart), Setup (permissions, automatic start, connection, updates). One clear
   «Fix it» card on Home only when something is missing; switches; help texts behind a small «i»; window insets
