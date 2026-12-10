@@ -243,6 +243,8 @@ adb shell am start -W -n "$L" --ez demo true --ei doordemo 136 --ez doorrev true
           shot 20i-dor-rygging 3
 # Batteri og vær i hver størrelse (skal stå på høyde med snarveiene)
 adb shell am start -W -n "$L" --ez demo true --ei doordemo 0 --es show home $EXTRA > /dev/null
+adb shell am start -W -n "$L" --ez demo true --ei topstatus 2 --ei topstyle 1 --es show home $EXTRA > /dev/null
+shot 20k-status-kant 2
 for z in 0 2 1; do
   adb shell am start -W -n "$L" --ez demo true --ei topstatus $z --es show home $EXTRA > /dev/null
   shot 20j-status-$z 2

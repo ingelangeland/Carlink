@@ -59,7 +59,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val glass = mutableListOf<Glass>()
     private val favGlass = mutableListOf<Glass>()
 
-    private val weatherTv = ctx.label("", 20f, 0xFFFFFFFF.toInt(), true).shadow()
+    private val weatherTv = OutlineText(ctx, 0xFFFFFFFF.toInt())
     private val speedTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
     /** Fartsskiltet (fartsgrense + farten under). Står øverst til høyre eller over favorittene. */
     private val speedSign = SpeedSignView(ctx)
@@ -69,8 +69,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (k?.startsWith("speed") == true) placeSign()
         if (k?.startsWith("phoneUi") == true) placePhoneButtons()
         if (k == "topStatusSize") sizeTopStatus()
+        if (k == "topStatusStyle") protectTopRight(Ambient.theme.value, Ambient.topRightNeed.value)
     }
-    private val voltTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow().apply {
+    private val voltTv = OutlineText(ctx, 0xFFFFFFFF.toInt()).apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_battery, 0, 0, 0)
         compoundDrawablePadding = 5.dp
         gravity = Gravity.CENTER_VERTICAL
@@ -300,11 +301,13 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val alpha = (0x38 + (0xD0 - 0x38) * need).toInt()
         val shadow = Ambient.alpha(Ambient.deep(t.dark), alpha)
         // Batteri og vær: en myk, mørk flate bak, så de synes også på lyse cover
-        for (tv in arrayOf(voltTv, weatherTv)) tv.background =
+        // – eller bare en tynn mørk kant rundt tegnene (Settings → Screen → Display)
+        val outline = statusStyle(context) == 1
+        for (tv in arrayOf(voltTv, weatherTv)) tv.outline = outline
+        for (tv in arrayOf(voltTv, weatherTv)) tv.background = if (outline) null else
             SoftPanelDrawable(Ambient.alpha(Ambient.deep(t.dark), 0x58 + (0x38 * need).toInt()), 14f * resources.displayMetrics.density, 7f * resources.displayMetrics.density)
         speedTv.setShadowLayer(radius, 0f, 0f, shadow)
-        voltTv.setShadowLayer(radius, 0f, 0f, shadow)
-        weatherTv.setShadowLayer(radius, 0f, 0f, shadow)
+        for (tv in arrayOf(voltTv, weatherTv)) if (outline) tv.setShadowLayer(0f, 0f, 0f, 0) else tv.setShadowLayer(radius, 0f, 0f, shadow)
     }
 
     // ------------------------------------------------------------------ data
@@ -653,6 +656,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     companion object {
         val STATUS_SIZES = floatArrayOf(1f, 1.2f, 1.4f)
+        /** 0 = myk mørk flate bak, 1 = tynn mørk kant rundt tegnene. */
+        fun statusStyle(ctx: Context) = ctx.prefs().getInt("topStatusStyle", 0).coerceIn(0, 1)
         fun statusSize(ctx: Context) = ctx.prefs().getInt("topStatusSize", 1).coerceIn(0, STATUS_SIZES.size - 1)
         const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
         const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT

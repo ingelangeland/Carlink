@@ -375,6 +375,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
                     context.prefs().edit().putInt("topStatusSize", it).apply()
                 }
+                choice("Battery and weather background", "Makes them easy to read on every cover",
+                    listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
+                    context.prefs().edit().putInt("topStatusStyle", it).apply()
+                }
                 choice("Android animations", "Speed of opening apps and switching screens in the whole system",
                     listOf("Normal", "Fast", "Off"), context.prefs().getInt("sysAnim", 0)) {
                     context.prefs().edit().putInt("sysAnim", it).apply(); host.systemAnimationsChanged(it)
