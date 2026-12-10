@@ -255,9 +255,18 @@ class JoyMouseService : AccessibilityService() {
         }
     }
 
+    /** Appen som faktisk vises øverst – uten CarLinks egne lag (museprikk, varsler), som også er vinduer. */
+    private fun topApp(): String? = runCatching {
+        windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            .maxByOrNull { it.layer }?.root?.packageName?.toString()
+    }.getOrNull()
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
+            // CarLinks egne lag (museprikken, dørvarselet) melder seg som «CarLink er fremme». Da husket CarLink feil app,
+            // og to trykk på Hjem førte ikke tilbake fra bilens system (loggen 10. desember 16:05).
+            if (pkg == packageName && event.className?.endsWith("Activity") != true) { val top = topApp(); if (top != null && top != packageName) return }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
                 SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }
@@ -388,6 +397,7 @@ class JoyMouseService : AccessibilityService() {
                     .putExtra("show", "home"))
             }
         } else {
+            AppLog.i("joystick", "from ${buttonFromPkg ?: "?"} → the car system")
             allowCarUntil = SystemClock.elapsedRealtime() + 6000
             // Bilen kan ha sendt «Hjem» i samme øyeblikk – åpne bilens system rett etter
             main.postDelayed({ openCarSystem() }, 350)
@@ -426,7 +436,7 @@ class JoyMouseService : AccessibilityService() {
         fun on(state: Int) {
             val now = SystemClock.elapsedRealtime()
             when (state) {
-                1 -> { downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = currentPkg ?: frontPkg() }
+                1 -> { downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = topApp() ?: currentPkg ?: frontPkg() }
                 2 -> { holdSeen = true; heldMs = if (downAt > 0) now - downAt else 0; if (!longFired) { longFired = true; main.post { fire(long, "hold") } } }
                 0 -> {
                     heldMs = if (downAt > 0) now - downAt else 0

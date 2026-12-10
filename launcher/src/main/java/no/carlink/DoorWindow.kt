@@ -6,14 +6,12 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.RectF
-import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -78,7 +76,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         main.postDelayed(timeout, if (DemoFeeder.active) 20_000 else 6_000)
         view?.let { v -> fill((v as FrameLayout).getChildAt(v.childCount - 1) as LinearLayout); return }
         val pt = Point(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(pt)
-        val w = pt.x / 2; val h = pt.y / 2   // halve bredden og halve høyden = en firedel av skjermen
+        val w = (pt.x * 0.4f).toInt(); val h = (pt.y * 0.4f).toInt()
         add(w, h, added)
     }
 
@@ -110,7 +108,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_DIM_BEHIND, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.CENTER
-            dimAmount = 0.5f      // resten av skjermen blir mørkere, men kartet og musikken går som vanlig
+            dimAmount = 0.38f      // resten av skjermen blir mørkere, men kartet og musikken går som vanlig
         }
         if (runCatching { wm.addView(card, lp) }.isFailure) return
         view = card
@@ -121,18 +119,18 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
 
     private fun fill(row: LinearLayout) {
         row.removeAllViews()
-        row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.5f))
+        row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         val names = Doors.names(wanted)
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         names.forEach { n ->
             txt.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(View(ctx).apply { background = rounded(DoorCarView.ACCENT, 6) }, LinearLayout.LayoutParams(11.dp, 11.dp).apply { rightMargin = 12.dp })
-                addView(ctx.label(n, if (names.size == 1) 22f else 18f, Color.WHITE, true))
+                addView(ctx.label(n, if (names.size == 1) 25f else if (names.size <= 3) 20f else 17f, Color.WHITE, true))
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 5.dp })
         }
-        txt.addView(ctx.label("Open", 16f, 0xCCFFFFFF.toInt()).apply { setPadding(23.dp, 0, 0, 0) })
-        row.addView(txt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = 20.dp })
+        txt.addView(ctx.label("Open", 18f, 0xCCFFFFFF.toInt()).apply { setPadding(23.dp, 0, 0, 0) })
+        row.addView(txt, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.1f).apply { leftMargin = 24.dp })
     }
 }
 
@@ -140,11 +138,11 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
 private class DoorCarView(ctx: Context, private val mask: Int, side: Int) : View(ctx) {
     companion object {
         const val ACCENT = 0xFFFF9D2E.toInt()
-        // Omrisset av dørene, som andel av bildets bredde og høyde (førersiden; passasjersiden er speilvendt)
-        private val FRONT = floatArrayOf(0.6654f, 0.2647f, 0.6689f, 0.2293f, 0.6768f, 0.1787f, 0.6847f, 0.1154f, 0.6917f, 0.0724f, 0.7074f, 0.0496f, 0.7301f, 0.0395f, 0.7529f, 0.042f, 0.7678f, 0.1002f, 0.7861f, 0.1635f, 
-            0.8054f, 0.2268f, 0.8395f, 0.2546f, 0.8526f, 0.2774f, 0.8561f, 0.3103f, 0.8543f, 0.6114f, 0.7109f, 0.7151f, 0.7109f, 0.4064f, 0.7048f, 0.3558f, 0.6768f, 0.2951f)
-        private val BACK = floatArrayOf(0.7581f, 0.042f, 0.7922f, 0.0496f, 0.8202f, 0.0648f, 0.843f, 0.0851f, 0.8543f, 0.1154f, 0.8701f, 0.166f, 0.885f, 0.2141f, 0.9147f, 0.2192f, 0.9339f, 0.2318f, 0.9436f, 0.2799f, 
-            0.9374f, 0.3432f, 0.9261f, 0.4191f, 0.9173f, 0.495f, 0.9095f, 0.5557f, 0.8587f, 0.6089f, 0.8587f, 0.3103f, 0.8543f, 0.2748f, 0.8395f, 0.2521f, 0.8089f, 0.2268f, 0.7905f, 0.161f)
+        // Omrisset av dørene, som andel av bildets bredde og høyde (passasjersiden; førersiden er speilvendt). Streken stopper ved speilet.
+        private val FRONT = floatArrayOf(0.1838f, 0.1019f, 0.206f, 0.0361f, 0.2427f, 0.0235f, 0.2508f, 0.1117f, 0.2589f, 0.2027f, 0.2553f, 0.2237f, 0.2271f, 0.2588f, 0.2078f, 0.3106f, 0.206f, 0.3428f, 0.2133f, 0.4198f, 
+            0.2235f, 0.5178f, 0.2281f, 0.6018f, 0.2336f, 0.7139f, 0.1091f, 0.6508f, 0.1008f, 0.5458f, 0.0953f, 0.4338f, 0.0953f, 0.2938f, 0.1045f, 0.2546f, 0.1239f, 0.2069f)
+        private val BACK = floatArrayOf(0.1138f, 0.1957f, 0.0935f, 0.2307f, 0.0879f, 0.2602f, 0.0676f, 0.284f, 0.052f, 0.305f, 0.0483f, 0.3498f, 0.0584f, 0.4198f, 0.0658f, 0.4828f, 0.0759f, 0.5598f, 0.0898f, 0.6298f, 
+            0.1091f, 0.6508f, 0.1008f, 0.5458f, 0.0953f, 0.4338f, 0.0953f, 0.2938f, 0.1045f, 0.2546f, 0.1239f, 0.2069f)
         private val BOOT = floatArrayOf(.5f, .5748f, .3449f, .5829f, .172f, .5843f, .1537f, .5702f, .1484f, .5572f, .1336f, .2628f, .1438f, .2575f, .1603f, .2359f, .1817f, .2095f,
             .2065f, .1838f, .2451f, .1738f, .2968f, .1637f, .3876f, .1515f, .5f, .1437f, .6124f, .1515f, .7032f, .1637f, .7549f, .1738f, .7935f, .1838f, .8183f, .2095f,
             .8397f, .2359f, .8562f, .2575f, .8664f, .2628f, .8516f, .5572f, .8463f, .5702f, .828f, .5843f, .6551f, .5829f)
@@ -162,7 +160,6 @@ private class DoorCarView(ctx: Context, private val mask: Int, side: Int) : View
     }
     private val dst = RectF()
     private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val path = Path()
 
@@ -172,20 +169,15 @@ private class DoorCarView(ctx: Context, private val mask: Int, side: Int) : View
         val w = b.width * k; val h = b.height * k
         dst.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)
         c.drawBitmap(b, null, dst, pic)
-        fill.shader = LinearGradient(0f, dst.top, 0f, dst.top + h * .72f, Ambient.alpha(ACCENT, 0x2E), Ambient.alpha(ACCENT, 0x6B), Shader.TileMode.CLAMP)
         for (s in shapes) {
             path.reset()
             for (i in s.indices step 2) {
-                val x = dst.left + (if (right && !rear) 1f - s[i] else s[i]) * w; val y = dst.top + s[i + 1] * h
+                val x = dst.left + (if (!right && !rear) 1f - s[i] else s[i]) * w; val y = dst.top + s[i + 1] * h
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
-            path.close()
-            c.drawPath(path, fill)
-            // Lysende kant: bred og svak innerst, smal og klar øverst
-            for ((wd, col) in listOf(9f to Ambient.alpha(ACCENT, 0x38), 5.5f to Ambient.alpha(ACCENT, 0x60), 2.6f to ACCENT, 1f to 0xFFFFD9A0.toInt())) {
-                line.strokeWidth = wd * resources.displayMetrics.density * .8f; line.color = col
-                c.drawPath(path, line)
-            }
+            if (rear) path.close()
+            line.strokeWidth = 1.7f * resources.displayMetrics.density; line.color = ACCENT   // tynn strek – teksten er viktigst
+            c.drawPath(path, line)
         }
     }
 }
