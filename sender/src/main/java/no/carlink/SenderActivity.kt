@@ -346,7 +346,7 @@ class SenderActivity : AppCompatActivity() {
             audioBtn = primary("Play the sound on the screen") { toggleAudio() }
             addView(audioBtn, full(10))
             muteSwitch = switch("Mute the phone meanwhile", null, prefs().getBoolean("mute", true)) { c -> prefs().edit().putBoolean("mute", c).apply() }
-            switch("Ask when CarLink starts by itself", "Shows a notification you can tap to start the sound",
+            switch("Ask at automatic start", "When CarLink starts by itself: shows a notification you can tap to start the sound",
                 prefs().getBoolean("audioReminder", false)) { c -> prefs().edit().putBoolean("audioReminder", c).apply() }
         }
     }
