@@ -45,6 +45,9 @@ class CallWindow(service: Context, private val wm: WindowManager) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 78.dp
         }
+        // Android gir slike vinduer en fast bredde hvis den ikke er oppgitt, og da ble lukkekrysset klemt bort
+        box.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        lp.width = box.measuredWidth
         return runCatching { wm.addView(box, lp); view = box; true }.getOrDefault(false)
     }
 
