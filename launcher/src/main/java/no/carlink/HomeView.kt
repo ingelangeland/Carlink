@@ -301,7 +301,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val shadow = Ambient.alpha(Ambient.deep(t.dark), alpha)
         // Batteri og vær: en myk, mørk flate bak, så de synes også på lyse cover
         for (tv in arrayOf(voltTv, weatherTv)) tv.background =
-            SoftPanelDrawable(Ambient.alpha(Ambient.deep(t.dark), 0x78 + (0x40 * need).toInt()), 14f * resources.displayMetrics.density, 7f * resources.displayMetrics.density)
+            SoftPanelDrawable(Ambient.alpha(Ambient.deep(t.dark), 0x58 + (0x38 * need).toInt()), 14f * resources.displayMetrics.density, 7f * resources.displayMetrics.density)
         speedTv.setShadowLayer(radius, 0f, 0f, shadow)
         voltTv.setShadowLayer(radius, 0f, 0f, shadow)
         weatherTv.setShadowLayer(radius, 0f, 0f, shadow)
@@ -446,20 +446,21 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
     }
 
-    /** Skillestreken midt på skjermen, og toppen av fart, batteri og vær på linje med toppen av snarveiene. */
+    /** Skillestreken midt på skjermen, og fart, batteri og vær midt på høyden av snarveiene – uansett valgt størrelse. */
     private fun alignTop() {
         val frame = topBar.parent as? View ?: return
         if (frame.width == 0 || shortcuts.width == 0) return
         val tx = frame.width * 0.5f - (divider.left + divider.width * 0.5f)
         if (shortcuts.translationX != tx) { shortcuts.translationX = tx; post { arrangeSign() } }
-        val iconTop = shortcuts.top + quickFirst.top
+        val iconMid = shortcuts.top + quickFirst.top + quickFirst.height / 2f
         for (tv in arrayOf(speedTv, voltTv, weatherTv)) {
             if (tv.visibility == GONE || tv.length() == 0 || tv.layout == null) continue
             val t = tv.text.toString()
-            tv.paint.getTextBounds(t, 0, t.length, textBounds)
-            var inkTop = tv.baseline + textBounds.top        // toppen av selve bokstavene, ikke av tekstfeltet
-            tv.compoundDrawablesRelative[0]?.let { inkTop = minOf(inkTop, (tv.height - it.bounds.height()) / 2) }
-            val ty = (iconTop - tv.top - inkTop).toFloat()
+            // Midten av selve tallene, ikke av tekstfeltet. Symbolene (sol, måne) er høyere enn tallene og skal ikke telle med.
+            val digits = t.filter { it.isDigit() }.ifEmpty { t }
+            tv.paint.getTextBounds(digits, 0, digits.length, textBounds)
+            val inkMid = tv.baseline + textBounds.exactCenterY()
+            val ty = iconMid - tv.top - inkMid
             if (tv.translationY != ty) tv.translationY = ty
         }
     }

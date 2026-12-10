@@ -458,6 +458,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             context.prefs().edit().putBoolean("wifiLearn", it).apply(); post { refresh() }
         }
         action("Reset what it has learned about Wi-Fi", null) { WifiLearn.reset(context); refresh() }
+        toggle("Block the car screen maker's server", "The car screen's own software sends your position to its maker (sz-spdtech.com). " + VendorBlock.status(context),
+            VendorBlock.on(context)) { VendorBlock.set(context, it) }
         action("Restart the connection", null) { host.restartLink() }
         action("Make the screen visible for Bluetooth", "For 5 minutes, to pair a new phone") { host.makeDiscoverable() }
         action("Bluetooth settings", null) { host.openBluetoothSettings() }

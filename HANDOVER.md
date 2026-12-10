@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – Privacy: block of the maker's server.** The owner's network check (24 Nov, `nett-resultat.txt`, local only) shows
+  `com.spd.iot` sending GPS position + IMEI unencrypted to sz-spdtech.com at ACC on; it still runs (10 Dec). It also checks the
+  screen's activation, so it is **not** disabled. `VendorBlock.kt` adds firewall rules (chain `carlink_out`, by name, else by
+  address) at every start; switch in Settings → Connection. Look for `privacy:` lines in the log («packets stopped»). Battery +
+  weather now centred on the shortcuts at any size, dark panel behind them a bit weaker.
 - **2026-12-10 – Faster after start-up; door strip while reversing.** Door warning shows at once (no reverse check first). While
   reversing it is a narrow strip at the top (no dimming, stays until out of reverse), so the owner sees an open door before
   moving. Battery: last `voltage=` line from the system log (max 2 min old). Weather: last weather shown if under 2 h old, retry

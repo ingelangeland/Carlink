@@ -485,6 +485,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Simuleringen: prøv skiltets plasseringer og størrelser (bare i demomodus)
         if (DemoFeeder.active && i.hasExtra("signpos")) prefs().edit().putInt("speedSignPos", i.getIntExtra("signpos", 0))
             .putInt("speedSignSize", i.getIntExtra("signsize", 2)).apply()
+        if (DemoFeeder.active && i.hasExtra("topstatus")) prefs().edit().putInt("topStatusSize", i.getIntExtra("topstatus", 1)).apply()
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         val show = i.getStringExtra("show") ?: return
