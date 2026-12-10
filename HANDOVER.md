@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-10 – «Send log» stopped by the block (1.0.189–191).** The firewall rule matched the server's name in any outgoing
+  TCP packet – also in the log on its way to the phone (plain text). Now only ports 80/443/8080. Workaround in those versions:
+  Settings → Connection → block off, then send.
 - **2026-12-10 – Privacy: block of the maker's server.** The owner's network check (24 Nov, `nett-resultat.txt`, local only) shows
   `com.spd.iot` sending GPS position + IMEI unencrypted to sz-spdtech.com at ACC on; it still runs (10 Dec). It also checks the
   screen's activation, so it is **not** disabled. `VendorBlock.kt` adds firewall rules (chain `carlink_out`, by name, else by

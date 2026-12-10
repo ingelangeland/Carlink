@@ -34,11 +34,11 @@ object VendorBlock {
     private fun install(ctx: Context) {
         // Slått av igjen imens? Da skal ikke reglene legges inn.
         val out = synchronized(lock) { if (on(ctx)) rules(emptyList()) else return }
-        if (out == null) { summary = "Not possible – no root access"; AppLog.w("privacy", "block of $HOST: no answer from root"); return }
+        if (out == null) { summary = "Not possible – no root access"; AppLog.w("privacy", "block of the maker's server: no answer from root"); return }
         val byName = "WEB iptables" in out
         if (byName) {
             summary = "On"
-            AppLog.i("privacy", "block of $HOST active (by name${if ("DNS iptables" in out) " and address lookup" else ""})")
+            AppLog.i("privacy", "block of the maker's server active (by name${if ("DNS iptables" in out) " and address lookup" else ""})")
         } else {
             // Skjermen kan ikke filtrere på navn: finn adressen til serveren og sperr den i stedet (trenger nett)
             AppLog.i("privacy", "block by name not supported – using the address: ${out.lines().firstOrNull { "rror" in it || "such" in it || "nvalid" in it }?.trim()?.take(120) ?: ""}")
@@ -49,7 +49,7 @@ object VendorBlock {
                 if (ips.isNotEmpty()) {
                     val ok = synchronized(lock) { if (on(ctx)) rules(ips) else return }?.contains("IP ") == true
                     summary = if (ok) "On (by address)" else "Could not be set"
-                    AppLog.i("privacy", "block of $HOST by address: ${if (ok) "active" else "failed"}")
+                    AppLog.i("privacy", "block of the maker's server by address: ${if (ok) "active" else "failed"}")
                     break
                 }
                 Thread.sleep(8_000)
@@ -59,7 +59,7 @@ object VendorBlock {
         Thread.sleep(90_000)
         if (!on(ctx)) return
         val n = count() ?: return
-        AppLog.i("privacy", "block of $HOST: $n packets stopped since CarLink started")
+        AppLog.i("privacy", "block of the maker's server: $n packets stopped since CarLink started")
         if (n > 0) summary += " · stopped $n attempts"
     }
 
@@ -69,7 +69,8 @@ object VendorBlock {
         append("\$t -w -N $CHAIN 2>/dev/null; \$t -w -F $CHAIN\n")
         append("\$t -w -C OUTPUT -j $CHAIN 2>/dev/null || \$t -w -I OUTPUT 1 -j $CHAIN\n")
         append("\$t -w -A $CHAIN -p udp --dport 53 -m string --string $WORD --algo bm -j DROP && echo DNS \$t\n")
-        append("\$t -w -A $CHAIN -p tcp -m string --string $WORD --algo bm -j REJECT --reject-with tcp-reset && echo WEB \$t\n")
+        // Bare nettsideportene: ellers stoppes også CarLinks egen logg på vei til telefonen, fordi navnet står i den
+        for (port in intArrayOf(80, 443, 8080)) append("\$t -w -A $CHAIN -p tcp --dport $port -m string --string $WORD --algo bm -j REJECT --reject-with tcp-reset && echo WEB \$t\n")
         append("done\n")
         for (ip in ips) append("${if (':' in ip) "ip6tables" else "iptables"} -w -A $CHAIN -d $ip -j REJECT && echo IP $ip\n")
     }, 15)
@@ -82,6 +83,6 @@ object VendorBlock {
     private fun remove() {
         synchronized(lock) { Root.run("for t in iptables ip6tables; do \$t -w -D OUTPUT -j $CHAIN; \$t -w -F $CHAIN; \$t -w -X $CHAIN; done 2>/dev/null", 10) }
         summary = ""
-        AppLog.i("privacy", "block of $HOST switched off")
+        AppLog.i("privacy", "block of the maker's server switched off")
     }
 }
