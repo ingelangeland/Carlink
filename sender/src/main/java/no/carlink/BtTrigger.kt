@@ -52,3 +52,13 @@ class BtTrigger : BroadcastReceiver() {
             runCatching { d.javaClass.getMethod("isConnected").invoke(d) as Boolean }.getOrDefault(false)
     }
 }
+
+/** Appen er nettopp oppdatert: fortsett der den slapp (bare hvis bilens Bluetooth er tilkoblet). */
+class UpdatedReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        AppLog.init(ctx)
+        AppLog.i("update", "CarLink was just updated")
+        BtTrigger.checkNow(ctx)
+    }
+}

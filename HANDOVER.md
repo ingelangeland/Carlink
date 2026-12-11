@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Log 1503 (1.0.198): music confirmed, «things look good».** Cause proven: YT Music had `REJECT_METERED_BACKGROUND`
+  (background data off); now allowed and it stays. Music plays 3–4 s after the internet is up; speed sign finds 50 (0–3 m off).
+  Fixed next: **Back went in a ring** – the mouse layer (has key focus while the joystick is used) sent Back to itself, so taps were
+  judged as misses (always 250 ms) and a stray Back could hit the app; it now lets go of the focus first (`sendBack`), and the wrongly learned
+  magnet per app is cleared once. **Phone app** starts itself after an update if the car's Bluetooth is connected (`UpdatedReceiver`).
 - **2026-12-11 – Music: restarts removed, internet in the background allowed.** Log 1429 (1.0.197): restarting YT Music did not help and cost
   35 s – it was refused the internet at all 6 tries in the background and played 4 s after being opened. Suspected (not proven): Android
   blocks background apps on the phone's hotspot because it is marked metered. Now `BackgroundNet` (netpolicy whitelist, 3-min

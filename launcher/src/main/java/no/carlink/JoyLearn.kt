@@ -30,7 +30,14 @@ class JoyLearn(private val ctx: Context) {
     private var lastRawX = -1
     private var lastRawY = -1
 
-    init { load() }
+    init {
+        load()
+        // Engangs: magneten per app var lært av feiltalte bom (Tilbake gikk i ring, se JoyMouseService.sendBack)
+        if (!ctx.prefs().getBoolean("joyBoostCleared1", false)) {
+            boost.clear(); dirty = true
+            ctx.prefs().edit().putBoolean("joyBoostCleared1", true).apply()
+        }
+    }
 
     fun enabled() = ctx.prefs().getBoolean("joyLearn", true)
 

@@ -103,6 +103,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- Etter en oppdatering stopper Android appen: start igjen hvis telefonen er koblet til bilen -->
+        <receiver android:name="no.carlink.UpdatedReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name="no.carlink.MediaListener"
             android:exported="true"

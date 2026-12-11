@@ -463,7 +463,23 @@ class JoyMouseService : AccessibilityService() {
     private fun buttonsChanged() = MenuButton.Press.entries.any { MenuButton.get(this, it) != it.default }
 
     /** «Tilbake» – som Androids egen tilbakeknapp. */
-    fun back() { performGlobalAction(GLOBAL_ACTION_BACK) }
+    fun back() = main.post { sendBack() }
+
+    private var noFocusUntil = 0L
+    private var backAt = -1_000_000L
+    /**
+     * Tilbake går til vinduet som har fokus. Mens joysticken brukes er det musas eget lag, som sendte det videre – til seg selv:
+     * Tilbake gikk i ring, og det siste traff appen (loggen 11. desember 14:56). Laget slipper derfor fokus først.
+     */
+    private fun sendBack() {
+        val now = SystemClock.uptimeMillis()
+        if (now - backAt < 250) return
+        backAt = now; noFocusUntil = now + 350
+        main.removeCallbacks(dropFocus)
+        if (!keyFocus) { performGlobalAction(GLOBAL_ACTION_BACK); return }
+        setKeyFocus(false)
+        main.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 120)
+    }
 
     /** Bilens system, eller – er du allerede der (da knappen ble trykket) – tilbake til CarLink. */
     fun toggleCarSystem() {
@@ -715,7 +731,7 @@ class JoyMouseService : AccessibilityService() {
         AppLog.i("joystick", "car system shown (guard=${guardOk}, recent arrow=$arrow)")
         if (!homeOnly(this) || now < allowCarUntil || !arrow || Reversing.known) return
         // Vakten skulle ha stoppet dette – den rakk det ikke. Tilbake til appen du var i.
-        if (!backToLastApp("car system after arrow button")) performGlobalAction(GLOBAL_ACTION_BACK)
+        if (!backToLastApp("car system after arrow button")) sendBack()
     }
 
     /** CarLinks hjemskjerm dukket opp rett etter en pilknapp (uten at du trykket Hjem): tilbake til appen. */
@@ -1163,8 +1179,8 @@ class JoyMouseService : AccessibilityService() {
     }
 
     private fun backAfterTap() {
-        // Tilbake i samme øyeblikk som trykket (3–4 ms) er ikke et menneske som angrer
-        if (SystemClock.uptimeMillis() - lastTapAt < 250) return
+        // Tilbake så raskt etter trykket er ikke et menneske som angrer
+        if (SystemClock.uptimeMillis() - lastTapAt < 400) return
         if (!lastTapJudged && SystemClock.uptimeMillis() - lastTapAt < 2000) {
             lastTapJudged = true; main.removeCallbacks(judgeHit); learn?.tapResult(lastTapPkg, miss = true)
             log("LEARN miss (back) in $lastTapPkg")
@@ -1352,7 +1368,7 @@ class JoyMouseService : AccessibilityService() {
 
     private fun joyActive() {
         main.removeCallbacks(dropFocus)
-        if (!keyFocus) setKeyFocus(true)
+        if (!keyFocus && SystemClock.uptimeMillis() >= noFocusUntil) setKeyFocus(true)
         main.postDelayed(dropFocus, 3000)
     }
 
@@ -1390,7 +1406,7 @@ class JoyMouseService : AccessibilityService() {
             when (e.keyCode) {
                 KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true
-                KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) { backAfterTap(); performGlobalAction(GLOBAL_ACTION_BACK) }; return true }
+                KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) { backAfterTap(); sendBack() }; return true }
             }
             if (e.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && Hub.localMedia.value?.playing != true && Hub.remoteMedia.value?.playing != true) {
                 // «Neste» når ingenting spiller: start musikken
