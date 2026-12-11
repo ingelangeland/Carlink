@@ -39,7 +39,7 @@ jobs:
       # Automatiske tester (vegdata, fartsgrense, tunnel – med en avspilt kjøretur). Feiler en test,
       # stopper bygget her og ingenting publiseres, så en feil som er rettet ikke kommer tilbake.
       - name: Kjør automatiske tester
-        run: gradle :core:testDebugUnitTest --stacktrace
+        run: gradle :core:testDebugUnitTest :diagnose:testDebugUnitTest --stacktrace
 
       - name: Hent den hemmelige signeringsnøkkelen
         env:

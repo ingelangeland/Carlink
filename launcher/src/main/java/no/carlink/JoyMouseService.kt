@@ -693,7 +693,7 @@ class JoyMouseService : AccessibilityService() {
         if (readerOn) return
         readerOn = true
         reader = Thread({ readLoop() }, "carlink-joymouse").apply { isDaemon = true; start() }
-        if (Hub.voltage.value == null) Thread({ lastVoltage() }, "carlink-voltage").apply { isDaemon = true; start() }
+        Thread({ lastVoltage() }, "carlink-voltage").apply { isDaemon = true; start() }
     }
 
     private fun stop() {
@@ -706,8 +706,16 @@ class JoyMouseService : AccessibilityService() {
 
     /** Bilen melder batterispenningen bare hvert 20. sekund: hent den siste meldingen, så den vises med en gang (høyst 2 min gammel). */
     private fun lastVoltage() {
-        val out = Root.run("logcat -d -v epoch -s SpdService-HandlerManager:I | grep 'voltage=' | tail -n 1", 8) ?: return
-        val m = Regex("""^\s*(\d+)\.\d+.*\bvoltage=(\d+)""").find(out.trim()) ?: return
+        val out = Root.run("logcat -d -v epoch -s SpdService-HandlerManager:I | grep 'voltage=' | tail -n 60", 8) ?: return
+        val all = Regex("""(?m)^\s*(\d+)\.\d+.*\bvoltage=(\d+)""").findAll(out).toList()
+        val nowS = System.currentTimeMillis() / 1000
+        // Også målinger fra like før CarLink startet (inntil en halv time) – til batterigrafen i Diagnose
+        BatteryLog.addEarlier(this, all.mapNotNull { x ->
+            val t = x.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+            val u = x.groupValues[2].toIntOrNull()?.takeIf { it in 50..200 } ?: return@mapNotNull null
+            if (nowS - t in 0..1800) t to u else null
+        })
+        val m = all.lastOrNull() ?: return
         val age = System.currentTimeMillis() / 1000 - m.groupValues[1].toLong()
         val v = m.groupValues[2].toIntOrNull()?.takeIf { it in 50..200 } ?: return
         if (age in -5..120 && Hub.voltage.value == null) Hub.voltage.value = v
@@ -739,7 +747,7 @@ class JoyMouseService : AccessibilityService() {
     private fun parse(line: String) {
         if (line.contains("rxData:")) frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
         if (line.startsWith("voltage=")) {          // bilens batterispenning (ca. hvert 20. sekund)
-            line.substring(8).trim().toIntOrNull()?.takeIf { it in 50..200 }?.let { Hub.voltage.value = it }
+            line.substring(8).trim().toIntOrNull()?.takeIf { it in 50..200 }?.let { Hub.voltage.value = it; BatteryLog.add(this, it) }
             return
         }
         val i = line.indexOf("rxData:")

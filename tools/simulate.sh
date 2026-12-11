@@ -249,6 +249,14 @@ for z in 0 2 1; do
   adb shell am start -W -n "$L" --ez demo true --ei topstatus $z --es show home $EXTRA > /dev/null
   shot 20j-status-$z 2
 done
+# CarLink Diagnose: batterifanen med oppdiktede tall
+if [ -f ut/CarLink-Diagnose.apk ]; then
+  adb install -r -g ut/CarLink-Diagnose.apk
+  adb shell am start -W -n no.carlink.diagnose/no.carlink.diagnose.DiagnoseActivity --ez demo true --ei tab 7 > /dev/null
+  shot 22a-diagnose-batteri 5
+  adb shell input swipe $((W/2)) $((H*8/10)) $((W/2)) $((H*2/10)) 600; shot 22b-diagnose-batteri 2
+  adb shell input swipe $((W/2)) $((H*8/10)) $((W/2)) $((H*2/10)) 600; shot 22c-diagnose-batteri 2
+fi
 adb logcat -d > "$OUT/logcat.txt"
 {
   echo "CarLink – simuleringsrapport ($SIM)"

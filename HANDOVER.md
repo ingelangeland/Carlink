@@ -34,15 +34,6 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
-- **Car battery health from voltage** (asked in the chat 2026-12-11, not built – owner hasn't said go yet):
-  idea is to log, only while the screen is on (no wake locks): charging voltage while driving (normal
-  13.8–14.7 V, smart charging varies), last reading before ACC off, and – most useful – the **first reading
-  after waking** together with how long the car was parked (resting voltage ≈ state of charge: ≥12.7 V full,
-  12.4 ≈ 75 %, 12.2 ≈ 50 %, <12.0 low). Trend over weeks = early warning; show history + simple verdict in
-  CarLink Diagnose. Limits told to the owner: gives state of charge/trend, not real health (needs a load
-  tester); voltage comes only every ~20 s with 0.1 V steps (`SpdService-HandlerManager voltage=`), so the
-  start dip is missed and the first reading after wake may already include charging – check the timing in a
-  log first; the screen's reading may be a bit lower than at the poles.
 - **Version 2.0** (owner, 2026-12-10): suggest it unprompted when most of this is confirmed in car logs: calls + SMS (sound,
   reversing camera), light + tunnel on a long drive, speed sign on a whole drive, Wi-Fi learning done (8 cold starts), a week
   without faults. Already confirmed: screen off, smooth screen. Not required: 4G, automatic logs. The owner decides.
@@ -95,6 +86,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Battery tab in Diagnose.** Owner said go. CarLink saves every voltage reading (`BatteryLog`, `files/battery/
+  yyyy-MM.txt`, ~every 20 s while the screen is on, plus readings from the system log up to 30 min before CarLink started).
+  Diagnose → Battery: verdict, three numbers, graph «After parking», voltage graph (last drive / 7 / 30 days / year), last
+  starts. The car is a **hybrid**: no start dip, and READY charges the battery – only first readings below 13.2 V after ≥ 3 h
+  parked count; ≥ 12.5 good, 12.2–12.4 watch, below weak; verdict after 3 of them. Rules in `BatteryLogic` (6 tests, run by
+  CI). Check in the next report (Battery section) whether readings before READY are caught at all.
 - **2026-12-11 – Speed sign: roads were straight lines.** Owner: the sign rarely knew the road, Google Maps always did. Cause: NVDB's
   `geometritoleranse=3` with srid 4326 is in *degrees*, so every road became a straight line from start to end (one tile: 14
   points instead of 1376). Now full geometry, clipped to the tile and simplified by ourselves (1 m); stored as «v2», old tiles

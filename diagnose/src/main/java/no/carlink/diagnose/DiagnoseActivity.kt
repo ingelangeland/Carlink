@@ -28,7 +28,7 @@ class DiagnoseActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        sections = listOf(Overview(this) { sendReport() }, Joystick(this), Learning(this), Light(this), Music(this), Network(this), Sleep(this), Performance(this), Hardware(this), Optimised(this))
+        sections = listOf(Overview(this) { sendReport() }, Joystick(this), Learning(this), Light(this), Music(this), Network(this), Sleep(this), Battery(this, intent?.getBooleanExtra("demo", false) == true), Performance(this), Hardware(this), Optimised(this))
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(C.BG); setPadding(20.dp, 20.dp, 0, 0) }
         val rail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rail.add(label("CarLink Diagnose", 20f, C.ACCENT, true).apply { setPadding(8.dp, 0, 0, 14.dp) })
@@ -44,7 +44,7 @@ class DiagnoseActivity : Activity() {
         content = FrameLayout(this)
         root.add(content, 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         setContentView(root)
-        current = savedInstanceState(b)
+        current = intent?.getIntExtra("tab", -1)?.takeIf { it in sections.indices && b == null } ?: savedInstanceState(b)
     }
 
     private fun savedInstanceState(b: Bundle?) = b?.getInt("tab") ?: 0

@@ -42,5 +42,8 @@ object CarLinkData {
     /** CarLinks egen logg (de siste 3000 linjene; én fil per dag i files/logs, den gamle fila hvis den finnes). */
     fun log(): List<String> = Sh.run("cat $DIR/files/carlink-log.txt $DIR/files/logs/carlink-*.txt 2>/dev/null | tail -n 3000", 10).lines()
 
+    /** Batterispenningen CarLink har lagret: «<sekunder siden 1970> <tidels volt>» per linje. */
+    fun battery(): List<String> = Sh.run("cat $DIR/files/battery/*.txt 2>/dev/null", 20).lines()
+
     private fun unescape(s: String) = s.replace("&quot;", "\"").replace("&apos;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 }
