@@ -36,6 +36,8 @@ import no.carlink.launcher.R
  */
 class ReceiverActivity : AppCompatActivity() {
     companion object {
+        /** CarLink når den er fremme på skjermen (ellers null). */
+        @Volatile var front: ReceiverActivity? = null; private set
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
         @Volatile var shown: java.lang.ref.WeakReference<ReceiverActivity>? = null
     }
@@ -150,8 +152,11 @@ class ReceiverActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
+    override fun onPause() { if (front === this) front = null; super.onPause() }
+
     override fun onResume() {
         super.onResume()
+        front = this
         window.decorView.postDelayed({ SystemFix.healJoystick(this) }, 2500)
         applySystemBars()
         // Neste manglende tillatelse (etter at Androids egne spørsmål er besvart)
@@ -252,8 +257,8 @@ class ReceiverActivity : AppCompatActivity() {
             }
             override fun openSettings() = showSettings()
             override fun openRecents() { recents.open(); AppLog.i("ui", "app switcher opened") }
-            override fun openMessages() { phonePanel.show(PhonePanel.Mode.MESSAGES); AppLog.i("ui", "messages opened") }
-            override fun openCalls() { phonePanel.show(PhonePanel.Mode.CALLS); AppLog.i("ui", "calls opened") }
+            override fun openMessages() { phonePanel.show(PhoneCard.Mode.MESSAGES); AppLog.i("ui", "messages opened") }
+            override fun openCalls() { phonePanel.show(PhoneCard.Mode.CALLS); AppLog.i("ui", "calls opened") }
             override fun screenOff() {
                 val svc = JoyMouseService.instance
                 if (svc != null) svc.blackout(true) else blackoutHere()
@@ -471,6 +476,13 @@ class ReceiverActivity : AppCompatActivity() {
     }
 
     /** Hjem-knappen på enheten tar deg alltid tilbake til hjemmeskjermen. */
+    /** Svarknappen på rattet når ingen ringer: det samme som telefonikonet (og lukker igjen). */
+    fun togglePhone() {
+        if (!::phonePanel.isInitialized) return
+        drawer.close(); settings.close(); recents.close()
+        phonePanel.toggle(PhoneCard.Mode.CALLS)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); showHome() }
@@ -499,6 +511,7 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }
+        if (DemoFeeder.active && i.getBooleanExtra("phonewindow", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoPhone() }, 1500)
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         // Simuleringen: åpne en annen app skjult bak CarLink, slik YouTube Music åpnes når den ikke svarer
@@ -522,8 +535,8 @@ class ReceiverActivity : AppCompatActivity() {
             "apps" -> setLayout(listOf(PaneType.APPS))
             "drawer" -> { showHome(); drawer.open() }
             "recents" -> { showHome(); recents.open() }
-            "messages" -> { showHome(); phonePanel.show(PhonePanel.Mode.MESSAGES) }
-            "calls" -> { showHome(); phonePanel.show(PhonePanel.Mode.CALLS) }
+            "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES) }
+            "calls" -> { showHome(); phonePanel.show(PhoneCard.Mode.CALLS) }
             "menu" -> {
                 showHome()
                 // Simuleringen: vis lysstyrkevalgene (bare i demomodus slås automatisk lysstyrke på for bildet)

@@ -231,6 +231,10 @@ adb shell settings put secure accessibility_enabled 1
 sleep 4
 adb shell am start -W -n "$L" --ez demo true --es phonedemo ring --es show home $EXTRA > /dev/null
           shot 20e-samtalevindu 4
+# Telefonkortet slik svarknappen på rattet viser det over andre apper
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez phonewindow true --es show home $EXTRA > /dev/null
+          shot 20j-telefonkort 5
+adb shell input tap 20 700; sleep 1
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home $EXTRA > /dev/null; sleep 3
 for d in 128:20f-dor-forer 80:20g-dor-hoyre 8:20h-bagasje; do   # førerdør, begge på høyre side, bagasjeluka

@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Phone menu as a pop-up, and on the wheel's answer button** (log 1827). Owner: the answer button should do the same as the phone icon, and the
+  menu should look like the call window with the screen dimmed. Answer = `21 2 4` (hang up = `21 2 5`). With no call it opens/closes the phone card
+  (`JoyMouseService.wheelPhone`); during a call, while ringing, reversing or parked it does nothing new. `PhoneCard` is shown by `PhonePanel` (CarLink in front) and
+  `PhoneWindow` (over other apps). **Not tested in the car yet.** Wheel button `21 6` = voice (opens the Lexus voice control). Owner: could be used for something else, **later**.
 - **2026-12-11 – Bigger call window with more info.** Owner: about 20 % bigger, more info, and the same dimming behind it as the door warning.
   Photo/initial, number + type, «Last call …» while ringing, call timer. `CallerInfo` (phone) looks it up from contacts/call log; when two contacts
   or two numbers match, the number is left out. Dimmed only while ringing, never while reversing: the shade is drawn in the mouse layer with a hole

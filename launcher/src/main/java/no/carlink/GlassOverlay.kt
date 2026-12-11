@@ -18,10 +18,11 @@ import kotlin.math.hypot
 /**
  * Felles «glass»-lag for app-oversikten og innstillingene, så de ser og oppfører seg likt:
  *  - skjermen bak blir uskarp og røykfarget i coverets mørke farge (lysere i midten, mørkere mot kanten)
+ *    (eller, med [dimOnly], bare mørkere – slik som bak samtalevinduet og dørvarselet)
  *  - innholdet toner inn med en liten zoom
  *  - trykk utenfor innholdet lukker
  */
-abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : ScopedFrame(ctx) {
+abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private val dimOnly: Boolean = false) : ScopedFrame(ctx) {
 
     companion object {
         private var openCount = 0
@@ -49,7 +50,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
         visibility = INVISIBLE
         isClickable = true                      // fanger trykk så de ikke går til skjermen bak
         setOnClickListener { close() }          // trykk utenfor innholdet lukker
-        smoke.background = smokeBg
+        if (dimOnly) smoke.setBackgroundColor(0x61000000) else smoke.background = smokeBg
         if (oldAndroid) addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(smoke, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -66,7 +67,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
         if (isOpen) return
         isOpen = true
         cover(false)                           // en annen meny kan ha satt bakgrunnen på pause
-        if (oldAndroid) snapshotBehind()
+        if (oldAndroid && !dimOnly) snapshotBehind()
         visibility = VISIBLE
         onOpening()
         openCount++; Ambient.overlayOpen = true
@@ -113,7 +114,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
         body.alpha = p
         val s = 0.94f + 0.06f * p
         body.scaleX = s; body.scaleY = s
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (Build.VERSION.SDK_INT >= 31 && !dimOnly) {
             // Uskarpheten oppdateres i 5 trinn: bakgrunnen står stille mellom trinnene → jevn animasjon
             val step = ceil(p * 5f).toInt().coerceIn(0, 5)
             if (step != blurStep) {
@@ -146,6 +147,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View) : Scoped
     }
 
     private fun applySmoke(t: Ambient.Theme) {
+        if (dimOnly) return
         val d = Ambient.deep(t.dark)
         if (oldAndroid) {
             // Uten ekte uskarphet trengs litt tettere røyk for at teksten skal være lett å lese

@@ -154,6 +154,7 @@ class JoyMouseService : AccessibilityService() {
         Hub.onCall = null
         phoneScope?.cancel(); phoneScope = null
         callWindow?.show(null); callWindow = null
+        phoneWindow?.close(now = true); phoneWindow = null
         doorWindow?.hide(now = true); doorWindow = null
         uncover()
         instance = null
@@ -443,6 +444,7 @@ class JoyMouseService : AccessibilityService() {
 
     /** Scrolleknappen (0x32 opp / 0x33 ned) og Hjem (0x34: 1 ned, 2 holdes, 0 slipp). */
     private fun onCarButton(code: Int, state: Int) {
+        if (code == 0x34 && phoneWindow?.isOpen == true) main.post { phoneWindow?.close() }
         val now = SystemClock.elapsedRealtime()
         Hub.userActiveAt = now
         when (code) {
@@ -635,6 +637,7 @@ class JoyMouseService : AccessibilityService() {
 
     private fun reverseChanged(on: Boolean) {
         callWindow?.reversing = on
+        if (on) phoneWindow?.close(now = true)
         if (on) {
             uncover()
             if (reverseNow) return
@@ -665,7 +668,34 @@ class JoyMouseService : AccessibilityService() {
     }
     private var reverseBackAt = -1_000_000L
 
+    private var phoneWindow: PhoneWindow? = null
+
+    /**
+     * Svarknappen på rattet når ingen ringer: favoritter og siste samtaler (samme som telefonikonet). Ringer det, eller er du i en samtale,
+     * gjør bilen det den alltid har gjort. Vil du ha skjermens egen telefonapp (innstillingen av), åpner knappen den i stedet.
+     */
+    private fun wheelPhone() {
+        if (!phoneBlock(this) || !CarPhone.phoneOn(this)) return
+        if (callOn || CarPhone.call.value != null || Hub.parked.value || Reversing.known) return
+        val w = phoneWindow
+        if (w?.isOpen == true) { w.close(); return }
+        AppLog.i("buttons", "answer button, no call → phone menu")
+        uncover()
+        if (black != null) hideBlack()
+        ReceiverActivity.front?.let { it.togglePhone(); return }
+        openPhoneWindow()
+    }
+
+    private fun openPhoneWindow() {
+        val w = phoneWindow ?: PhoneWindow(this, wm ?: return).also { phoneWindow = it }
+        if (w.open(PhoneCard.Mode.CALLS) && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+    }
+
+    /** Simuleringen: kortet slik det vises over andre apper. */
+    fun demoPhone() = openPhoneWindow()
+
     private fun showCall(c: CarPhone.Call?) {
+        if (c != null) phoneWindow?.close()
         val call = c?.takeIf { CarPhone.windowOn(this) }
         if (call != null) uncover()
         if (call != null && black != null) hideBlack()
@@ -1005,6 +1035,8 @@ class JoyMouseService : AccessibilityService() {
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
+        // Svarknappen på rattet: 21 02 04 01
+        if (b[0] == 0x21 && b[2] == 0x04 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
         if (b[0] == 0x2a && b[1] == 0x0a && b.size >= 5 && b[4] >= 0) { val m = b[4] and 0x80 != 0; if (m != carMuted) main.post { carMute(m) } }
         if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }
