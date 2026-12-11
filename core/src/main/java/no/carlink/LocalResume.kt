@@ -157,7 +157,7 @@ object LocalResume {
         val t = SystemClock.elapsedRealtime()
         // Bilens startbilde vises: start musikken når det er ferdig
         if (Hub.introUntil > t) { main.postDelayed({ resumeNow(ctx, pkg, why) }, Hub.introUntil - t + 300); return }
-        if (t - lastResume < 45_000) return            // allerede i gang (oppstart og telefon samtidig)
+        if (t - lastResume < 60_000) return            // allerede i gang (oppstart og telefon samtidig)
         lastResume = t
         AppLog.i("music", "resuming $pkg ($why)")
         if (Hub.localMedia.value?.playing == true) return
@@ -169,8 +169,7 @@ object LocalResume {
             playButton(ctx, pkg, play = false)
             if (!connectBrowser(ctx, pkg)) ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { launch ->
                 AppLog.i("music", "opening $pkg briefly so it starts up")
-                runCatching { ctx.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
-                openedForLoad = true
+                showHidden(ctx, pkg, launch)
                 main.postDelayed({ backHome(ctx, pkg) }, 3000)
             }
         }
@@ -178,7 +177,9 @@ object LocalResume {
         waitForInternet(ctx, SystemClock.elapsedRealtime(), minWaitMs = if (alive) 0 else 3500) { waited ->
             AppLog.i("music", "internet ready after ${waited / 1000} s – pressing play")
             val t0 = SystemClock.elapsedRealtime()
-            playLoop(ctx, pkg, Attempt(t0))
+            val a = Attempt(t0)
+            newest = a
+            playLoop(ctx, pkg, a)
         }
     }
 
@@ -187,11 +188,37 @@ object LocalResume {
      *  1) Vent til appen er klar (har en mediesesjon eller bakgrunnstilkobling) – høyst 15 s.
      *  2) Play i bakgrunnen: med en gang den er klar, etter 2 s og etter 4 s.
      *  3) «Neste sang» etter 6 s, så «spill noe» (din vanlige miks) etter 8 s – hvis køen er tom.
-     *  4) Bare hvis det fortsatt er stille, og du ikke holder på med noe på skjermen: åpne appen.
+     *  4) Fortsatt stille etter 4,5 s: start appen på nytt i bakgrunnen og begynn på 2) igjen, til det har gått 28 s.
+     *     YouTube Music henter køen bare én gang per oppstart. Blir den avvist av nettet da, hjelper det ikke å trykke
+     *     play flere ganger («player wasn't loaded», loggen 11. desember 13:55).
+     *  5) Bare hvis det fortsatt er stille, og du ikke holder på med noe på skjermen: åpne appen, skjult bak CarLink.
      * Etter en vanlig standby er appen klar med en gang og spiller på første play.
      */
     private class Attempt(val start: Long) {
         var readyAt = 0L; var opened = 0L; var lastSend = 0L; var step = 0
+        /** Da appen sist ble startet på nytt (først: da forsøket begynte). */
+        var cycleAt = start; var restarts = 0; var restarting = false; var canRestart = true
+    }
+    /** Bare det nyeste forsøket skal gå (du kan trykke play mens et annet pågår). */
+    private var newest: Attempt? = null
+
+    private fun restart(ctx: Context, pkg: String, a: Attempt) {
+        val stop = Hub.stopApp ?: run { a.canRestart = false; return }
+        a.restarting = true
+        AppLog.i("music", "$pkg does not answer play – starting it again in the background (${a.restarts + 1})")
+        Thread({
+            val ok = runCatching { stop(pkg) }.getOrDefault(false)
+            main.postDelayed({
+                a.restarting = false
+                if (!ok) { a.canRestart = false; AppLog.w("music", "could not start $pkg again") }
+                else if (newest === a) {
+                    a.restarts++; a.readyAt = 0; a.step = 0
+                    a.cycleAt = SystemClock.elapsedRealtime(); a.lastSend = a.cycleAt
+                    playButton(ctx, pkg, play = false)
+                    connectBrowser(ctx, pkg)
+                }
+            }, 300)
+        }, "carlink-music").apply { isDaemon = true; start() }
     }
     private var openedForLoad = false
 
@@ -231,27 +258,28 @@ object LocalResume {
 
     private fun playLoop(ctx: Context, pkg: String, a: Attempt) {
         val now = SystemClock.elapsedRealtime()
+        if (newest !== a) return
+        if (Hub.parked.value) { newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
+        if (a.restarting) { main.postDelayed({ playLoop(ctx, pkg, a) }, 300); return }
         MediaListener.check()
         // Det kommer allerede lyd, selv om CarLink ikke ser hvilken sang: aldri «neste», og ikke åpne appen
         val sound = a.step >= 1 && runCatching { ctx.getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
         if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) {
-            AppLog.i("music", "$pkg is playing (after ${(now - a.start) / 1000} s${if (a.opened > 0) ", app was shown" else ""})")
+            AppLog.i("music", "$pkg is playing (after ${(now - a.start) / 1000} s${if (a.opened > 0) ", app was opened" else ""}${if (a.restarts > 0) ", started again ${a.restarts}×" else ""})")
             if (Hub.localMedia.value?.playing == true) learn(ctx, pkg, when {
-                a.opened > 0 -> "opened"; a.step <= 3 -> "play"; a.step == 4 -> "next"; else -> "search"
+                a.opened > 0 -> "opened"; a.restarts > 0 -> "restarted"; a.step <= 3 -> "play"; a.step == 4 -> "next"; else -> "search"
             }, now - a.start)
-            backHome(ctx, pkg); disconnectBrowser(); return
+            newest = null; backHome(ctx, pkg); disconnectBrowser(); return
         }
-        if (a.readyAt == 0L && (MediaListener.hasSession(pkg) || ctl(pkg) != null)) {
+        if (a.readyAt == 0L && (a.restarts == 0 || now - a.cycleAt > 800) && (MediaListener.hasSession(pkg) || ctl(pkg) != null)) {
             a.readyAt = now
             if (now - a.start > 500) AppLog.i("music", "$pkg is ready after ${(now - a.start) / 1000} s")
         }
-        if (now - a.start > 40_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); backHome(ctx, pkg); disconnectBrowser(); return }
-        // Lært: denne appen har bare startet etter å ha blitt åpnet de siste gangene → ikke vent så lenge
-        val early = opensEarly(ctx, pkg)
+        if (if (a.opened > 0) now - a.opened > 15_000 else now - a.start > 60_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
         when {
             a.opened > 0 -> if (!sound && now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg) }
             a.readyAt == 0L -> {
-                if (now - a.start > (if (early) 6_000 else 15_000)) openApp(ctx, pkg, a, if (early) "never got ready (learned: it needs to be opened)" else "never got ready")
+                if (now - a.cycleAt > 15_000) openApp(ctx, pkg, a, "never got ready")
                 else if (now - a.lastSend >= 3000) { a.lastSend = now; playButton(ctx, pkg) }
             }
             else -> {
@@ -261,6 +289,7 @@ object LocalResume {
                     sound -> Unit
                     a.step == 1 && since >= 2000 -> { a.step = 2; play(ctx, pkg) }
                     a.step == 2 && since >= 4000 -> { a.step = 3; play(ctx, pkg) }
+                    a.step == 3 && since >= 4500 && a.canRestart && now - a.start < 28_000 && Hub.frontApp?.invoke() != pkg -> restart(ctx, pkg, a)
                     a.step == 3 && since >= 6000 -> {
                         a.step = 4
                         val c = ctl(pkg)
@@ -272,7 +301,6 @@ object LocalResume {
                         // Køen er tom (YouTube Music har glemt den): be den spille noe – din vanlige miks
                         ctl(pkg)?.let { c -> c.transportControls.playFromSearch("", android.os.Bundle()); AppLog.i("music", "asked $pkg to play something (queue empty?)") }
                     }
-                    a.step <= 5 && early && since >= 5_000 -> { a.step = 6; openApp(ctx, pkg, a, "ignores play (learned: it needs to be opened)") }
                     a.step == 5 && since >= 11_000 -> { a.step = 6; openApp(ctx, pkg, a, "ignores play and next") }
                 }
             }
@@ -290,8 +318,14 @@ object LocalResume {
         }
         val launch = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return
         AppLog.i("music", "$pkg $why – opening it so it loads")
+        showHidden(ctx, pkg, launch)
+    }
+
+    /** Åpner appen, skjult bak CarLink når det går. */
+    private fun showHidden(ctx: Context, pkg: String, launch: Intent) {
         openedForLoad = true
-        runCatching { ctx.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+        val open = { runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Unit }
+        Hub.openHidden?.invoke(pkg, open) ?: open()
     }
 
     /** Tilbake til hjemmeskjermen – bare hvis appen vi åpnet fortsatt er den som vises. */
@@ -318,21 +352,13 @@ object LocalResume {
     }
 
     // ---------------------------------------------------------------- læring per app
-    // Husker for hver musikkapp hva som fikk den til å spille de siste 6 gangene (play, neste, «spill noe»,
-    // eller at den måtte åpnes) og om den godtar bakgrunnstilkobling. Brukes bare innenfor faste grenser:
-    // har appen måttet åpnes de to siste gangene, åpnes den etter 5–6 s i stedet for 11–15 s – men aldri
-    // mens du bruker skjermen. Kan slås av og nullstilles under Settings → Music.
+    // Husker for hver musikkapp hva som fikk den til å spille de siste 6 gangene (play, ny start i bakgrunnen, neste,
+    // «spill noe», eller at den måtte åpnes) og om den godtar bakgrunnstilkobling. Vises i Settings → Music og i loggen.
 
     fun learnOn(ctx: Context) = ctx.prefs().getBoolean("resumeLearn", true)
 
     private fun stats(ctx: Context, pkg: String) =
         runCatching { org.json.JSONObject(ctx.prefs().getString("rl_$pkg", null) ?: "{}") }.getOrDefault(org.json.JSONObject())
-
-    private fun opensEarly(ctx: Context, pkg: String): Boolean {
-        if (!learnOn(ctx)) return false
-        val last = stats(ctx, pkg).optString("last").split(',').filter { it.isNotBlank() }
-        return last.size >= 2 && last.takeLast(2).all { it == "opened" }
-    }
 
     private fun learn(ctx: Context, pkg: String, outcome: String, ms: Long) {
         if (!learnOn(ctx)) return
@@ -341,8 +367,7 @@ object LocalResume {
         s.put("last", last.joinToString(",")).put(outcome, s.optInt(outcome) + 1)
         if (outcome != "failed") s.put("avgMs", if (s.has("avgMs")) (s.optLong("avgMs") * 3 + ms) / 4 else ms)
         ctx.prefs().edit().putString("rl_$pkg", s.toString()).apply()
-        AppLog.i("music", "learned for $pkg: $outcome after ${ms / 1000} s · last: ${last.joinToString(" ")}" +
-            if (opensEarly(ctx, pkg)) " → next time it is opened sooner" else "")
+        AppLog.i("music", "learned for $pkg: $outcome after ${ms / 1000} s · last: ${last.joinToString(" ")}")
     }
 
     private fun learnBrowser(ctx: Context, pkg: String, ok: Boolean) {
@@ -359,11 +384,10 @@ object LocalResume {
             val pkg = k.removePrefix("rl_")
             val s = stats(ctx, pkg)
             val name = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            val ok = listOf("play", "next", "search", "opened").sumOf { s.optInt(it) }
-            val how = listOf("play", "next", "search", "opened").maxByOrNull { s.optInt(it) }?.takeIf { s.optInt(it) > 0 }
+            val ok = listOf("play", "restarted", "next", "search", "opened").sumOf { s.optInt(it) }
+            val how = listOf("play", "restarted", "next", "search", "opened").maxByOrNull { s.optInt(it) }?.takeIf { s.optInt(it) > 0 }
             "$name: started $ok×" + (how?.let { " (mostly: ${if (it == "search") "«play something»" else it})" } ?: "") +
-                (if (s.optInt("failed") > 0) ", failed ${s.optInt("failed")}×" else "") +
-                (if (opensEarly(ctx, pkg)) " · opened sooner" else "")
+                (if (s.optInt("failed") > 0) ", failed ${s.optInt("failed")}×" else "")
         }
         return if (rows.isEmpty()) "Nothing learned yet" else rows.joinToString(" · ")
     }

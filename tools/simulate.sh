@@ -250,6 +250,11 @@ for z in 0 2 1; do
   adb shell am start -W -n "$L" --ez demo true --ei topstatus $z --es show home $EXTRA > /dev/null
   shot 20j-status-$z 2
 done
+# En app som åpnes skjult bak CarLink: bildet skal vise CarLink, ikke appen (Innstillinger)
+adb shell am start -W -n "$L" --ez demo true --es hidedemo com.android.settings --es show home $EXTRA > /dev/null
+shot 23a-skjult-app 6
+adb shell dumpsys activity activities | grep -m1 mResumedActivity > "$OUT/skjult-app.txt"
+adb shell am start -W -n "$L" --ez demo true --es show home $EXTRA > /dev/null; shot 23b-etter-skjult-app 3
 # CarLink Diagnose: batterifanen med oppdiktede tall
 if [ -f ut/CarLink-Diagnose.apk ]; then
   adb install -r -g ut/CarLink-Diagnose.apk
@@ -277,6 +282,7 @@ adb logcat -d > "$OUT/logcat.txt"
   echo; echo "Minne (TOTAL PSS i kB):"
   echo -n "  bilskjerm: "; grep -m1 "TOTAL PSS" "$OUT/minne-bilskjerm.txt" || true
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
+  echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null

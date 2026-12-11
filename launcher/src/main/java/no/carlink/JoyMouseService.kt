@@ -152,6 +152,7 @@ class JoyMouseService : AccessibilityService() {
         phoneScope?.cancel(); phoneScope = null
         callWindow?.show(null); callWindow = null
         doorWindow?.hide(now = true); doorWindow = null
+        uncover()
         instance = null
         super.onDestroy()
     }
@@ -242,7 +243,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -273,6 +274,7 @@ class JoyMouseService : AccessibilityService() {
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
                 SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }
+            coverEvent(pkg, event.className?.toString())
             if (pkg == PHONE_APP && currentPkg != PHONE_APP) phoneAppShown()
             if (pkg == CAR_SYSTEM && currentPkg != CAR_SYSTEM) {
                 if (SystemClock.elapsedRealtime() >= allowCarUntil) { carCameAt = SystemClock.elapsedRealtime(); beforeCar = currentPkg }
@@ -299,6 +301,71 @@ class JoyMouseService : AccessibilityService() {
         }
     }
     override fun onInterrupt() {}
+
+    // ---- Musikkappen må noen ganger åpnes for å komme i gang: et bilde av CarLink ligger foran så lenge, så du ikke ser den
+    private var cover: View? = null
+    private var coverPkg: String? = null
+    private val coverLimit = Runnable { uncover() }
+
+    fun openHidden(pkg: String, open: () -> Unit) {
+        uncover()
+        val w = wm; val act = ReceiverActivity.shown?.get()
+        // Svart skjerm: den skjuler alt fra før. Rygging: ryggekameraet skal aldri dekkes (og appen skal ikke åpnes da).
+        if (Reversing.known) { AppLog.i("music", "reversing – not opening $pkg"); return }
+        if (w == null || black != null || act == null || act.isFinishing || act.isInMultiWindowMode || Build.VERSION.SDK_INT < 26 || currentPkg != packageName) { open(); return }
+        val d = act.window.decorView
+        if (d.width <= 0 || d.height <= 0) { open(); return }
+        val bmp = runCatching { android.graphics.Bitmap.createBitmap(d.width, d.height, android.graphics.Bitmap.Config.ARGB_8888) }.getOrNull() ?: run { open(); return }
+        var done = false
+        fun once(ok: Boolean) {
+            if (done) return
+            done = true
+            if (Reversing.known) return
+            if (ok) addCover(w, bmp, pkg) else AppLog.i("music", "could not hide $pkg behind CarLink")
+            // La bildet rekke å komme på skjermen først
+            main.postDelayed({ if (!Reversing.known) open() }, if (cover != null) 150 else 0)
+        }
+        runCatching { android.view.PixelCopy.request(act.window, bmp, { r -> once(r == android.view.PixelCopy.SUCCESS) }, main) }.onFailure { once(false) }
+        main.postDelayed({ once(false) }, 1500)
+    }
+
+    private fun addCover(w: WindowManager, bmp: android.graphics.Bitmap, pkg: String) {
+        val v = android.widget.ImageView(this).apply {
+            setImageBitmap(bmp); scaleType = android.widget.ImageView.ScaleType.FIT_XY; setBackgroundColor(0xFF000000.toInt())
+            // Trykker du på skjermen, vil du bruke CarLink: fram med den med en gang
+            setOnClickListener { backFromHidden() }
+        }
+        @Suppress("DEPRECATION") run { v.systemUiVisibility = barsFlags() }
+        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.OPAQUE)
+        if (runCatching { w.addView(v, lp) }.isFailure) return
+        cover = v; coverPkg = pkg
+        AppLog.i("music", "$pkg is opened hidden behind CarLink")
+        if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }   // musepekeren øverst
+        main.postDelayed(coverLimit, 18_000)
+    }
+
+    private fun backFromHidden() {
+        runCatching { startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+        main.postDelayed({ uncover() }, 600)
+    }
+
+    private fun uncover() {
+        main.removeCallbacks(coverLimit)
+        val v = cover ?: return
+        cover = null; coverPkg = null
+        runCatching { wm?.removeView(v) }
+    }
+
+    /** Noe annet kom fram (bilens system, kamera, en samtale …): bildet bort med en gang. CarLink selv: når den er tegnet. */
+    private fun coverEvent(pkg: String?, cls: String?) {
+        if (cover == null || pkg == null || pkg == coverPkg || pkg == "com.android.systemui") return
+        if (pkg != packageName) { uncover(); return }
+        if (currentPkg == coverPkg && cls?.endsWith("Activity") == true) main.postDelayed({ uncover() }, 400)
+    }
 
     // ---- Vakten som stopper bilens system før det åpner seg (se StartGuard)
     @Volatile private var guard: Process? = null
@@ -549,6 +616,7 @@ class JoyMouseService : AccessibilityService() {
 
     private fun reverseChanged(on: Boolean) {
         if (on) {
+            uncover()
             if (reverseNow) return
             reverseNow = true
             carBeforeReverse = currentPkg == CAR_SYSTEM && !justStarted() && SystemClock.elapsedRealtime() - carCameAt > 4000
@@ -579,6 +647,7 @@ class JoyMouseService : AccessibilityService() {
 
     private fun showCall(c: CarPhone.Call?) {
         val call = c?.takeIf { CarPhone.windowOn(this) }
+        if (call != null) uncover()
         if (call != null && black != null) hideBlack()
         if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
     }

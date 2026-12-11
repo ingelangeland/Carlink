@@ -86,6 +86,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – YouTube Music starts without being shown.** Log 1356 (1.0.196; mouse and door warning fine, owner: «all looks good»):
+  after a cold start YT Music's queue download got `ERR_CONNECTION_REFUSED` (cause unknown; seen before the vendor block too) and it
+  only fetches the queue once per start, so every later play is ignored → CarLink opened it on screen. Owner: press play as early
+  as today and keep trying. Now: play at once; silent after 4.5 s → `am force-stop` + wake in the background + play again, for 28 s;
+  last resort ≈ 38 s: opened **hidden behind a picture of CarLink** (`JoyMouseService.openHidden`; gone at once on reversing, calls,
+  other apps, touch; at most 18 s). Early opening by learning removed. Look for «starting it again in the background», «started again N×»
+  (does a restart help?) and «opened hidden». A bug hunt + clean-up is proposed for after this is confirmed in the car.
 - **2026-12-11 – Joystick lag fixed at the root.** Log 1324: a Menu press at 13:23:59 reached CarLink at 13:24:08 (pointer jumping,
   buttons dead) until the car was switched off and on. The joystick comes through Android's system log; with the 4 MB buffer
   full, start-up load and several full log reads (8 s each, added 10 Dec) the lines came late. Owner: the joystick has the

@@ -35,6 +35,11 @@ import no.carlink.launcher.R
  * Venstre: meny-skinne. Høyre: 1–3 paneler (kart / musikk / apper) med justerbar fordeling.
  */
 class ReceiverActivity : AppCompatActivity() {
+    companion object {
+        /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
+        @Volatile var shown: java.lang.ref.WeakReference<ReceiverActivity>? = null
+    }
+
 
     private lateinit var split: SplitLayout
     private lateinit var home: HomeView
@@ -168,6 +173,7 @@ class ReceiverActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLog.init(this)
+        shown = java.lang.ref.WeakReference(this)
         Perf.startup("home screen opening")
         SystemFix.apply(this)
         CarIntro.maybeShow(this)
@@ -491,6 +497,11 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
+        // Simuleringen: åpne en annen app skjult bak CarLink, slik YouTube Music åpnes når den ikke svarer
+        if (DemoFeeder.active && i.hasExtra("hidedemo")) window.decorView.postDelayed({
+            val pkg = i.getStringExtra("hidedemo").orEmpty()
+            JoyMouseService.instance?.openHidden(pkg) { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        }, 3000)
         val show = i.getStringExtra("show") ?: return
         DemoFeeder.showNav = show == "nav"
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
