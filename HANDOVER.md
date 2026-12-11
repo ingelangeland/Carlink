@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Centre console solved as far as possible** (log 1713). Forward/back never reach the screen (only the car's regular messages came
+  while they were pressed) → can't be connected. Play/pause only mutes the car's amplifier: frame `2a 0a 07 00 XX`, XX = volume, +0x80 = muted.
+  Owner: yes, as long as nothing else breaks → CarLink now pauses the music while muted and plays on after (`JoyMouseService.carMute`; Settings →
+  Joystick → Car buttons). Not during calls or when the car is off; doesn't count as «you paused it», so the start-up music is unchanged.
 - **2026-12-11 – Centre console buttons.** Owner: play/pause there works, forward/back do not. No trace of any of them in the logs (wheel next =
   `21 2 11` is seen). Now logged as `buttons:` – new signals from the car, system keys, media keys – and «music: new song». Waiting for a log after the owner
   presses forward ×3, back ×3, play/pause ×2. If nothing shows up, the buttons only go to the car's own radio.

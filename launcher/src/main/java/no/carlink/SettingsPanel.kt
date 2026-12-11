@@ -277,6 +277,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
                 }
+                toggle("Pause music when the car's sound is off", "The car's own play/pause button only turns the sound off. With this the music pauses too, and plays on when the sound is back",
+                    context.prefs().getBoolean("mutePauses", true)) { context.prefs().edit().putBoolean("mutePauses", it).apply() }
                 // Hver knapp og hvert trykk kan velges fritt (en funksjon eller en app)
                 MenuButton.Press.entries.forEach { p ->
                     val v = MenuButton.get(context, p)

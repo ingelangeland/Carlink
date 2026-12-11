@@ -44,6 +44,9 @@ object LocalResume {
         carSystemAt = SystemClock.elapsedRealtime()
         if (pausedAt > 0 && carSystemAt - pausedAt < 3_000) carPaused = true   // pausen ble sett like før bildet kom
     }
+    /** Lyden i bilen ble slått av, og CarLink pauser musikken imens. Det er heller ikke du som pauser for godt. */
+    fun carMuted() { mutedAt = SystemClock.elapsedRealtime() }
+    @Volatile private var mutedAt = -1_000_000L
     @Volatile private var carSystemAt = -1_000_000L
     @Volatile private var carPaused = false
 
@@ -72,6 +75,7 @@ object LocalResume {
                 pausedAt = SystemClock.elapsedRealtime()
                 carPaused = pausedAt - carSystemAt < 8_000
                 if (carPaused) AppLog.i("music", "paused by the car's own system, not by you")
+                else if (pausedAt - mutedAt < 8_000) carPaused = true
             }
             // Ser CarLink fortsatt musikken? (og er tjenesten som ser den, i gang?)
             MediaListener.check()

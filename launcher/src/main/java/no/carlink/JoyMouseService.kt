@@ -246,7 +246,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); main.removeCallbacks(muteApply); mutePaused = null; carMuted = null; CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -929,6 +929,44 @@ class JoyMouseService : AccessibilityService() {
         }
     }
 
+    // ---- Play/pause i midtkonsollen slår bare av lyden i bilen, og sangen gikk videre uten lyd: sett den på pause imens
+    @Volatile private var carMuted: Boolean? = null
+    /** Musikken CarLink satte på pause da lyden ble slått av: appen, eller "" for telefonen. */
+    private var mutePaused: String? = null
+    private var mutePausedAt = 0L
+    private val muteApply = Runnable { applyMute() }
+
+    private fun carMute(on: Boolean) {
+        val first = carMuted == null
+        if (carMuted == on) return
+        carMuted = on
+        if (first) return                       // bare slik det var da CarLink startet
+        main.removeCallbacks(muteApply); main.postDelayed(muteApply, 250)
+    }
+
+    private fun applyMute() {
+        val now = SystemClock.elapsedRealtime()
+        if (carMuted == true) {
+            // Samtale, bilen av: ikke rør noe. Da styrer Android og bilen lyden selv.
+            if (!prefs().getBoolean("mutePauses", true) || callOn || Hub.parked.value || mutePaused != null) return
+            val l = Hub.localMedia.value
+            if (l?.playing == true && l.pkg.isNotBlank()) {
+                LocalResume.carMuted()          // ikke regnet som at du pauset selv: musikken starter som vanlig neste gang
+                if (MediaListener.controlPkg(l.pkg, "pause")) { mutePaused = l.pkg; mutePausedAt = now }
+            } else if (Hub.remoteMedia.value?.playing == true) { Hub.mediaCommand("pause"); mutePaused = ""; mutePausedAt = now }
+            if (mutePaused != null) AppLog.i("music", "the car's sound was turned off – music paused")
+            return
+        }
+        val pkg = mutePaused ?: return
+        if (callOn) { main.postDelayed(muteApply, 2000); return }      // spill videre etter samtalen
+        mutePaused = null
+        if (now - mutePausedAt > 1_800_000 || Hub.parked.value) return
+        if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) return
+        AppLog.i("music", "the car's sound is back – playing on")
+        if (pkg.isEmpty()) Hub.mediaCommand("play")
+        else if (!MediaListener.controlPkg(pkg, "play")) LocalResume.playLast(this)
+    }
+
     private val unknownKeys = HashMap<String, Int>()
     private val seenSignals = HashMap<Int, HashSet<String>>()
     private var wheelLogs = 0
@@ -964,6 +1002,8 @@ class JoyMouseService : AccessibilityService() {
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
+        // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
+        if (b[0] == 0x2a && b[1] == 0x0a && b.size >= 5 && b[4] >= 0) { val m = b[4] and 0x80 != 0; if (m != carMuted) main.post { carMute(m) } }
         if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }
         when {
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
