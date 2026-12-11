@@ -94,6 +94,39 @@ object RoadGeo {
         return sqrt(cx * cx + cy * cy) to bearing(a, b)
     }
 
+    // ---------------------------------------------------------------- forenkling
+
+    /**
+     * Tar bort punkter som ikke endrer vegen mer enn [tol] meter (Douglas–Peucker). Svingene beholdes.
+     * (NVDBs egen forenkling, «geometritoleranse», må ikke brukes: med breddegrader regnes den i grader, og
+     * hver veg ble en rett strek fra start til slutt – da fant ikke skiltet vegen du kjørte på.)
+     */
+    fun simplify(pts: List<Pt>, tol: Double = 1.0): List<Pt> {
+        if (pts.size < 3) return pts
+        val keep = BooleanArray(pts.size); keep[0] = true; keep[pts.size - 1] = true
+        val stack = ArrayDeque<IntArray>(); stack.add(intArrayOf(0, pts.size - 1))
+        while (stack.isNotEmpty()) {
+            val (a, b) = stack.removeLast()
+            var far = -1; var farD = tol
+            for (i in a + 1 until b) { val d = toSegment(pts[i], pts[a], pts[b]).first; if (d > farD) { farD = d; far = i } }
+            if (far > 0) { keep[far] = true; stack.add(intArrayOf(a, far)); stack.add(intArrayOf(far, b)) }
+        }
+        return pts.filterIndexed { i, _ -> keep[i] }
+    }
+
+    /** Bare de delene av linjen som er innenfor ruten (en fartsgrense kan være mange kilometer lang). */
+    fun clip(pts: List<Pt>, minLat: Double, minLon: Double, maxLat: Double, maxLon: Double): List<List<Pt>> {
+        val out = ArrayList<List<Pt>>(); var run = ArrayList<Pt>()
+        for (i in 0 until pts.size - 1) {
+            val a = pts[i]; val b = pts[i + 1]
+            val hit = maxOf(a.lat, b.lat) >= minLat && minOf(a.lat, b.lat) <= maxLat && maxOf(a.lon, b.lon) >= minLon && minOf(a.lon, b.lon) <= maxLon
+            if (hit) { if (run.isEmpty()) run.add(a); run.add(b) }
+            else if (run.isNotEmpty()) { out.add(run); run = ArrayList() }
+        }
+        if (run.isNotEmpty()) out.add(run)
+        return out
+    }
+
     // ---------------------------------------------------------------- kartmatching
 
     /**

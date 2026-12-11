@@ -9,7 +9,7 @@ import java.io.File
  * programmet ser etter 10 ganger i sekundet og setter CarLinks nivå tilbake med en gang, så hoppet ikke
  * rekker å synes. Er lyset helt av (0), røres det ikke: da har bilen slått skjermen av.
  *
- * Får linjer på standard inn: «SET 12» = hold dette nivået, «OFF» = slipp. Stopper av seg selv når
+ * Får linjer på standard inn: «SET 12» = hold dette nivået, «GLIDE 12 2000» = gli mykt dit på 2000 ms, «OFF» = slipp. Stopper av seg selv når
  * CarLink lukker forbindelsen. Skriver «HOP <antall> <nivå> <avlest etterpå>» når bilskjermen har endret lyset.
  */
 object LightKeeper {
@@ -43,6 +43,25 @@ object LightKeeper {
         if (kotlin.math.abs(after - v) <= 3 || same >= 3) settled = after
         putAt = android.os.SystemClock.elapsedRealtime()
     }
+    // ---- Myk overgang: lyset glir jevnt for øyet (like stor endring i forhold til lyset hele veien), 60 ganger i sekundet
+    private var glideFrom = 0; private var glideTo = -1; private var glideMs = 0L; private var glideStart = 0L
+
+    private fun glide(to: Int, ms: Long) {
+        if (want <= 0 || ms <= 0 || read() <= 0) { glideTo = -1; set(to); return }   // vet ikke hvor lyset er: rett på
+        glideFrom = want; glideTo = to; glideMs = ms; glideStart = 0L
+    }
+
+    /** Ett steg i overgangen. Gir false når den er ferdig. */
+    private fun glideStep(now: Long): Boolean {
+        if (glideStart == 0L) glideStart = now
+        val p = ((now - glideStart).toDouble() / glideMs).coerceIn(0.0, 1.0)
+        if (p >= 1.0) { val to = glideTo; glideTo = -1; set(to); return false }
+        val s = p * p * (3 - 2 * p)      // rolig start og slutt
+        val v = Math.round(Math.exp(Math.log(glideFrom.toDouble()) + (Math.log(glideTo.toDouble()) - Math.log(glideFrom.toDouble())) * s)).toInt().coerceAtLeast(1)
+        if (v != want) { want = v; settled = -1; same = 0; after = -1; if (read() > 0) store(v) }
+        return true
+    }
+
     private fun set(v: Int) { want = v; settled = -1; same = 0; after = -1; if (read() > 0) put(v) }
 
     @JvmStatic
@@ -52,8 +71,10 @@ object LightKeeper {
         Thread({
             var hops = 0; var level = 0; var reportAt = 0L
             while (true) {
+                var gliding = false
                 synchronized(lock) {
-                    if (want > 0) {
+                    if (glideTo > 0 && want > 0) gliding = glideStep(android.os.SystemClock.elapsedRealtime())
+                    else if (want > 0) {
                         val c = read()
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (c > 0 && c != want && c != settled) {
@@ -68,7 +89,7 @@ object LightKeeper {
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (hops > 0 && now - reportAt > 5000) { println("HOP $hops $level $after"); hops = 0; reportAt = now }
-                Thread.sleep(100)
+                Thread.sleep(if (gliding) 16 else 100)
             }
         }, "light-keeper").apply { isDaemon = true; start() }
         runCatching {
@@ -76,8 +97,12 @@ object LightKeeper {
                 synchronized(lock) {
                     if (l.startsWith("SET ")) {
                         val v = l.substring(4).trim().toIntOrNull() ?: -1
-                        if (v > 0) set(v)
-                    } else if (l.startsWith("OFF")) { want = -1; settled = -1 }
+                        if (v > 0) { glideTo = -1; set(v) }
+                    } else if (l.startsWith("GLIDE ")) {
+                        val f = l.split(' ')
+                        val v = f.getOrNull(1)?.toIntOrNull() ?: -1
+                        if (v > 0) glide(v, f.getOrNull(2)?.trim()?.toLongOrNull() ?: 0L)
+                    } else if (l.startsWith("OFF")) { want = -1; settled = -1; glideTo = -1 }
                 }
             }
         }

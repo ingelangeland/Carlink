@@ -244,6 +244,20 @@ object Brightness {
     private fun step(ctx: Context) {
         // CarLink bestemmer lyset hele tiden bilen er på – ikke bare når billysene er på (eier, 9. desember)
         val held = !paused && !Hub.parked.value && enabled(ctx)
+        val now = android.os.SystemClock.uptimeMillis()
+        // Midt i en myk overgang: vent med Androids verdi til den er framme
+        if (current == target && target > 0 && now < glideUntil && LightHold.active) {
+            main.postAtTime({ step(ctx) }, this, glideUntil + 20); return
+        }
+        if (held && LightHold.active && !waking && current > 0 && target > 0 && current != target) {
+            // Lysvakten gjør overgangen selv, 60 ganger i sekundet: store endringer tar 2 sekunder, små er raskere
+            val change = abs(Math.log(target.toDouble() / current))
+            val ms = (2000 * change / 1.5).toLong().coerceIn(400, 2000)
+            LightHold.glide(target, ms)
+            current = target; glideUntil = now + ms + 60
+            main.postAtTime({ step(ctx) }, this, glideUntil + 20)
+            return
+        }
         if (current == target || target < 0) {
             waking = false
             if (target >= 0 && target != written) write(ctx, target)
@@ -266,6 +280,8 @@ object Brightness {
     private var written = -1
     /** Skjermen er på vei opp fra helt av: da må Androids verdi skrives hele veien. */
     private var waking = false
+    /** Når den myke overgangen som pågår er ferdig. */
+    private var glideUntil = 0L
 
     private fun write(ctx: Context, v: Int) {
         written = v
@@ -316,7 +332,7 @@ object Brightness {
     /** Skjermen helt mørk (lyset av), musikken spiller videre. */
     fun blackout(ctx: Context, on: Boolean) {
         if (on) {
-            paused = true
+            paused = true; glideUntil = 0L
             LightHold.release()
             ensurePermission(ctx)
             before = runCatching { Settings.System.getInt(ctx.contentResolver, Settings.System.SCREEN_BRIGHTNESS) }.getOrDefault(200)

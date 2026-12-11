@@ -50,6 +50,25 @@ class RoadTest {
         assertTrue(page.lines.any { it.name.contains("Opera") })
     }
 
+    /** Ekte hårnålssvinger (Trollstigen): etter klipping og forenkling skal vegen fortsatt ligge der den ligger. */
+    @Test fun windingRoadKeepsItsBends() {
+        val page = RoadParse.parsePage(res("nvdb-105-svinger.json"), RoadParse.TYPE_SPEED)
+        val longest = page.lines.maxByOrNull { it.pts.size }!!
+        assertTrue("the road must not be a straight line", longest.pts.size > 100)
+        val lines = page.lines.flatMap { l -> RoadGeo.clip(l.pts, 62.437, 7.634, 62.463, 7.686).map { RoadGeo.Line(l.kind, l.value, l.name, RoadGeo.simplify(it)) } }
+        assertTrue(lines.sumOf { it.pts.size } < page.lines.sumOf { it.pts.size })
+        var checked = 0
+        for (i in 0 until longest.pts.size - 1) {
+            val p = longest.pts[i]
+            if (p.lat !in 62.44..62.46 || p.lon !in 7.64..7.68) continue
+            val m = RoadGeo.candidates(lines, p, RoadGeo.bearing(p, longest.pts[i + 1])).firstOrNull()
+            assertNotNull("no road found at point $i", m)
+            assertTrue("road ${m!!.dist} m away at point $i", m.dist < 3.0)
+            checked++
+        }
+        assertTrue(checked > 50)
+    }
+
     @Test fun storageRoundTrip() {
         val lines = listOf(north, tunnel)
         val back = RoadParse.decode(RoadParse.encode(lines))

@@ -95,6 +95,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Speed sign: roads were straight lines.** Owner: the sign rarely knew the road, Google Maps always did. Cause: NVDB's
+  `geometritoleranse=3` with srid 4326 is in *degrees*, so every road became a straight line from start to end (one tile: 14
+  points instead of 1376). Now full geometry, clipped to the tile and simplified by ourselves (1 m); stored as «v2», old tiles
+  are fetched again; more tiles ahead (data amount doesn't matter, says the owner). Test with real hairpins in `RoadTest`.
+  **Light:** the keeper glides smoothly itself (60 steps/s, even for the eye, 0.4–2 s); never jumps while driving. Still instant
+  on purpose: waking the black screen. Watchdog for the joystick: proposed again (10 Dec, two cases), owner has not answered.
 - **2026-12-10 – «Send log» stopped by the block (1.0.189–191).** The firewall rule matched the server's name in any outgoing
   TCP packet – also in the log on its way to the phone (plain text). Now only ports 80/443/8080. Workaround in those versions:
   Settings → Connection → block off, then send.

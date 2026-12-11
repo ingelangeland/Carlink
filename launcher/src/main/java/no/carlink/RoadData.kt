@@ -20,6 +20,8 @@ object RoadData {
     private const val TILE_LON = 0.04
     private const val MAX_AGE_MS = 30L * 86_400_000L
     private const val MEMORY_TILES = 48
+    /** Versjon på det som er lagret. v1 (t.o.m. 1.0.192) hadde svingete veger som rette streker og hentes på nytt. */
+    private const val HEAD = "v2 "
 
     private class Tile(val lines: List<RoadGeo.Line>, val fetchedAt: Long)
 
@@ -43,7 +45,11 @@ object RoadData {
         tile(ctx, ty, tx)?.let { out += it.lines }
         ahead?.let { a -> val (ay, ax) = tileOf(a); tile(ctx, ay, ax) }
         for (dy in -1..1) for (dx in -1..1) if (dy != 0 || dx != 0) tile(ctx, ty + dy, tx + dx)?.let { out += it.lines }
-        ahead?.let { a -> val (ay, ax) = tileOf(a); for (dy in -1..1) for (dx in -1..1) tile(ctx, ay + dy, ax + dx) }
+        ahead?.let { a ->
+            val (ay, ax) = tileOf(a); for (dy in -1..1) for (dx in -1..1) tile(ctx, ay + dy, ax + dx)
+            // Og tre ganger så langt fram, så vegen alltid er klar i god tid (mengden data betyr ikke noe – eier, 11. desember)
+            val (fy, fx) = tileOf(RoadGeo.destination(p, RoadGeo.bearing(p, a), 4500.0)); tile(ctx, fy, fx)
+        }
         return out
     }
 
@@ -68,7 +74,8 @@ object RoadData {
             val t = runCatching {
                 val text = f.readText()
                 val head = text.substringBefore('\n')
-                Tile(RoadParse.decode(text.substringAfter('\n')), head.removePrefix("v1 ").toLong())
+                // Gammel utgave: bruk den til den nye er hentet (tidspunkt 0 = for gammel)
+                Tile(RoadParse.decode(text.substringAfter('\n')), if (head.startsWith(HEAD)) head.removePrefix(HEAD).toLong() else 0L)
             }.getOrNull()
             if (t != null) {
                 synchronized(memory) { memory[k] = t }
@@ -91,9 +98,14 @@ object RoadData {
                 val t0 = SystemClock.elapsedRealtime()
                 val bbox = String.format(java.util.Locale.US, "%.4f,%.4f,%.4f,%.4f",
                     tx * TILE_LON, ty * TILE_LAT, (tx + 1) * TILE_LON, (ty + 1) * TILE_LAT)
-                val lines = download(RoadParse.TYPE_SPEED, bbox) + download(RoadParse.TYPE_TUNNEL, bbox)
+                // Fartsgrensene: bare delen i og like rundt ruten. Tunnelene: hele (endene brukes til å hente neste område)
+                val pLat = 0.003; val pLon = 0.006
+                val lines = download(RoadParse.TYPE_SPEED, bbox).flatMap { l ->
+                    RoadGeo.clip(l.pts, ty * TILE_LAT - pLat, tx * TILE_LON - pLon, (ty + 1) * TILE_LAT + pLat, (tx + 1) * TILE_LON + pLon)
+                        .map { RoadGeo.Line(l.kind, l.value, l.name, RoadGeo.simplify(it)) }
+                } + download(RoadParse.TYPE_TUNNEL, bbox).map { l -> RoadGeo.Line(l.kind, l.value, l.name, RoadGeo.simplify(l.pts)) }
                 val now = System.currentTimeMillis()
-                val text = "v1 $now\n" + RoadParse.encode(lines)
+                val text = "$HEAD$now\n" + RoadParse.encode(lines)
                 File(dir(app), "t_$k.txt").writeText(text)
                 synchronized(memory) { memory[k] = Tile(lines, now) }
                 failedAt.remove(k)
@@ -112,7 +124,7 @@ object RoadData {
         var start: String? = null
         for (page in 0 until 10) {
             val url = API + type + "?srid=4326&kartutsnitt=" + bbox + "&inkluder=geometri,egenskaper&inkluder_egenskaper=basis" +
-                "&geometritoleranse=3&antall=1000" + (start?.let { "&start=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
+                "&antall=1000" + (start?.let { "&start=" + java.net.URLEncoder.encode(it, "UTF-8") } ?: "")
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = 10_000; c.readTimeout = 30_000
             c.setRequestProperty("Accept", "application/json")

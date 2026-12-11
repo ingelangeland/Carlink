@@ -23,6 +23,9 @@ object LightHold {
         if (proc == null) start(ctx.applicationContext) else if (ready && !same) send("SET $level")
     }
 
+    /** Gli mykt til dette nivået. Bare når vakten er i gang ([active]). */
+    fun glide(level: Int, ms: Long) { want = level; send("GLIDE $level $ms") }
+
     /** Slipp lyset (billysene av, skjermen av, bilen av). Vakten lukkes og bruker ingenting. */
     fun release() {
         if (want < 0 && proc == null) return
