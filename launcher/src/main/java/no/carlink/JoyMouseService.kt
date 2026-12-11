@@ -1526,12 +1526,14 @@ class JoyMouseService : AccessibilityService() {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val box = android.graphics.RectF()
         private var now: Rect? = null
+        private var shownLevel = -1
 
         fun show(t0: Rect?) {
             val level = context.prefs().getInt(GLOW, GLOW_DEFAULT)
             // Svært store flater lyses ikke opp
             val t = t0?.takeIf { level > 0 && it.width().toLong() * it.height() < width.toLong() * height / 8 }
-            if (t == now) return
+            if (t == now && level == shownLevel) return
+            shownLevel = level
             val had = now != null
             now = t?.let { Rect(it) }
             animate().cancel()
