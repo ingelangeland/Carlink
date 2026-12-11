@@ -14,7 +14,7 @@ object Reversing {
 
     private fun ask(): Boolean {
         if (known) return true
-        val out = Root.run("logcat -d -v raw -s DVR:I ReverseBroadcast:D | grep -E '${ReverseLog.GREP}' | tail -n 5", 4)
+        val out = Root.run("set -- \$(pidof com.spd.dvr)\nlogcat -d -b main -v raw -t 4000 \${1:+--pid=\$1} -s DVR:I | grep -E '${ReverseLog.GREP}' | tail -n 5", 4)
         return known || out != null && ReverseLog.last(out) == true
     }
 

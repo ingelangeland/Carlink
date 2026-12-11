@@ -17,7 +17,7 @@ object LogSender {
     fun send(ctx: Context): String {
         AppLog.i("app", "log sent by user")
         val crash = Root.run("logcat -d -b crash -v time", 10).orEmpty().takeLast(60_000)
-        val sys = Root.run("logcat -d -v time -t 20000 $QUIET", 25)?.takeLast(1_500_000) ?: "(system log not available)"
+        val sys = Root.run("nice -n 10 logcat -d -v time -t 20000 $QUIET", 25)?.takeLast(1_500_000) ?: "(system log not available)"
         // Skjermlyset: bilskjermens innstillinger og selve lys-styringen i maskinvaren (for nattmodus)
         val display = Root.run("""
             echo "car lights (SETTING_SCREEN_ILL): ${'$'}(settings get system SETTING_SCREEN_ILL)"

@@ -57,7 +57,7 @@ object Doors {
 }
 
 /** Varsel midt på skjermen når en dør eller bagasjeluken er åpen: bilen til venstre, teksten til høyre. */
-class DoorWindow(service: Context, private val wm: WindowManager) {
+class DoorWindow(service: Context, private val wm: WindowManager, private val layer: () -> FrameLayout? = { null }) {
     private val base = service
     private val ctx = UiScale.wrap(service)
     private val main = Handler(Looper.getMainLooper())
@@ -75,6 +75,8 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         wanted = mask
         if (reversing) { showStrip(added); return }
         if (strip) hideView()
+        // Laget det lå i (musepekerens) er borte: begynn på nytt
+        if (view?.isAttachedToWindow == false) hideView(now = true)
         val last = listOf(Doors.BOOT, Doors.FL, Doors.FR, Doors.RL, Doors.RR)
         val pick = if (opened != 0) opened else if (mask and side != 0) side else mask
         side = last.first { pick and it != 0 }
@@ -114,17 +116,22 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
 
     fun hide(now: Boolean = false) { wanted = 0; hideView(now) }
 
+    private fun detach(v: View) {
+        val host = v.parent as? android.view.ViewGroup
+        runCatching { if (host != null) host.removeView(v) else wm.removeView(v) }
+    }
+
     /** [now] = med en gang (ryggekameraet skal fram), ellers toner det mykt ut. */
     private fun hideView(now: Boolean = false) {
         main.removeCallbacks(timeout)
         for (v in listOfNotNull(view, dim)) {
-            if (now || strip) runCatching { wm.removeView(v) }
+            if (now || strip) detach(v)
             else {
                 v.setOnClickListener(null); v.isClickable = false
                 v.animate().cancel()
-                v.animate().alpha(0f).setDuration(FADE).withEndAction { runCatching { wm.removeView(v) } }.start()
+                v.animate().alpha(0f).setDuration(FADE).withEndAction { detach(v) }.start()
                 // I tilfelle animasjonen ikke får gå (f.eks. skjermen slås av): fjern laget uansett
-                main.postDelayed({ if (v.isAttachedToWindow) runCatching { wm.removeViewImmediate(v) } }, FADE + 600)
+                main.postDelayed({ if (v.isAttachedToWindow) detach(v) }, FADE + 600)
             }
         }
         view = null; dim = null; strip = false
@@ -153,6 +160,17 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         // Resten av skjermen blir mørkere, men kartet og musikken går som vanlig, og trykk går rett igjennom.
         // Eget lag (ikke Androids egen demping, som kommer og går brått), så alt kan tone mykt inn og ut sammen.
         val shade = View(ctx).apply { setBackgroundColor(0x61000000) }
+        // Musepekerens lag ligger alltid over hele skjermen: legg varselet der (under prikken). Da slipper Android å opprette og
+        // fjerne lag – skjermen kunne blinke når de ble borte (eier, 11. desember). Trykk går da rett igjennom varselet.
+        layer()?.let { host ->
+            shade.alpha = 0f; card.alpha = 0f
+            host.addView(shade, 0, FrameLayout.LayoutParams(fill, fill))
+            host.addView(card, 1, FrameLayout.LayoutParams(w, h, Gravity.CENTER))
+            view = card; dim = shade
+            for (v in listOf(shade, card)) v.animate().alpha(1f).setDuration(FADE).start()
+            Doors.cardShown(base)
+            return
+        }
         val full = WindowManager.LayoutParams.MATCH_PARENT
         val shadeLp = WindowManager.LayoutParams(full, full, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or

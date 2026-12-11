@@ -134,7 +134,7 @@ class JoyMouseService : AccessibilityService() {
         }
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!)
-        doorWindow = DoorWindow(this, wm!!)
+        doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
             s.launch { CarPhone.call.collect { showCall(it) } }
         }
@@ -313,7 +313,8 @@ class JoyMouseService : AccessibilityService() {
             runCatching {
                 val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
                 guard = p
-                p.outputStream.write("CLASSPATH=$apk exec app_process /system/bin no.carlink.StartGuard\n".toByteArray())
+                p.outputStream.write(("for f in /dev/cpuset/foreground/tasks /dev/stune/foreground/tasks /dev/cpuctl/tasks; do echo \$\$ > \$f; done 2>/dev/null\n" +
+                    "CLASSPATH=$apk exec app_process /system/bin no.carlink.StartGuard\n").toByteArray())
                 p.outputStream.flush()   // holdes åpen: når CarLink stopper, stopper vakten også
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
@@ -692,53 +693,138 @@ class JoyMouseService : AccessibilityService() {
     private fun start() {
         if (readerOn) return
         readerOn = true
+        usePid = true; quietLimit = 15_000L
         reader = Thread({ readLoop() }, "carlink-joymouse").apply { isDaemon = true; start() }
-        Thread({ lastVoltage() }, "carlink-voltage").apply { isDaemon = true; start() }
+        Thread({ voltageLoop() }, "carlink-voltage").apply { isDaemon = true; start() }
+        main.removeCallbacks(readerWatch); main.postDelayed(readerWatch, 5000)
     }
 
     private fun stop() {
         readerOn = false
         runCatching { proc?.destroy() }
         proc = null
+        runCatching { voltProc?.destroy() }
+        voltProc = null
+        main.removeCallbacks(readerWatch)
         reader?.interrupt(); reader = null
         removeOverlay()
     }
 
-    /** Bilen melder batterispenningen bare hvert 20. sekund: hent den siste meldingen, så den vises med en gang (høyst 2 min gammel). */
-    private fun lastVoltage() {
-        val out = Root.run("logcat -d -v epoch -s SpdService-HandlerManager:I | grep 'voltage=' | tail -n 60", 8) ?: return
-        val all = Regex("""(?m)^\s*(\d+)\.\d+.*\bvoltage=(\d+)""").findAll(out).toList()
-        val nowS = System.currentTimeMillis() / 1000
-        // Også målinger fra like før CarLink startet (inntil en halv time) – til batterigrafen i Diagnose
-        BatteryLog.addEarlier(this, all.mapNotNull { x ->
-            val t = x.groupValues[1].toLongOrNull() ?: return@mapNotNull null
-            val u = x.groupValues[2].toIntOrNull()?.takeIf { it in 50..200 } ?: return@mapNotNull null
-            if (nowS - t in 0..1800) t to u else null
-        })
-        val m = all.lastOrNull() ?: return
-        val age = System.currentTimeMillis() / 1000 - m.groupValues[1].toLong()
-        val v = m.groupValues[2].toIntOrNull()?.takeIf { it in 50..200 } ?: return
-        if (age in -5..120 && Hub.voltage.value == null) Hub.voltage.value = v
+    // ---- Batterispenningen: egen lesing med lav prioritet, så den aldri forsinker joysticken
+    @Volatile private var voltProc: Process? = null
+    private var lastVoltAt = 0L
+
+    /** Bilen melder spenningen hvert 20. sekund. Tar med det siste som ligger i loggen, så tallet vises med en gang (høyst 2 min gammelt). */
+    private fun voltageLoop() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+        while (readerOn) {
+            runCatching {
+                val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
+                voltProc = p
+                // --pid: bare linjene fra Androids systemprosess sendes hit, ikke hele loggen
+                p.outputStream.write(("set -- \$(pidof system_server)\nexec nice -n 10 logcat -b main -v epoch -T 1500 \${1:+--pid=\$1} -s SpdService-HandlerManager:I\n").toByteArray())
+                p.outputStream.flush()
+                p.inputStream.bufferedReader().useLines { lines -> for (l in lines) { if (!readerOn) break; voltage(l) } }
+            }
+            runCatching { voltProc?.destroy() }
+            if (readerOn) runCatching { Thread.sleep(10_000) }
+        }
     }
+
+    private fun voltage(line: String) {
+        val k = line.indexOf("voltage="); if (k < 0) return
+        val v = line.substring(k + 8).trim().toIntOrNull()?.takeIf { it in 50..200 } ?: return
+        val at = line.trim().substringBefore('.').toLongOrNull() ?: return
+        val age = System.currentTimeMillis() / 1000 - at
+        if (at <= lastVoltAt || age > 1800) return
+        lastVoltAt = at
+        if (age <= 120) Hub.voltage.value = v
+        // Også målinger fra like før CarLink startet – til batterigrafen i Diagnose
+        if (age <= 10) BatteryLog.add(this, v) else BatteryLog.addEarlier(this, listOf(at to v))
+    }
+
+    // ---- Bilens signaler (joystick, knapper, dører). Høyeste prioritet: ingenting annet skal kunne forsinke dem.
+    @Volatile private var lastLineAt = 0L
+    @Volatile private var usePid = true
+    private var late = 0
+    private var lastLateRestart = -1_000_000L
+    private var lateRestarts = 0
+    private var lastClear = -1_000_000L
+    private var quietLimit = 15_000L
 
     /** Leser bilens meldinger fra systemloggen. Starter på nytt hvis noe stopper. */
     private fun readLoop() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
         while (readerOn) {
             runCatching {
                 val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
                 proc = p
-                readerStartedAt = SystemClock.elapsedRealtime()
-                p.outputStream.write("exec logcat -v raw -T 1 -s XCarBusLexusCar:D SpdService-HandlerManager:I\n".toByteArray())
+                readerStartedAt = SystemClock.elapsedRealtime(); lastLineAt = readerStartedAt; late = 0
+                // 1) Ut av Androids «bakgrunn»-gruppe (få og trege prosessorkjerner) og opp i prioritet.
+                // 2) --pid: Android sender bare linjene fra bilens eget program hit, i stedet for hele systemloggen. Er loggen
+                //    full eller det er mye annet som skjer, ble joysticken opptil 10 s forsinket (loggen 11. desember 13:24).
+                val pid = if (usePid) "set -- \$(pidof com.spd.carinfo)\n" else "set --\n"
+                p.outputStream.write(("for f in /dev/cpuset/foreground/tasks /dev/stune/foreground/tasks /dev/cpuctl/tasks; do echo \$\$ > \$f; done 2>/dev/null\n" +
+                    "renice -n -10 -p \$\$ >/dev/null 2>&1\n" + pid +
+                    "exec logcat -b main -v epoch -T 1 \${1:+--pid=\$1} -s XCarBusLexusCar:D\n").toByteArray())
                 p.outputStream.flush()
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
-                        if (!readerOn) break
+                        if (!readerOn || proc !== p) break
                         parse(line)
                     }
                 }
             }
-            runCatching { proc?.destroy() }
-            if (readerOn) runCatching { Thread.sleep(3000) }
+            if (readerOn) runCatching { Thread.sleep(if (quickRestart) 100 else 2000) }
+            quickRestart = false
+        }
+    }
+
+    @Volatile private var quickRestart = false
+    private fun restartReader(why: String) {
+        AppLog.i("joystick", "$why – starting the reading again")
+        quickRestart = true
+        val p = proc; proc = null
+        Thread { runCatching { p?.destroy() } }.start()
+    }
+
+    /**
+     * Er signalet gammelt? Da skal det ikke brukes: pekeren ville hoppet rundt og knappene virket lenge etter at du trykket.
+     * Kommer flere gamle på rad, hopper lesingen rett til de nyeste.
+     */
+    private fun tooLate(line: String): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (now - readerStartedAt < 800) return false
+        val s = line.trimStart()
+        val at = s.substringBefore(' ').toDoubleOrNull() ?: return false
+        val lag = System.currentTimeMillis() - (at * 1000).toLong()
+        if (lag !in 700..120_000) { late = 0; return false }
+        if (++late >= 5 && now - lastLateRestart > 3000) {
+            lateRestarts = if (now - lastLateRestart < 60_000) lateRestarts + 1 else 1
+            lastLateRestart = now; late = 0
+            // Hjelper det ikke å hoppe fram, er det selve systemloggen som henger: tøm den (da blir «Send log» kortere)
+            if (lateRestarts >= 3 && now - lastClear > 600_000) {
+                lastClear = now
+                AppLog.w("joystick", "the car screen's log is far behind – emptying it so the joystick works")
+                Thread { Root.run("logcat -b main -c") }.start()
+            }
+            restartReader("signals from the car were ${"%.1f".format(java.util.Locale.US, lag / 1000.0)} s late")
+        }
+        return true
+    }
+
+    /** Helt stille fra bilen (den sender noe flere ganger i minuttet): start lesingen på nytt, sjeldnere og sjeldnere. */
+    private val readerWatch = object : Runnable {
+        override fun run() {
+            if (!readerOn) return
+            val quiet = SystemClock.elapsedRealtime() - lastLineAt
+            if (quiet < 10_000 && lastLineAt > readerStartedAt) quietLimit = 15_000L
+            if (!Hub.parked.value && quiet > quietLimit) {
+                quietLimit = (quietLimit * 2).coerceAtMost(120_000L)
+                usePid = !usePid          // prøv også på den gamle måten (hele loggen), i tilfelle bilens program heter noe annet
+                restartReader("no signals from the car for ${quiet / 1000} s")
+            }
+            main.postDelayed(this, 5000)
         }
     }
 
@@ -746,16 +832,15 @@ class JoyMouseService : AccessibilityService() {
 
     private fun parse(line: String) {
         if (line.contains("rxData:")) frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
-        if (line.startsWith("voltage=")) {          // bilens batterispenning (ca. hvert 20. sekund)
-            line.substring(8).trim().toIntOrNull()?.takeIf { it in 50..200 }?.let { Hub.voltage.value = it; BatteryLog.add(this, it) }
-            return
-        }
         val i = line.indexOf("rxData:")
         if (i < 0) return
         val end = line.indexOf(',', i).let { if (it < 0) line.length else it }
         val parts = line.substring(i + 7, end).trim().split(' ')
         if (parts.size < 4) return
         val b = IntArray(parts.size) { parts[it].toIntOrNull(16) ?: -1 }
+        lastLineAt = SystemClock.elapsedRealtime()
+        // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
+        if (tooLate(line) && b[0] != 0x0a) return
         // Ukjente knapper på rattet og ved joysticken (21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
         if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x04, 0x05, 0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
             SystemClock.elapsedRealtime() - readerStartedAt > 800) {

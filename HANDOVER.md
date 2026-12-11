@@ -86,6 +86,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Joystick lag fixed at the root.** Log 1324: a Menu press at 13:23:59 reached CarLink at 13:24:08 (pointer jumping,
+  buttons dead) until the car was switched off and on. The joystick comes through Android's system log; with the 4 MB buffer
+  full, start-up load and several full log reads (8 s each, added 10 Dec) the lines came late. Owner: the joystick has the
+  highest priority, no logging may disturb it. Now: the reader gets only the car program's lines (`--pid com.spd.carinfo`),
+  foreground CPU group + high priority; signals > 0.7 s old are dropped, 5 in a row → skip to the newest; no signal for 15 s
+  → start again (this is the watchdog); voltage has its own low-priority reader; guard reads by pid; main buffer 2 MB.
+  Look for «signals from the car were … late» / «no signals from the car». **Door warning** now lies in the mouse pointer's
+  layer (no layer is created/removed – the screen could blink after it); taps go through it.
 - **2026-12-11 – Battery tab in Diagnose.** Owner said go. CarLink saves every voltage reading (`BatteryLog`, `files/battery/
   yyyy-MM.txt`, ~every 20 s while the screen is on, plus readings from the system log up to 30 min before CarLink started).
   Diagnose → Battery: verdict, three numbers, graph «After parking», voltage graph (last drive / 7 / 30 days / year), last

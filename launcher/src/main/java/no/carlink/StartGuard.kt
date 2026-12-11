@@ -83,7 +83,11 @@ object StartGuard {
             println("GUARD-FAIL $e")
             return
         }
-        Thread({ readCarFrames() }, "guard-log").apply { isDaemon = true; start() }
+        // To lesere som bare får linjene fra hvert sitt program (--pid), ikke hele systemloggen – den kan ligge sekunder etter
+        Thread({ follow("com.spd.carinfo", "XCarBusLexusCar:D") { l -> buttons(l) } }, "guard-buttons").apply { isDaemon = true; start() }
+        Thread({ follow("com.spd.dvr", "DVR:I") { l ->
+            if (l.startsWith("onHandleReverseAndAvm:100 arg1=")) reverse(!l.trimEnd().endsWith("arg1=0"))
+        } }, "guard-reverse").apply { isDaemon = true; start() }
         // Kjør til CarLink lukker forbindelsen. CarLink sender valgene som linjer: «CARBLOCK 1», «HOMEBLOCK 0».
         runCatching {
             System.`in`.bufferedReader().forEachLine { l ->
@@ -148,23 +152,31 @@ object StartGuard {
         return !block
     }
 
-    private fun readCarFrames() {
+    private fun buttons(l: String) {
+        val i = l.indexOf("rxData:22 2 3"); if (i < 0) return
+        val code = l.substring(i + 7).split(' ', ',').getOrNull(2)?.toIntOrNull(16)
+        if (code == 0x32 || code == 0x33) arrowAt = SystemClock.elapsedRealtime()
+        if (code == 0x34) homeAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun cmdline(pid: String) = runCatching { java.io.File("/proc/$pid/cmdline").readText().substringBefore('\u0000').trim() }.getOrNull()
+    private fun pidOf(name: String): String? =
+        java.io.File("/proc").list().orEmpty().firstOrNull { it[0].isDigit() && cmdline(it) == name }
+
+    /** Les én type linjer fra ett av bilskjermens programmer. Starter på nytt hvis programmet gjør det. */
+    private fun follow(program: String, tag: String, line: (String) -> Unit) {
         while (true) {
             runCatching {
-                val p = ProcessBuilder("logcat", "-v", "raw", "-T", "1", "-s", "XCarBusLexusCar:D", "DVR:I", "ReverseBroadcast:D").start()
-                p.inputStream.bufferedReader().useLines { lines ->
-                    for (l in lines) {
-                        if (l.startsWith("onHandleReverseAndAvm:100 arg1=")) reverse(!l.trimEnd().endsWith("arg1=0"))
-                        if ("ntg.reverse.START" in l) reverse(true) else if ("ntg.reverse.STOP" in l) reverse(false)
-                        val i = l.indexOf("rxData:22 2 3")
-                        if (i >= 0) {
-                            val parts = l.substring(i + 7).split(' ', ',')
-                            val code = parts.getOrNull(2)?.toIntOrNull(16)
-                            if (code == 0x32 || code == 0x33) arrowAt = SystemClock.elapsedRealtime()
-                            if (code == 0x34) homeAt = SystemClock.elapsedRealtime()
-                        }
+                val pid = pidOf(program)
+                val p = ProcessBuilder(listOfNotNull("logcat", "-b", "main", "-v", "raw", "-T", "1", pid?.let { "--pid=$it" }, "-s", tag)).start()
+                val watch = Thread({
+                    while (p.isAlive) {
+                        SystemClock.sleep(10_000)
+                        if (if (pid != null) cmdline(pid) != program else pidOf(program) != null) { p.destroy(); break }
                     }
-                }
+                }, "guard-watch").apply { isDaemon = true; start() }
+                p.inputStream.bufferedReader().useLines { lines -> for (l in lines) line(l) }
+                p.destroy(); watch.interrupt()
             }
             SystemClock.sleep(2000)
         }

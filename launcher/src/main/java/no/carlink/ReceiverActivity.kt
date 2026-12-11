@@ -487,6 +487,8 @@ class ReceiverActivity : AppCompatActivity() {
             .putInt("speedSignSize", i.getIntExtra("signsize", 2)).apply()
         if (DemoFeeder.active && i.hasExtra("topstatus")) prefs().edit().putInt("topStatusSize", i.getIntExtra("topstatus", 1))
             .putInt("topStatusStyle", i.getIntExtra("topstyle", 0)).apply()
+        // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
+        if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         val show = i.getStringExtra("show") ?: return
