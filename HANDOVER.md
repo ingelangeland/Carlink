@@ -34,6 +34,15 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
+- **Car battery health from voltage** (asked in the chat 2026-12-11, not built – owner hasn't said go yet):
+  idea is to log, only while the screen is on (no wake locks): charging voltage while driving (normal
+  13.8–14.7 V, smart charging varies), last reading before ACC off, and – most useful – the **first reading
+  after waking** together with how long the car was parked (resting voltage ≈ state of charge: ≥12.7 V full,
+  12.4 ≈ 75 %, 12.2 ≈ 50 %, <12.0 low). Trend over weeks = early warning; show history + simple verdict in
+  CarLink Diagnose. Limits told to the owner: gives state of charge/trend, not real health (needs a load
+  tester); voltage comes only every ~20 s with 0.1 V steps (`SpdService-HandlerManager voltage=`), so the
+  start dip is missed and the first reading after wake may already include charging – check the timing in a
+  log first; the screen's reading may be a bit lower than at the poles.
 - **Version 2.0** (owner, 2026-12-10): suggest it unprompted when most of this is confirmed in car logs: calls + SMS (sound,
   reversing camera), light + tunnel on a long drive, speed sign on a whole drive, Wi-Fi learning done (8 cold starts), a week
   without faults. Already confirmed: screen off, smooth screen. Not required: 4G, automatic logs. The owner decides.
