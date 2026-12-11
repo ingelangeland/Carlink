@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Hang up opens/closes the phone menu, music plays on after calls, favourites as glass tiles** (log 1908). The answer button can't be used: the Lexus itself
+  redials the last number when it is pressed 2–3 times (the screen isn't even connected to the phone's Bluetooth), so CarLink can't stop it. Hang up (`21 2 5`) with no call is
+  free → `JoyMouseService.wheelPhone`. Music: the car's own system takes the audio focus when a call starts, YouTube Music stays paused and CarLink thought the owner had
+  paused → `callMusic`/`LocalResume.call`: plays on 2 s after the call if it played before. New choice Settings → Phone → «Phone menu»: Pop-up / Full screen
+  (the call window is always a pop-up). **Not tested in the car yet.** Wheel: `21 1`/`21 2` = volume up/down.
 - **2026-12-11 – Phone menu as a pop-up, and on the wheel's answer button** (log 1827). Owner: the answer button should do the same as the phone icon, and the
   menu should look like the call window with the screen dimmed. Answer = `21 2 4` (hang up = `21 2 5`). With no call it opens/closes the phone card
   (`JoyMouseService.wheelPhone`); during a call, while ringing, reversing or parked it does nothing new. `PhoneCard` is shown by `PhonePanel` (CarLink in front) and

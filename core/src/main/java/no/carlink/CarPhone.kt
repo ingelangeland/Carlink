@@ -24,6 +24,8 @@ object CarPhone {
     fun phoneOn(ctx: Context) = ctx.prefs().getBoolean("phoneUiCalls", true)
     fun windowOn(ctx: Context) = ctx.prefs().getBoolean("phoneUiWindow", true)
     fun stayOn(ctx: Context) = ctx.prefs().getBoolean("phoneUiStay", true)
+    /** Telefonmenyen på hele skjermen i stedet for som popup. */
+    fun fullOn(ctx: Context) = ctx.prefs().getBoolean("phoneUiFull", false)
 
     /** Skjermens hemmelige nøkkel, som telefonen kjenner den igjen på. */
     fun key(ctx: Context): String = ctx.prefs().getString("screenKey", null)

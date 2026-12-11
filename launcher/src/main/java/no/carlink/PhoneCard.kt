@@ -30,12 +30,16 @@ import kotlin.math.min
  */
 @SuppressLint("ViewConstructor")
 class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ctx) {
+    private companion object { const val FAV_SHARE = 1.35f }
     enum class Mode(val title: String) { MESSAGES("Messages"), CALLS("Phone") }
 
     var mode = Mode.CALLS; private set
     /** Er kortet framme? (Da regnes meldinger som lest.) */
     var active = false
     private var maxList = 300.dp
+    private var cardW = 0
+    /** Hele skjermen i stedet for et kort (Settings → Phone). */
+    var full = false; private set
     private val icon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; setPadding(11.dp, 11.dp, 11.dp, 11.dp); setColorFilter(Color.WHITE) }
     private val title = ctx.label("", 24f, Color.WHITE, true)
     private val content = LinearLayout(ctx)
@@ -46,7 +50,6 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     init {
         orientation = VERTICAL
         isClickable = true                      // trykk på kortet skal ikke lukke det
-        setPadding(26.dp, 18.dp, 26.dp, 22.dp)
         addView(LinearLayout(ctx).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(icon, LayoutParams(46.dp, 46.dp).apply { rightMargin = 16.dp })
@@ -75,19 +78,23 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         val deep = Ambient.deep(t.dark)
         background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
             intArrayOf(ColorUtils.blendARGB(deep, t.accent, 0.16f), ColorUtils.blendARGB(deep, Color.WHITE, 0.05f), deep)).apply {
-            cornerRadius = 32.dp.toFloat(); setStroke(1.dp, 0x40FFFFFF)
+            if (!full) { cornerRadius = 32.dp.toFloat(); setStroke(1.dp, 0x40FFFFFF) }
         }
         icon.background = rounded(ColorUtils.blendARGB(deep, t.accent, 0.55f), 23)
     }
 
-    /** Hvor stort kortet kan bli på en skjerm på [w] × [h]. Gir bredden. */
+    /** Hvor stort kortet skal være på en skjerm på [w] × [h]. Gir bredden. */
     fun fit(w: Int, h: Int): Int {
-        maxList = (h * 0.84f).toInt() - 104.dp
-        return if (mode == Mode.CALLS) min((w * 0.6f).toInt(), 820.dp) else min((w * 0.5f).toInt(), 640.dp)
+        val cw = if (full) w else if (mode == Mode.CALLS) min((w * 0.66f).toInt(), 900.dp) else min((w * 0.5f).toInt(), 640.dp)
+        val ml = if (full) h - 136.dp else (h * 0.84f).toInt() - 104.dp
+        if (cw != cardW || ml != maxList) { cardW = cw; maxList = ml; if (active) build() }
+        return cw
     }
 
     fun show(m: Mode) {
-        mode = m; active = true
+        mode = m; active = true; full = CarPhone.fullOn(context)
+        if (full) setPadding(48.dp, 22.dp, 48.dp, 20.dp) else setPadding(26.dp, 18.dp, 26.dp, 22.dp)
+        look(Ambient.theme.value)
         if (m == Mode.MESSAGES) CarPhone.unread.value = 0 else if (CarPhone.allowed.value) CarPhone.send("book")
         build()
     }
@@ -113,12 +120,13 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         val b = CarPhone.book.value ?: run { column().note("Getting the list from the phone …"); return }
         if (b.fav.isEmpty() && b.recent.isEmpty())
             column().note(if (b.permitted) "No favourites or recent calls" else "Allow contacts and call history for CarLink Sender on the phone to see everything here")
-        if (b.fav.isNotEmpty()) column("Favourites").let { c -> b.fav.forEach { c.person(it) } }
+        val both = b.fav.isNotEmpty() && b.recent.isNotEmpty()
+        if (b.fav.isNotEmpty()) column("Favourites", if (both) FAV_SHARE else 1f).tiles(b.fav, if (both) FAV_SHARE / (FAV_SHARE + 1f) else 1f)
         if (b.recent.isNotEmpty()) column("Recent calls").let { c -> b.recent.forEach { c.person(it) } }
     }
 
     /** En kolonne som ruller for seg selv. Flere kolonner deler bredden likt. */
-    private fun column(head: String? = null): LinearLayout {
+    private fun column(head: String? = null, share: Float = 1f): LinearLayout {
         val list = LinearLayout(context).apply { orientation = VERTICAL }
         val col = LinearLayout(context).apply {
             orientation = VERTICAL
@@ -131,7 +139,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 addView(list)
             })
         }
-        content.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { if (content.childCount > 0) leftMargin = 22.dp })
+        content.addView(col, LayoutParams(0, LayoutParams.WRAP_CONTENT, share).apply { if (content.childCount > 0) leftMargin = 22.dp })
         return list
     }
 
@@ -161,6 +169,49 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             addView(context.label(m.text, 18f, 0xE6FFFFFF.toInt()).apply { setPadding(0, 3.dp, 0, 0) })
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         addView(context.label(time(m.at), 14f, 0xA6FFFFFF.toInt()), wrap().apply { leftMargin = 14.dp; gravity = Gravity.TOP })
+    }
+
+    /** Favorittene som glassfliser, så mange i bredden som det er plass til. [share] = hvor stor del av kortet de får. */
+    private fun LinearLayout.tiles(people: List<CarPhone.Person>, share: Float) {
+        val gap = 8.dp
+        val w = ((cardW - paddingOfCard() - 22.dp) * share).toInt()
+        val cols = ((w + gap) / (104.dp + gap)).coerceIn(2, 8)
+        people.chunked(cols).forEach { line ->
+            val r = LinearLayout(context).apply { orientation = HORIZONTAL }
+            for (i in 0 until cols) {
+                val v = line.getOrNull(i)?.let { tile(it) } ?: View(context)
+                r.addView(v, LayoutParams(0, 92.dp, 1f).apply { if (i > 0) leftMargin = gap })
+            }
+            addView(r, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = gap })
+        }
+    }
+
+    private fun paddingOfCard() = this@PhoneCard.paddingLeft + this@PhoneCard.paddingRight
+
+    private fun glass(top: Int, bottom: Int, edge: Int) = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
+        cornerRadius = 22.dp.toFloat(); setStroke(1.dp, edge)
+    }
+
+    /** Én favoritt: første trykk gjør flisen grønn, neste ringer. */
+    private fun tile(p: CarPhone.Person): View = LinearLayout(context).also { t ->
+        fun rest() = glass(0x47FFFFFF, 0x12FFFFFF, 0x59FFFFFF)
+        t.orientation = VERTICAL; t.gravity = Gravity.CENTER
+        t.setPadding(8.dp, 8.dp, 8.dp, 8.dp)
+        t.background = rest()
+        val face = avatar(p.name)
+        val phone = ImageView(context).apply { setImageResource(R.drawable.ic_phone); setColorFilter(Color.WHITE); setPadding(9.dp, 9.dp, 9.dp, 9.dp); visibility = View.GONE }
+        t.addView(FrameLayout(context).apply { addView(face, FrameLayout.LayoutParams(42.dp, 42.dp)); addView(phone, FrameLayout.LayoutParams(42.dp, 42.dp)) },
+            LayoutParams(42.dp, 42.dp))
+        t.addView(context.label(p.name, 15f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER; setPadding(0, 5.dp, 0, 0) },
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        var asking = false
+        t.setOnClickListener {
+            if (asking) { CarPhone.send("dial", p.number); onClose(); return@setOnClickListener }
+            unask?.invoke()
+            asking = true
+            t.background = glass(0xFF3DB864.toInt(), 0xFF2A8F48.toInt(), 0x80FFFFFF.toInt()); face.visibility = View.INVISIBLE; phone.visibility = View.VISIBLE
+            unask = { asking = false; t.background = rest(); face.visibility = View.VISIBLE; phone.visibility = View.GONE }
+        }
     }
 
     private fun LinearLayout.person(p: CarPhone.Person) {

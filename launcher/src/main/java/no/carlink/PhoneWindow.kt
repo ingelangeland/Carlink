@@ -31,7 +31,8 @@ class PhoneWindow(service: Context, private val wm: WindowManager) {
         root.setOnClickListener { close() }        // trykk utenfor kortet lukker
         val card = PhoneCard(ctx) { close() }
         card.show(m)
-        root.addView(card, FrameLayout.LayoutParams(card.fit(pt.x, pt.y), FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+        root.addView(card, FrameLayout.LayoutParams(card.fit(pt.x, pt.y),
+            if (card.full) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or

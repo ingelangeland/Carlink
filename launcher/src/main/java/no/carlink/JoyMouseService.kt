@@ -140,6 +140,7 @@ class JoyMouseService : AccessibilityService() {
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
             s.launch { CarPhone.call.collect { showCall(it) } }
+            s.launch { Hub.localMedia.collect { musicSeen(it) } }
         }
         prefs().registerOnSharedPreferenceChangeListener(prefListener)
         apply()
@@ -669,17 +670,23 @@ class JoyMouseService : AccessibilityService() {
     private var reverseBackAt = -1_000_000L
 
     private var phoneWindow: PhoneWindow? = null
+    private var callShown = false
+
+    /** Sier bilen at en samtale pågår? Og når pågikk den sist? */
+    @Volatile private var carCall = false
+    @Volatile private var lastCallAt = -1_000_000L
 
     /**
-     * Svarknappen på rattet når ingen ringer: favoritter og siste samtaler (samme som telefonikonet). Ringer det, eller er du i en samtale,
-     * gjør bilen det den alltid har gjort. Vil du ha skjermens egen telefonapp (innstillingen av), åpner knappen den i stedet.
+     * Legg på-knappen på rattet når du ikke er i en samtale: åpner og lukker favoritter og siste samtaler (samme som telefonikonet).
+     * Ringer det, er du i en samtale eller la du nettopp på, gjør bilen bare det den alltid har gjort.
      */
     private fun wheelPhone() {
-        if (!phoneBlock(this) || !CarPhone.phoneOn(this)) return
-        if (callOn || CarPhone.call.value != null || Hub.parked.value || Reversing.known) return
+        if (callOn || carCall && SystemClock.elapsedRealtime() - lastCallAt < 30_000 || CarPhone.call.value != null || Hub.parked.value || Reversing.known) return
+        if (SystemClock.elapsedRealtime() - lastCallAt < 2500) return
         val w = phoneWindow
         if (w?.isOpen == true) { w.close(); return }
-        AppLog.i("buttons", "answer button, no call → phone menu")
+        if (!CarPhone.phoneOn(this)) return
+        AppLog.i("buttons", "hang-up button, no call → phone menu")
         uncover()
         if (black != null) hideBlack()
         ReceiverActivity.front?.let { it.togglePhone(); return }
@@ -696,6 +703,8 @@ class JoyMouseService : AccessibilityService() {
 
     private fun showCall(c: CarPhone.Call?) {
         if (c != null) phoneWindow?.close()
+        lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
+        callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
         if (call != null) uncover()
         if (call != null && black != null) hideBlack()
@@ -721,10 +730,47 @@ class JoyMouseService : AccessibilityService() {
         main.postDelayed({ leavePhone() }, 300)
     }
 
+    // ---- Musikken under samtaler: bilens eget system tar lyden, og appen blir stående på pause (eier, 11. desember)
+    private var musicBeforeCall: String? = null
+    private var playingPkg = ""
+    private var stoppedAt = -1_000_000L
+
+    private fun musicSeen(m: Hub.Media?) {
+        if (m?.playing == true && m.pkg.isNotBlank()) { playingPkg = m.pkg; if (!callOn) musicBeforeCall = null }   // i gang igjen: ikke prøv på nytt
+        else if (playingPkg.isNotEmpty()) { stoppedPkg = playingPkg; stoppedAt = SystemClock.elapsedRealtime(); playingPkg = "" }
+    }
+    private var stoppedPkg = ""
+
+    private val musicAfterCall = Runnable { playAfterCall(false) }
+    private val musicAfterCallAgain = Runnable { playAfterCall(true) }
+
+    private fun callMusic(on: Boolean) {
+        LocalResume.call(on)
+        main.removeCallbacks(musicAfterCall); main.removeCallbacks(musicAfterCallAgain)
+        if (!on) { if (musicBeforeCall != null) { main.postDelayed(musicAfterCall, 2000); main.postDelayed(musicAfterCallAgain, 6000) }; return }
+        if (musicBeforeCall != null) return          // ny samtale før musikken rakk å starte igjen
+        // Spilte den nå, eller stoppet den akkurat i det samtalen kom? Hadde du pauset før, skal den forbli pauset.
+        musicBeforeCall = playingPkg.ifEmpty { stoppedPkg.takeIf { it.isNotEmpty() && SystemClock.elapsedRealtime() - stoppedAt < 2000 } ?: "" }.ifEmpty { null }
+    }
+
+    private fun playAfterCall(last: Boolean) {
+        val pkg = musicBeforeCall ?: return
+        if (callOn) return
+        if (last) musicBeforeCall = null
+        if (Hub.parked.value) { musicBeforeCall = null; return }
+        if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) { musicBeforeCall = null; return }
+        // Er lyden i bilen slått av, starter musikken når den slås på igjen
+        if (carMuted == true) { mutePaused = pkg; mutePausedAt = SystemClock.elapsedRealtime(); musicBeforeCall = null; return }
+        AppLog.i("music", "the call is over – playing on")
+        if (!MediaListener.controlPkg(pkg, "play")) LocalResume.playLast(this)
+    }
+
     /** Telefonen sier fra når en samtale ringer eller starter, og når den er slutt. */
     private fun callChanged(on: Boolean) {
         if (on == callOn) return
         callOn = on
+        lastCallAt = SystemClock.elapsedRealtime()
+        callMusic(on)
         AppLog.i("link", if (on) "phone call started (showing: ${currentPkg ?: "?"})" else "phone call ended (showing: ${currentPkg ?: "?"})")
         val stay = CarPhone.stayOn(this)
         if (on) {
@@ -1035,8 +1081,10 @@ class JoyMouseService : AccessibilityService() {
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
-        // Svarknappen på rattet: 21 02 04 01
-        if (b[0] == 0x21 && b[2] == 0x04 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
+        // Legg på på rattet: 21 02 05 01. (Svar, 21 02 04, brukes ikke: bilen ringer selv siste nummer når den trykkes flere ganger.)
+        if (b[0] == 0x21 && b[2] == 0x05 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
+        // Samtale i bilen: 2a 0a 0b … (07 ellers)
+        if (b[0] == 0x2a && b[1] == 0x0a) { carCall = b[2] == 0x0b; if (carCall) lastCallAt = SystemClock.elapsedRealtime() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
         if (b[0] == 0x2a && b[1] == 0x0a && b.size >= 5 && b[4] >= 0) { val m = b[4] and 0x80 != 0; if (m != carMuted) main.post { carMute(m) } }
         if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }

@@ -136,6 +136,9 @@ adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show messa
           shot 20b-meldinger 3
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show calls $EXTRA > /dev/null
           shot 20c-samtaler 3
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez phonefull true --es show calls $EXTRA > /dev/null
+          shot 20c2-samtaler-fullskjerm 3
+adb shell am start -W -n "$L" --ez demo true --ez phonefull false --es show home $EXTRA > /dev/null
 adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage PHONE $EXTRA > /dev/null
           shot 20d-meny-telefon 3
 
@@ -231,7 +234,7 @@ adb shell settings put secure accessibility_enabled 1
 sleep 4
 adb shell am start -W -n "$L" --ez demo true --es phonedemo ring --es show home $EXTRA > /dev/null
           shot 20e-samtalevindu 4
-# Telefonkortet slik svarknappen på rattet viser det over andre apper
+# Telefonkortet slik legg på-knappen på rattet viser det over andre apper
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez phonewindow true --es show home $EXTRA > /dev/null
           shot 20j-telefonkort 5
 adb shell input tap 20 700; sleep 1

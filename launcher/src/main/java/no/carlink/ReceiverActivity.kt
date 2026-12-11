@@ -476,7 +476,7 @@ class ReceiverActivity : AppCompatActivity() {
     }
 
     /** Hjem-knappen på enheten tar deg alltid tilbake til hjemmeskjermen. */
-    /** Svarknappen på rattet når ingen ringer: det samme som telefonikonet (og lukker igjen). */
+    /** Legg på-knappen på rattet når du ikke er i en samtale: det samme som telefonikonet (og lukker igjen). */
     fun togglePhone() {
         if (!::phonePanel.isInitialized) return
         drawer.close(); settings.close(); recents.close()
@@ -511,6 +511,7 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }
+        if (DemoFeeder.active && i.hasExtra("phonefull")) prefs().edit().putBoolean("phoneUiFull", i.getBooleanExtra("phonefull", false)).apply()
         if (DemoFeeder.active && i.getBooleanExtra("phonewindow", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoPhone() }, 1500)
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))

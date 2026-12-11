@@ -460,6 +460,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             CarPhone.smsOn(context)) { p.edit().putBoolean("phoneUiSms", it).apply() }
         toggle("Phone button", "On the home screen: call your favourites and recent calls",
             CarPhone.phoneOn(context)) { p.edit().putBoolean("phoneUiCalls", it).apply() }
+        choice("Phone menu", "Favourites, recent calls and messages. The call window is always a pop-up. On the steering wheel, Hang up opens and closes the phone menu when you are not in a call",
+            listOf("Pop-up", "Full screen"), if (CarPhone.fullOn(context)) 1 else 0) { p.edit().putBoolean("phoneUiFull", it == 1).apply() }
         toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
             "you get back what was on the screen. You can still open it yourself",
             JoyMouseService.phoneBlock(context)) { p.edit().putBoolean("phoneBlock", it).apply() }

@@ -22,7 +22,9 @@ class PhonePanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget,
     private fun size() {
         if (width <= 0) return
         val w = card.fit(width, height)
-        if (card.layoutParams.width != w) { card.layoutParams.width = w; card.requestLayout() }
+        val h = if (card.full) LayoutParams.MATCH_PARENT else LayoutParams.WRAP_CONTENT
+        val lp = card.layoutParams
+        if (lp.width != w || lp.height != h) { lp.width = w; lp.height = h; card.requestLayout() }
     }
 
     fun show(m: PhoneCard.Mode) { mode = m; if (isOpen) onOpening() else open() }
