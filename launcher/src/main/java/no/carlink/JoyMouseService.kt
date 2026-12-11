@@ -771,6 +771,7 @@ class JoyMouseService : AccessibilityService() {
         // Bilens Tab/Enter kommer uten ekte enhet (sendt av CarInfoService) – de blokkeres,
         // så markeringen ikke hopper. Tastatur og rattknapper slipper igjennom.
         if (e.keyCode == KeyEvent.KEYCODE_TAB) return true   // ingen tastatur i bilen: Tab kommer alltid fra joysticken
+        if (e.keyCode in mediaKeys && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) AppLog.i("buttons", "media key ${KeyEvent.keyCodeToString(e.keyCode).removePrefix("KEYCODE_")}")
         val fromCar = InputDevice.getDevice(e.deviceId)?.let { it.isVirtual } ?: true
         if (fromCar && (e.keyCode == KeyEvent.KEYCODE_ENTER || e.keyCode == KeyEvent.KEYCODE_DPAD_CENTER)) return true
         return false
@@ -812,11 +813,23 @@ class JoyMouseService : AccessibilityService() {
                 // --pid: bare linjene fra Androids systemprosess sendes hit, ikke hele loggen
                 p.outputStream.write(("set -- \$(pidof system_server)\nexec nice -n 10 logcat -b main -v epoch -T 1500 \${1:+--pid=\$1} -s SpdService-HandlerManager:I\n").toByteArray())
                 p.outputStream.flush()
-                p.inputStream.bufferedReader().useLines { lines -> for (l in lines) { if (!readerOn) break; voltage(l) } }
+                p.inputStream.bufferedReader().useLines { lines -> for (l in lines) { if (!readerOn) break; voltage(l); systemKey(l) } }
             }
             runCatching { voltProc?.destroy() }
             if (readerOn) runCatching { Thread.sleep(10_000) }
         }
+    }
+
+    private var keyLogs = 0
+    /** Taster bilens system melder fra om (musikk, volum …): til loggen, så knappene i bilen kan kobles til. Joystickens Tab/Enter tas ikke med. */
+    private fun systemKey(line: String) {
+        val k = line.indexOf("setKeyEvent codec="); if (k < 0 || "action = 0" !in line || keyLogs >= 80) return
+        val code = line.substring(k + 18).trim().substringBefore(' ').toIntOrNull() ?: return
+        if (code == KeyEvent.KEYCODE_TAB || code == KeyEvent.KEYCODE_ENTER) return
+        val at = line.trim().substringBefore('.').toLongOrNull() ?: return
+        if (System.currentTimeMillis() / 1000 - at > 10) return      // fra før CarLink startet
+        keyLogs++
+        AppLog.i("buttons", "car key: ${KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_")} ($code) · showing ${currentPkg ?: "?"}")
     }
 
     private fun voltage(line: String) {
@@ -917,6 +930,21 @@ class JoyMouseService : AccessibilityService() {
     }
 
     private val unknownKeys = HashMap<String, Int>()
+    private val seenSignals = HashMap<Int, HashSet<String>>()
+    private var wheelLogs = 0
+
+    /**
+     * Midtkonsollens knapper (eier, 11. desember: fram og tilbake virker ikke): ingen har sett hva de sender. Noter hvert nytt signal fra
+     * bilen (høyst 12 per slag per start, bare de første tallene), utenom joysticken, rattvinkelen, dørene og skjermens versjonsnummer.
+     */
+    private fun newSignal(parts: List<String>, b: IntArray) {
+        if (SystemClock.elapsedRealtime() - readerStartedAt < 800) return
+        if (b[0] == 0x21) { if (b[3] == 1 && wheelLogs++ < 60) AppLog.i("buttons", "wheel button ${parts[2]}"); return }
+        if (b[0] in setOf(0x57, 0x11, 0x30, 0x22, 0x0a)) return
+        val s = parts.take(8).joinToString(" ")
+        val seen = seenSignals.getOrPut(b[0]) { HashSet() }
+        if (seen.size < 12 && seen.add(s)) AppLog.i("buttons", "car signal: $s")
+    }
 
     private fun parse(line: String) {
         if (line.contains("rxData:")) frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
@@ -935,6 +963,7 @@ class JoyMouseService : AccessibilityService() {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
+        newSignal(parts, b)
         if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }
         when {
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13

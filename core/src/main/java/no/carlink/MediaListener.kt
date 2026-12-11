@@ -59,6 +59,7 @@ class MediaListener : NotificationListenerService() {
 
     private fun cn() = ComponentName(this, MediaListener::class.java)
     private var lastState = ""
+    private var lastSong = ""
 
     override fun onListenerConnected() {
         instance = this
@@ -173,6 +174,9 @@ class MediaListener : NotificationListenerService() {
             packageManager.getApplicationLabel(packageManager.getApplicationInfo(c.packageName, 0)).toString()
         } catch (_: Exception) { c.packageName }
 
+        // Sangbytte (uten tittel): så det kan ses om neste/forrige virket
+        val song = "$title|$artist"
+        if (title.isNotBlank() && song != lastSong) { if (lastSong.isNotEmpty()) AppLog.i("music", "new song"); lastSong = song }
         val state = "${c.packageName}:" + if (playing) "playing" else "paused"
         if (state != lastState) { lastState = state; AppLog.i("music", "on this device: $appName ${if (playing) "playing" else "paused"}") }
         Hub.localMedia.value = Hub.Media(

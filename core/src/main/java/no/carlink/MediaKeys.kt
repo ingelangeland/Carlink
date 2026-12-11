@@ -35,7 +35,10 @@ object MediaKeys {
                     override fun onMediaButtonEvent(intent: android.content.Intent): Boolean {
                         @Suppress("DEPRECATION")
                         val ev = intent.getParcelableExtra<KeyEvent>(android.content.Intent.EXTRA_KEY_EVENT) ?: return false
-                        if (ev.action == KeyEvent.ACTION_DOWN) keyTap?.invoke(KeyEvent.keyCodeToString(ev.keyCode))
+                        if (ev.action == KeyEvent.ACTION_DOWN) {
+                            keyTap?.invoke(KeyEvent.keyCodeToString(ev.keyCode))
+                            AppLog.i("buttons", "media key to CarLink: ${KeyEvent.keyCodeToString(ev.keyCode).removePrefix("KEYCODE_")}")
+                        }
                         val a = actionFor(ev.keyCode) ?: return false
                         if (ev.action == KeyEvent.ACTION_UP) Hub.mediaCommand(a)
                         return true

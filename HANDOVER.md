@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Centre console buttons.** Owner: play/pause there works, forward/back do not. No trace of any of them in the logs (wheel next =
+  `21 2 11` is seen). Now logged as `buttons:` – new signals from the car, system keys, media keys – and «music: new song». Waiting for a log after the owner
+  presses forward ×3, back ×3, play/pause ×2. If nothing shows up, the buttons only go to the car's own radio.
 - **2026-12-11 – Music, Wi-Fi and mouse marked «fully optimised» by the owner** (`OPTIMIZED.md`). Log 1628 (1.0.201): mouse 14 taps, 0 misses; sideways
   stops learned ≈ the measured ones; Wi-Fi 14.7 s; music 8 s (one «next» needed). **Still wrong:** the phone app does not start itself after
   an update (1.0.201: dead 16:26:08–16:28:08; `MY_PACKAGE_REPLACED` never logged) → proposed: start from `MediaListener.onListenerConnected`.
