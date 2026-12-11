@@ -35,8 +35,8 @@ performance or smoothness on screen.
 
 ## Open questions (waiting for the owner's answer)
 - **Version 2.0** (owner, 2026-12-10): suggest it unprompted when most of this is confirmed in car logs: calls + SMS (sound,
-  reversing camera), light + tunnel on a long drive, speed sign on a whole drive, Wi-Fi learning done (8 cold starts), a week
-  without faults. Already confirmed: screen off, smooth screen. Not required: 4G, automatic logs. The owner decides.
+  reversing camera), light + tunnel on a long drive, speed sign on a whole drive, a week
+  without faults. Already confirmed: screen off, smooth screen, Wi-Fi learning, music, mouse. Not required: 4G, automatic logs. The owner decides.
 - **SIM / 4G**: owner inserted a SIM (PIN removed, screen restarted), «Mobile network» in Android
   Settings is still greyed out. Proposed: a read-only adb script for the PC folder (SIM state, operator,
   signal, airplane/mobile data, modem config in firmware `ro.baseband`, separate USB 4G module?), or a
@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Music, Wi-Fi and mouse marked «fully optimised» by the owner** (`OPTIMIZED.md`). Log 1628 (1.0.201): mouse 14 taps, 0 misses; sideways
+  stops learned ≈ the measured ones; Wi-Fi 14.7 s; music 8 s (one «next» needed). **Still wrong:** the phone app does not start itself after
+  an update (1.0.201: dead 16:26:08–16:28:08; `MY_PACKAGE_REPLACED` never logged) → proposed: start from `MediaListener.onListenerConnected`.
 - **2026-12-11 – New magnet for the mouse.** Owner asked for it after «how can the magnet pull towards what can be tapped». Now it *picks* the
   nearest button (`core/SnapLogic`, tested): the button lights up (Settings → Joystick → Pointer → «Light up the button»: Off/Low/Medium/High) and a press
   hits it even if the dot is a little outside; lets go when the joystick moves fast; picks none when two are equally near.
