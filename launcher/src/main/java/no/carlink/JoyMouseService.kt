@@ -151,7 +151,7 @@ class JoyMouseService : AccessibilityService() {
         Hub.onCall = null
         phoneScope?.cancel(); phoneScope = null
         callWindow?.show(null); callWindow = null
-        doorWindow?.hide(); doorWindow = null
+        doorWindow?.hide(now = true); doorWindow = null
         instance = null
         super.onDestroy()
     }
@@ -242,7 +242,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); CarPhone.forget(); doorWindow?.hide(); doorMask = -1
+            stop(); stopGuard(); LightHold.release(); hideBlack(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -552,7 +552,7 @@ class JoyMouseService : AccessibilityService() {
             reverseNow = true
             carBeforeReverse = currentPkg == CAR_SYSTEM && !justStarted() && SystemClock.elapsedRealtime() - carCameAt > 4000
             // Er noe åpent, skal du se det når du rygger – som en smal stripe, så kameraet er fritt
-            if (doorMask > 0 && Doors.on(this)) showDoors(0, true) else doorWindow?.hide()
+            if (doorMask > 0 && Doors.on(this)) showDoors(0, true) else doorWindow?.hide(now = true)
             AppLog.i("app", "reversing")
             return
         }

@@ -62,6 +62,9 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
     private val ctx = UiScale.wrap(service)
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
+    /** Det mørke laget bak kortet. */
+    private var dim: View? = null
+    private companion object { const val FADE = 400L }
     private var cardW = 0
     private var wanted = 0
     private var side = Doors.FL
@@ -89,7 +92,7 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
 
     /** Under rygging: en smal stripe øverst, uten å gjøre skjermen mørkere, så ryggekameraet er fritt. Står til du er ferdig. */
     private fun showStrip(added: () -> Unit) {
-        hideView()
+        hideView(now = true)
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(22.dp, 10.dp, 26.dp, 10.dp)
@@ -109,12 +112,22 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         added()
     }
 
-    fun hide() { wanted = 0; hideView() }
+    fun hide(now: Boolean = false) { wanted = 0; hideView(now) }
 
-    private fun hideView() {
+    /** [now] = med en gang (ryggekameraet skal fram), ellers toner det mykt ut. */
+    private fun hideView(now: Boolean = false) {
         main.removeCallbacks(timeout)
-        view?.let { v -> runCatching { wm.removeView(v) } }
-        view = null; strip = false
+        for (v in listOfNotNull(view, dim)) {
+            if (now || strip) runCatching { wm.removeView(v) }
+            else {
+                v.setOnClickListener(null); v.isClickable = false
+                v.animate().cancel()
+                v.animate().alpha(0f).setDuration(FADE).withEndAction { runCatching { wm.removeView(v) } }.start()
+                // I tilfelle animasjonen ikke får gå (f.eks. skjermen slås av): fjern laget uansett
+                main.postDelayed({ if (v.isAttachedToWindow) runCatching { wm.removeViewImmediate(v) } }, FADE + 600)
+            }
+        }
+        view = null; dim = null; strip = false
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -136,13 +149,20 @@ class DoorWindow(service: Context, private val wm: WindowManager) {
         fill(row)
         val lp = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_DIM_BEHIND, PixelFormat.TRANSLUCENT).apply {
-            gravity = Gravity.CENTER
-            dimAmount = 0.38f      // resten av skjermen blir mørkere, men kartet og musikken går som vanlig
-        }
-        if (runCatching { wm.addView(card, lp) }.isFailure) return
-        view = card
-        card.alpha = 0f; card.animate().alpha(1f).setDuration(160).start()
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
+        // Resten av skjermen blir mørkere, men kartet og musikken går som vanlig, og trykk går rett igjennom.
+        // Eget lag (ikke Androids egen demping, som kommer og går brått), så alt kan tone mykt inn og ut sammen.
+        val shade = View(ctx).apply { setBackgroundColor(0x61000000) }
+        val full = WindowManager.LayoutParams.MATCH_PARENT
+        val shadeLp = WindowManager.LayoutParams(full, full, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
+        shade.alpha = 0f; card.alpha = 0f
+        if (runCatching { wm.addView(shade, shadeLp) }.isFailure) return
+        if (runCatching { wm.addView(card, lp) }.isFailure) { runCatching { wm.removeView(shade) }; return }
+        view = card; dim = shade
+        for (v in listOf(shade, card)) v.animate().alpha(1f).setDuration(FADE).start()
         added()
         Doors.cardShown(base)
     }
