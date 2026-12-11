@@ -223,16 +223,24 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 toggle("Joystick as mouse", "A dot follows the Remote Touch in all apps – press to tap, hold and move to scroll", mouse) {
                     host.joyMouseChanged(it)
                 }
-                if (mouse) submenu("Pointer", "Snap to buttons, direction, dot and sound")
+                if (mouse) submenu("Pointer", "Snap and light up buttons, sideways clicks, dot and sound")
                 if (mouse) submenu("Learning", "Learn from my use, reset, mouse log")
                 submenu("Car buttons", "Home, Menu button and joystick steps")
                 submenu("Tools", "Train the joystick, system report")
             }
             "Pointer" -> {
-                choice("Snap to buttons", "The dot is pulled towards the nearest thing you can tap",
+                choice("Snap to buttons", "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
                     listOf("Off", "Light", "Strong"), context.prefs().getInt("joySnap", 1)) {
                     context.prefs().edit().putInt("joySnap", it).apply()
                 }
+                if (context.prefs().getInt("joySnap", 1) != 0) {
+                    choice("Light up the button", "Shows which button a press will hit",
+                        listOf("Off", "Low", "Medium", "High"), context.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT)) {
+                        context.prefs().edit().putInt(JoyMouseService.GLOW, it).apply()
+                    }
+                }
+                toggle("Make up for the sideways clicks", "The joystick clicks into fixed steps from side to side. This makes it easier to hit what lies between them",
+                    context.prefs().getBoolean("joyClicks", true)) { context.prefs().edit().putBoolean("joyClicks", it).apply() }
                 choice("Up and down", "Flip if the dot moves the wrong way vertically",
                     listOf("Normal", "Inverted"), if (context.prefs().getBoolean("joyInvertY", false)) 1 else 0) {
                     context.prefs().edit().putBoolean("joyInvertY", it == 1).apply()

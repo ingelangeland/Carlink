@@ -250,6 +250,11 @@ for z in 0 2 1; do
   adb shell am start -W -n "$L" --ez demo true --ei topstatus $z --es show home $EXTRA > /dev/null
   shot 20j-status-$z 2
 done
+# Musepekeren like ved en knapp: knappen skal lyse opp (lite, middels, mye, av)
+for g in 1:24a-knapp-lite 2:24b-knapp-middels 3:24c-knapp-mye 0:24d-knapp-av; do
+  adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --ei glow ${g%%:*} --ei dotx $((870 + ${g%%:*} * 5)) --ei doty 282 --es show home $EXTRA > /dev/null
+  shot ${g#*:} 4
+done
 # En app som åpnes skjult bak CarLink: bildet skal vise CarLink, ikke appen (Innstillinger)
 adb shell am start -W -n "$L" --ez demo true --es hidedemo com.android.settings --es show home $EXTRA > /dev/null
 shot 23a-skjult-app 6

@@ -27,6 +27,9 @@ class JoyLearn(private val ctx: Context) {
     var misses = 0; private set
     private var dirty = false
     private var savedAt = 0L
+    /** Joystickens faste hakk sidelengs (se SnapLogic). */
+    private val detents = SnapLogic.DETENTS.copyOf()
+    private var lastRawAt = 0L
     private var lastRawX = -1
     private var lastRawY = -1
 
@@ -51,6 +54,10 @@ class JoyLearn(private val ctx: Context) {
         if (y < loY) { loY = max(0f, loY - (loY - y) * 0.5f).coerceAtMost(40f); dirty = true }
         if (y > hiY) { hiY = min(255f, hiY + (y - hiY) * 0.5f).coerceAtLeast(215f); dirty = true }
         // Små utslag når stikka nesten står i ro = skjelving (vei, hånd)
+        val now = SystemClock.elapsedRealtime()
+        // Lå i ro i minst et halvt sekund: der er det trolig et hakk
+        if (lastRawX in 10..246 && now - lastRawAt in 500..5000 && SnapLogic.learn(lastRawX.toFloat(), detents)) dirty = true
+        lastRawAt = now
         if (lastRawX >= 0) {
             val d = abs(x - lastRawX) + abs(y - lastRawY)
             if (d <= 4) { noise = noise * 0.98f + d * 0.02f; dirty = true }
@@ -60,8 +67,11 @@ class JoyLearn(private val ctx: Context) {
     }
 
     /** 0–1 langs hver akse, med en liten margin så kantene er lette å nå. */
-    fun mapX(v: Int): Float = if (!enabled()) ((v - 10) / 235f).coerceIn(0f, 1f)
-        else ((v - (loX + 3)) / ((hiX - 3) - (loX + 3))).coerceIn(0f, 1f)
+    fun mapX(v0: Int): Float {
+        val v = if (ctx.prefs().getBoolean("joyClicks", true)) SnapLogic.spread(v0.toFloat(), detents) else v0.toFloat()
+        return if (!enabled()) ((v - 10) / 235f).coerceIn(0f, 1f)
+            else ((v - (loX + 3)) / ((hiX - 3) - (loX + 3))).coerceIn(0f, 1f)
+    }
     fun mapY(v: Int): Float = if (!enabled()) ((v - 10) / 235f).coerceIn(0f, 1f)
         else ((v - (loY + 3)) / ((hiY - 3) - (loY + 3))).coerceIn(0f, 1f)
 
@@ -129,6 +139,7 @@ class JoyLearn(private val ctx: Context) {
         val b = JSONObject(); boost.forEach { (k, v) -> b.put(k, v.toDouble()) }
         val o = JSONObject().put("loX", loX.toDouble()).put("hiX", hiX.toDouble()).put("loY", loY.toDouble()).put("hiY", hiY.toDouble())
             .put("noise", noise.toDouble()).put("slip", slip.toDouble()).put("taps", taps).put("misses", misses).put("boost", b)
+            .put("detents", org.json.JSONArray(detents.map { it.toDouble() }))
         ctx.prefs().edit().putString("joyLearnData", o.toString()).apply()
     }
 
@@ -140,6 +151,9 @@ class JoyLearn(private val ctx: Context) {
             loY = o.optDouble("loY", 10.0).toFloat(); hiY = o.optDouble("hiY", 245.0).toFloat()
             noise = o.optDouble("noise", 1.5).toFloat(); slip = o.optDouble("slip", 25.0).toFloat()
             taps = o.optInt("taps"); misses = o.optInt("misses")
+            o.optJSONArray("detents")?.takeIf { it.length() == detents.size }?.let { a ->
+                for (i in detents.indices) detents[i] = a.optDouble(i, detents[i].toDouble()).toFloat().coerceIn(SnapLogic.DETENTS[i] - 4f, SnapLogic.DETENTS[i] + 4f)
+            }
             o.optJSONObject("boost")?.let { b -> b.keys().forEach { k -> boost[k] = b.optDouble(k).toFloat() } }
         }
     }
@@ -147,6 +161,7 @@ class JoyLearn(private val ctx: Context) {
     fun reset() {
         loX = 10f; hiX = 245f; loY = 10f; hiY = 245f; noise = 1.5f; slip = 25f
         boost.clear(); taps = 0; misses = 0
+        SnapLogic.DETENTS.copyInto(detents)
         ctx.prefs().edit().remove("joyLearnData").remove("joyDay").remove("joyDayTaps").remove("joyDayMisses").apply()
         AppLog.i("joystick", "learning reset by user")
     }
@@ -155,6 +170,6 @@ class JoyLearn(private val ctx: Context) {
         val steady = when { noise < 1.2f -> "very steady"; noise < 2.2f -> "steady"; else -> "shaky" }
         val apps = boost.filterValues { it > 0.05f }.size
         return "Range ${loX.toInt()}–${hiX.toInt()} × ${loY.toInt()}–${hiY.toInt()} · $steady · press slip ${slip.toInt()} px · " +
-            "$taps taps, $misses misses" + if (apps > 0) " · stronger magnet in $apps app(s)" else ""
+            "$taps taps, $misses misses · sideways stops ${detents.joinToString(" ") { it.toInt().toString() }}" + if (apps > 0) " · stronger magnet in $apps app(s)" else ""
     }
 }

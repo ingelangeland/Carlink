@@ -86,6 +86,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – New magnet for the mouse.** Owner asked for it after «how can the magnet pull towards what can be tapped». Now it *picks* the
+  nearest button (`core/SnapLogic`, tested): the button lights up (Settings → Joystick → Pointer → «Light up the button»: Off/Low/Medium/High) and a press
+  hits it even if the dot is a little outside; lets go when the joystick moves fast; picks none when two are equally near.
+  **Finding:** the Lexus joystick has fixed mechanical clicks sideways only (can't be turned off): it rests at raw x ≈ 20, 45, 70, 96, 117, 146, 171,
+  196 … (≈190 px apart, same on 24 Nov, 10 and 11 Dec); up/down is even. «Make up for the sideways clicks» spreads small movements
+  around each stop, learns the stops (± 4) and lets the magnet reach ~95 px sideways (36 px up/down, as «Light» had). Not tried in the car yet.
 - **2026-12-11 – Log 1503 (1.0.198): music confirmed, «things look good».** Cause proven: YT Music had `REJECT_METERED_BACKGROUND`
   (background data off); now allowed and it stays. Music plays 3–4 s after the internet is up; speed sign finds 50 (0–3 m off).
   Fixed next: **Back went in a ring** – the mouse layer (has key focus while the joystick is used) sent Back to itself, so taps were

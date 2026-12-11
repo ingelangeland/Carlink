@@ -495,6 +495,10 @@ class ReceiverActivity : AppCompatActivity() {
             .putInt("topStatusStyle", i.getIntExtra("topstyle", 0)).apply()
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
+        if (DemoFeeder.active && i.hasExtra("dotx")) {
+            prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
+            window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
+        }
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         // Simuleringen: åpne en annen app skjult bak CarLink, slik YouTube Music åpnes når den ikke svarer

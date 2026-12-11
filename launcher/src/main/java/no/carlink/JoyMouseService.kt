@@ -38,6 +38,9 @@ import kotlin.math.hypot
 class JoyMouseService : AccessibilityService() {
 
     companion object {
+        /** Hvor mye knappen lyser opp: 0 av, 1 lite, 2 middels, 3 mye. */
+        const val GLOW = "joyGlow"
+        const val GLOW_DEFAULT = 2
         /** Joystick-treningen: får hver melding fra bilen (joystick, knapper) mens opptaket går. */
         @Volatile var frameTap: ((String) -> Unit)? = null
         const val COMPONENT = "no.carlink.launcher/no.carlink.JoyMouseService"
@@ -972,8 +975,22 @@ class JoyMouseService : AccessibilityService() {
         if (!prefs().getBoolean("joyInvertY", false)) ny = 1f - ny
         tx = nx * (screenW - 1)
         ty = ny * (screenH - 1)
-        main.post { kick() }
+        val now = SystemClock.uptimeMillis()
+        speed = speed * 0.4f + hypot(tx - lastPx, ty - lastPy) / (now - posAt).coerceIn(20, 200) * 0.6f
+        lastPx = tx; lastPy = ty; posAt = now
+        main.post { kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140) }
     }
+
+    // Farten på joysticken (skjermpunkter per ms): magneten slipper når du beveger deg raskt, og tar tak når du bremser
+    @Volatile private var speed = 0f
+    @Volatile private var posAt = 0L
+    private var lastPx = 0f
+    private var lastPy = 0f
+    private val settled = Runnable { kick() }
+    private fun fast() = speed > 1.2f && SystemClock.uptimeMillis() - posAt < 120
+
+    /** Simuleringen: sett pekeren her. */
+    fun demoPoint(x: Float, y: Float) = main.post { if (overlay == null) addOverlay(); tx = x; ty = y; lastHoverCheck = 0; kick(); main.postDelayed(settled, 500) }
 
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -992,6 +1009,7 @@ class JoyMouseService : AccessibilityService() {
                 pressed -> { sx = tx; sy = ty; snapTarget = null }
                 else -> snap(tx, ty)   // magnet mot nærmeste knapp
             }
+            glow?.show(snapTarget)
             if (cx < 0) { cx = sx; cy = sy }
             val dx = sx - cx; val dy = sy - cy
             val f = learn?.follow() ?: 0.45f
@@ -1018,7 +1036,7 @@ class JoyMouseService : AccessibilityService() {
         if (!animating) { animating = true; Choreographer.getInstance().postFrameCallback(frame) }
     }
 
-    private val fade = Runnable { if (!pressed) dot?.animate()?.alpha(0f)?.setDuration(600)?.start() }
+    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; glow?.show(null) } }
 
     private fun placeDot() {
         val d = dot ?: return
@@ -1074,10 +1092,21 @@ class JoyMouseService : AccessibilityService() {
 
     private val histRX = FloatArray(32)
     private val histRY = FloatArray(32)
+    private val histTarget = arrayOfNulls<Rect>(32)
+    /** Øyeblikket [aimBefore] valgte. */
+    private var aimI = -1
+
+    /** Trykket treffer knappen som er valgt (lyser), selv om pekeren er litt utenfor. */
+    private fun landOnButton(x: Float, y: Float): Pair<Float, Float> {
+        if (aimI < 0 || prefs().getInt("joySnap", 1) == 0) return x to y
+        val t = histTarget[aimI] ?: choose(histRX[aimI], histRY[aimI], null) ?: return x to y
+        snapTarget = t
+        return SnapLogic.land(box(t), x, y)
+    }
 
     private fun record(now: Long) {
         histRX[histI] = tx; histRY[histI] = ty
-        histT[histI] = now; histX[histI] = cx; histY[histI] = cy
+        histT[histI] = now; histX[histI] = cx; histY[histI] = cy; histTarget[histI] = snapTarget
         histI = (histI + 1) % 32; if (histN < 32) histN++
     }
 
@@ -1093,7 +1122,7 @@ class JoyMouseService : AccessibilityService() {
             if (age > 450) break
             if (age >= 40 && prev >= 0) {
                 val v = hypot(histRX[prev] - histRX[i], histRY[prev] - histRY[i])
-                if (v < 6f) return Triple(histX[i], histY[i], hypot(tx - histRX[i], ty - histRY[i]))
+                if (v < 6f) { aimI = i; return Triple(histX[i], histY[i], hypot(tx - histRX[i], ty - histRY[i])) }
             }
             prev = i
         }
@@ -1109,6 +1138,7 @@ class JoyMouseService : AccessibilityService() {
             if (histT[i] <= t) { best = i; break }
         }
         val i = if (best >= 0) best else oldest
+        aimI = i
         return if (i >= 0) histX[i] to histY[i] else cx to cy
     }
 
@@ -1124,7 +1154,8 @@ class JoyMouseService : AccessibilityService() {
             if (pressed) return
             pressed = true; dragging = false; releasePending = false
             val now = SystemClock.uptimeMillis()
-            val (px, py, slipNow) = aimBefore(now)
+            val (ax, ay, slipNow) = aimBefore(now)
+            val (px, py) = landOnButton(ax, ay)
             downX = px; downY = py; downAt = now
             rawPressX = tx; rawPressY = ty
             cx = px; cy = py; placeDot()
@@ -1253,6 +1284,8 @@ class JoyMouseService : AccessibilityService() {
     /** Knapper på skjermen akkurat nå (hentes ca. 3 ganger i sekundet mens prikken flyttes). */
     private val targets = ArrayList<Rect>(256)
     private val covers = ArrayList<Rect>(8)
+    /** Som [targets], klare til SnapLogic (lages bare når knappene hentes, ikke for hvert bilde). */
+    private var boxes: List<SnapLogic.Box> = emptyList()
     private var sx = -1f
     private var sy = -1f
     private var snapTarget: Rect? = null
@@ -1272,6 +1305,7 @@ class JoyMouseService : AccessibilityService() {
                 if (targets.size > 400) break
             }
         }
+        boxes = targets.map { box(it) }
     }
 
     private fun collect(n: AccessibilityNodeInfo, depth: Int) {
@@ -1287,39 +1321,33 @@ class JoyMouseService : AccessibilityService() {
         }
     }
 
-    /** Av / Lett / Sterk – hvor langt unna knappene drar, og hvor hardt. */
-    private fun snap(x: Float, y: Float) {
-        val level = prefs().getInt("joySnap", 1)
-        if (level == 0 || targets.isEmpty()) { sx = x; sy = y; snapTarget = null; return }
+    private fun box(r: Rect) = SnapLogic.Box(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat())
+
+    /**
+     * Knappen et trykk her skal treffe (se SnapLogic). Av / Lett / Sterk bestemmer hvor langt unna. Sidelengs når den lenger:
+     * joystickens faste hakk ligger rundt 190 punkter fra hverandre, så du kan ikke alltid stille pekeren akkurat der du vil.
+     */
+    private fun choose(x: Float, y: Float, current: Rect?): Rect? {
+        val strong = prefs().getInt("joySnap", 1) == 2
         val b = learn?.boost(currentPkg) ?: 0f   // lært: sterkere magnet i apper der du bommer
-        val range = (if (level == 2) 80f else 36f) * (1f + b * 1.5f)
-        val pull = ((if (level == 2) 0.9f else 0.55f) + b).coerceAtMost(0.95f)
-        // Sitter fast på knappen vi allerede er på til du er et stykke utenfor (Sterk)
-        snapTarget?.let { t ->
-            val hold = if (level == 2) range * 0.7f else 14f
-            if (dist(t, x, y) <= hold) { pullTo(t, x, y, range, pull); return }
-        }
-        var best: Rect? = null; var bd = Float.MAX_VALUE
-        for (t in targets) {
-            val d = dist(t, x, y)
-            if (d < bd || (d == 0f && bd == 0f && t.width() * t.height() < best!!.width() * best.height())) { bd = d; best = t }
-        }
-        if (best == null || bd > range) { sx = x; sy = y; snapTarget = null; return }
-        snapTarget?.let { cur -> if (cur != best && dist(cur, x, y) <= bd + 12f) best = cur }
-        snapTarget = best
-        pullTo(best!!, x, y, range, pull)
+        val range = (if (strong) 80f else 36f) * (1f + b)
+        val side = if (prefs().getBoolean("joyClicks", true)) (if (strong) 130f else 95f) * (1f + b * 0.3f) else range
+        val i = SnapLogic.pick(boxes, x, y, range, (range / side).coerceAtMost(1f), if (current == null) -1 else targets.indexOf(current))
+        return targets.getOrNull(i)
     }
 
-    private fun pullTo(t: Rect, x: Float, y: Float, range: Float, pull: Float) {
-        val d = dist(t, x, y)
-        var k = pull * (1f - (d / range).coerceIn(0f, 1f))
-        if (d == 0f) k *= 0.6f   // allerede på knappen: bare et mykt drag mot midten
-        // Brede eller høye flater (f.eks. hele rader i en liste) trekker bare på tvers, ellers
-        // ville prikken hoppe mot midten av raden mens du beveger deg bortover den.
-        val kx = if (t.width() <= 220) k else 0f
-        val ky = if (t.height() <= 220) k else 0f
-        sx = x + (t.exactCenterX() - x) * kx
-        sy = y + (t.exactCenterY() - y) * ky
+    private fun snap(x: Float, y: Float) {
+        val level = prefs().getInt("joySnap", 1)
+        sx = x; sy = y
+        if (level == 0 || fast()) { snapTarget = null; return }
+        val t = choose(x, y, snapTarget)
+        snapTarget = t
+        if (t == null) return
+        // Trekk mot nærmeste punkt på knappen (inne på den: ingenting, så du kan sikte fritt)
+        val (lx, ly) = SnapLogic.land(box(t), x, y)
+        if (t.contains(x.toInt(), y.toInt())) return
+        val pull = if (level == 2) 0.95f else 0.7f
+        sx = x + (lx - x) * pull; sy = y + (ly - y) * pull
     }
 
     private fun dist(r: Rect, x: Float, y: Float): Float {
@@ -1333,6 +1361,7 @@ class JoyMouseService : AccessibilityService() {
         val x = cx.toInt(); val y = cy.toInt()
         var found: Rect? = null
         for (t in targets) if (t.contains(x, y) && (found == null || t.width() * t.height() < found.width() * found.height())) found = t
+        if (!pressed) snapTarget?.let { found = it }
         val key = found?.flattenToString()
         if (key != null && key != hoverKey) HoverSound.play(this)
         hoverKey = key
@@ -1347,6 +1376,8 @@ class JoyMouseService : AccessibilityService() {
         val pt = Point(); @Suppress("DEPRECATION") w.defaultDisplay.getRealSize(pt)
         screenW = pt.x.toFloat(); screenH = pt.y.toFloat()
         val root = KeyEater(this)
+        val g = GlowView(this).apply { alpha = 0f }
+        root.addView(g, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val d = DotView(this)
         root.addView(d, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         d.alpha = 0f
@@ -1357,7 +1388,7 @@ class JoyMouseService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)
         @Suppress("DEPRECATION") run { root.systemUiVisibility = barsFlags() }
-        runCatching { w.addView(root, lp); overlay = root; dot = d; overlayLp = lp; keyFocus = false }
+        runCatching { w.addView(root, lp); overlay = root; dot = d; glow = g; overlayLp = lp; keyFocus = false }
     }
 
     // ---- Bilens Tab/Enter går forbi tilgjengelighetsfilteret, rett til vinduet som har fokus.
@@ -1485,7 +1516,47 @@ class JoyMouseService : AccessibilityService() {
     private fun removeOverlay() {
         overlay?.let { o -> runCatching { wm?.removeView(o) } }
         main.removeCallbacks(dropFocus)
-        overlay = null; dot = null; overlayLp = null; keyFocus = false
+        overlay = null; dot = null; glow = null; overlayLp = null; keyFocus = false
+    }
+
+    private var glow: GlowView? = null
+
+    /** Lyser opp knappen et trykk vil treffe (Settings → Joystick → Pointer): av, lite, middels eller mye. */
+    private class GlowView(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val box = android.graphics.RectF()
+        private var now: Rect? = null
+
+        fun show(t0: Rect?) {
+            val level = context.prefs().getInt(GLOW, GLOW_DEFAULT)
+            // Svært store flater lyses ikke opp
+            val t = t0?.takeIf { level > 0 && it.width().toLong() * it.height() < width.toLong() * height / 8 }
+            if (t == now) return
+            val had = now != null
+            now = t?.let { Rect(it) }
+            animate().cancel()
+            if (t == null) { animate().alpha(0f).setDuration(150).start(); return }
+            box.set(t); box.inset(-3f.dp2(), -3f.dp2())
+            if (!had) animate().alpha(1f).setDuration(90).start() else alpha = 1f
+            invalidate()
+        }
+
+        private fun Float.dp2() = this * resources.displayMetrics.density
+
+        override fun onDraw(c: Canvas) {
+            if (box.isEmpty) return
+            val level = context.prefs().getInt(GLOW, GLOW_DEFAULT)
+            if (level <= 0) return
+            val color = androidx.core.graphics.ColorUtils.blendARGB(Ambient.theme.value.accent, 0xFFFFFFFF.toInt(), 0.45f) and 0xFFFFFF
+            val square = abs(box.width() - box.height()) < box.width() * 0.2f
+            val r = if (square) box.width() / 2f else minOf(box.height() / 2f, 16f.dp2())
+            p.style = Paint.Style.FILL; p.color = color or (intArrayOf(0, 0x0C, 0x22, 0x3C)[level] shl 24)
+            c.drawRoundRect(box, r, r, p)
+            p.style = Paint.Style.STROKE
+            if (level == 3) { p.strokeWidth = 9f.dp2(); p.color = color or (0x50 shl 24); c.drawRoundRect(box, r, r, p) }
+            p.strokeWidth = floatArrayOf(0f, 1.5f, 2.5f, 3.5f)[level].dp2(); p.color = color or (intArrayOf(0, 0x70, 0xC0, 0xFF)[level] shl 24)
+            c.drawRoundRect(box, r, r, p)
+        }
     }
 
     /** Samme prikk som i CarLink: mørk kant, hvit ring og coverfargen – større over knapper. */
