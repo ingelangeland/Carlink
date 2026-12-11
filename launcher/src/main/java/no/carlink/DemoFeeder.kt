@@ -218,7 +218,7 @@ object DemoFeeder {
         CarPhone.unread.value = 2
         CarPhone.book.value = CarPhone.Book(listOf(CarPhone.Person("Kari Nordmann", "1", "", 0), CarPhone.Person("Ola Nordmann", "2", "", 0)),
             listOf(CarPhone.Person("Verkstedet", "3", "missed", now - 3_600_000), CarPhone.Person("Kari Nordmann", "1", "out", now - 7_200_000)), true)
-        CarPhone.call.value = if (what == "ring") CarPhone.Call("ring", "Kari Nordmann") else null
+        CarPhone.call.value = if (what == "ring") CarPhone.Call("ring", "Kari Nordmann", "900 00 000", "Mobile", last = "Last call yesterday 18:40") else null
     }
 
     private fun onCommand(a: String) {

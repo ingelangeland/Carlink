@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Bigger call window with more info.** Owner: about 20 % bigger, more info, and the same dimming behind it as the door warning.
+  Photo/initial, number + type, «Last call …» while ringing, call timer. `CallerInfo` (phone) looks it up from contacts/call log; when two contacts
+  or two numbers match, the number is left out. Dimmed only while ringing, never while reversing: the shade is drawn in the mouse layer with a hole
+  for the window (`CallWindow.Shade`), so no extra layer. Content is replaced in place, so it doesn't blink. **Not tested with a real call yet.**
+- **2026-12-11 – Wheel «Mode» button** (log 1742): never reaches the screen, only the Lexus system → can't be used by CarLink.
 - **2026-12-11 – Centre console solved as far as possible** (log 1713). Forward/back never reach the screen (only the car's regular messages came
   while they were pressed) → can't be connected. Play/pause only mutes the car's amplifier: frame `2a 0a 07 00 XX`, XX = volume, +0x80 = muted.
   Owner: yes, as long as nothing else breaks → CarLink now pauses the music while muted and plays on after (`JoyMouseService.carMute`; Settings →

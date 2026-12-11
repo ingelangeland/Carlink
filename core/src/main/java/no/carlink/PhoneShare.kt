@@ -118,11 +118,46 @@ object PhoneShare {
         val name = if (state == "none") "" else callNotif?.extras?.let {
             it.getCharSequence(Notification.EXTRA_TITLE) ?: it.getCharSequence(Notification.EXTRA_TEXT)
         }?.toString().orEmpty().take(80)
-        val k = "$state|$name"
+        val since = activeSince(state)
+        val info = if (state == "none") CallerInfo.Info() else infoFor(ctx, name)
+        val k = "$state|$name|$since|${info.hashCode()}"
         if (k == lastCall) return
         if (state != lastCall.substringBefore('|')) AppLog.i("phone", "call: $state")
         lastCall = k
-        Hub.send(JSONObject().put("t", "callinfo").put("state", state).put("name", name))
+        Hub.send(JSONObject().put("t", "callinfo").put("state", state).put("name", name).put("num", info.number).put("kind", info.kind)
+            .put("photo", info.photo).put("last", info.last).put("secs", if (since > 0) (System.currentTimeMillis() - since).coerceAtLeast(0) / 1000 else -1L))
+    }
+
+    // ---- Mer om den som ringer (slås opp i bakgrunnen, så vinduet kommer med en gang)
+
+    private var infoName = ""
+    @Volatile private var info = CallerInfo.Info()
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+
+    private fun infoFor(ctx: Context, name: String): CallerInfo.Info {
+        if (name.isBlank()) return CallerInfo.Info()
+        if (name == infoName) return info
+        infoName = name; info = CallerInfo.Info()
+        val n = callNotif; val app = ctx.applicationContext
+        Thread {
+            val found = runCatching { CallerInfo.find(app, name, n) }.onFailure { AppLog.w("phone", "caller info: ${it.javaClass.simpleName}") }.getOrNull() ?: return@Thread
+            ui.post { if (name == infoName) { info = found; callState(app) } }
+        }.start()
+        return info
+    }
+
+    private var stateBefore = "none"
+    private var answeredAt = 0L
+
+    /** Når samtalen startet (0 = vet ikke, f.eks. mens det ringer ut). Telefonens egen klokke i varselet, ellers da du svarte. */
+    private fun activeSince(state: String): Long {
+        if (stateBefore == "ring" && state == "active") answeredAt = System.currentTimeMillis()
+        if (state == "none") { answeredAt = 0L; infoName = "" }
+        stateBefore = state
+        if (state != "active") return 0L
+        val n = callNotif
+        if (n != null && n.extras.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER) && n.`when` in 1..System.currentTimeMillis()) return n.`when`
+        return answeredAt
     }
 
     private val ANSWER = Regex("(?i)answer|accept|svar|besvar|godta")

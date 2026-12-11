@@ -136,7 +136,7 @@ class JoyMouseService : AccessibilityService() {
                 })
         }
         wm = getSystemService(WindowManager::class.java)
-        callWindow = CallWindow(this, wm!!)
+        callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
             s.launch { CarPhone.call.collect { showCall(it) } }
@@ -634,6 +634,7 @@ class JoyMouseService : AccessibilityService() {
     private var carBeforeReverse = false
 
     private fun reverseChanged(on: Boolean) {
+        callWindow?.reversing = on
         if (on) {
             uncover()
             if (reverseNow) return
@@ -669,6 +670,8 @@ class JoyMouseService : AccessibilityService() {
         if (call != null) uncover()
         if (call != null && black != null) hideBlack()
         if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+        callWindow?.reversing = Reversing.known
+        callWindow?.updateShade()
     }
 
     /** Når bilens system sist kom fram uten at du ba om det, og hva som var fremme før. */
