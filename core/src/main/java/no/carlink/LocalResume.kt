@@ -161,6 +161,7 @@ object LocalResume {
         lastResume = t
         AppLog.i("music", "resuming $pkg ($why)")
         if (Hub.localMedia.value?.playing == true) return
+        Hub.backgroundNet?.invoke(pkg, false)
         // 1) Lever appen ikke (bilskjermen lukker alle apper når bilen slås av): vekk den i bakgrunnen
         //    slik Android Auto gjør (kobler til appens musikktjeneste) – uten å vise den på skjermen.
         //    Å åpne appen teller som «du brukte den», og da gidder ikke YouTube Music å hente køen din.
@@ -188,38 +189,18 @@ object LocalResume {
      *  1) Vent til appen er klar (har en mediesesjon eller bakgrunnstilkobling) – høyst 15 s.
      *  2) Play i bakgrunnen: med en gang den er klar, etter 2 s og etter 4 s.
      *  3) «Neste sang» etter 6 s, så «spill noe» (din vanlige miks) etter 8 s – hvis køen er tom.
-     *  4) Fortsatt stille etter 4,5 s: start appen på nytt i bakgrunnen og begynn på 2) igjen, til det har gått 28 s.
-     *     YouTube Music henter køen bare én gang per oppstart. Blir den avvist av nettet da, hjelper det ikke å trykke
-     *     play flere ganger («player wasn't loaded», loggen 11. desember 13:55).
-     *  5) Bare hvis det fortsatt er stille, og du ikke holder på med noe på skjermen: åpne appen, skjult bak CarLink.
+     *  4) Fortsatt stille etter 5 s: åpne appen, skjult bak CarLink – når du ikke holder på med noe på skjermen (da først 3).
+     *     (Å starte den på nytt i bakgrunnen hjalp ikke: den nektes nett der, loggen 11. desember 14:28.)
      * Etter en vanlig standby er appen klar med en gang og spiller på første play.
      */
     private class Attempt(val start: Long) {
         var readyAt = 0L; var opened = 0L; var lastSend = 0L; var step = 0
-        /** Da appen sist ble startet på nytt (først: da forsøket begynte). */
-        var cycleAt = start; var restarts = 0; var restarting = false; var canRestart = true
+        /** Du bruker skjermen: venter med å åpne appen. */
+        var waiting = false
     }
     /** Bare det nyeste forsøket skal gå (du kan trykke play mens et annet pågår). */
     private var newest: Attempt? = null
 
-    private fun restart(ctx: Context, pkg: String, a: Attempt) {
-        val stop = Hub.stopApp ?: run { a.canRestart = false; return }
-        a.restarting = true
-        AppLog.i("music", "$pkg does not answer play – starting it again in the background (${a.restarts + 1})")
-        Thread({
-            val ok = runCatching { stop(pkg) }.getOrDefault(false)
-            main.postDelayed({
-                a.restarting = false
-                if (!ok) { a.canRestart = false; AppLog.w("music", "could not start $pkg again") }
-                else if (newest === a) {
-                    a.restarts++; a.readyAt = 0; a.step = 0
-                    a.cycleAt = SystemClock.elapsedRealtime(); a.lastSend = a.cycleAt
-                    playButton(ctx, pkg, play = false)
-                    connectBrowser(ctx, pkg)
-                }
-            }, 300)
-        }, "carlink-music").apply { isDaemon = true; start() }
-    }
     private var openedForLoad = false
 
     // ---- bakgrunnstilkobling til musikkappen (MediaBrowser, slik Android Auto gjør)
@@ -260,26 +241,25 @@ object LocalResume {
         val now = SystemClock.elapsedRealtime()
         if (newest !== a) return
         if (Hub.parked.value) { newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
-        if (a.restarting) { main.postDelayed({ playLoop(ctx, pkg, a) }, 300); return }
         MediaListener.check()
         // Det kommer allerede lyd, selv om CarLink ikke ser hvilken sang: aldri «neste», og ikke åpne appen
         val sound = a.step >= 1 && runCatching { ctx.getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
         if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) {
-            AppLog.i("music", "$pkg is playing (after ${(now - a.start) / 1000} s${if (a.opened > 0) ", app was opened" else ""}${if (a.restarts > 0) ", started again ${a.restarts}×" else ""})")
+            AppLog.i("music", "$pkg is playing (after ${(now - a.start) / 1000} s${if (a.opened > 0) ", app was opened" else ""})")
             if (Hub.localMedia.value?.playing == true) learn(ctx, pkg, when {
-                a.opened > 0 -> "opened"; a.restarts > 0 -> "restarted"; a.step <= 3 -> "play"; a.step == 4 -> "next"; else -> "search"
+                a.opened > 0 -> "opened"; a.step <= 3 -> "play"; a.step == 4 -> "next"; else -> "search"
             }, now - a.start)
             newest = null; backHome(ctx, pkg); disconnectBrowser(); return
         }
-        if (a.readyAt == 0L && (a.restarts == 0 || now - a.cycleAt > 800) && (MediaListener.hasSession(pkg) || ctl(pkg) != null)) {
+        if (a.readyAt == 0L && (MediaListener.hasSession(pkg) || ctl(pkg) != null)) {
             a.readyAt = now
             if (now - a.start > 500) AppLog.i("music", "$pkg is ready after ${(now - a.start) / 1000} s")
         }
-        if (if (a.opened > 0) now - a.opened > 15_000 else now - a.start > 60_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
+        if (if (a.opened > 0) now - a.opened > 15_000 else now - a.start > 45_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
         when {
             a.opened > 0 -> if (!sound && now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg) }
             a.readyAt == 0L -> {
-                if (now - a.cycleAt > 15_000) openApp(ctx, pkg, a, "never got ready")
+                if (now - a.start > 15_000) openApp(ctx, pkg, a, "never got ready")
                 else if (now - a.lastSend >= 3000) { a.lastSend = now; playButton(ctx, pkg) }
             }
             else -> {
@@ -289,7 +269,7 @@ object LocalResume {
                     sound -> Unit
                     a.step == 1 && since >= 2000 -> { a.step = 2; play(ctx, pkg) }
                     a.step == 2 && since >= 4000 -> { a.step = 3; play(ctx, pkg) }
-                    a.step == 3 && since >= 4500 && a.canRestart && now - a.start < 28_000 && Hub.frontApp?.invoke() != pkg -> restart(ctx, pkg, a)
+                    a.step >= 3 && since >= 5000 && canOpen(ctx) -> openApp(ctx, pkg, a, "ignores play")
                     a.step == 3 && since >= 6000 -> {
                         a.step = 4
                         val c = ctl(pkg)
@@ -301,20 +281,27 @@ object LocalResume {
                         // Køen er tom (YouTube Music har glemt den): be den spille noe – din vanlige miks
                         ctl(pkg)?.let { c -> c.transportControls.playFromSearch("", android.os.Bundle()); AppLog.i("music", "asked $pkg to play something (queue empty?)") }
                     }
-                    a.step == 5 && since >= 11_000 -> { a.step = 6; openApp(ctx, pkg, a, "ignores play and next") }
+                    a.step == 5 && now - a.lastSend >= 2000 -> {
+                        if (!a.waiting) { a.waiting = true; AppLog.i("music", "$pkg ignores play and next – not opening it yet (you are using the screen: ${Hub.frontApp?.invoke()})") }
+                        a.lastSend = now; play(ctx, pkg)
+                    }
                 }
             }
         }
         main.postDelayed({ playLoop(ctx, pkg, a) }, 500)
     }
 
+    private fun canOpen(ctx: Context): Boolean {
+        val front = Hub.frontApp?.invoke()
+        return SystemClock.elapsedRealtime() - Hub.userActiveAt >= 10_000 && (front == null || front == ctx.packageName)
+    }
+
     /** Åpne appen på skjermen – men aldri midt i noe du holder på med (meny, en annen app). */
     private fun openApp(ctx: Context, pkg: String, a: Attempt, why: String) {
         a.opened = SystemClock.elapsedRealtime(); a.lastSend = a.opened
-        val front = Hub.frontApp?.invoke()
-        val busy = SystemClock.elapsedRealtime() - Hub.userActiveAt < 10_000
-        if (busy || (front != null && front != ctx.packageName)) {
-            AppLog.i("music", "$pkg $why – not opening it (you are using the screen: $front)"); return
+        Hub.backgroundNet?.invoke(pkg, true)
+        if (!canOpen(ctx)) {
+            AppLog.i("music", "$pkg $why – not opening it (you are using the screen: ${Hub.frontApp?.invoke()})"); return
         }
         val launch = ctx.packageManager.getLaunchIntentForPackage(pkg) ?: return
         AppLog.i("music", "$pkg $why – opening it so it loads")
@@ -352,7 +339,7 @@ object LocalResume {
     }
 
     // ---------------------------------------------------------------- læring per app
-    // Husker for hver musikkapp hva som fikk den til å spille de siste 6 gangene (play, ny start i bakgrunnen, neste,
+    // Husker for hver musikkapp hva som fikk den til å spille de siste 6 gangene (play, neste,
     // «spill noe», eller at den måtte åpnes) og om den godtar bakgrunnstilkobling. Vises i Settings → Music og i loggen.
 
     fun learnOn(ctx: Context) = ctx.prefs().getBoolean("resumeLearn", true)
@@ -384,8 +371,8 @@ object LocalResume {
             val pkg = k.removePrefix("rl_")
             val s = stats(ctx, pkg)
             val name = runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            val ok = listOf("play", "restarted", "next", "search", "opened").sumOf { s.optInt(it) }
-            val how = listOf("play", "restarted", "next", "search", "opened").maxByOrNull { s.optInt(it) }?.takeIf { s.optInt(it) > 0 }
+            val ok = listOf("play", "next", "search", "opened").sumOf { s.optInt(it) }
+            val how = listOf("play", "next", "search", "opened").maxByOrNull { s.optInt(it) }?.takeIf { s.optInt(it) > 0 }
             "$name: started $ok×" + (how?.let { " (mostly: ${if (it == "search") "«play something»" else it})" } ?: "") +
                 (if (s.optInt("failed") > 0) ", failed ${s.optInt("failed")}×" else "")
         }

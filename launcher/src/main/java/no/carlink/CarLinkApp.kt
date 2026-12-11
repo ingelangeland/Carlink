@@ -22,7 +22,7 @@ class CarLinkApp : Application() {
         for (ms in longArrayOf(12_000, 40_000)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ SystemFix.clearOtherHomes(this) }, ms)
         Hub.startLocalMusic = { LocalResume.playLast(this) }
         Hub.frontApp = { JoyMouseService.instance?.frontPackage() }
-        Hub.stopApp = { pkg -> Regex("[A-Za-z0-9_.]+").matches(pkg) && Root.run("am force-stop $pkg && echo STOPPED", 6)?.contains("STOPPED") == true }
+        Hub.backgroundNet = { pkg, silent -> if (silent) BackgroundNet.reportLater(this, pkg) else BackgroundNet.allow(this, pkg) }
         Hub.openHidden = { pkg, open -> JoyMouseService.instance?.openHidden(pkg, open) ?: open() }
         AppCatalog.start(this)
         RoadWatch.start(this)   // fartsgrense og tunnel (står stille når bilen er av)

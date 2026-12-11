@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-11 – Music: restarts removed, internet in the background allowed.** Log 1429 (1.0.197): restarting YT Music did not help and cost
+  35 s – it was refused the internet at all 6 tries in the background and played 4 s after being opened. Suspected (not proven): Android
+  blocks background apps on the phone's hotspot because it is marked metered. Now `BackgroundNet` (netpolicy whitelist, 3-min
+  battery exemption, active bucket) for the music app; still silent after 5 s → opened hidden behind CarLink (waits while the screen is
+  in use). Check the «net (before)» / «net (silent)» lines: which rule has packets with REJECT?
 - **2026-12-11 – YouTube Music starts without being shown.** Log 1356 (1.0.196; mouse and door warning fine, owner: «all looks good»):
   after a cold start YT Music's queue download got `ERR_CONNECTION_REFUSED` (cause unknown; seen before the vendor block too) and it
   only fetches the queue once per start, so every later play is ignored → CarLink opened it on screen. Owner: press play as early

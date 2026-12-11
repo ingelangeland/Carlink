@@ -137,8 +137,8 @@ object Hub {
     @Volatile var onCall: ((Boolean) -> Unit)? = null
 
     @Volatile var frontApp: (() -> String?)? = null
-    /** Bilskjermen: lukk en app helt (root), så den starter på nytt. Kalles utenfor hovedtråden. false = gikk ikke. */
-    @Volatile var stopApp: ((String) -> Boolean)? = null
+    /** Bilskjermen: la musikkappen bruke nettet i bakgrunnen (true = appen er fortsatt stille: skriv i loggen hva som sperrer). */
+    @Volatile var backgroundNet: ((String, Boolean) -> Unit)? = null
     /** Bilskjermen: åpne en app skjult bak et bilde av CarLink. Kalles på hovedtråden; den siste funksjonen åpner appen. */
     @Volatile var openHidden: ((String, () -> Unit) -> Unit)? = null
     /** Sist du trykket eller beveget joysticken/knappene (elapsedRealtime). */
