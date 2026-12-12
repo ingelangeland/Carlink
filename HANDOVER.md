@@ -86,6 +86,8 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Door and boot on one picture.** With the angled pictures, a door + the boot are shown together on the picture from behind (mirrored for
+  the right side); only both sides + boot alternate. Door outlines measured on the rear picture too. Outlines are never drawn – only the glow.
 - **2026-12-12 – Door warning: seasonal angled pictures, glowing doors.** Owner sent four cut-out WebP press pictures (black IS 300h F Sport):
   winter front/rear (dark wheels) and summer front/rear; the car must not be altered. Names on the phone: «vinter»/«sommer» (+ «bak») → `CarViews`
   (`winter-front` …); summer pictures April–September, else winter, else the side/rear ones. Open doors/boot no longer get an orange line: they glow

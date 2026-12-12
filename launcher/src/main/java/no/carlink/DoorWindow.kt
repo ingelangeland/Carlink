@@ -268,7 +268,9 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
             floatArrayOf(618f, 388f, 640f, 355f, 680f, 320f, 725f, 300f, 788f, 296f, 790f, 385f, 815f, 390f, 817f, 560f, 720f, 575f, 620f, 590f, 615f, 480f),
             floatArrayOf(800f, 296f, 870f, 300f, 910f, 315f, 945f, 340f, 958f, 360f, 975f, 395f, 973f, 445f, 960f, 470f, 947f, 500f, 942f, 552f, 880f, 558f, 817f, 562f, 815f, 390f, 800f, 385f),
             FloatArray(0))
-        val ANGLED_REAR = Shapes(1152f, 864f, FloatArray(0), FloatArray(0),
+        val ANGLED_REAR = Shapes(1152f, 864f,
+            floatArrayOf(265f, 385f, 285f, 350f, 310f, 330f, 360f, 307f, 400f, 297f, 415f, 297f, 395f, 350f, 380f, 395f, 362f, 400f, 360f, 500f, 358f, 590f, 280f, 585f, 200f, 575f, 198f, 480f, 200f, 405f, 240f, 395f),
+            floatArrayOf(412f, 297f, 480f, 294f, 530f, 300f, 560f, 320f, 578f, 350f, 582f, 368f, 575f, 405f, 560f, 440f, 530f, 470f, 510f, 482f, 490f, 515f, 480f, 560f, 475f, 578f, 420f, 585f, 362f, 592f, 362f, 400f, 382f, 395f, 398f, 350f),
             floatArrayOf(785f, 392f, 830f, 375f, 900f, 365f, 1000f, 362f, 1045f, 368f, 1055f, 400f, 1050f, 440f, 1048f, 490f, 1000f, 497f, 900f, 500f, 820f, 492f, 800f, 470f, 795f, 430f))
         // Bilder fra siden (førersiden, fronten til høyre) og rett bakfra, som andel av bredde og høyde
         val SIDE = Shapes(1f, 1f,
@@ -283,16 +285,29 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
         const val FADE_MS = 500L
     }
 
-    private enum class Look { LEFT, RIGHT, REAR }
+    /** Hvilket bilde ([rear] = bakfra), om det er speilvendt (høyre side), og hva som gløder på det. */
+    private class Look(val rear: Boolean, val right: Boolean, val doors: Int)
 
-    private val looks: List<Look> = buildList {
-        if (mask and (Doors.FL or Doors.RL) != 0) add(Look.LEFT)
-        if (mask and (Doors.FR or Doors.RR) != 0) add(Look.RIGHT)
-        if (mask and Doors.BOOT != 0) add(Look.REAR)
-    }.ifEmpty { listOf(Look.LEFT) }.let { l ->
+    private val set = CarViews.current(ctx)
+    private val left = mask and (Doors.FL or Doors.RL)
+    private val rightSide = mask and (Doors.FR or Doors.RR)
+    private val boot = mask and Doors.BOOT
+
+    private val looks: List<Look> = when {
+        // Skrå bilder: bildet bakfra viser både dørene på den ene siden og bagasjeluka – vis dem sammen
+        set?.angled == true && boot != 0 -> buildList {
+            if (left != 0 || rightSide == 0) add(Look(true, false, left or boot))
+            if (rightSide != 0) add(Look(true, true, rightSide or boot))
+        }
+        else -> buildList {
+            if (left != 0) add(Look(false, false, left))
+            if (rightSide != 0) add(Look(false, true, rightSide))
+            if (boot != 0) add(Look(true, false, boot))
+        }.ifEmpty { listOf(Look(false, false, 0)) }
+    }.let { l ->
         // Det som nettopp ble åpnet, først
-        val f = when (first) { Doors.FR, Doors.RR -> Look.RIGHT; Doors.BOOT -> Look.REAR; else -> Look.LEFT }
-        if (f in l) listOf(f) + (l - f) else l
+        val i = l.indexOfFirst { it.doors and first != 0 }
+        if (i > 0) listOf(l[i]) + (l - l[i]) else l
     }
 
     /** Et bilde, og den delen av det der bilen er (resten er gjennomsiktig). */
@@ -315,7 +330,6 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
         return if (bottom < 0) android.graphics.Rect(0, 0, w, h) else android.graphics.Rect(maxOf(0, left - 2), maxOf(0, top - 2), minOf(w, right + 3), minOf(h, bottom + 3))
     }
 
-    private val set = CarViews.current(ctx)
     private val front: Pic? = set?.let { load(it.front, if (it.angled) ANGLED_FRONT else SIDE) }
     private val rear: Pic? = set?.let { load(it.rear, if (it.angled) ANGLED_REAR else REAR) }
 
@@ -351,7 +365,7 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
     }
 
     private fun drawLook(c: Canvas, look: Look, alpha: Float) {
-        val p = (if (look == Look.REAR) rear else front) ?: return
+        val p = (if (look.rear) rear else front) ?: return
         val cw = p.crop.width().toFloat(); val ch = p.crop.height().toFloat()
         val k = minOf(width * 0.96f / cw, height * 0.84f / ch)
         val w = cw * k; val h = ch * k
@@ -362,15 +376,16 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
         shadow.alpha = a
         c.save(); c.scale(1f, 0.10f, dst.centerX(), dst.bottom); c.drawCircle(dst.centerX(), dst.bottom, w * 0.5f, shadow); c.restore()
         c.save()
-        if (look == Look.RIGHT) c.scale(-1f, 1f, dst.centerX(), 0f)
+        if (look.right) c.scale(-1f, 1f, dst.centerX(), 0f)
         pic.alpha = a
         c.drawBitmap(p.bmp, p.crop, dst, pic)
         val s = p.shapes
-        val open = when (look) {
-            Look.REAR -> listOf(s.boot)
-            Look.LEFT -> listOfNotNull(s.frontDoor.takeIf { mask and Doors.FL != 0 }, s.backDoor.takeIf { mask and Doors.RL != 0 })
-            Look.RIGHT -> listOfNotNull(s.frontDoor.takeIf { mask and Doors.FR != 0 }, s.backDoor.takeIf { mask and Doors.RR != 0 })
-        }
+        // Speilvendt viser bildet høyre side: da er det høyre dører som skal gløde
+        val d = look.doors
+        val open = listOfNotNull(
+            s.frontDoor.takeIf { d and (if (look.right) Doors.FR else Doors.FL) != 0 },
+            s.backDoor.takeIf { d and (if (look.right) Doors.RR else Doors.RL) != 0 },
+            s.boot.takeIf { d and Doors.BOOT != 0 })
         // Punkt i bildet → punkt på skjermen
         val sx = p.bmp.width / s.w; val sy = p.bmp.height / s.h
         fun px(x: Float) = dst.left + (x * sx - p.crop.left) * k
