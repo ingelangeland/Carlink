@@ -1646,7 +1646,7 @@ class JoyMouseService : AccessibilityService() {
 
     private fun joyActive() {
         main.removeCallbacks(dropFocus)
-        if (CarLinkKeyboard.showing) { if (keyFocus) setKeyFocus(false); return }     // du skriver: tastaturet beholder fokuset
+        if (CarLinkKeyboard.showing || SystemClock.uptimeMillis() - CarLinkKeyboard.hiddenAt < 1500) { if (keyFocus) setKeyFocus(false); return }     // du skriver: tastaturet beholder fokuset
         if (!keyFocus && SystemClock.uptimeMillis() >= noFocusUntil) {
             if (keyboardShown()) noFocusUntil = SystemClock.uptimeMillis() + 2000     // du skriver: la appen beholde fokuset
             else setKeyFocus(true)

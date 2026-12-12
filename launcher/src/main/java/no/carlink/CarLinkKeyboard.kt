@@ -52,6 +52,8 @@ class CarLinkKeyboard : InputMethodService() {
         private const val TILE = 0x1EFFFFFF
         /** Er CarLink-tastaturet framme nå? Musepekeren tar da ikke tastefokuset (det lukket tastaturet, loggen 12. desember 22:08). */
         @Volatile var showing = false
+        /** Når tastaturet sist ble skjult – musepekeren venter litt (appen kan vise det igjen med en gang). */
+        @Volatile var hiddenAt = 0L
     }
 
     override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
@@ -81,7 +83,7 @@ class CarLinkKeyboard : InputMethodService() {
         log("shown (${mode.label})")
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; log("hidden") }
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden") }
 
     override fun onCreateInputView(): View = runCatching { buildView() }.getOrElse {
         AppLog.w("keyboard", "could not draw the keyboard: ${it.javaClass.simpleName}: ${it.message?.take(120)}")
@@ -161,9 +163,15 @@ class CarLinkKeyboard : InputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        val samePkg = attribute?.packageName == info?.packageName
         info = attribute
+        // Appen kan starte feltet på nytt for hver bokstav (Maps gjør det for å oppdatere søkeforslag). Da beholdes ordet du holder
+        // på med, så lenge teksten foran markøren fortsatt slutter med det vi skrev (loggen 12. desember 22:35).
+        val keep = restarting && samePkg && shown.isNotEmpty() &&
+            currentInputConnection?.getTextBeforeCursor(shown.length, 0)?.toString() == shown
+        if (keep) { showState(); return }
         if ((attribute?.inputType ?: 0) != 0) log("text field")
-        seq = ""; words = emptyList(); pick = 0; abcKey = ' '; abcCount = 0
+        seq = ""; words = emptyList(); pick = 0; abcKey = ' '; abcCount = 0; shown = ""
         val cls = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         mode = when (cls) {
             InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> Mode.NUM
@@ -202,6 +210,21 @@ class CarLinkKeyboard : InputMethodService() {
 
     private fun type(s: String) { currentInputConnection?.commitText(s, 1) }
 
+    /**
+     * Teksten for ordet (T9) eller bokstaven (ABC) du holder på med. Skrives som vanlig tekst og byttes ut ved å slette det vi
+     * skrev sist – ikke som «midlertidig» tekst, som apper kan nullstille når de starter feltet på nytt.
+     */
+    private var shown = ""
+
+    private fun replaceShown(text: String) {
+        val ic = currentInputConnection ?: return
+        ic.beginBatchEdit()
+        if (shown.isNotEmpty() && ic.getTextBeforeCursor(shown.length, 0)?.toString() == shown) ic.deleteSurroundingText(shown.length, 0)
+        if (text.isNotEmpty()) ic.commitText(text, 1)
+        ic.endBatchEdit()
+        shown = text
+    }
+
     // ---- T9
 
     private fun t9(d: Char) {
@@ -215,7 +238,7 @@ class CarLinkKeyboard : InputMethodService() {
         if (seq.isEmpty()) { showSuggestions(emptyList()); return }
         words = KeyboardWords.lookup(this, seq, lang).ifEmpty { listOf(fallback(seq)) }
         if (pick >= words.size) pick = 0
-        currentInputConnection?.setComposingText(capsFor(words[pick]), 1)
+        replaceShown(capsFor(words[pick]))
         showSuggestions(words)
     }
 
@@ -227,9 +250,9 @@ class CarLinkKeyboard : InputMethodService() {
     private fun commitWord() {
         if (seq.isEmpty()) return
         val w = capsFor(words.getOrElse(pick) { fallback(seq) })
-        currentInputConnection?.commitText(w, 1)
+        if (w != shown) replaceShown(w)
         KeyboardWords.learn(this, w, lang)
-        seq = ""; words = emptyList(); pick = 0; showSuggestions(emptyList()); afterLetter()
+        seq = ""; words = emptyList(); pick = 0; shown = ""; showSuggestions(emptyList()); afterLetter()
     }
 
     private fun chooseSuggestion(i: Int) {
@@ -243,14 +266,14 @@ class CarLinkKeyboard : InputMethodService() {
         main.removeCallbacks(abcDone)
         if (d == abcKey) abcCount++ else { finishAbc(); abcKey = d; abcCount = 0 }
         val c = set[abcCount % set.length].toString()
-        currentInputConnection?.setComposingText(if (d == '0') c else capsFor(c), 1)
+        replaceShown(if (d == '0') c else capsFor(c))
         main.postDelayed(abcDone, 900)
     }
 
     private fun finishAbc() {
         main.removeCallbacks(abcDone)
         if (abcKey == ' ') return
-        currentInputConnection?.finishComposingText()
+        shown = ""
         if (abcKey in '2'..'9') afterLetter()
         abcKey = ' '; abcCount = 0
     }
@@ -267,10 +290,10 @@ class CarLinkKeyboard : InputMethodService() {
     private fun delete() {
         if (mode == Mode.T9 && seq.isNotEmpty()) {
             seq = seq.dropLast(1); pick = 0
-            if (seq.isEmpty()) { currentInputConnection?.commitText("", 1); showSuggestions(emptyList()) } else refreshWord()
+            if (seq.isEmpty()) { replaceShown(""); showSuggestions(emptyList()) } else refreshWord()
             return
         }
-        if (abcKey != ' ') { main.removeCallbacks(abcDone); currentInputConnection?.commitText("", 1); abcKey = ' '; abcCount = 0; return }
+        if (abcKey != ' ') { main.removeCallbacks(abcDone); replaceShown(""); abcKey = ' '; abcCount = 0; return }
         val ic = currentInputConnection ?: return
         val sel = ic.getSelectedText(0)
         if (!sel.isNullOrEmpty()) ic.commitText("", 1) else {
@@ -280,7 +303,7 @@ class CarLinkKeyboard : InputMethodService() {
 
     /** Langt trykk på Delete: hele ordet du holder på med (eller ordet foran markøren). */
     private fun clearWord() {
-        if (seq.isNotEmpty()) { seq = ""; words = emptyList(); currentInputConnection?.commitText("", 1); showSuggestions(emptyList()); return }
+        if (seq.isNotEmpty()) { seq = ""; words = emptyList(); replaceShown(""); showSuggestions(emptyList()); return }
         val ic = currentInputConnection ?: return
         val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: return
         val n = before.length - before.trimEnd().length + before.trimEnd().takeLastWhile { !it.isWhitespace() }.length
