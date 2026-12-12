@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Status bar in Maps search (log 2209, 22:07:35):** not a pull-down – Maps' search screen asks for the status bar, and the
+  vendor status bar ignores `policy_control immersive.full=*`. Option A (hide it with negative overscan, restore on a held drag, off while
+  reversing) was offered; owner chose B: leave it.
 - **2026-12-12 – Log 2209: CarLink keyboard showed in Maps but flickered hidden/shown on every joystick move (22:08:02–22:08:22),
   losing the word being typed.** The mouse overlay took key focus (its IME-window check missed our keyboard) → `CarLinkKeyboard.showing`
   flag; `joyActive` never takes focus while it is up. Bottom key row was in the panel's bottom fade → panel now only fades up/sideways.
