@@ -14,7 +14,7 @@ object SystemBars {
     fun everywhere(ctx: Context) {
         val want = if (ctx.prefs().getBoolean("showBars", false)) "null" else HIDE
         val now = runCatching { Settings.Global.getString(ctx.contentResolver, "policy_control") }.getOrNull() ?: "null"
-        if (now == want) return
+        if (now == want) { AppLog.i("app", "status and navigation bars: ${if (want == HIDE) "hidden in every app" else "shown"} (already set)"); return }
         Thread {
             // Uten «confirmed» viser Android en «sveip ned for å avslutte»-boble første gang i hver app
             Root.run("settings put global policy_control $want; settings put secure immersive_mode_confirmations confirmed")

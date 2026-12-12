@@ -287,6 +287,9 @@ class JoyMouseService : AccessibilityService() {
                 if (callOn && CarPhone.stayOn(this)) main.postDelayed({ if (callOn) leavePhone() }, 250)
             }
             if (pkg == CAR_SYSTEM) { LocalResume.carSystemShown(); carSystemShown() }
+            // Statuslinja / nedtrekksmenyen kom fram: hva var fremme, og holdt du joysticken nede? (eier: skal bare komme ved hold-og-dra)
+            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui")
+                AppLog.i("app", "status bar pulled down over ${currentPkg ?: "?"} (joystick held: ${if (pressed) "yes" else "no"})")
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L

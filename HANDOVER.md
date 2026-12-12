@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Log 2142: CarLink keyboard set (21:41:52) but never seen; status bar still visible ~21:42:30.** No trace of why, so:
+  `CarLinkKeyboard.onShowInputRequested` always true (the default says no when a «hardware keyboard» is present), and the keyboard logs
+  «keyboard: text field / shown / hidden in <app>». `JoyMouseService` logs «status bar pulled down over <app> (joystick held: yes/no)»;
+  `SystemBars` logs the current policy at start-up.
 - **2026-12-12 – Keyboard word lists added (owner OK).** `launcher/src/main/assets/keyboard/words_no.txt` (43 580 words) and `words_en.txt`
   (46 717) from FrequencyWords 2018 50k lists (Hermit Dave, CC BY-SA 4.0), only words made of keypad letters; source in
   `assets/keyboard/SOURCE.txt` and a line under Settings → Updates. Ranking: words you typed > list words (raw counts) > contact names

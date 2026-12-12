@@ -60,7 +60,32 @@ class CarLinkKeyboard : InputMethodService() {
     override fun onEvaluateInputViewShown(): Boolean = true
     override fun onEvaluateFullscreenMode(): Boolean = false
 
-    override fun onCreateInputView(): View {
+    /**
+     * Android spør tastaturet om det vil vises når en app ber om det. Med «fysisk tastatur» koblet til (bilens knapper) svarer
+     * standarden nei – da kom tastaturet aldri (loggen 12. desember 21:42). Vi svarer alltid ja.
+     */
+    override fun onShowInputRequested(flags: Int, configChange: Boolean): Boolean = true
+
+    private var lastLog = ""
+    private fun log(what: String) {
+        val pkg = info?.packageName ?: "?"
+        val line = "$what in $pkg"
+        if (line != lastLog) { lastLog = line; AppLog.i("keyboard", line) }
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        log("shown (${mode.label})")
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); log("hidden") }
+
+    override fun onCreateInputView(): View = runCatching { buildView() }.getOrElse {
+        AppLog.w("keyboard", "could not draw the keyboard: ${it.javaClass.simpleName}: ${it.message?.take(120)}")
+        View(ctx)
+    }
+
+    private fun buildView(): View {
         window.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         val h = (resources.displayMetrics.heightPixels * 0.5f).toInt()
         val root = FrameLayout(ctx).apply { background = SoftPanel(70.dp.toFloat(), peak = 250, glowY = 0.6f, glow = 35) }
@@ -119,6 +144,7 @@ class CarLinkKeyboard : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         info = attribute
+        if ((attribute?.inputType ?: 0) != 0) log("text field")
         seq = ""; words = emptyList(); pick = 0; abcKey = ' '; abcCount = 0
         val cls = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         mode = when (cls) {
