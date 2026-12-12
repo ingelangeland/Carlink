@@ -14,7 +14,17 @@ class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Bilde av bilen til dørvarselet på bilskjermen («bak» i navnet = bakfra, ellers fra siden)
-        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) { sendPicture(); finish(); return }
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
+            @Suppress("DEPRECATION") val u = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+            Toast.makeText(this, sendPicture(u), Toast.LENGTH_LONG).show(); finish(); return
+        }
+        // Flere bilder på én gang (f.eks. alle bildene i en mappe i Google Drive)
+        if (intent?.action == Intent.ACTION_SEND_MULTIPLE && intent.type?.startsWith("image/") == true) {
+            @Suppress("DEPRECATION") val list = intent.getParcelableArrayListExtra<android.net.Uri>(Intent.EXTRA_STREAM).orEmpty()
+            val sent = list.count { sendPicture(it).startsWith("Sending") }
+            Toast.makeText(this, if (sent == list.size) "Sending $sent car pictures …" else "Sent $sent of ${list.size} car pictures", Toast.LENGTH_LONG).show()
+            finish(); return
+        }
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             Intent.ACTION_VIEW -> intent.dataString.orEmpty()
@@ -32,8 +42,7 @@ class ShareActivity : Activity() {
         finish()
     }
 
-    private fun sendPicture() {
-        @Suppress("DEPRECATION") val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+    private fun sendPicture(uri: android.net.Uri?): String {
         val bytes = runCatching { uri?.let { u -> contentResolver.openInputStream(u)?.use { it.readBytes() } } }.getOrNull()
         val name = runCatching { uri?.let { u -> contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } }.getOrNull()
             ?: uri?.lastPathSegment.orEmpty()
@@ -45,6 +54,6 @@ class ShareActivity : Activity() {
                 "Sending the car picture (${CarViews.label(CarViews.which(name))}) …"
             else -> "Could not send the picture"
         }
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        return msg
     }
 }

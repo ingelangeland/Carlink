@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Door warning shows the car with exactly that open.** Owner sent 13 press photos with doors/boot open (winter + summer; nr. 9 not used).
+  Black background kept (cutting a black car out of black fails); the picture's edges fade into the card. Names `carlink-<vinter|sommer>-<fordor|bakdor|
+  bagasje…|alt>.jpg` → `open-<season>-<F|R|B…>`; missing combos use the smallest picture that shows more open; right side mirrored; both sides → fade
+  between two pictures. No glow on these. Phone: share many pictures at once (SEND_MULTIPLE). Pictures in Google Drive `CarLink/Dorvarsel` (not in repo).
 - **2026-12-12 – Door and boot on one picture.** With the angled pictures, a door + the boot are shown together on the picture from behind (mirrored for
   the right side); only both sides + boot alternate. Door outlines measured on the rear picture too. Outlines are never drawn – only the glow.
 - **2026-12-12 – Door warning: seasonal angled pictures, glowing doors.** Owner sent four cut-out WebP press pictures (black IS 300h F Sport):

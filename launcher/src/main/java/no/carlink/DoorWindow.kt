@@ -189,7 +189,8 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         // Bilen og teksten er én gruppe som alltid står midt på varselet
         row.removeAllViews()
         // Egne bilder (fra telefonen): bilen fra siden er bred, og får mer plass
-        if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.56f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
+        if (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted)) row.addView(OpenPhotoView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.56f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
+        else if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.56f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
         else row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.42f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
         val names = Doors.names(wanted)
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -413,5 +414,85 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
             c.save(); c.clipPath(path); c.drawPaint(glow); c.restore()
         }
         c.restore()
+    }
+}
+
+/**
+ * Bilen med akkurat det som er åpent (egne bilder: fordør, bakdør, bagasjeluke, sett fra førersiden; speilvendt for høyre side).
+ * Ingen glød – bildet viser selv hva som er åpent. Bildets kanter toner mykt over i varselet. Er dører åpne på begge sider,
+ * toner det mellom de to bildene.
+ */
+private class OpenPhotoView(ctx: Context, mask: Int, first: Int) : View(ctx) {
+    companion object {
+        private fun codes(mask: Int): List<kotlin.Pair<String, Boolean>> {
+            val b = if (mask and Doors.BOOT != 0) "B" else ""
+            val left = (if (mask and Doors.FL != 0) "F" else "") + (if (mask and Doors.RL != 0) "R" else "")
+            val right = (if (mask and Doors.FR != 0) "F" else "") + (if (mask and Doors.RR != 0) "R" else "")
+            return buildList {
+                if (left.isNotEmpty()) add(left + b to false)
+                if (right.isNotEmpty()) add(right + b to true)
+                if (isEmpty() && b.isNotEmpty()) add(b to false)
+            }
+        }
+        /** Finnes det et bilde for alt som er åpent? */
+        fun fits(ctx: Context, mask: Int) = codes(mask).let { c -> c.isNotEmpty() && c.all { CarViews.openPicture(ctx, it.first) != null } }
+        private const val SHOW_MS = 2600L
+        private const val FADE_MS = 500L
+    }
+
+    private class Look(val bmp: Bitmap, val mirror: Boolean)
+
+    private val looks: List<Look> = codes(mask).let { c ->
+        // Siden som nettopp ble åpnet, først
+        val right = first == Doors.FR || first == Doors.RR
+        if (c.size > 1 && right) c.reversed() else c
+    }.mapNotNull { (code, mirror) ->
+        CarViews.openPicture(ctx, code)?.let { p -> runCatching { BitmapFactory.decodeFile(p) }.getOrNull() }?.let { Look(it, mirror) }
+    }
+
+    private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val fadeX = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+    private val fadeY = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+    private val dst = RectF()
+    private var index = 0
+    private var fade = 1f
+    private var startedAt = 0L
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!isAttachedToWindow || looks.size < 2) return
+            val t = android.os.SystemClock.uptimeMillis() - startedAt
+            val step = SHOW_MS + FADE_MS
+            index = ((t / step) % looks.size).toInt()
+            val inStep = t % step
+            fade = if (inStep < SHOW_MS) 1f else 1f - (inStep - SHOW_MS) / FADE_MS.toFloat()
+            invalidate(); postOnAnimation(this)
+        }
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); startedAt = android.os.SystemClock.uptimeMillis(); post(tick) }
+    override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
+
+    override fun onDraw(c: Canvas) {
+        if (looks.isEmpty()) return
+        draw(c, looks[index % looks.size], fade)
+        if (fade < 1f) draw(c, looks[(index + 1) % looks.size], 1f - fade)
+    }
+
+    private fun draw(c: Canvas, look: Look, alpha: Float) {
+        val b = look.bmp
+        val k = minOf(width * 1.0f / b.width, height * 0.95f / b.height)
+        val w = b.width * k; val h = b.height * k
+        dst.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)   // midt på
+        val layer = c.saveLayerAlpha(dst, (alpha * 255).toInt())
+        if (look.mirror) { c.save(); c.scale(-1f, 1f, dst.centerX(), 0f); c.drawBitmap(b, null, dst, pic); c.restore() }
+        else c.drawBitmap(b, null, dst, pic)
+        // Kantene toner ut, så den svarte bakgrunnen i bildet glir over i varselet
+        val clear = 0x00000000; val full = 0xFF000000.toInt()
+        fadeX.shader = android.graphics.LinearGradient(dst.left, 0f, dst.right, 0f, intArrayOf(clear, full, full, clear), floatArrayOf(0f, 0.14f, 0.86f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(dst, fadeX)
+        fadeY.shader = android.graphics.LinearGradient(0f, dst.top, 0f, dst.bottom, intArrayOf(clear, full, full, clear), floatArrayOf(0f, 0.12f, 0.88f, 1f), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(dst, fadeY)
+        c.restoreToCount(layer)
     }
 }
