@@ -922,7 +922,7 @@ class LinkService : Service() {
             "cmd" -> if (isSender && Hub.shareMusic.value) MediaListener.control(o.optString("a"))
             "timeline" -> if (isSender) o.optJSONArray("steps")?.let { ConnTimeline.logRemote(o.optString("start"), it) }
             "callcmd" -> if (isSender) main.post { PhoneShare.command(this, o) }
-            "phone", "callinfo", "sms", "book" -> if (!isSender) CarPhone.received(this, o)
+            "phone", "callinfo", "sms", "msgs", "book" -> if (!isSender) CarPhone.received(this, o)
             "call" -> if (!isSender) Hub.onCall?.invoke(o.optBoolean("on"))
             "joylog" -> if (isSender) JoyLog.received(this, o.optString("name", "CarLink-joystick.txt"), o.optString("text"))
             "cfg" -> if (isSender) {

@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Log 1621: messages never reached the screen** (`LinkService` did not route `msgs` to `CarPhone`; the phone sent 142
+  messages each time). Fixed. Contacts (346) and the hash check worked; all 14 car pictures saved 16:18:51–54. Keypad: «Call» moved up next to
+  the typed number so the keys fill the whole height. New winter pictures (fordor-bakdor, bakdor) with the boot spoiler in the owner's Drive.
 - **2026-12-12 – New phone menu (Favourites / Contacts with T9 keypad), messages as conversations, lists saved encrypted on the screen.**
   Owner approved mockups. `PhoneCard` rewritten: header (icon, title, «Connected: <phone>», tabs, round ✕). Favourites tab = favourite cards +
   recent calls with a coloured phone icon + arrow/cross (`CallKindIcon`); Contacts tab = all contacts + keypad, filtered by `core/T9.kt`

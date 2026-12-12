@@ -284,7 +284,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         hits.take(MAX_ROWS).forEach { col.contact(it) }
         if (hits.size > MAX_ROWS) col.addView(context.label("Type on the keypad to find the others", 14f, Color.WHITE).apply { setPadding(6.dp, 12.dp, 6.dp, 6.dp) })
         typedView?.text = typed
-        callTyped?.let { it.text = "Call $typed"; it.visibility = if (typed.isEmpty()) INVISIBLE else VISIBLE }
+        callTyped?.let { it.visibility = if (typed.isEmpty()) INVISIBLE else VISIBLE }
     }
 
     private fun LinearLayout.contact(p: CarPhone.Person) {
@@ -319,11 +319,18 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 setOnClickListener { if (typed.isNotEmpty()) { typed = typed.dropLast(1); fillContacts() } }
                 setOnLongClickListener { typed = ""; fillContacts(); true }
             }, LayoutParams(44.dp, 36.dp))
-        }, LayoutParams(LayoutParams.MATCH_PARENT, 40.dp).apply { bottomMargin = 6.dp })
+            // Ringer det som er tastet – oppe ved nummeret, så tastene kan fylle hele høyden under (eier, 12. desember)
+            callTyped = context.label("Call", 17f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0); background = rounded(CALL_GREEN, 19)
+                visibility = if (typed.isEmpty()) INVISIBLE else VISIBLE
+                setOnClickListener { if (typed.isNotEmpty()) { armed = null; CarPhone.send("dial", typed, typed = true); onClose() } }
+            }
+            addView(callTyped, LayoutParams(LayoutParams.WRAP_CONTENT, 38.dp).apply { leftMargin = 8.dp })
+        }, LayoutParams(LayoutParams.MATCH_PARENT, 40.dp).apply { bottomMargin = 8.dp })
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
             "*" to "", "0" to "+", "#" to "")
         // Tastene fyller hele høyden (eier, 12. desember); tall og bokstaver tilpasses høyden, så ingenting kuttes
-        val keyDp = (contentH - 40.dp - 6.dp - 46.dp - 2.dp - 4 * 6.dp) / 4 / Ui.density
+        val keyDp = (contentH - 40.dp - 8.dp - 4 * 6.dp) / 4 / Ui.density
         val digitSp = (keyDp * 0.42f).coerceIn(14f, 26f); val lettersSp = (keyDp * 0.2f).coerceIn(8f, 12f)
         val showLetters = keyDp >= 30f
         keys.chunked(3).forEach { line ->
@@ -343,12 +350,6 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 }
             }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
         }
-        // Ringer det som er tastet (når ingen kontakt passer, eller du vil ringe nummeret direkte)
-        callTyped = context.label("Call $typed", 18f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = rounded(CALL_GREEN, 24); visibility = if (typed.isEmpty()) INVISIBLE else VISIBLE
-            setOnClickListener { if (typed.isNotEmpty()) { armed = null; CarPhone.send("dial", typed, typed = true); onClose() } }
-        }
-        addView(callTyped, LayoutParams(LayoutParams.MATCH_PARENT, 46.dp).apply { topMargin = 2.dp })
     }
 
     // ------------------------------------------------------------------ Messages
