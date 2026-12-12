@@ -86,6 +86,8 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Door warning and call window: one look.** Owner: car centred vertically, the whole pop-up like the preview, no frame – also for the
+  phone pop-up. Both cards now use `CarBackdrop` (dark, glowing streak in the cover colour, no border), with or without own car pictures.
 - **2026-12-12 – Own car pictures in the door warning (kept only on the car screen).** Owner made Lexus press photos black with the own spoiler and lip
   (edited on the PC; the source photos are © Lexus, so they are NOT in the repo). Phone: share a PNG to «Send to car» → `carimg` → `CarViews` saves
   `files/carviews/side.png` / `rear.png` («bak» in the name = rear). When both exist the card uses `CarPhotoView` (side view, mirrored for the

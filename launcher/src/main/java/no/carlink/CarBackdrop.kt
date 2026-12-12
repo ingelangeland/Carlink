@@ -49,7 +49,8 @@ class CarBackdrop(private val accent: Int, private val radius: Float, private va
         }
         p.style = Paint.Style.FILL
         c.restore()
-        // Kant
+        // Kant (ingen når [border] er 0)
+        if (border == 0) return
         p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = border
         r.inset(0.75f, 0.75f); c.drawRoundRect(r, radius, radius, p); p.style = Paint.Style.FILL
     }

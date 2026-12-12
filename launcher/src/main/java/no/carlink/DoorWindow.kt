@@ -150,8 +150,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         val fill = FrameLayout.LayoutParams.MATCH_PARENT
         val deep = Ambient.deep(Ambient.theme.value.dark)
         // Tett kort, litt lysere enn skjermen bak (som gjøres mørkere), med tydelig kant
-        card.background = if (CarViews.has(base)) CarBackdrop(Ambient.theme.value.accent, r, 0x8CFFFFFF.toInt())
-            else rounded(androidx.core.graphics.ColorUtils.blendARGB(deep, Color.WHITE, 0.10f), 28, 0x8CFFFFFF.toInt())
+        card.background = CarBackdrop(Ambient.theme.value.accent, r, 0)   // mørk, med lysstripe i coverfargen, uten ramme
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(22.dp, 18.dp, 22.dp, 18.dp) }
         card.addView(row, FrameLayout.LayoutParams(fill, fill))
         fill(row)
@@ -318,7 +317,7 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
         val b = (if (look == Look.REAR) rear else side) ?: return
         val k = minOf(width * 0.96f / b.width, height * 0.80f / b.height)
         val w = b.width * k; val h = b.height * k
-        val bottom = height * 0.88f
+        val bottom = (height + h) / 2          // midt på i høyden
         dst.set((width - w) / 2, bottom - h, (width + w) / 2, bottom)
         val a = (alpha * 255).toInt()
         // Skygge under bilen
