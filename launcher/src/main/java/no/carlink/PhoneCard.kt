@@ -520,7 +520,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private class CallKindIcon(ctx: Context, private val kind: String) : View(ctx) {
         private val color = when (kind) { "missed" -> RED; "out" -> BLUE; else -> GREEN }
         private val phone = ContextCompat.getDrawable(ctx, R.drawable.ic_phone)?.mutate()?.apply { setTint(color) }
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = color; it.style = Paint.Style.STROKE; it.strokeCap = Paint.Cap.ROUND; it.strokeJoin = Paint.Join.ROUND }
         private val path = Path()
         /** Telefonrøret til venstre, og den klassiske pila ved siden av (eier, 12. desember): ↙ inn, ↗ ut, og ↘↗ for ubesvart. */
         override fun onDraw(c: Canvas) {
