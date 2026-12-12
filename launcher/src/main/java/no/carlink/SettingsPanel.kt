@@ -371,6 +371,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     context.prefs().edit().putBoolean("doorCard", it == 0).apply()
                     if (it == 1) Doors.original(context, true)
                 }
+                if (CarViews.has(context)) action("Car pictures from the phone", "Used in the door warning, kept only on this screen. Tap to delete them and use the standard pictures") { CarViews.clear(context); refresh() }
+                else action("Car pictures from the phone", "Share two PNG pictures of your car (from the side, and one with «bak» in its name from behind) to «Send to car» on the phone") {}
                 choice("Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
                     listOf("Show", "Hide"), if (context.prefs().getBoolean("hideSidePanel", false)) 1 else 0) {
                     SystemFix.sidePanel(context, it == 0)

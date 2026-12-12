@@ -935,6 +935,15 @@ class LinkService : Service() {
                 Hub.remoteNav.value = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
             }
             "mapsurl" -> if (!isSender) main.post { Hub.mapsLinks.tryEmit(o.optString("url")) }
+            // Bilder av bilen til dørvarselet (delt fra telefonen). Lagres bare på bilskjermen.
+            "carimg" -> if (!isSender) runCatching {
+                val ok = CarViews.save(this, o.optString("which"), android.util.Base64.decode(o.optString("data"), android.util.Base64.DEFAULT))
+                Hub.send(JSONObject().put("t", "carimg_ok").put("which", o.optString("which")).put("ok", ok))
+            }
+            "carimg_ok" -> if (isSender) main.post {
+                android.widget.Toast.makeText(this, if (o.optBoolean("ok")) "The car screen saved the picture (${if (o.optString("which") == CarViews.REAR) "from behind" else "from the side"})"
+                    else "The car screen could not use that picture", android.widget.Toast.LENGTH_LONG).show()
+            }
             "audio" -> if (!isSender) startAudioPlayback(o)
             "audio_stop" -> if (!isSender) stopAudioPlayback()
             "nav" -> if (!isSender) main.post { Hub.navRequests.tryEmit(o.optString("q")) }

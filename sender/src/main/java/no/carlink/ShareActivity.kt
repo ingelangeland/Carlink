@@ -13,6 +13,8 @@ import org.json.JSONObject
 class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Bilde av bilen til dørvarselet på bilskjermen («bak» i navnet = bakfra, ellers fra siden)
+        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) { sendPicture(); finish(); return }
         val text = when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             Intent.ACTION_VIEW -> intent.dataString.orEmpty()
@@ -28,5 +30,21 @@ class ShareActivity : Activity() {
             Toast.LENGTH_LONG
         ).show()
         finish()
+    }
+
+    private fun sendPicture() {
+        @Suppress("DEPRECATION") val uri = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
+        val bytes = runCatching { uri?.let { u -> contentResolver.openInputStream(u)?.use { it.readBytes() } } }.getOrNull()
+        val name = runCatching { uri?.let { u -> contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } }.getOrNull()
+            ?: uri?.lastPathSegment.orEmpty()
+        val msg = when {
+            bytes == null -> "Could not read the picture"
+            bytes.size > 4_000_000 -> "The picture is too big (max 4 MB)"
+            !Hub.connected.value -> "Not connected to the car – open CarLink Sender and tap \"Connect\""
+            Hub.send(JSONObject().put("t", "carimg").put("which", CarViews.which(name)).put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))) ->
+                "Sending the car picture (${if (CarViews.which(name) == CarViews.REAR) "from behind" else "from the side"}) …"
+            else -> "Could not send the picture"
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
     }
 }

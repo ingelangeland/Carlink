@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Own car pictures in the door warning (kept only on the car screen).** Owner made Lexus press photos black with the own spoiler and lip
+  (edited on the PC; the source photos are © Lexus, so they are NOT in the repo). Phone: share a PNG to «Send to car» → `carimg` → `CarViews` saves
+  `files/carviews/side.png` / `rear.png` («bak» in the name = rear). When both exist the card uses `CarPhotoView` (side view, mirrored for the
+  passenger side; rear for the boot; fades between views when several sides are open) on `CarBackdrop` (dark, glowing streak in the cover colour).
+  Settings → Screen → Car screen → «Car pictures from the phone» deletes them. The finished PNGs are in the owner's Google Drive folder `CarLink`.
 - **2026-12-11 – Hang up opens/closes the phone menu, music plays on after calls, favourites as glass tiles** (log 1908). The answer button can't be used: the Lexus itself
   redials the last number when it is pressed 2–3 times (the screen isn't even connected to the phone's Bluetooth), so CarLink can't stop it. Hang up (`21 2 5`) with no call is
   free → `JoyMouseService.wheelPhone`. Music: the car's own system takes the audio focus when a call starts, YouTube Music stays paused and CarLink thought the owner had

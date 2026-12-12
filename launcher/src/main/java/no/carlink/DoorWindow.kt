@@ -150,7 +150,8 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         val fill = FrameLayout.LayoutParams.MATCH_PARENT
         val deep = Ambient.deep(Ambient.theme.value.dark)
         // Tett kort, litt lysere enn skjermen bak (som gjøres mørkere), med tydelig kant
-        card.background = rounded(androidx.core.graphics.ColorUtils.blendARGB(deep, Color.WHITE, 0.10f), 28, 0x8CFFFFFF.toInt())
+        card.background = if (CarViews.has(base)) CarBackdrop(Ambient.theme.value.accent, r, 0x8CFFFFFF.toInt())
+            else rounded(androidx.core.graphics.ColorUtils.blendARGB(deep, Color.WHITE, 0.10f), 28, 0x8CFFFFFF.toInt())
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(22.dp, 18.dp, 22.dp, 18.dp) }
         card.addView(row, FrameLayout.LayoutParams(fill, fill))
         fill(row)
@@ -188,7 +189,9 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
     private fun fill(row: LinearLayout) {
         // Bilen og teksten er én gruppe som alltid står midt på varselet
         row.removeAllViews()
-        row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.42f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
+        // Egne bilder (fra telefonen): bilen fra siden er bred, og får mer plass
+        if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.56f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
+        else row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.42f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
         val names = Doors.names(wanted)
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         names.forEach { n ->
@@ -248,5 +251,96 @@ private class DoorCarView(ctx: Context, private val mask: Int, side: Int) : View
             line.strokeWidth = 1.7f * resources.displayMetrics.density; line.color = ACCENT   // tynn strek – teksten er viktigst
             c.drawPath(path, line)
         }
+    }
+}
+
+/**
+ * Bilen tegnet med egne bilder (CarViews): fra siden (førersiden; speilvendt for passasjersiden) og bakfra, med de åpne dørene
+ * markert. Er noe åpent på flere sider, toner bildet mykt mellom dem.
+ */
+private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : View(ctx) {
+    companion object {
+        // Omriss på bildet fra siden (førersiden, fronten til høyre), som andel av bredde og høyde
+        private val FRONT = floatArrayOf(.4514f, .8256f, .4486f, .6744f, .4429f, .4651f, .4393f, .2791f, .4429f, .0698f, .5429f, .0744f, .5929f, .1279f,
+            .6286f, .2093f, .6464f, .2791f, .6914f, .3953f, .6943f, .5814f, .6929f, .7674f, .6871f, .8256f)
+        private val BACK = floatArrayOf(.2179f, .2395f, .25f, .1628f, .3f, .0977f, .3571f, .0698f, .4343f, .0651f, .4414f, .2791f, .4471f, .4651f, .4514f, .6744f,
+            .4529f, .8256f, .3714f, .8186f, .2929f, .8093f, .29f, .6977f, .2821f, .6395f, .2643f, .593f, .2464f, .5395f, .2321f, .4651f, .2229f, .3721f)
+        // Bagasjeluka bakfra
+        private val BOOT = floatArrayOf(.1739f, .2471f, .5f, .2412f, .8261f, .2471f, .8304f, .3529f, .8304f, .5294f, .8174f, .5647f, .5f, .5706f, .1826f, .5647f, .1696f, .5294f, .1696f, .3529f)
+        private const val SHOW_MS = 2600L
+        private const val FADE_MS = 500L
+    }
+
+    private enum class Look { LEFT, RIGHT, REAR }
+
+    private val looks: List<Look> = buildList {
+        if (mask and (Doors.FL or Doors.RL) != 0) add(Look.LEFT)
+        if (mask and (Doors.FR or Doors.RR) != 0) add(Look.RIGHT)
+        if (mask and Doors.BOOT != 0) add(Look.REAR)
+    }.ifEmpty { listOf(Look.LEFT) }.let { l ->
+        // Det som nettopp ble åpnet, først
+        val f = when (first) { Doors.FR, Doors.RR -> Look.RIGHT; Doors.BOOT -> Look.REAR; else -> Look.LEFT }
+        if (f in l) listOf(f) + (l - f) else l
+    }
+    private val side = runCatching { BitmapFactory.decodeFile(CarViews.file(ctx, CarViews.SIDE).path) }.getOrNull()
+    private val rear = runCatching { BitmapFactory.decodeFile(CarViews.file(ctx, CarViews.REAR).path) }.getOrNull()
+    private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; color = DoorCarView.ACCENT }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val path = Path()
+    private val dst = RectF()
+    private var index = 0
+    private var fade = 1f
+    private var startedAt = 0L
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (looks.size < 2 || !isAttachedToWindow) return
+            val t = android.os.SystemClock.uptimeMillis() - startedAt
+            val step = SHOW_MS + FADE_MS
+            index = ((t / step) % looks.size).toInt()
+            val inStep = t % step
+            fade = if (inStep < SHOW_MS) 1f else 1f - (inStep - SHOW_MS) / FADE_MS.toFloat()
+            invalidate()
+            postOnAnimation(this)
+        }
+    }
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); startedAt = android.os.SystemClock.uptimeMillis(); if (looks.size > 1) postOnAnimation(tick) }
+    override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
+
+    override fun onDraw(c: Canvas) {
+        drawLook(c, looks[index], fade)
+        if (fade < 1f) drawLook(c, looks[(index + 1) % looks.size], 1f - fade)
+    }
+
+    private fun drawLook(c: Canvas, look: Look, alpha: Float) {
+        val b = (if (look == Look.REAR) rear else side) ?: return
+        val k = minOf(width * 0.96f / b.width, height * 0.80f / b.height)
+        val w = b.width * k; val h = b.height * k
+        val bottom = height * 0.88f
+        dst.set((width - w) / 2, bottom - h, (width + w) / 2, bottom)
+        val a = (alpha * 255).toInt()
+        // Skygge under bilen
+        shadow.shader = android.graphics.RadialGradient(dst.centerX(), bottom - h * 0.02f, w * 0.5f, intArrayOf(0xC0000000.toInt(), 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
+        shadow.alpha = a
+        c.save(); c.scale(1f, 0.12f, dst.centerX(), bottom); c.drawCircle(dst.centerX(), bottom, w * 0.5f, shadow); c.restore()
+        pic.alpha = a
+        c.save()
+        if (look == Look.RIGHT) c.scale(-1f, 1f, dst.centerX(), 0f)
+        c.drawBitmap(b, null, dst, pic)
+        val shapes = when (look) {
+            Look.REAR -> listOf(BOOT)
+            Look.LEFT -> listOfNotNull(FRONT.takeIf { mask and Doors.FL != 0 }, BACK.takeIf { mask and Doors.RL != 0 })
+            Look.RIGHT -> listOfNotNull(FRONT.takeIf { mask and Doors.FR != 0 }, BACK.takeIf { mask and Doors.RR != 0 })
+        }
+        line.strokeWidth = 1.7f * resources.displayMetrics.density; line.alpha = a
+        for (s in shapes) {
+            path.reset()
+            for (i in s.indices step 2) { val x = dst.left + s[i] * w; val y = dst.top + s[i + 1] * h; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+            path.close()
+            c.drawPath(path, line)
+        }
+        c.restore()
     }
 }
