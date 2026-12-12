@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Status bar only after holding the joystick 0.5 s before dragging down (owner).** `dragHeldMs` = time pressed before the
+  drag began; any other way the status bar / pull-down appears (systemui window, not volume/toast) is closed at once, and a plain tap in
+  the top band is repeated just below it. Logged with the systemui window class to learn what the vendor shows.
 - **2026-12-12 – Status bar after a tap at the very top (owner: Maps' search field sits in the 77 px bar band).** Taps still land exactly
   at the dot; if the status bar / pull-down appears within 1.5 s of a plain tap inside the band (joystick not held), `undoTopTap` closes it
   (`ACTION_CLOSE_SYSTEM_DIALOGS`) and taps again just below the band. Logged «status bar came down after a tap at the top …».

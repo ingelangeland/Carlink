@@ -288,8 +288,9 @@ class JoyMouseService : AccessibilityService() {
             }
             if (pkg == CAR_SYSTEM) { LocalResume.carSystemShown(); carSystemShown() }
             // Statuslinja / nedtrekksmenyen kom fram: hva var fremme, og holdt du joysticken nede? (eier: skal bare komme ved hold-og-dra)
-            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui") {
-                AppLog.i("app", "status bar pulled down over ${currentPkg ?: "?"} (joystick held: ${if (pressed) "yes" else "no"})")
+            val cls = event.className?.toString().orEmpty()
+            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui" && !cls.contains("olume") && !cls.contains("Toast")) {
+                AppLog.i("app", "status bar pulled down over ${currentPkg ?: "?"} (joystick held: ${if (pressed) "yes, ${dragHeldMs} ms before dragging" else "no"}, ${cls.substringAfterLast('.')})")
                 undoTopTap()
             }
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
@@ -1178,6 +1179,7 @@ class JoyMouseService : AccessibilityService() {
             // like før trykket, helt til du tydelig drar (da blir det rulling).
             if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > (learn?.dragThreshold() ?: 70f) && Build.VERSION.SDK_INT >= 26) {
                 dragging = true; strokeX = downX; strokeY = downY; stroke = null
+                dragHeldMs = SystemClock.uptimeMillis() - downAt
                 log("DRAG start from %.0f,%.0f".format(downX, downY))
             }
             when {
@@ -1430,10 +1432,20 @@ class JoyMouseService : AccessibilityService() {
      * Et vanlig klikk helt øverst (f.eks. i søkefeltet i Maps) kan trekke ned statuslinja (eier, 12. desember). Statuslinja skal bare
      * komme ved hold-og-dra: lukk den med en gang og klikk på nytt like under stripen, så klikket havner i feltet du siktet på.
      */
+    /** Hvor lenge joysticken var holdt nede før draget startet. */
+    private var dragHeldMs = 0L
+
+    /**
+     * Statuslinja får bare komme når du har holdt joysticken nede en liten stund (0,5 s) før du drar ned fra toppen (eier,
+     * 12. desember). Alt annet – raske trykk, korte trykk og raske drag – lukker den med en gang.
+     */
     private fun undoTopTap() {
-        if (pressed || dragging) return
-        if (SystemClock.uptimeMillis() - topTapAt > 1500 || topTapY >= barBand) return
+        if (pressed && dragging && dragHeldMs >= 500) return
         @Suppress("DEPRECATION") runCatching { sendBroadcast(android.content.Intent(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
+        // Et vanlig klikk øverst (f.eks. søkefeltet i Maps): klikk på nytt like under stripen, så det havner i feltet
+        if (pressed || dragging || SystemClock.uptimeMillis() - topTapAt > 1500 || topTapY >= barBand) {
+            AppLog.i("app", "status bar closed again (not a held drag from the top)"); return
+        }
         val x = topTapX; val y = barBand + 6f
         topTapAt = 0L
         AppLog.i("app", "status bar came down after a tap at the top – closed it and tapped again just below")
