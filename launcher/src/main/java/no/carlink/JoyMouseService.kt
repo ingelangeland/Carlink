@@ -288,8 +288,10 @@ class JoyMouseService : AccessibilityService() {
             }
             if (pkg == CAR_SYSTEM) { LocalResume.carSystemShown(); carSystemShown() }
             // Statuslinja / nedtrekksmenyen kom fram: hva var fremme, og holdt du joysticken nede? (eier: skal bare komme ved hold-og-dra)
-            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui")
+            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui") {
                 AppLog.i("app", "status bar pulled down over ${currentPkg ?: "?"} (joystick held: ${if (pressed) "yes" else "no"})")
+                undoTopTap()
+            }
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
@@ -1415,7 +1417,33 @@ class JoyMouseService : AccessibilityService() {
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}")
     }
 
+    // Siste vanlige klikk (for å angre et klikk øverst som trakk ned statuslinja)
+    private var topTapX = 0f; private var topTapY = 0f; private var topTapAt = 0L
+
+    /** Høyden på statuslinjas stripe øverst (77 punkter på bilskjermen). */
+    private val barBand: Float by lazy {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        (if (id > 0) resources.getDimensionPixelSize(id) else 77).toFloat()
+    }
+
+    /**
+     * Et vanlig klikk helt øverst (f.eks. i søkefeltet i Maps) kan trekke ned statuslinja (eier, 12. desember). Statuslinja skal bare
+     * komme ved hold-og-dra: lukk den med en gang og klikk på nytt like under stripen, så klikket havner i feltet du siktet på.
+     */
+    private fun undoTopTap() {
+        if (pressed || dragging) return
+        if (SystemClock.uptimeMillis() - topTapAt > 1500 || topTapY >= barBand) return
+        @Suppress("DEPRECATION") runCatching { sendBroadcast(android.content.Intent(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
+        val x = topTapX; val y = barBand + 6f
+        topTapAt = 0L
+        AppLog.i("app", "status bar came down after a tap at the top – closed it and tapped again just below")
+        main.postDelayed({
+            runCatching { dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(Path().apply { moveTo(x, y) }, 0, 60)).build(), null, null) }
+        }, 250)
+    }
+
     private fun tap(x: Float, y: Float, duration: Long) {
+        if (duration < 300) { topTapX = x; topTapY = y; topTapAt = SystemClock.uptimeMillis() }
         if (duration < 300) judgeTap(x, y)
         log("TAP at %.0f,%.0f duration=%d".format(x, y, duration))
         val p = Path().apply { moveTo(x, y) }

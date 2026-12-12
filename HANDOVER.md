@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Status bar after a tap at the very top (owner: Maps' search field sits in the 77 px bar band).** Taps still land exactly
+  at the dot; if the status bar / pull-down appears within 1.5 s of a plain tap inside the band (joystick not held), `undoTopTap` closes it
+  (`ACTION_CLOSE_SYSTEM_DIALOGS`) and taps again just below the band. Logged «status bar came down after a tap at the top …».
 - **2026-12-12 – Log 2142: CarLink keyboard set (21:41:52) but never seen; status bar still visible ~21:42:30.** No trace of why, so:
   `CarLinkKeyboard.onShowInputRequested` always true (the default says no when a «hardware keyboard» is present), and the keyboard logs
   «keyboard: text field / shown / hidden in <app>». `JoyMouseService` logs «status bar pulled down over <app> (joystick held: yes/no)»;
