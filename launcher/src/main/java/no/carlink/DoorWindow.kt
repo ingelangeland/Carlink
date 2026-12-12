@@ -81,7 +81,8 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         val pick = if (opened != 0) opened else if (mask and side != 0) side else mask
         side = last.first { pick and it != 0 }
         main.removeCallbacks(timeout)
-        main.postDelayed(timeout, if (DemoFeeder.active) 20_000 else 6_000)
+        // Står til alt er lukket (eier, 12. desember). Bare i tilfelle meldingen om at det er lukket aldri kommer: borte etter 15 min.
+        main.postDelayed(timeout, 15 * 60_000L)
         view?.let { v -> fill((v as FrameLayout).getChildAt(v.childCount - 1) as LinearLayout); return }
         val pt = Point(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(pt)
         val w = (pt.x * 0.4f).toInt(); val h = (pt.y * 0.4f).toInt()

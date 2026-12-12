@@ -16,7 +16,8 @@ import androidx.core.graphics.ColorUtils
  * Bakgrunnen fra Lexus-bildene: mørk, med en vannrett glød i fargen fra coveret, og avrundede hjørner.
  * Fargen følger coveret hele tiden (som resten av skjermen), og toner mykt over når den endres.
  */
-class CarBackdrop(start: Int, private val radius: Float, private val border: Int, private val horizon: Float = 0.5f) : Drawable() {
+class CarBackdrop(start: Int, private val radius: Float, private val border: Int, private val horizon: Float = 0.5f,
+                  /** Kantene toner ut i stedet for en skarp kant (samtalevinduet). */ private val soft: Float = 0f) : Drawable() {
     private var accent = start
     private var from = start
     private var to = start
@@ -44,7 +45,8 @@ class CarBackdrop(start: Int, private val radius: Float, private val border: Int
         follow()
         val w = b.width().toFloat(); val h = b.height().toFloat(); val hy = b.top + h * horizon
         r.set(b); clip.reset(); clip.addRoundRect(r, radius, radius, Path.Direction.CW)
-        c.save(); c.clipPath(clip)
+        val layer = if (soft > 0f) c.saveLayer(r, null) else c.save()
+        c.clipPath(clip)
         p.shader = LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(),
             intArrayOf(0xFF080608.toInt(), mix(accent, 0.30f), mix(accent, 0.55f), mix(accent, 0.18f), 0xFF080608.toInt()),
             floatArrayOf(0f, horizon * 0.55f, horizon, horizon + (1 - horizon) * 0.35f, 1f), Shader.TileMode.CLAMP)
@@ -60,7 +62,16 @@ class CarBackdrop(start: Int, private val radius: Float, private val border: Int
             c.drawRect(b.left.toFloat(), hy - th / 2, b.right.toFloat(), hy + th / 2, p)
         }
         p.shader = null
-        c.restore()
+        if (soft > 0f) {
+            // Kantene toner ut mot gjennomsiktig
+            val s = minOf(soft, w / 3, h / 3)
+            val fx = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
+            fx.shader = LinearGradient(r.left, 0f, r.right, 0f, intArrayOf(0, -16777216, -16777216, 0), floatArrayOf(0f, s / w, 1 - s / w, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(r, fx)
+            fx.shader = LinearGradient(0f, r.top, 0f, r.bottom, intArrayOf(0, -16777216, -16777216, 0), floatArrayOf(0f, s / h, 1 - s / h, 1f), Shader.TileMode.CLAMP)
+            c.drawRect(r, fx)
+        }
+        c.restoreToCount(layer)
         // Kant (ingen når [border] er 0)
         if (border == 0) return
         p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = border

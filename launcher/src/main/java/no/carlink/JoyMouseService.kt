@@ -138,6 +138,7 @@ class JoyMouseService : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
+        Hub.clockChanged = { main.post { Brightness.tick(this) } }
         phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
             s.launch { CarPhone.call.collect { showCall(it) } }
             s.launch { Hub.localMedia.collect { musicSeen(it) } }
@@ -999,6 +1000,13 @@ class JoyMouseService : AccessibilityService() {
             if (!readerOn) return
             val quiet = SystemClock.elapsedRealtime() - lastLineAt
             if (quiet < 10_000 && lastLineAt > readerStartedAt) quietLimit = 15_000L
+            // Ingen signaler, og skjermen viser ikke CarLink eller en app (bare systemet/hvileskjermen): bilen er av.
+            // Natt til 12. desember våknet skjermen kl. 03:43 og CarLink sto aktiv til 12:07 uten at bilen var på.
+            if (!Hub.parked.value && quiet > 90_000 && (currentPkg == "com.android.systemui" || currentPkg == SCREEN_SAVER ||
+                    !getSystemService(android.os.PowerManager::class.java).isInteractive)) {
+                AppLog.i("app", "no signals from the car for ${quiet / 1000} s and nothing on the screen – the car is off")
+                setParked(true); return
+            }
             if (!Hub.parked.value && quiet > quietLimit) {
                 quietLimit = (quietLimit * 2).coerceAtMost(120_000L)
                 usePid = !usePid          // prøv også på den gamle måten (hele loggen), i tilfelle bilens program heter noe annet

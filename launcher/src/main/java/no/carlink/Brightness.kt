@@ -64,6 +64,8 @@ object Brightness {
      *   Bilens lys betyr ingenting her (de slår seg på automatisk i skumringen).
      */
     fun darkness(ctx: Context, now: Long = System.currentTimeMillis()): Double {
+        // Klokka står på feil dato (kald start uten nett): dagslys til riktig tid er kommet, ikke natt fra en tilfeldig klokke
+        if (ClockSync.clockWrong(now)) return 0.0
         val since = minutesSinceSunset(ctx, now)
         if (since < 0) return if (knownTunnel(ctx)) 1.0 else 0.0
         if (knownTunnel(ctx)) return 1.0      // tunnel i skumringen: nattnivå med en gang, ikke bare det klokka sier

@@ -53,7 +53,7 @@ class CallWindow(service: Context, private val wm: WindowManager, private val la
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(24.dp, 17.dp, 17.dp, 17.dp)
             // Samme utseende som dørvarselet: mørk, med lysstripe i coverfargen, uten ramme
-            background = CarBackdrop(t.accent, RADIUS.dp.toFloat(), 0)
+            background = CarBackdrop(t.accent, RADIUS.dp.toFloat(), 0, soft = 22.dp.toFloat())
         }
         fill(box, call)
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,

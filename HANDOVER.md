@@ -86,6 +86,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Logs 1215/1219.** (1) Light stayed at night after starting the car: the screen cold-booted with the clock at 2023-09-05 22:57
+  until 12:14:17 (network time). Now: a clock before 2026 counts as day, and the phone sends its clock in `hello` → `ClockSync` sets the screen's
+  clock (root, `service call alarm 2 i64` / `date -u`) if it is more than 1 min off. (2) Door card stayed only 6 s – now until everything is
+  closed (15 min failsafe). (3) Call window edges fade out (`CarBackdrop(soft=…)`). (4) The screen woke at 03:43 and CarLink stayed active till
+  12:07 with the car off (no car signals, systemui in front): now it rests after 90 s without car signals when only the system/screen saver shows.
+  Only 8 of 14 door pictures arrived (all with «bagasje»/«alt» in the name) – ask the owner to send the rest.
 - **2026-12-12 – Door warning shows the car with exactly that open.** Owner sent 13 press photos with doors/boot open (winter + summer; nr. 9 not used).
   Black background kept (cutting a black car out of black fails); the picture's edges fade into the card. Names `carlink-<vinter|sommer>-<fordor|bakdor|
   bagasje…|alt>.jpg` → `open-<season>-<F|R|B…>`; missing combos use the smallest picture that shows more open; right side mirrored; both sides → fade

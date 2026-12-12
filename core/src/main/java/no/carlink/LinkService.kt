@@ -834,7 +834,7 @@ class LinkService : Service() {
             for (line in out) { w.write(line); w.newLine(); w.flush() }
         }
         out.trySend(JSONObject().put("t", "hello").put("name", Build.MODEL)
-            .put("tz", java.util.TimeZone.getDefault().id)
+            .put("tz", java.util.TimeZone.getDefault().id).put("now", System.currentTimeMillis())
             .apply { if (!isSender) put("key", CarPhone.key(this@LinkService)) }.toString())
         if (isSender) Hub.onNotif = { sbn, posted -> if (posted) PhoneShare.posted(this@LinkService, sbn) else PhoneShare.removed(this@LinkService, sbn) }
         ConnTimeline.finish(if (isSender) "connected to the screen" else "connected to the phone")?.let { steps ->
@@ -916,6 +916,8 @@ class LinkService : Service() {
                 if (isSender) PhoneShare.hello(this, o.optString("key"))
                 // Bilskjermen bruker telefonens tidssone (den var satt til Kina fra fabrikken)
                 if (!isSender) o.optString("tz").takeIf { it.isNotBlank() }?.let { TimeZoneSync.apply(this, it) }
+                // … og telefonens klokke (bilskjermen kan stå på feil dato etter en kald start)
+                if (!isSender && o.has("now")) ClockSync.fromPhone(this, o.optLong("now"))
             }
             "cmd" -> if (isSender && Hub.shareMusic.value) MediaListener.control(o.optString("a"))
             "timeline" -> if (isSender) o.optJSONArray("steps")?.let { ConnTimeline.logRemote(o.optString("start"), it) }

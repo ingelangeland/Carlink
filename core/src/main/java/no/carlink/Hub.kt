@@ -137,6 +137,8 @@ object Hub {
     @Volatile var onCall: ((Boolean) -> Unit)? = null
 
     @Volatile var frontApp: (() -> String?)? = null
+    /** Bilskjermens klokke er stilt (fra telefonen): lyset regnes ut på nytt. */
+    @Volatile var clockChanged: (() -> Unit)? = null
     /** Bilskjermen: la musikkappen bruke nettet i bakgrunnen (true = appen er fortsatt stille: skriv i loggen hva som sperrer). */
     @Volatile var backgroundNet: ((String, Boolean) -> Unit)? = null
     /** Bilskjermen: åpne en app skjult bak et bilde av CarLink. Kalles på hovedtråden; den siste funksjonen åpner appen. */
