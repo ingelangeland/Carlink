@@ -563,7 +563,7 @@ class ReceiverActivity : AppCompatActivity() {
 
     private val settingsHost = object : SettingsPanel.Host {
         override fun restartLink() { LinkService.startReceiver(this@ReceiverActivity, force = true) }
-        override fun systemBarsChanged() = applySystemBars()
+        override fun systemBarsChanged() { applySystemBars(); SystemBars.everywhere(this@ReceiverActivity) }
         override fun joyMouseChanged(on: Boolean) {
             prefs().edit().putBoolean("joyMouse", on).apply()
             if (!on && !JoyMouseService.homeOnly(this@ReceiverActivity)) return

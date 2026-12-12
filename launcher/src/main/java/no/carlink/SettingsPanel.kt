@@ -402,7 +402,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     listOf("Normal", "Fast", "Off"), context.prefs().getInt("sysAnim", 0)) {
                     context.prefs().edit().putInt("sysAnim", it).apply(); host.systemAnimationsChanged(it)
                 }
-                choice("Status and navigation bars", "Hidden: swipe in from the edge to show them – they hide again by themselves",
+                choice("Status and navigation bars", "Hidden in every app: drag down from the top edge (hold the joystick down) to show them – they hide again by themselves",
                     listOf("Hide automatically", "Always show"), if (context.prefs().getBoolean("showBars", false)) 1 else 0) {
                     context.prefs().edit().putBoolean("showBars", it == 1).apply(); host.systemBarsChanged()
                 }

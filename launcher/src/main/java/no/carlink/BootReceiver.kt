@@ -70,6 +70,7 @@ object SystemFix {
             p.edit().putBoolean("homesRestored", true).remove("disableFactoryHome").remove("disabledHomes").remove("crashTimes").apply()
             if ("LAUNCH_CHANGED" in out) AppLog.i("app", "screen's startup app set to CarLink")
             Keyboards.apply(ctx)
+            SystemBars.everywhere(ctx)
             if ("IME_SHOW_ON" in out) AppLog.i("app", "on-screen keyboard now shown even with the car's buttons counted as a keyboard")
             out.substringAfter("IME\n", "").lines().take(2).let { l ->
                 if (l.size == 2) AppLog.i("app", "keyboard in use: ${l[0].trim()} · installed: ${l[1].trim().take(300)}")

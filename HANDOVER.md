@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Log 2121: Back in Android settings failed; status bar still showed.** My 1.0.222 rule moved taps in the status-bar band down,
+  but the band is 77 px here and Android settings' back arrow sits in it (misses 21:19:55–21:20:00) → rule removed. The status bar came from
+  other apps (Maps, Settings, T9) that show it themselves; now `SystemBars` sets Android 9's `policy_control immersive.full=*` (bars hidden
+  in every app, a drag from the edge shows them) plus `immersive_mode_confirmations confirmed`; «Always show» sets it back to `null`.
+  T9 keyboard was set at 21:18:34 («on-screen keyboard: set to Traditional T9»).
 - **2026-12-12 – Keyboard choice in Settings → Screen → Display → «On-screen keyboard».** `Keyboards.kt`: lists the installed keyboards,
   sets the chosen one with root (`ime enable` + `ime set`) at start-up and when picked; with no choice Traditional T9 (`io.github.sspanak.tt9`)
   is used when installed. Logged as «on-screen keyboard: set to …».

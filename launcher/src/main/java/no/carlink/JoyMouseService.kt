@@ -1412,17 +1412,7 @@ class JoyMouseService : AccessibilityService() {
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}")
     }
 
-    /**
-     * Statuslinja skal bare komme fram når du holder joysticken nede og drar fra toppen (eier, 12. desember). Trykk helt øverst
-     * flyttes derfor like under statuslinjas felt, så de ikke åpner den (loggen 12. desember 20:48:29).
-     */
-    private val topBand: Float by lazy {
-        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
-        (if (id > 0) resources.getDimensionPixelSize(id) else 36).toFloat() + 6f
-    }
-
-    private fun tap(x: Float, y0: Float, duration: Long) {
-        val y = if (y0 < topBand) topBand else y0
+    private fun tap(x: Float, y: Float, duration: Long) {
         if (duration < 300) judgeTap(x, y)
         log("TAP at %.0f,%.0f duration=%d".format(x, y, duration))
         val p = Path().apply { moveTo(x, y) }
