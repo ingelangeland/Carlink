@@ -97,7 +97,11 @@ class CarLinkKeyboard : InputMethodService() {
         val soft = SoftPanel(edge.toFloat(), peak = 250, glowY = 0.6f, glow = 35)
         val root = FrameLayout(ctx).apply {
             background = object : android.graphics.drawable.Drawable() {
-                override fun draw(c: android.graphics.Canvas) { soft.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom + edge * 2); soft.draw(c) }
+                // Like bred overgang på sidene som øverst, rundt tastene (eier, 12. desember)
+                override fun draw(c: android.graphics.Canvas) {
+                    val kw = (resources.displayMetrics.widthPixels * 0.5f).toInt(); val l = bounds.centerX() - kw / 2 - edge
+                    soft.setBounds(l, bounds.top, l + kw + edge * 2, bounds.bottom + edge * 2); soft.draw(c)
+                }
                 override fun setAlpha(a: Int) = soft.setAlpha(a)
                 override fun setColorFilter(cf: android.graphics.ColorFilter?) = soft.setColorFilter(cf)
                 @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
