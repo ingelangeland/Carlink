@@ -71,6 +71,10 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private val icon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; setPadding(10.dp, 10.dp, 10.dp, 10.dp); setColorFilter(Color.WHITE) }
     private val title = ctx.label("", 22f, Color.WHITE, true)
     private val sub = ctx.label("", 14f, Color.WHITE)
+    /** Meldinger: navnet (eller nummeret) i samtalen som er valgt – øverst, over samtalevinduet (eier, 12. desember). */
+    private val convName = ctx.label("", 22f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val convSub = ctx.label("", 14f, Color.WHITE).apply { maxLines = 1 }
+    private val convHead = LinearLayout(ctx).apply { orientation = VERTICAL; addView(convName); addView(convSub); visibility = GONE }
     private val tabs = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val content = FrameLayout(ctx)
     /** Lukker markeringen som sist ble valgt. */
@@ -94,6 +98,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(icon, LayoutParams(40.dp, 40.dp).apply { rightMargin = 12.dp })
             addView(LinearLayout(ctx).apply { orientation = VERTICAL; addView(title); addView(sub) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            // Samme fordeling som lista (1) og samtalevinduet (1,3) under
+            addView(convHead, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.3f).apply { leftMargin = 24.dp })
             addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 16.dp })
             addView(ctx.label("✕", 17f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; background = rounded(TILE, 18); setOnClickListener { onClose() }
@@ -174,6 +180,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     }
 
     private fun buildTabs() {
+        convHead.visibility = GONE      // meldingene viser den igjen når en samtale er valgt
         tabs.removeAllViews()
         if (mode != Mode.CALLS) return
         for ((t, name) in listOf(Tab.FAVOURITES to "★  Favourites", Tab.CONTACTS to "Contacts")) {
@@ -380,6 +387,9 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         }
         val chosen = convs.firstOrNull { it.key == conv } ?: convs.first()
         conv = chosen.key
+        convName.text = chosen.title.ifBlank { chosen.number.ifBlank { "Unknown" } }
+        convSub.text = listOf(chosen.app.takeIf { it != "SMS" }.orEmpty(), chosen.number.takeIf { it != convName.text }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
+        convHead.visibility = VISIBLE
         val (_, left) = box.column(null, 1f)
         convs.forEach { c -> left.convRow(c, c.key == chosen.key) }
         box.divider()
