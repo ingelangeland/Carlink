@@ -322,7 +322,10 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         }, LayoutParams(LayoutParams.MATCH_PARENT, 40.dp).apply { bottomMargin = 6.dp })
         val keys = listOf("1" to "", "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO", "7" to "PQRS", "8" to "TUV", "9" to "WXYZ",
             "*" to "", "0" to "+", "#" to "")
-        val keyH = ((contentH - 46.dp - 52.dp - 4 * 6.dp) / 4).coerceIn(34.dp, 58.dp)
+        // Tastene fyller hele høyden (eier, 12. desember); tall og bokstaver tilpasses høyden, så ingenting kuttes
+        val keyDp = (contentH - 40.dp - 6.dp - 46.dp - 2.dp - 4 * 6.dp) / 4 / Ui.density
+        val digitSp = (keyDp * 0.42f).coerceIn(14f, 26f); val lettersSp = (keyDp * 0.2f).coerceIn(8f, 12f)
+        val showLetters = keyDp >= 30f
         keys.chunked(3).forEach { line ->
             addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL
@@ -330,13 +333,15 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                     addView(LinearLayout(context).apply {
                         orientation = VERTICAL; gravity = Gravity.CENTER
                         background = rounded(TILE, 29)
-                        addView(context.label(d, 21f, Color.WHITE, true).apply { gravity = Gravity.CENTER })
-                        if (letters.isNotEmpty()) addView(context.label(letters, 10f, Color.WHITE).apply { gravity = Gravity.CENTER })
+                        addView(context.label(d, digitSp, Color.WHITE, true).apply { gravity = Gravity.CENTER; includeFontPadding = false })
+                        if (letters.isNotEmpty() && showLetters) addView(context.label(letters, lettersSp, Color.WHITE).apply {
+                            gravity = Gravity.CENTER; includeFontPadding = false; setPadding(0, 1.dp, 0, 0)
+                        })
                         setOnClickListener { if (typed.length < 20) { typed += d; fillContacts() } }
                         if (d == "0") setOnLongClickListener { if (typed.length < 20) { typed += "+"; fillContacts() }; true }
-                    }, LayoutParams(0, keyH, 1f).apply { if (i > 0) leftMargin = 8.dp })
+                    }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 8.dp })
                 }
-            }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp })
+            }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
         }
         // Ringer det som er tastet (når ingen kontakt passer, eller du vil ringe nummeret direkte)
         callTyped = context.label("Call $typed", 18f, Color.WHITE, true).apply {
