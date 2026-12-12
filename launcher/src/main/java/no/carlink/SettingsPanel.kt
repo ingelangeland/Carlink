@@ -467,6 +467,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
             "you get back what was on the screen. You can still open it yourself",
             JoyMouseService.phoneBlock(context)) { p.edit().putBoolean("phoneBlock", it).apply() }
+        if (PhoneCache.exists(context)) action("Saved contacts and messages", "Kept encrypted on this screen and only readable while your phone is connected. Tap to delete them (the phone sends them again)") {
+            CarPhone.clearSaved(context); refresh()
+        }
     }
 
     private fun link() {

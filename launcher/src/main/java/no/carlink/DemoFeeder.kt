@@ -213,12 +213,25 @@ object DemoFeeder {
     fun phoneDemo(what: String) {
         CarPhone.allowed.value = true
         val now = System.currentTimeMillis()
-        CarPhone.sms.value = listOf(CarPhone.Sms("1", "Kari Nordmann", "Hei! Kan du handle litt melk på vei hjem?", now - 120_000),
-            CarPhone.Sms("2", "Tannlegen", "Påminnelse: Du har time i morgen kl. 10:15. Ring oss hvis det ikke passer.", now - 5_400_000))
-        CarPhone.unread.value = 2
-        CarPhone.book.value = CarPhone.Book(listOf(CarPhone.Person("Kari Nordmann", "1", "", 0), CarPhone.Person("Ola Nordmann", "2", "", 0)) +
-            listOf("Mamma", "Pappa", "Jobben", "Barnehagen", "Per Hansen", "Lise Berg", "Anne", "Christoffer Andreassen", "Hytta").map { CarPhone.Person(it, "9", "", 0) },
-            listOf(CarPhone.Person("Verkstedet", "3", "missed", now - 3_600_000), CarPhone.Person("Kari Nordmann", "1", "out", now - 7_200_000)), true)
+        fun m(id: String, conv: String, who: String, text: String, ago: Long, me: Boolean = false, app: String = "SMS", num: String = "") =
+            CarPhone.Msg(id, conv, who, if (me) "" else who, text, now - ago, me, app, num)
+        CarPhone.msgs.value = listOf(
+            m("1", "sms:90000000", "Kari Nordmann", "Er du på vei hjem?", 780_000, num = "900 00 000"),
+            m("2", "sms:90000000", "Kari Nordmann", "Ja, er der om 20 min", 540_000, me = true, num = "900 00 000"),
+            m("3", "sms:90000000", "Kari Nordmann", "Hei! Kan du handle litt melk på vei hjem?", 120_000, num = "900 00 000"),
+            m("4", "sms:22000000", "Tannlegen", "Påminnelse: Du har time i morgen kl. 10:15. Ring oss hvis det ikke passer.", 5_400_000, num = "22 00 00 00"),
+            m("5", "com.whatsapp:Ola Nordmann", "Ola Nordmann", "Ses på trening i kveld?", 9_000_000, app = "WhatsApp"),
+            m("6", "sms:41000000", "Mamma", "Takk for i går!", 90_000_000, num = "410 00 000")).sortedByDescending { it.at }
+        CarPhone.unreadConvs.value = setOf("sms:90000000", "sms:22000000"); CarPhone.unread.value = 2
+        fun p(n: String, num: String, ty: String = "Mobile") = CarPhone.Person(n, num, "", 0, ty)
+        val fav = listOf(p("Kari Nordmann", "900 00 000"), p("Ola Nordmann", "901 00 000"), p("Mamma", "410 00 000"), p("Pappa", "411 00 000"),
+            p("Jobben", "22 00 00 01", "Work"), p("Barnehagen", "22 00 00 02", "Home"), p("Per Hansen", "412 34 567"), p("Lise Berg", "413 00 000"), p("Hytta", "61 00 00 00", "Home"))
+        val contacts = (fav + listOf(p("Anne Berg", "414 00 000"), p("Arne Dahl", "415 00 000"), p("Bente Lie", "416 00 000"), p("Christoffer Holm", "417 00 000", "Work"),
+            p("Jarle Bakke", "527 11 200"), p("Lars Jensen", "418 00 000", "Work"), p("Tannlegen", "22 00 00 00", "Work"), p("Verkstedet", "23 00 00 00", "Work"))).sortedBy { it.name }
+        CarPhone.book.value = CarPhone.Book(fav,
+            listOf(CarPhone.Person("Verkstedet", "23 00 00 00", "missed", now - 3_600_000), CarPhone.Person("Kari Nordmann", "900 00 000", "out", now - 7_200_000),
+                CarPhone.Person("Mamma", "410 00 000", "in", now - 90_000_000), CarPhone.Person("Jobben", "22 00 00 01", "missed", now - 95_000_000)),
+            contacts, true)
         CarPhone.call.value = if (what == "ring") CarPhone.Call("ring", "Kari Nordmann", "900 00 000", "Mobile", last = "Last call yesterday 18:40") else null
     }
 

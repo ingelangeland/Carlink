@@ -103,6 +103,10 @@ class SenderActivity : AppCompatActivity() {
         if (!PhoneShare.allow(this)) Toast.makeText(this, "Connect to the car screen first, then turn it on again", Toast.LENGTH_LONG).show()
         updatePhoneSwitch()
     }
+    /** Lesing av SMS kom til senere (12. desember): spør én gang dem som alt har slått på samtaler og meldinger. */
+    private val smsPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        AppLog.i("phone", "reading text messages: ${if (ok) "allowed" else "not allowed"}")
+    }
     private val guide = SetupGuide(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -201,6 +205,10 @@ class SenderActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updatePhoneSwitch()
+        if (PhoneShare.on(this) && !Perms.has(this, android.Manifest.permission.READ_SMS) && !prefs().getBoolean("askedSms", false)) {
+            prefs().edit().putBoolean("askedSms", true).apply()
+            smsPerm.launch(android.Manifest.permission.READ_SMS)
+        }
         updateReports()
         loadDevices()
         updateSetup()
@@ -335,8 +343,8 @@ class SenderActivity : AppCompatActivity() {
                 Hub.shareMusic.value = c
                 AppLog.i("music", if (c) "sharing the phone's music with the car" else "not sharing the phone's music with the car")
             }
-            phoneSwitch = switch("Calls and messages", "Who is calling, answer and hang up, text messages, favourites and recent calls. " +
-                "Turn it on while connected to the car: only that screen gets them.", PhoneShare.on(this@SenderActivity)) { c ->
+            phoneSwitch = switch("Calls and messages", "Who is calling, answer and hang up, contacts, favourites, recent calls and messages (also from chat apps). " +
+                "Kept encrypted on the car screen. Turn it on while connected to the car: only that screen gets them.", PhoneShare.on(this@SenderActivity)) { c ->
                 if (c == PhoneShare.on(this@SenderActivity)) return@switch
                 if (c) phonePerms.launch(PhoneShare.perms) else PhoneShare.disallow(this@SenderActivity)
             }

@@ -86,6 +86,17 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – New phone menu (Favourites / Contacts with T9 keypad), messages as conversations, lists saved encrypted on the screen.**
+  Owner approved mockups. `PhoneCard` rewritten: header (icon, title, «Connected: <phone>», tabs, round ✕). Favourites tab = favourite cards +
+  recent calls with a coloured phone icon + arrow/cross (`CallKindIcon`); Contacts tab = all contacts + keypad, filtered by `core/T9.kt`
+  (word starts in the name, number start with/without +47; tests in `T9Test`), «Call <typed>» dials a typed number (phone accepts
+  `typed:true` numbers of digits/+/*/#). Green phone button only appears on the marked item (first tap marks, second or the wheel's
+  answer button calls). Messages: conversations left, bubbles right (yours green), chip for chat apps. Phone (`PhoneShare`): sends all contacts
+  only when their hash changed, SMS from the phone's SMS store (new permission READ_SMS, asked once in Sender) after the last id the screen
+  has, chat-app messages from notifications (MessagingStyle/CATEGORY_MESSAGE, only while running). Screen (`CarPhone` + `PhoneCache`): saves
+  contacts/calls/messages AES-GCM encrypted with a key only the phone holds (sent as `ck` in the `phone` message), Settings → Phone →
+  «Saved contacts and messages» deletes it. Simulation shot `20c3-kontakter-t9`. **Not tested in the car yet.** Later (owner): make the T9
+  keyboard installed on the screen long ago work.
 - **2026-12-12 – New look for door warning, call window and phone menu; answer button calls the marked contact.** Owner approved mockups
   (frameless dark field that fades into the dimmed screen, slightly rounded corners, all text at full strength, screen dimmed more: `SoftPanel.DIM`
   = 0xA5). `SoftPanel` (new) = the faded field + optional cover-colour glow; `PanelBehind` draws it behind the phone card. Door warning: field

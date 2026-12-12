@@ -524,7 +524,7 @@ class ReceiverActivity : AppCompatActivity() {
         DemoFeeder.showNav = show == "nav"
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
         if (show != "recents" && ::recents.isInitialized) recents.close(immediate = true)
-        if (show != "messages" && show != "calls" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
+        if (show != "messages" && show != "calls" && show != "contacts" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
         if (DemoFeeder.active && i.hasExtra("phonedemo")) DemoFeeder.phoneDemo(i.getStringExtra("phonedemo").orEmpty())
         if (show != "menu" && ::settings.isInitialized) settings.close(immediate = true)
         when (show) {
@@ -538,6 +538,7 @@ class ReceiverActivity : AppCompatActivity() {
             "recents" -> { showHome(); recents.open() }
             "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES) }
             "calls" -> { showHome(); phonePanel.show(PhoneCard.Mode.CALLS) }
+            "contacts" -> { showHome(); phonePanel.contacts(i.getStringExtra("t9").orEmpty()) }
             "menu" -> {
                 showHome()
                 // Simuleringen: vis lysstyrkevalgene (bare i demomodus slås automatisk lysstyrke på for bildet)

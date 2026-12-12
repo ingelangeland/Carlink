@@ -25,7 +25,7 @@ import org.json.JSONObject
 @SuppressLint("MissingPermission")
 object PhoneShare {
     val perms = arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE,
-        Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
+        Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS)
 
     fun on(ctx: Context) = ctx.prefs().getBoolean("phoneShare", false)
 
@@ -37,6 +37,8 @@ object PhoneShare {
     /** Slå på for skjermen som er tilkoblet nå. Gir false hvis ingen (ny nok) skjerm er tilkoblet. */
     fun allow(ctx: Context): Boolean {
         if (peerKey.isBlank()) return false
+        // En ny skjerm får en ny nøkkel til det den lagrer
+        if (peerKey != ctx.prefs().getString("phoneShareKey", null)) ctx.prefs().edit().remove("phoneCacheKey").apply()
         ctx.prefs().edit().putBoolean("phoneShare", true).putString("phoneShareKey", peerKey).apply()
         AppLog.i("phone", "calls and messages allowed on the connected screen")
         check(ctx)
@@ -52,11 +54,15 @@ object PhoneShare {
     /** Skjermen har presentert seg. */
     fun hello(ctx: Context, key: String) { peerKey = key; check(ctx) }
 
-    fun ended() { peerKey = ""; trusted = false; book.clear() }
+    fun ended() { peerKey = ""; trusted = false; book.clear(); smsSent = 0L }
+
+    /** Nøkkelen skjermen krypterer det den lagrer med (bare telefonen har den fast). */
+    private fun cacheKey(ctx: Context): String = ctx.prefs().getString("phoneCacheKey", null)
+        ?: PhoneCache.newKey().also { ctx.prefs().edit().putString("phoneCacheKey", it).apply() }
 
     private fun check(ctx: Context) {
         trusted = on(ctx) && peerKey.isNotBlank() && peerKey == ctx.prefs().getString("phoneShareKey", null)
-        Hub.send(JSONObject().put("t", "phone").put("on", trusted))
+        Hub.send(JSONObject().put("t", "phone").put("on", trusted).apply { if (trusted) put("ck", cacheKey(ctx)) })
         if (!trusted) return
         AppLog.i("phone", "sharing calls and messages with the screen")
         lastCall = ""
@@ -75,8 +81,11 @@ object PhoneShare {
         if (n.category == Notification.CATEGORY_CALL && isDialer(ctx, sbn.packageName)) {
             callKey = sbn.key; callNotif = n; callState(ctx); return
         }
-        if (!trusted || sbn.packageName != runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()) return
+        if (!trusted) return
         if (n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) return
+        if (sbn.packageName != runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()) { chat(ctx, sbn); return }
+        // Kan telefonen lese SMS-ene, hentes de nye derfra (med nummer og dine egne svar)
+        if (Perms.has(ctx, Manifest.permission.READ_SMS)) { smsSoon(ctx); return }
         val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
         val msg = style?.messages?.lastOrNull()
         val from: String; val text: String; val at: Long
@@ -94,6 +103,84 @@ object PhoneShare {
         // Skjermen har selv kontroll på hva den har fått (samme id to ganger teller ikke)
         if (sentSms.add(id) && sentSms.size > 200) sentSms.remove(sentSms.first())
         Hub.send(JSONObject().put("t", "sms").put("id", id).put("from", from.take(80)).put("text", text.take(2000)).put("at", at))
+    }
+
+    /** Melding fra en annen app (WhatsApp, Messenger …): bare det som står i varselet, mens CarLink kjører. */
+    private val chatApps = HashMap<String, String>()
+    private fun chat(ctx: Context, sbn: StatusBarNotification) {
+        val n = sbn.notification
+        if (sbn.packageName == ctx.packageName || n.category == Notification.CATEGORY_CALL) return
+        val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
+        if (style == null && n.category != Notification.CATEGORY_MESSAGE) return
+        val msg = style?.messages?.lastOrNull()
+        val me = msg != null && msg.person == null
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val from = if (me) "" else msg?.person?.name?.toString() ?: title
+        val text = (msg?.text ?: n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        if (text.isBlank()) return
+        val at = msg?.timestamp?.takeIf { it > 0 } ?: if (n.`when` > 0) n.`when` else sbn.postTime
+        val conv = style?.conversationTitle?.toString()?.ifBlank { null } ?: from.ifBlank { title }
+        val app = chatApps.getOrPut(sbn.packageName) {
+            runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
+        }
+        val id = "${sbn.packageName}|$at|${text.hashCode()}"
+        if (!sentSms.add(id)) return
+        if (sentSms.size > 300) sentSms.remove(sentSms.first())
+        val m = JSONObject().put("id", id).put("c", "${sbn.packageName}:$conv").put("ti", conv.take(80)).put("f", from.take(80)).put("x", text.take(2000))
+            .put("at", at).put("me", me).put("a", app.take(30))
+        Hub.send(JSONObject().put("t", "msgs").put("live", true).put("m", JSONArray().put(m)))
+    }
+
+    // ---------------------------------------------------------------- SMS fra telefonen
+
+    /** Den nyeste SMS-en skjermen har fått (telefonens egen rekkefølge). */
+    @Volatile private var smsSent = 0L
+    private val names = HashMap<String, String>()
+    private var smsPending: Runnable? = null
+
+    /** En ny SMS: hent den fra telefonen litt etter varselet (da er den lagret). */
+    private fun smsSoon(ctx: Context) {
+        smsPending?.let { ui.removeCallbacks(it) }
+        val r = Runnable { Thread { runCatching { sendSms(ctx, smsSent, live = true) }.onFailure { AppLog.w("phone", "messages: ${it.javaClass.simpleName}") } }.start() }
+        smsPending = r; ui.postDelayed(r, 1500)
+    }
+
+    /** Uten landskode og tegn, så samme nummer blir én samtale. */
+    private fun norm(addr: String): String {
+        val d = addr.filter { it.isDigit() }
+        return when { d.startsWith("0047") && d.length > 8 -> d.drop(4); addr.trim().startsWith("+47") && d.length > 8 -> d.drop(2); d.isEmpty() -> addr; else -> d }
+    }
+
+    private fun nameFor(ctx: Context, addr: String): String = names.getOrPut(addr) {
+        if (!Perms.has(ctx, Manifest.permission.READ_CONTACTS)) return@getOrPut addr
+        runCatching {
+            ctx.contentResolver.query(Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(addr)),
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }.getOrNull() ?: addr
+    }
+
+    /** SMS-ene etter [since] (de siste 90 dagene, høyst 800 om gangen), inn- og utgående. */
+    private fun sendSms(ctx: Context, since: Long, live: Boolean) {
+        if (!Perms.has(ctx, Manifest.permission.READ_SMS)) return
+        val out = ArrayList<JSONObject>(); var max = since
+        val cutoff = System.currentTimeMillis() - 90L * 86_400_000L
+        ctx.contentResolver.query(Uri.parse("content://sms"), arrayOf("_id", "address", "body", "date", "type"),
+            "_id > ? AND date > ?", arrayOf(since.toString(), cutoff.toString()), "_id DESC")?.use { c ->
+            while (c.moveToNext() && out.size < 800) {
+                val id = c.getLong(0); val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
+                val type = c.getInt(4); if (type != 1 && type != 2) continue      // 1 = mottatt, 2 = sendt
+                max = maxOf(max, id)
+                val name = nameFor(ctx, addr); val mine = type == 2
+                out += JSONObject().put("id", "s$id").put("c", "sms:" + norm(addr)).put("ti", name.take(80)).put("f", if (mine) "" else name.take(80))
+                    .put("x", c.getString(2).orEmpty().take(2000)).put("at", c.getLong(3)).put("me", mine).put("a", "SMS").put("p", addr)
+                book += addr
+            }
+        }
+        smsSent = max
+        if (out.isEmpty()) return
+        out.reverse()                                                      // eldste først
+        out.chunked(200).forEach { ch -> Hub.send(JSONObject().put("t", "msgs").put("live", live).put("smsMax", max).put("m", JSONArray(ch))) }
+        if (!live) AppLog.i("phone", "messages sent to the screen: ${out.size}")
     }
 
     fun removed(ctx: Context, sbn: StatusBarNotification) {
@@ -185,11 +272,14 @@ object PhoneShare {
                 // Uten tillatelsen: trykk på knappen i telefonens eget samtalevarsel
                 if (!ok) runCatching { callNotif?.let { action(it, if (what == "answer") ANSWER else HANGUP) }?.send() }
             }
-            "book" -> Thread { runCatching { sendBook(ctx) }.onFailure { AppLog.w("phone", "phone book: ${it.javaClass.simpleName}") } }.start()
+            "book" -> Thread { runCatching { sendBook(ctx, o.optString("ch"), o.optLong("sms")) }.onFailure { AppLog.w("phone", "phone book: ${it.javaClass.simpleName}") } }.start()
             "dial" -> {
                 // Bare numre skjermen nettopp har fått fra telefonen kan ringes
                 val number = o.optString("number")
-                if (number !in book) { AppLog.w("phone", "dial refused: not a number from the phone's list"); return }
+                // … eller et nummer tastet på skjermens tastatur (bare tall, +, * og #)
+                val typed = o.optBoolean("typed") && number.matches(Regex("[0-9+*# ]{2,24}"))
+                if (number !in book && !typed) { AppLog.w("phone", "dial refused: not a number from the phone's list"); return }
+                if (typed) AppLog.i("phone", "dial: a number typed on the screen")
                 if (Perms.has(ctx, Manifest.permission.CALL_PHONE))
                     runCatching { tm.placeCall(Uri.fromParts("tel", number, null), null) }.onFailure { AppLog.w("phone", "dial failed: ${it.javaClass.simpleName}") }
                 else AppLog.w("phone", "dial: no permission")
@@ -200,25 +290,43 @@ object PhoneShare {
     /** Numrene som sist ble sendt til skjermen (de eneste den kan ringe). */
     private val book = java.util.Collections.synchronizedSet(HashSet<String>())
 
-    private fun sendBook(ctx: Context) {
-        val fav = JSONArray(); val recent = JSONArray()
+    /** Typen nummer på engelsk (telefonen gir den ellers på sitt eget språk). */
+    private fun typeName(type: Int, label: String?) = when (type) {
+        ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE -> "Mobile"
+        ContactsContract.CommonDataKinds.Phone.TYPE_HOME -> "Home"
+        ContactsContract.CommonDataKinds.Phone.TYPE_WORK, ContactsContract.CommonDataKinds.Phone.TYPE_WORK_MOBILE -> "Work"
+        ContactsContract.CommonDataKinds.Phone.TYPE_MAIN -> "Main"
+        ContactsContract.CommonDataKinds.Phone.TYPE_CUSTOM -> label?.take(20).orEmpty()
+        else -> "Other"
+    }
+
+    /**
+     * Favoritter, siste samtaler og (hvis noe er endret siden [ch]) alle kontaktene, og SMS-ene etter [smsSince].
+     * Skjermen lagrer dem, så bare det som er nytt sendes (eier, 12. desember).
+     */
+    private fun sendBook(ctx: Context, ch: String, smsSince: Long) {
+        val fav = JSONArray(); val recent = JSONArray(); val contacts = JSONArray()
         val numbers = HashSet<String>()
         if (Perms.has(ctx, Manifest.permission.READ_CONTACTS)) ctx.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
-            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER),
-            ContactsContract.CommonDataKinds.Phone.STARRED + "=1", null,
+            arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER,
+                ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.LABEL, ContactsContract.CommonDataKinds.Phone.STARRED),
+            null, null,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + ", " + ContactsContract.CommonDataKinds.Phone.IS_SUPER_PRIMARY + " DESC")?.use { c ->
-            val names = HashSet<String>()
-            while (c.moveToNext() && fav.length() < 30) {
+            val favNames = HashSet<String>(); val seen = HashSet<String>()
+            while (c.moveToNext()) {
                 val name = c.getString(0) ?: continue; val num = c.getString(1) ?: continue
-                if (names.add(name)) { fav.put(JSONObject().put("n", name).put("p", num)); numbers += num }
+                val type = typeName(c.getInt(2), c.getString(3))
+                if (c.getInt(4) == 1 && fav.length() < 30 && favNames.add(name)) fav.put(JSONObject().put("n", name).put("p", num).put("ty", type))
+                if (contacts.length() < 3000 && seen.add(name + "|" + norm(num))) contacts.put(JSONObject().put("n", name).put("p", num).put("ty", type))
+                numbers += num
             }
         }
         if (Perms.has(ctx, Manifest.permission.READ_CALL_LOG)) ctx.contentResolver.query(CallLog.Calls.CONTENT_URI,
             arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE), null, null,
             CallLog.Calls.DATE + " DESC")?.use { c ->
             val seen = HashSet<String>()
-            while (c.moveToNext() && recent.length() < 20) {
+            while (c.moveToNext() && recent.length() < 30) {
                 val num = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
                 if (!seen.add(num)) continue
                 recent.put(JSONObject().put("n", c.getString(0)?.takeIf { it.isNotBlank() } ?: num).put("p", num)
@@ -228,7 +336,10 @@ object PhoneShare {
             }
         }
         book.clear(); book.addAll(numbers)
+        val hash = "${contacts.length()}-${contacts.toString().hashCode()}"
         Hub.send(JSONObject().put("t", "book").put("fav", fav).put("recent", recent)
-            .put("perm", Perms.has(ctx, Manifest.permission.READ_CONTACTS) && Perms.has(ctx, Manifest.permission.READ_CALL_LOG)))
+            .put("perm", Perms.has(ctx, Manifest.permission.READ_CONTACTS) && Perms.has(ctx, Manifest.permission.READ_CALL_LOG))
+            .apply { if (hash != ch) { put("contacts", contacts).put("ch", hash); AppLog.i("phone", "contacts sent to the screen: ${contacts.length()}") } })
+        sendSms(ctx, maxOf(smsSince, 0L), live = false)
     }
 }
