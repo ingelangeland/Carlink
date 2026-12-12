@@ -53,9 +53,9 @@ class CarBackdrop(start: Int, private val radius: Float, private val border: Int
         p.shader = RadialGradient(b.exactCenterX(), hy, maxOf(w, h) * 0.75f, intArrayOf(0x00000000, 0x00000000, 0xA0000000.toInt()), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(r, p)
         // Glød (uten skarpe linjer)
-        for (i in 0..2) {
-            val th = h * (0.10f - i * 0.03f)
-            val mid = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(accent, 0xFFFFFFFF.toInt(), 0.15f * i), 40 + i * 30)
+        for ((frac, alpha) in listOf(0.55f to 70, 0.22f to 55)) {   // bred og myk – ingen strek
+            val th = h * frac
+            val mid = ColorUtils.setAlphaComponent(accent, alpha)
             p.shader = LinearGradient(0f, hy - th / 2, 0f, hy + th / 2, intArrayOf(mid and 0x00FFFFFF, mid, mid and 0x00FFFFFF), null, Shader.TileMode.CLAMP)
             c.drawRect(b.left.toFloat(), hy - th / 2, b.right.toFloat(), hy + th / 2, p)
         }
