@@ -86,6 +86,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Door warning: seasonal angled pictures, glowing doors.** Owner sent four cut-out WebP press pictures (black IS 300h F Sport):
+  winter front/rear (dark wheels) and summer front/rear; the car must not be altered. Names on the phone: «vinter»/«sommer» (+ «bak») → `CarViews`
+  (`winter-front` …); summer pictures April–September, else winter, else the side/rear ones. Open doors/boot no longer get an orange line: they glow
+  in the cover colour, strongest in the middle (`CarPhotoView`, door outlines measured on the 1152×864 originals). The pictures are in the owner's
+  Google Drive `CarLink` folder (not in the repo).
 - **2026-12-12 – Backdrop: glow only, follows the cover live.** Owner: remove the sharp streak lines everywhere, keep the glow, and let it change with
   the cover like the rest. `CarBackdrop` reads `Ambient.theme` itself (checks every second, fades 0.8 s), so a long call window changes colour too.
 - **2026-12-12 – Door warning and call window: one look.** Owner: car centred vertically, the whole pop-up like the preview, no frame – also for the

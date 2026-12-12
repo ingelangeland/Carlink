@@ -941,7 +941,7 @@ class LinkService : Service() {
                 Hub.send(JSONObject().put("t", "carimg_ok").put("which", o.optString("which")).put("ok", ok))
             }
             "carimg_ok" -> if (isSender) main.post {
-                android.widget.Toast.makeText(this, if (o.optBoolean("ok")) "The car screen saved the picture (${if (o.optString("which") == CarViews.REAR) "from behind" else "from the side"})"
+                android.widget.Toast.makeText(this, if (o.optBoolean("ok")) "The car screen saved the picture (${CarViews.label(o.optString("which"))})"
                     else "The car screen could not use that picture", android.widget.Toast.LENGTH_LONG).show()
             }
             "audio" -> if (!isSender) startAudioPlayback(o)

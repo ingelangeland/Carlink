@@ -39,10 +39,10 @@ class ShareActivity : Activity() {
             ?: uri?.lastPathSegment.orEmpty()
         val msg = when {
             bytes == null -> "Could not read the picture"
-            bytes.size > 4_000_000 -> "The picture is too big (max 4 MB)"
+            bytes.size > 6_000_000 -> "The picture is too big (max 6 MB)"
             !Hub.connected.value -> "Not connected to the car – open CarLink Sender and tap \"Connect\""
             Hub.send(JSONObject().put("t", "carimg").put("which", CarViews.which(name)).put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))) ->
-                "Sending the car picture (${if (CarViews.which(name) == CarViews.REAR) "from behind" else "from the side"}) …"
+                "Sending the car picture (${CarViews.label(CarViews.which(name))}) …"
             else -> "Could not send the picture"
         }
         Toast.makeText(this, msg, Toast.LENGTH_LONG).show()

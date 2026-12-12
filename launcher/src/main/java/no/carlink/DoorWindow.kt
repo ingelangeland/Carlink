@@ -254,20 +254,33 @@ private class DoorCarView(ctx: Context, private val mask: Int, side: Int) : View
 }
 
 /**
- * Bilen tegnet med egne bilder (CarViews): fra siden (førersiden; speilvendt for passasjersiden) og bakfra, med de åpne dørene
- * markert. Er noe åpent på flere sider, toner bildet mykt mellom dem.
+ * Bilen tegnet med egne bilder (CarViews): årstidens skrå bilder, eller bilder fra siden og bakfra. Bildet forfra/fra siden
+ * viser førersiden og speilvendes for passasjersiden; bildet bakfra viser bagasjeluka. Det som er åpent, gløder i fargen fra
+ * coveret – sterkest midt på og svakere mot kantene. Er noe åpent på flere sider, toner bildet mykt mellom dem.
  */
 private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : View(ctx) {
-    companion object {
-        // Omriss på bildet fra siden (førersiden, fronten til høyre), som andel av bredde og høyde
-        private val FRONT = floatArrayOf(.4514f, .8256f, .4486f, .6744f, .4429f, .4651f, .4393f, .2791f, .4429f, .0698f, .5429f, .0744f, .5929f, .1279f,
-            .6286f, .2093f, .6464f, .2791f, .6914f, .3953f, .6943f, .5814f, .6929f, .7674f, .6871f, .8256f)
-        private val BACK = floatArrayOf(.2179f, .2395f, .25f, .1628f, .3f, .0977f, .3571f, .0698f, .4343f, .0651f, .4414f, .2791f, .4471f, .4651f, .4514f, .6744f,
-            .4529f, .8256f, .3714f, .8186f, .2929f, .8093f, .29f, .6977f, .2821f, .6395f, .2643f, .593f, .2464f, .5395f, .2321f, .4651f, .2229f, .3721f)
-        // Bagasjeluka bakfra
-        private val BOOT = floatArrayOf(.1739f, .2471f, .5f, .2412f, .8261f, .2471f, .8304f, .3529f, .8304f, .5294f, .8174f, .5647f, .5f, .5706f, .1826f, .5647f, .1696f, .5294f, .1696f, .3529f)
-        private const val SHOW_MS = 2600L
-        private const val FADE_MS = 500L
+    /** Omriss i bildets egne punkter (bildet er [w]×[h] da de ble målt). */
+    private class Shapes(val w: Float, val h: Float, val frontDoor: FloatArray, val backDoor: FloatArray, val boot: FloatArray)
+
+    private companion object {
+        // Skrå bilder (1152×864), målt på pressebildene
+        val ANGLED_FRONT = Shapes(1152f, 864f,
+            floatArrayOf(618f, 388f, 640f, 355f, 680f, 320f, 725f, 300f, 788f, 296f, 790f, 385f, 815f, 390f, 817f, 560f, 720f, 575f, 620f, 590f, 615f, 480f),
+            floatArrayOf(800f, 296f, 870f, 300f, 910f, 315f, 945f, 340f, 958f, 360f, 975f, 395f, 973f, 445f, 960f, 470f, 947f, 500f, 942f, 552f, 880f, 558f, 817f, 562f, 815f, 390f, 800f, 385f),
+            FloatArray(0))
+        val ANGLED_REAR = Shapes(1152f, 864f, FloatArray(0), FloatArray(0),
+            floatArrayOf(785f, 392f, 830f, 375f, 900f, 365f, 1000f, 362f, 1045f, 368f, 1055f, 400f, 1050f, 440f, 1048f, 490f, 1000f, 497f, 900f, 500f, 820f, 492f, 800f, 470f, 795f, 430f))
+        // Bilder fra siden (førersiden, fronten til høyre) og rett bakfra, som andel av bredde og høyde
+        val SIDE = Shapes(1f, 1f,
+            floatArrayOf(.4514f, .8256f, .4486f, .6744f, .4429f, .4651f, .4393f, .2791f, .4429f, .0698f, .5429f, .0744f, .5929f, .1279f,
+                .6286f, .2093f, .6464f, .2791f, .6914f, .3953f, .6943f, .5814f, .6929f, .7674f, .6871f, .8256f),
+            floatArrayOf(.2179f, .2395f, .25f, .1628f, .3f, .0977f, .3571f, .0698f, .4343f, .0651f, .4414f, .2791f, .4471f, .4651f, .4514f, .6744f,
+                .4529f, .8256f, .3714f, .8186f, .2929f, .8093f, .29f, .6977f, .2821f, .6395f, .2643f, .593f, .2464f, .5395f, .2321f, .4651f, .2229f, .3721f),
+            FloatArray(0))
+        val REAR = Shapes(1f, 1f, FloatArray(0), FloatArray(0),
+            floatArrayOf(.1739f, .2471f, .5f, .2412f, .8261f, .2471f, .8304f, .3529f, .8304f, .5294f, .8174f, .5647f, .5f, .5706f, .1826f, .5647f, .1696f, .5294f, .1696f, .3529f))
+        const val SHOW_MS = 2600L
+        const val FADE_MS = 500L
     }
 
     private enum class Look { LEFT, RIGHT, REAR }
@@ -281,10 +294,33 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
         val f = when (first) { Doors.FR, Doors.RR -> Look.RIGHT; Doors.BOOT -> Look.REAR; else -> Look.LEFT }
         if (f in l) listOf(f) + (l - f) else l
     }
-    private val side = runCatching { BitmapFactory.decodeFile(CarViews.file(ctx, CarViews.SIDE).path) }.getOrNull()
-    private val rear = runCatching { BitmapFactory.decodeFile(CarViews.file(ctx, CarViews.REAR).path) }.getOrNull()
+
+    /** Et bilde, og den delen av det der bilen er (resten er gjennomsiktig). */
+    private class Pic(val bmp: Bitmap, val crop: android.graphics.Rect, val shapes: Shapes)
+
+    private fun load(which: String, shapes: Shapes): Pic? {
+        val b = runCatching { CarViews.path(context, which)?.let { BitmapFactory.decodeFile(it) } }.getOrNull() ?: return null
+        return Pic(b, opaque(b), shapes)
+    }
+
+    /** Hvor bilen er i bildet: alt som ikke er gjennomsiktig. */
+    private fun opaque(b: Bitmap): android.graphics.Rect {
+        if (!b.hasAlpha()) return android.graphics.Rect(0, 0, b.width, b.height)
+        val w = b.width; val h = b.height; val row = IntArray(w)
+        var top = h; var bottom = -1; var left = w; var right = -1
+        for (y in 0 until h step 2) {
+            b.getPixels(row, 0, w, 0, y, w, 1)
+            for (x in 0 until w step 2) if (row[x] ushr 24 > 24) { if (y < top) top = y; bottom = y; if (x < left) left = x; if (x > right) right = x }
+        }
+        return if (bottom < 0) android.graphics.Rect(0, 0, w, h) else android.graphics.Rect(maxOf(0, left - 2), maxOf(0, top - 2), minOf(w, right + 3), minOf(h, bottom + 3))
+    }
+
+    private val set = CarViews.current(ctx)
+    private val front: Pic? = set?.let { load(it.front, if (it.angled) ANGLED_FRONT else SIDE) }
+    private val rear: Pic? = set?.let { load(it.rear, if (it.angled) ANGLED_REAR else REAR) }
+
     private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND; color = DoorCarView.ACCENT }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val path = Path()
     private val dst = RectF()
@@ -294,18 +330,19 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
 
     private val tick = object : Runnable {
         override fun run() {
-            if (looks.size < 2 || !isAttachedToWindow) return
-            val t = android.os.SystemClock.uptimeMillis() - startedAt
-            val step = SHOW_MS + FADE_MS
-            index = ((t / step) % looks.size).toInt()
-            val inStep = t % step
-            fade = if (inStep < SHOW_MS) 1f else 1f - (inStep - SHOW_MS) / FADE_MS.toFloat()
-            invalidate()
-            postOnAnimation(this)
+            if (!isAttachedToWindow) return
+            if (looks.size > 1) {
+                val t = android.os.SystemClock.uptimeMillis() - startedAt
+                val step = SHOW_MS + FADE_MS
+                index = ((t / step) % looks.size).toInt()
+                val inStep = t % step
+                fade = if (inStep < SHOW_MS) 1f else 1f - (inStep - SHOW_MS) / FADE_MS.toFloat()
+                invalidate(); postOnAnimation(this)
+            } else { invalidate(); postDelayed(this, 500) }    // gløden følger coverfargen
         }
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); startedAt = android.os.SystemClock.uptimeMillis(); if (looks.size > 1) postOnAnimation(tick) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); startedAt = android.os.SystemClock.uptimeMillis(); post(tick) }
     override fun onDetachedFromWindow() { removeCallbacks(tick); super.onDetachedFromWindow() }
 
     override fun onDraw(c: Canvas) {
@@ -314,31 +351,51 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
     }
 
     private fun drawLook(c: Canvas, look: Look, alpha: Float) {
-        val b = (if (look == Look.REAR) rear else side) ?: return
-        val k = minOf(width * 0.96f / b.width, height * 0.80f / b.height)
-        val w = b.width * k; val h = b.height * k
-        val bottom = (height + h) / 2          // midt på i høyden
-        dst.set((width - w) / 2, bottom - h, (width + w) / 2, bottom)
+        val p = (if (look == Look.REAR) rear else front) ?: return
+        val cw = p.crop.width().toFloat(); val ch = p.crop.height().toFloat()
+        val k = minOf(width * 0.96f / cw, height * 0.84f / ch)
+        val w = cw * k; val h = ch * k
+        dst.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)   // midt på
         val a = (alpha * 255).toInt()
         // Skygge under bilen
-        shadow.shader = android.graphics.RadialGradient(dst.centerX(), bottom - h * 0.02f, w * 0.5f, intArrayOf(0xC0000000.toInt(), 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
+        shadow.shader = android.graphics.RadialGradient(dst.centerX(), dst.bottom, w * 0.5f, intArrayOf(0xB0000000.toInt(), 0x00000000), null, android.graphics.Shader.TileMode.CLAMP)
         shadow.alpha = a
-        c.save(); c.scale(1f, 0.12f, dst.centerX(), bottom); c.drawCircle(dst.centerX(), bottom, w * 0.5f, shadow); c.restore()
-        pic.alpha = a
+        c.save(); c.scale(1f, 0.10f, dst.centerX(), dst.bottom); c.drawCircle(dst.centerX(), dst.bottom, w * 0.5f, shadow); c.restore()
         c.save()
         if (look == Look.RIGHT) c.scale(-1f, 1f, dst.centerX(), 0f)
-        c.drawBitmap(b, null, dst, pic)
-        val shapes = when (look) {
-            Look.REAR -> listOf(BOOT)
-            Look.LEFT -> listOfNotNull(FRONT.takeIf { mask and Doors.FL != 0 }, BACK.takeIf { mask and Doors.RL != 0 })
-            Look.RIGHT -> listOfNotNull(FRONT.takeIf { mask and Doors.FR != 0 }, BACK.takeIf { mask and Doors.RR != 0 })
+        pic.alpha = a
+        c.drawBitmap(p.bmp, p.crop, dst, pic)
+        val s = p.shapes
+        val open = when (look) {
+            Look.REAR -> listOf(s.boot)
+            Look.LEFT -> listOfNotNull(s.frontDoor.takeIf { mask and Doors.FL != 0 }, s.backDoor.takeIf { mask and Doors.RL != 0 })
+            Look.RIGHT -> listOfNotNull(s.frontDoor.takeIf { mask and Doors.FR != 0 }, s.backDoor.takeIf { mask and Doors.RR != 0 })
         }
-        line.strokeWidth = 1.7f * resources.displayMetrics.density; line.alpha = a
-        for (s in shapes) {
+        // Punkt i bildet → punkt på skjermen
+        val sx = p.bmp.width / s.w; val sy = p.bmp.height / s.h
+        fun px(x: Float) = dst.left + (x * sx - p.crop.left) * k
+        fun py(y: Float) = dst.top + (y * sy - p.crop.top) * k
+        val accent = Ambient.theme.value.accent
+        for (poly in open) {
+            if (poly.size < 6) continue
             path.reset()
-            for (i in s.indices step 2) { val x = dst.left + s[i] * w; val y = dst.top + s[i + 1] * h; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+            var cx = 0f; var cy = 0f
+            for (i in poly.indices step 2) {
+                val x = px(poly[i]); val y = py(poly[i + 1]); cx += x; cy += y
+                if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
             path.close()
-            c.drawPath(path, line)
+            val n = poly.size / 2; cx /= n; cy /= n
+            var r = 1f
+            for (i in poly.indices step 2) r = maxOf(r, kotlin.math.hypot(px(poly[i]) - cx, py(poly[i + 1]) - cy))
+            // Sterkest midt på døra, svakere mot kantene
+            val light = androidx.core.graphics.ColorUtils.blendARGB(accent, Color.WHITE, 0.25f)
+            glow.shader = android.graphics.RadialGradient(cx, cy, r,
+                intArrayOf(androidx.core.graphics.ColorUtils.setAlphaComponent(light, (170 * alpha).toInt()),
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(accent, (90 * alpha).toInt()),
+                    androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 0)),
+                floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP)
+            c.save(); c.clipPath(path); c.drawPaint(glow); c.restore()
         }
         c.restore()
     }
