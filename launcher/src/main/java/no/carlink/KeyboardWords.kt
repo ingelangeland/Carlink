@@ -29,13 +29,13 @@ object KeyboardWords {
         val book = CarPhone.book.value
         if (book != null && book !== contactsSeen) {
             contactsSeen = book
-            lex.values.forEach { lx -> (book.contacts + book.fav).forEach { p -> p.name.split(' ', '-').forEach { w -> if (w.length > 1) lx.add(w, 5_000) } } }
+            lex.values.forEach { lx -> (book.contacts + book.fav).forEach { p -> p.name.split(' ', '-').forEach { w -> if (w.length > 1) lx.add(w, 50_000) } } }
         }
         return l
     }
 
     /** Ord du har skrevet selv kommer foran ordlista, og oftere brukte foran sjeldnere. */
-    private fun rank(times: Int) = 1_000_000 + times * 1000
+    private fun rank(times: Int) = 200_000_000 + times * 1000
 
     fun lookup(ctx: Context, seq: String, lang: String): List<String> = lexicon(ctx, lang).lookup(seq)
 

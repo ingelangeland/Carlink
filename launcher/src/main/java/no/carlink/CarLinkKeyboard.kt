@@ -52,7 +52,9 @@ class CarLinkKeyboard : InputMethodService() {
         private const val TILE = 0x1EFFFFFF
     }
 
-    override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO" }
+    override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
+        // Ordlista lastes i bakgrunnen, så første tastetrykk ikke venter
+        val l = lang; Thread { runCatching { KeyboardWords.lookup(this, "2", l) } }.start() }
 
     /** Alltid vis tastaturet, også når Android tror et fysisk tastatur er koblet til (bilens knapper). */
     override fun onEvaluateInputViewShown(): Boolean = true

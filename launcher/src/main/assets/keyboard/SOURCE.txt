@@ -1,0 +1,8 @@
+Word lists for the CarLink keyboard (words_no.txt, words_en.txt)
+
+Source: FrequencyWords by Hermit Dave – https://github.com/hermitdave/FrequencyWords
+(content/2018/no/no_50k.txt and content/2018/en/en_50k.txt, built from OpenSubtitles).
+Licence: Creative Commons Attribution-ShareAlike 4.0 (CC BY-SA 4.0) – https://creativecommons.org/licenses/by-sa/4.0/
+
+Change: only words made of letters that are on the keypad (a–z, æ, ø, å, ä, ö, ü, é) were kept.
+These two files are shared under the same licence.

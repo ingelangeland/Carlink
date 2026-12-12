@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Keyboard word lists added (owner OK).** `launcher/src/main/assets/keyboard/words_no.txt` (43 580 words) and `words_en.txt`
+  (46 717) from FrequencyWords 2018 50k lists (Hermit Dave, CC BY-SA 4.0), only words made of keypad letters; source in
+  `assets/keyboard/SOURCE.txt` and a line under Settings → Updates. Ranking: words you typed > list words (raw counts) > contact names
+  (50 000). The list loads in the background when the keyboard starts.
 - **2026-12-12 – CarLink's own keyboard (`CarLinkKeyboard`, an InputMethodService in the launcher).** Owner approved the mockups. Big keys in
   the dark faded style; T9 (one press per letter, suggestions above the keys), ABC (multi-tap, 900 ms), 123; * = caps (once/all/none),
   0 = space, 1 = punctuation, # = numbers, side keys Delete (long = word), «NO · T9» (tap = mode, long = language), Hide and the green action
