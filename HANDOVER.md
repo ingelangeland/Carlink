@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Keyboard still hidden (log 2121, Maps search 21:19:22):** Maps opens its text field after the tap, so the tap-only hand-back
+  did not help. The mouse overlay now only takes key focus while CarLink itself is in front; other apps keep their focus (the key filter in
+  `onKeyEvent` still stops the car's Tab/Enter there). If Traditional T9 still shows nothing, it may hide its keys because Android reports a
+  hardware keyboard – check its on-screen keypad setting, or build our own keyboard (owner asked about it, estimate given).
 - **2026-12-12 – Log 2121: Back in Android settings failed; status bar still showed.** My 1.0.222 rule moved taps in the status-bar band down,
   but the band is 77 px here and Android settings' back arrow sits in it (misses 21:19:55–21:20:00) → rule removed. The status bar came from
   other apps (Maps, Settings, T9) that show it themselves; now `SystemBars` sets Android 9's `policy_control immersive.full=*` (bars hidden
