@@ -213,8 +213,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         }
         if (b.fav.isNotEmpty()) {
             val (_, col) = box.column("FAVOURITES", 1.35f)
-            val avail = ((cardW - paddingLeft - paddingRight) * (if (b.recent.isEmpty()) 1f else 1.35f / 2.35f)).toInt() - 20.dp
-            val cols = ((avail + 10.dp) / (150.dp + 10.dp)).coerceIn(2, 6)
+            // Tre i bredden ved siden av siste samtaler, fem når kortene har hele bredden
+            val cols = if (b.recent.isEmpty()) 5 else 3
             b.fav.chunked(cols).forEach { line ->
                 col.addView(LinearLayout(context).apply {
                     orientation = HORIZONTAL
@@ -231,7 +231,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun tile(p: CarPhone.Person): View = FrameLayout(context).also { t ->
         val rest = rounded(TILE, 16)
         t.background = rest
-        t.setPadding(12.dp, 12.dp, 12.dp, 12.dp)
+        t.setPadding(10.dp, 10.dp, 10.dp, 10.dp)
         val call = callButton(36)
         t.addView(LinearLayout(context).apply {
             orientation = VERTICAL
@@ -431,7 +431,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 addView(context.label(m.text, 16f, Color.WHITE).apply {
                     setPadding(14.dp, 9.dp, 14.dp, 9.dp); maxWidth = (cardW * 0.42f).toInt()
                     background = rounded(if (m.me) 0xFF23784F.toInt() else 0x2DFFFFFF, 18)
-                })
+                }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 addView(context.label(time(m.at, clockOnly = true), 11f, Color.WHITE).apply { setPadding(6.dp, 2.dp, 6.dp, 0) })
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp })
         }
