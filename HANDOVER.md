@@ -86,6 +86,8 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Backdrop: glow only, follows the cover live.** Owner: remove the sharp streak lines everywhere, keep the glow, and let it change with
+  the cover like the rest. `CarBackdrop` reads `Ambient.theme` itself (checks every second, fades 0.8 s), so a long call window changes colour too.
 - **2026-12-12 – Door warning and call window: one look.** Owner: car centred vertically, the whole pop-up like the preview, no frame – also for the
   phone pop-up. Both cards now use `CarBackdrop` (dark, glowing streak in the cover colour, no border), with or without own car pictures.
 - **2026-12-12 – Own car pictures in the door warning (kept only on the car screen).** Owner made Lexus press photos black with the own spoiler and lip
