@@ -1412,15 +1412,39 @@ class JoyMouseService : AccessibilityService() {
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}")
     }
 
-    private fun tap(x: Float, y: Float, duration: Long) {
+    /**
+     * Statuslinja skal bare komme fram når du holder joysticken nede og drar fra toppen (eier, 12. desember). Trykk helt øverst
+     * flyttes derfor like under statuslinjas felt, så de ikke åpner den (loggen 12. desember 20:48:29).
+     */
+    private val topBand: Float by lazy {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        (if (id > 0) resources.getDimensionPixelSize(id) else 36).toFloat() + 6f
+    }
+
+    private fun tap(x: Float, y0: Float, duration: Long) {
+        val y = if (y0 < topBand) topBand else y0
         if (duration < 300) judgeTap(x, y)
         log("TAP at %.0f,%.0f duration=%d".format(x, y, duration))
         val p = Path().apply { moveTo(x, y) }
-        runCatching {
-            dispatchGesture(GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(p, 0, duration)).build(), null, null)
+        val send = {
+            runCatching {
+                dispatchGesture(GestureDescription.Builder()
+                    .addStroke(GestureDescription.StrokeDescription(p, 0, duration)).build(), null, null)
+            }
         }
+        // Har prikk-laget tastefokus (for å stoppe bilens Tab/Enter), får ikke appen åpne tastaturet når du trykker i et tekstfelt:
+        // Android avviser det («Ignoring showSoftInput», loggen 12. desember 20:49). Gi fokuset tilbake til appen først.
+        if (keyFocus) {
+            main.removeCallbacks(dropFocus); setKeyFocus(false)
+            noFocusUntil = SystemClock.uptimeMillis() + 1500
+            main.postDelayed({ send() }, 90)
+        } else send()
     }
+
+    /** Er et tastatur framme på skjermen? Da skal ikke prikk-laget ta tastefokuset (da lukkes tastaturet). */
+    private fun keyboardShown(): Boolean = runCatching {
+        windows.any { w -> (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD).also { w.recycle() } }
+    }.getOrDefault(false)
 
     private fun dragUpdate() {
         if (!strokeBusy) dragStep(end = false)
@@ -1571,7 +1595,10 @@ class JoyMouseService : AccessibilityService() {
 
     private fun joyActive() {
         main.removeCallbacks(dropFocus)
-        if (!keyFocus && SystemClock.uptimeMillis() >= noFocusUntil) setKeyFocus(true)
+        if (!keyFocus && SystemClock.uptimeMillis() >= noFocusUntil) {
+            if (keyboardShown()) noFocusUntil = SystemClock.uptimeMillis() + 2000     // du skriver: la appen beholde fokuset
+            else setKeyFocus(true)
+        }
         main.postDelayed(dropFocus, 3000)
     }
 

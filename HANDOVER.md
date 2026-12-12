@@ -86,6 +86,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Log 2050: keyboard never came up; status bar only on a held drag from the top.** Cause: when the joystick moves, the
+  mouse overlay takes key focus for 3 s (to eat the car's Tab/Enter), so a tap in a text field left the app without focus and Android
+  dropped its keyboard request («Ignoring showSoftInput», 20:49:20, 20:50:11; Traditional T9 = `io.github.sspanak.tt9` could not open the
+  keyboard picker, 20:49:47). Now `tap()` gives focus back first (90 ms) and the overlay never takes focus while a keyboard window is up.
+  Start-up root sets `show_ime_with_hard_keyboard 1` (the car's buttons count as a physical keyboard) and logs the keyboard in use and the
+  installed ones. Status bar (vendor pull-down opened 20:48:29): taps in the status-bar band are moved just below it; only a held joystick
+  drag can start there.
 - **2026-12-12 – Mouse scrolling starts at the dot; phone lists keep their place.** `JoyMouseService.scrollAtDot`: the drag now starts at
   the mouse (it started half a drag above/below, so «scroll up» with the mouse near the top of a list began outside it). `PhoneCard`: each list
   remembers how far it is scrolled until the card is closed (tapping a conversation no longer jumps to the top), with a «↑ Top» button.

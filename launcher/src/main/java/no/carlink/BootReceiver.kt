@@ -59,12 +59,20 @@ object SystemFix {
                 // Hovedloggen 2 MB, systemdelen 1 MB. (4 MB gjorde hver lesing treg når den var full: 8 s, loggen 11. desember.)
                 append("logcat -b main -G 2M >/dev/null 2>&1; logcat -b system -G 1M >/dev/null 2>&1\n")
                 append("[ \"$(settings get system SETTING_LUNCH_FIRST_APP)\" = \"$pkg\" ] || { settings put system SETTING_LUNCH_FIRST_APP $pkg; echo LAUNCH_CHANGED; }\n")
+                // Skjermtastaturet også når Android tror et fysisk tastatur er koblet til (bilens knapper melder seg som tastatur), og logg
+                // hvilke tastaturer som finnes og hvilket som er valgt (eier, 12. desember: T9-tastaturet kom ikke fram)
+                append("[ \"$(settings get secure show_ime_with_hard_keyboard)\" = \"1\" ] || { settings put secure show_ime_with_hard_keyboard 1; echo IME_SHOW_ON; }\n")
+                append("echo IME; settings get secure default_input_method; ime list -s 2>/dev/null | tr \"\\n\" \" \"; echo\n")
                 if (p.getBoolean("hideSidePanel", false)) append("am stopservice -n $SIDE_PANEL >/dev/null 2>&1; pm disable $SIDE_PANEL >/dev/null 2>&1\n")
                 append("echo TOP; dumpsys activity activities | grep -m 2 mResumedActivity\n")
                 if (probe) append("echo ZLINK; dumpsys package com.zjinnova.zlink | grep -B2 -A8 StartupBroadcastReceiver | head -30\n")
             }, 30) ?: return@Thread
             p.edit().putBoolean("homesRestored", true).remove("disableFactoryHome").remove("disabledHomes").remove("crashTimes").apply()
             if ("LAUNCH_CHANGED" in out) AppLog.i("app", "screen's startup app set to CarLink")
+            if ("IME_SHOW_ON" in out) AppLog.i("app", "on-screen keyboard now shown even with the car's buttons counted as a keyboard")
+            out.substringAfter("IME\n", "").lines().take(2).let { l ->
+                if (l.size == 2) AppLog.i("app", "keyboard in use: ${l[0].trim()} · installed: ${l[1].trim().take(300)}")
+            }
             out.substringAfter("TOP", "").substringBefore("ZLINK").lines().firstOrNull { "Activity" in it }?.let {
                 AppLog.i("app", "in front at start: ${it.trim().take(200)}")
             }
