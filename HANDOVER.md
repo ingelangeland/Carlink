@@ -90,6 +90,7 @@ performance or smoothness on screen.
   mouse overlay takes key focus for 3 s (to eat the car's Tab/Enter), so a tap in a text field left the app without focus and Android
   dropped its keyboard request («Ignoring showSoftInput», 20:49:20, 20:50:11; Traditional T9 = `io.github.sspanak.tt9` could not open the
   keyboard picker, 20:49:47). Now `tap()` gives focus back first (90 ms) and the overlay never takes focus while a keyboard window is up.
+  Refined (owner): the focus hand-back only happens when the tap lands on a text field (`editableAt`), other taps go straight through.
   Start-up root sets `show_ime_with_hard_keyboard 1` (the car's buttons count as a physical keyboard) and logs the keyboard in use and the
   installed ones. Status bar (vendor pull-down opened 20:48:29): taps in the status-bar band are moved just below it; only a held joystick
   drag can start there.

@@ -1433,13 +1433,31 @@ class JoyMouseService : AccessibilityService() {
             }
         }
         // Har prikk-laget tastefokus (for å stoppe bilens Tab/Enter), får ikke appen åpne tastaturet når du trykker i et tekstfelt:
-        // Android avviser det («Ignoring showSoftInput», loggen 12. desember 20:49). Gi fokuset tilbake til appen først.
-        if (keyFocus) {
+        // Android avviser det («Ignoring showSoftInput», loggen 12. desember 20:49). Gi fokuset tilbake til appen først – bare ved
+        // tekstfelt, så alle andre klikk går rett igjennom som før (eier, 12. desember).
+        if (keyFocus && editableAt(x, y)) {
             main.removeCallbacks(dropFocus); setKeyFocus(false)
             noFocusUntil = SystemClock.uptimeMillis() + 1500
             main.postDelayed({ send() }, 90)
         } else send()
     }
+
+    /** Står det et tekstfelt der du klikker? (Ser bare gjennom appvinduene, høyst 600 elementer.) */
+    private fun editableAt(x: Float, y: Float): Boolean = runCatching {
+        val r = android.graphics.Rect(); var seen = 0
+        fun find(n: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
+            if (n == null || seen++ > 600) return false
+            n.getBoundsInScreen(r)
+            if (!r.contains(x.toInt(), y.toInt())) return false
+            if (n.isEditable) return true
+            for (i in 0 until n.childCount) { val c = n.getChild(i) ?: continue; val hit = find(c); c.recycle(); if (hit) return true }
+            return false
+        }
+        windows.any { w ->
+            val hit = w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && w.root?.let { root -> find(root).also { root.recycle() } } == true
+            w.recycle(); hit
+        }
+    }.getOrDefault(false)
 
     /** Er et tastatur framme på skjermen? Da skal ikke prikk-laget ta tastefokuset (da lukkes tastaturet). */
     private fun keyboardShown(): Boolean = runCatching {
