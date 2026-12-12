@@ -50,6 +50,8 @@ class CarLinkKeyboard : InputMethodService() {
             '7' to "pqrs", '8' to "tuv", '9' to "wxyz", '0' to " ")
         private const val GREEN = 0xFF28AA50.toInt()
         private const val TILE = 0x1EFFFFFF
+        /** Er CarLink-tastaturet framme nå? Musepekeren tar da ikke tastefokuset (det lukket tastaturet, loggen 12. desember 22:08). */
+        @Volatile var showing = false
     }
 
     override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
@@ -75,10 +77,11 @@ class CarLinkKeyboard : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        showing = true
         log("shown (${mode.label})")
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); log("hidden") }
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; log("hidden") }
 
     override fun onCreateInputView(): View = runCatching { buildView() }.getOrElse {
         AppLog.w("keyboard", "could not draw the keyboard: ${it.javaClass.simpleName}: ${it.message?.take(120)}")
@@ -88,7 +91,17 @@ class CarLinkKeyboard : InputMethodService() {
     private fun buildView(): View {
         window.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         val h = (resources.displayMetrics.heightPixels * 0.5f).toInt()
-        val root = FrameLayout(ctx).apply { background = SoftPanel(70.dp.toFloat(), peak = 250, glowY = 0.6f, glow = 35) }
+        // Det mørke feltet toner bare ut oppover og til sidene – nederst går det helt ut, så nederste rad er like tydelig (eier, 12. desember)
+        val edge = 70.dp
+        val soft = SoftPanel(edge.toFloat(), peak = 250, glowY = 0.6f, glow = 35)
+        val root = FrameLayout(ctx).apply {
+            background = object : android.graphics.drawable.Drawable() {
+                override fun draw(c: android.graphics.Canvas) { soft.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom + edge * 2); soft.draw(c) }
+                override fun setAlpha(a: Int) = soft.setAlpha(a)
+                override fun setColorFilter(cf: android.graphics.ColorFilter?) = soft.setColorFilter(cf)
+                @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+            }
+        }
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 34.dp, 0, 6.dp) }
         root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.66f).toInt(), h, Gravity.CENTER_HORIZONTAL))
         // Forslag

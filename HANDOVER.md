@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Log 2209: CarLink keyboard showed in Maps but flickered hidden/shown on every joystick move (22:08:02–22:08:22),
+  losing the word being typed.** The mouse overlay took key focus (its IME-window check missed our keyboard) → `CarLinkKeyboard.showing`
+  flag; `joyActive` never takes focus while it is up. Bottom key row was in the panel's bottom fade → panel now only fades up/sideways.
 - **2026-12-12 – Status bar only after holding the joystick 0.5 s before dragging down (owner).** `dragHeldMs` = time pressed before the
   drag began; any other way the status bar / pull-down appears (systemui window, not volume/toast) is closed at once, and a plain tap in
   the top band is repeated just below it. Logged with the systemui window class to learn what the vendor shows.
