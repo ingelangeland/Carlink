@@ -288,9 +288,9 @@ class JoyMouseService : AccessibilityService() {
             }
             if (pkg == CAR_SYSTEM) { LocalResume.carSystemShown(); carSystemShown() }
             // Statuslinja / nedtrekksmenyen kom fram: hva var fremme, og holdt du joysticken nede? (eier: skal bare komme ved hold-og-dra)
-            val cls = event.className?.toString().orEmpty()
-            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui" && !cls.contains("olume") && !cls.contains("Toast")) {
-                AppLog.i("app", "status bar pulled down over ${currentPkg ?: "?"} (joystick held: ${if (pressed) "yes, ${dragHeldMs} ms before dragging" else "no"}, ${cls.substringAfterLast('.')})")
+            val sysCls = event.className?.toString().orEmpty()
+            if (pkg == "com.android.systemui" && currentPkg != "com.android.systemui" && !sysCls.contains("olume") && !sysCls.contains("Toast")) {
+                AppLog.i("app", "status bar pulled down over ${currentPkg ?: "?"} (joystick held: ${if (pressed) "yes, ${dragHeldMs} ms before dragging" else "no"}, ${sysCls.substringAfterLast('.')})")
                 undoTopTap()
             }
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
