@@ -86,6 +86,8 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Owner tweaks:** keyboard keys narrower and taller (50 % wide, 58 % high); message thread without the name header (the
+  conversation is marked in the list; only the call button stays); recent calls show the phone plus a classic arrow (↙ in, ↗ out, ↘↗ missed).
 - **2026-12-12 – Status bar in Maps search (log 2209, 22:07:35):** not a pull-down – Maps' search screen asks for the status bar, and the
   vendor status bar ignores `policy_control immersive.full=*`. Option A (hide it with negative overscan, restore on a held drag, off while
   reversing) was offered; owner chose B: leave it.

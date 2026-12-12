@@ -90,7 +90,8 @@ class CarLinkKeyboard : InputMethodService() {
 
     private fun buildView(): View {
         window.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        val h = (resources.displayMetrics.heightPixels * 0.5f).toInt()
+        // Smalere og høyere taster (eier, 12. desember)
+        val h = (resources.displayMetrics.heightPixels * 0.58f).toInt()
         // Det mørke feltet toner bare ut oppover og til sidene – nederst går det helt ut, så nederste rad er like tydelig (eier, 12. desember)
         val edge = 70.dp
         val soft = SoftPanel(edge.toFloat(), peak = 250, glowY = 0.6f, glow = 35)
@@ -103,7 +104,7 @@ class CarLinkKeyboard : InputMethodService() {
             }
         }
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 34.dp, 0, 6.dp) }
-        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.66f).toInt(), h, Gravity.CENTER_HORIZONTAL))
+        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), h, Gravity.CENTER_HORIZONTAL))
         // Forslag
         val sugg = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         suggestions = sugg

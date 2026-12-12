@@ -262,7 +262,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun LinearLayout.recent(p: CarPhone.Person) {
         val missed = p.kind == "missed"
         val r = row()
-        r.addView(CallKindIcon(context, p.kind), LayoutParams(30.dp, 30.dp).apply { rightMargin = 12.dp })
+        r.addView(CallKindIcon(context, p.kind), LayoutParams(50.dp, 28.dp).apply { rightMargin = 12.dp })
         r.addView(LinearLayout(context).apply {
             orientation = VERTICAL
             addView(context.label(p.name, 17f, if (missed) RED else Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
@@ -418,13 +418,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun thread(c: CarPhone.Conv): View = LinearLayout(context).apply {
         orientation = VERTICAL
         addView(LinearLayout(context).apply {
-            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(avatar(c.title, 36), LayoutParams(36.dp, 36.dp).apply { rightMargin = 10.dp })
-            addView(LinearLayout(context).apply {
-                orientation = VERTICAL
-                addView(context.label(c.title.ifBlank { "Unknown" }, 17f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                addView(context.label(listOf(c.app, c.number).filter { it.isNotBlank() }.joinToString(" · "), 13f, Color.WHITE).apply { maxLines = 1 })
-            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+            // Uten navn: samtalen er markert i lista til venstre (eier, 12. desember). Bare ringeknappen står igjen her.
+            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END
             if (c.number.isNotBlank()) {
                 // Samme regel som i telefonmenyen: første trykk markerer (grønn), neste – eller svarknappen på rattet – ringer
                 val call = callButton(40).apply { visibility = VISIBLE; background = rounded(TILE, 20) }
@@ -527,16 +522,19 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         private val phone = ContextCompat.getDrawable(ctx, R.drawable.ic_phone)?.mutate()?.apply { setTint(color) }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         private val path = Path()
+        /** Telefonrøret til venstre, og den klassiske pila ved siden av (eier, 12. desember): ↙ inn, ↗ ut, og ↘↗ for ubesvart. */
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            phone?.setBounds(0, (h * 0.22f).toInt(), (w * 0.78f).toInt(), h.toInt()); phone?.draw(c)
-            p.strokeWidth = w * 0.07f
-            val l = w * 0.66f; val t = 0f; val r = w; val b = h * 0.34f
+            phone?.setBounds(0, 0, h.toInt(), h.toInt()); phone?.draw(c)
+            p.strokeWidth = h * 0.1f
+            val pad = h * 0.14f
+            val l = h * 1.12f; val r = w - pad; val t = pad; val b = h - pad; val head = h * 0.34f
             path.reset()
             when (kind) {
-                "missed" -> { path.moveTo(l, t); path.lineTo(r, b); path.moveTo(r, t); path.lineTo(l, b) }
-                "out" -> { path.moveTo(l, b); path.lineTo(r, t); path.moveTo(r - w * 0.16f, t); path.lineTo(r, t); path.lineTo(r, t + h * 0.16f) }
-                else -> { path.moveTo(r, t); path.lineTo(l, b); path.moveTo(l, b - h * 0.16f); path.lineTo(l, b); path.lineTo(l + w * 0.16f, b) }
+                // Ubesvart: ned og så opp igjen, med pilspiss opp til høyre
+                "missed" -> { path.moveTo(l, t); path.lineTo((l + r) / 2, b); path.lineTo(r, t); path.moveTo(r - head, t); path.lineTo(r, t); path.lineTo(r, t + head) }
+                "out" -> { path.moveTo(l, b); path.lineTo(r, t); path.moveTo(r - head, t); path.lineTo(r, t); path.lineTo(r, t + head) }
+                else -> { path.moveTo(r, t); path.lineTo(l, b); path.moveTo(l, b - head); path.lineTo(l, b); path.lineTo(l + head, b) }
             }
             c.drawPath(path, p)
         }
