@@ -27,10 +27,13 @@ class PhoneWindow(service: Context, private val wm: WindowManager) {
         val root = object : FrameLayout(ctx) {
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { rest(); return super.dispatchTouchEvent(e) }
         }
-        root.setBackgroundColor(0x61000000)
+        root.setBackgroundColor(SoftPanel.DIM)
         root.setOnClickListener { close() }        // trykk utenfor kortet lukker
         val card = PhoneCard(ctx) { close() }
         card.show(m)
+        // Mørkt felt bak kortet, større enn kortet og tonet ut mot skjermen (samme stil som dørvarselet)
+        if (!card.full) root.addView(PanelBehind(ctx, card, 100.dp, SoftPanel(100.dp.toFloat(), peak = 240, glowX = 0.35f, glow = 45)),
+            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(card, FrameLayout.LayoutParams(card.fit(pt.x, pt.y),
             if (card.full) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
@@ -51,6 +54,7 @@ class PhoneWindow(service: Context, private val wm: WindowManager) {
         main.removeCallbacks(timeout)
         val v = view ?: return
         view = null
+        PhoneCard.armed = null
         fun gone() { if (v.isAttachedToWindow) runCatching { wm.removeView(v) } }
         if (now) { gone(); return }
         // Mens det toner ut skal trykk gå til appen under

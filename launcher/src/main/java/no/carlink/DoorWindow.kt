@@ -66,6 +66,8 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
     private var dim: View? = null
     private companion object { const val FADE = 400L }
     private var cardW = 0
+    private var cardH = 0
+    private var panel: SoftPanel? = null
     private var wanted = 0
     private var side = Doors.FL
     private val timeout = Runnable { hide() }
@@ -85,8 +87,9 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         main.postDelayed(timeout, 15 * 60_000L)
         view?.let { v -> fill((v as FrameLayout).getChildAt(v.childCount - 1) as LinearLayout); return }
         val pt = Point(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(pt)
-        val w = (pt.x * 0.4f).toInt(); val h = (pt.y * 0.4f).toInt()
-        cardW = w
+        // Det mørke feltet dekker nesten hele høyden og toner ut mot kantene; innholdet står midt i (eier, 12. desember)
+        val w = (pt.x * 0.79f).toInt(); val h = pt.y
+        cardW = pt.x; cardH = pt.y
         add(w, h, added)
     }
 
@@ -140,19 +143,13 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
 
     @SuppressLint("ClickableViewAccessibility")
     private fun add(w: Int, h: Int, added: () -> Unit) {
-        val r = 28.dp.toFloat()
-        val card = FrameLayout(ctx).apply {
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(v: View, o: Outline) = o.setRoundRect(0, 0, v.width, v.height, r)
-            }
-            setOnClickListener { hide() }
-        }
+        val card = FrameLayout(ctx).apply { setOnClickListener { hide() } }
         val fill = FrameLayout.LayoutParams.MATCH_PARENT
-        val deep = Ambient.deep(Ambient.theme.value.dark)
-        // Tett kort, litt lysere enn skjermen bak (som gjøres mørkere), med tydelig kant
-        card.background = CarBackdrop(Ambient.theme.value.accent, r, 0)   // mørk, med lysstripe i coverfargen, uten ramme
-        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(22.dp, 18.dp, 22.dp, 18.dp) }
+        // Mørkt felt uten ramme, like mørkt bak teksten som bak bilen, som toner ut i dempingen rundt
+        val soft = SoftPanel(h * 0.22f, peak = 255, color = 0xFF000000.toInt(), glow = 0)
+        panel = soft
+        card.background = soft
+        val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         card.addView(row, FrameLayout.LayoutParams(fill, fill))
         fill(row)
         val lp = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -160,7 +157,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
         // Resten av skjermen blir mørkere, men kartet og musikken går som vanlig, og trykk går rett igjennom.
         // Eget lag (ikke Androids egen demping, som kommer og går brått), så alt kan tone mykt inn og ut sammen.
-        val shade = View(ctx).apply { setBackgroundColor(0x61000000) }
+        val shade = View(ctx).apply { setBackgroundColor(SoftPanel.DIM) }
         // Musepekerens lag ligger alltid over hele skjermen: legg varselet der (under prikken). Da slipper Android å opprette og
         // fjerne lag – skjermen kunne blinke når de ble borte (eier, 11. desember). Trykk går da rett igjennom varselet.
         layer()?.let { host ->
@@ -189,21 +186,71 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
     private fun fill(row: LinearLayout) {
         // Bilen og teksten er én gruppe som alltid står midt på varselet
         row.removeAllViews()
-        // Egne bilder (fra telefonen): bilen fra siden er bred, og får mer plass
-        if (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted)) row.addView(OpenPhotoView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.56f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
-        else if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.56f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
-        else row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((cardW * 0.42f).toInt(), LinearLayout.LayoutParams.MATCH_PARENT))
-        val names = Doors.names(wanted)
-        val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
-        names.forEach { n ->
-            txt.addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(View(ctx).apply { background = rounded(DoorCarView.ACCENT, 6) }, LinearLayout.LayoutParams(11.dp, 11.dp).apply { rightMargin = 12.dp })
-                addView(ctx.label(n, if (names.size == 1) 25f else if (names.size <= 3) 20f else 17f, Color.WHITE, true))
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = 5.dp })
+        val carW = (cardW * 0.36f).toInt(); val carH = (cardH * 0.48f).toInt()
+        // Egne bilder (fra telefonen) vises hele; den mørke bakgrunnen deres går i ett med feltet rundt
+        if (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted)) {
+            val v = OpenPhotoView(ctx, wanted, side)
+            v.corner?.let { panel?.color = it }
+            row.addView(v, LinearLayout.LayoutParams(carW, carH))
+        } else if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams(carW, carH))
+        else row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((carW * 0.75f).toInt(), carH))
+        row.addView(DoorText.build(ctx, wanted), LinearLayout.LayoutParams((cardW * 0.215f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = (cardW * 0.036f).toInt() })
+    }
+}
+
+/** Teksten i dørvarselet: varsel øverst, et punkt for hvert som er åpent, og hva du skal gjøre. All tekst i full styrke. */
+private object DoorText {
+    const val ORANGE = 0xFFFF9632.toInt()
+    const val RED = 0xFFFF5046.toInt()
+
+    fun build(ctx: Context, mask: Int): LinearLayout {
+        val doors = Integer.bitCount(mask and (Doors.FL or Doors.FR or Doors.RL or Doors.RR))
+        val boot = mask and Doors.BOOT != 0
+        val head = "WARNING: " + when {
+            doors > 1 && boot -> "DOORS & BOOT OPEN"; doors == 1 && boot -> "DOOR & BOOT OPEN"
+            doors > 1 -> "DOORS OPEN"; doors == 1 -> "DOOR OPEN"; else -> "BOOT OPEN"
         }
-        txt.addView(ctx.label("Open", 18f, 0xCCFFFFFF.toInt()).apply { setPadding(23.dp, 0, 0, 0) })
-        row.addView(txt, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = 24.dp })
+        val foot = when {
+            doors > 1 && boot -> "Close all doors and the boot before driving"; doors == 1 && boot -> "Close the door and the boot before driving"
+            doors > 1 -> "Close all doors before driving"; doors == 1 -> "Close the door before driving"; else -> "Close the boot before driving"
+        }
+        val names = Doors.names(mask)
+        val big = names.size <= 3
+        val match = LinearLayout.LayoutParams.MATCH_PARENT; val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(warn(ctx, head, 12.5f, true), LinearLayout.LayoutParams(match, wrap).apply { bottomMargin = 8.dp })
+        names.forEach { n ->
+            col.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, if (big) 6.dp else 4.dp, 0, if (big) 6.dp else 4.dp)
+                addView(View(ctx).apply { background = rounded(RED, 4) }, LinearLayout.LayoutParams(7.dp, 7.dp).apply { rightMargin = 11.dp })
+                addView(ctx.label(n, if (big) 18f else 16f, Color.WHITE).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, wrap, 1f))
+                addView(ctx.label("OPEN", if (big) 14.5f else 13f, RED, true))
+            }, LinearLayout.LayoutParams(match, wrap))
+            col.addView(View(ctx).apply { setBackgroundColor(0x2DFFFFFF) }, LinearLayout.LayoutParams(match, 1))
+        }
+        col.addView(warn(ctx, foot, 13f, false), LinearLayout.LayoutParams(match, wrap).apply { topMargin = 12.dp })
+        return col
+    }
+
+    private fun warn(ctx: Context, text: String, sp: Float, bold: Boolean) = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        addView(WarnIcon(ctx), LinearLayout.LayoutParams(14.dp, 13.dp).apply { rightMargin = 7.dp })
+        addView(ctx.label(text, sp, ORANGE, bold))
+    }
+
+    /** Oransje varseltrekant med utropstegn. */
+    private class WarnIcon(ctx: Context) : View(ctx) {
+        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val path = Path()
+        override fun onDraw(c: Canvas) {
+            val w = width.toFloat(); val h = height.toFloat()
+            path.reset(); path.moveTo(w / 2, 0f); path.lineTo(w, h); path.lineTo(0f, h); path.close()
+            p.color = ORANGE; p.style = Paint.Style.FILL; c.drawPath(path, p)
+            p.color = Color.BLACK; p.strokeWidth = w * 0.13f; p.strokeCap = Paint.Cap.ROUND
+            c.drawLine(w / 2, h * 0.38f, w / 2, h * 0.66f, p)
+            c.drawCircle(w / 2, h * 0.83f, w * 0.07f, p)
+        }
     }
 }
 
@@ -451,9 +498,10 @@ private class OpenPhotoView(ctx: Context, mask: Int, first: Int) : View(ctx) {
         CarViews.openPicture(ctx, code)?.let { p -> runCatching { BitmapFactory.decodeFile(p) }.getOrNull() }?.let { Look(it, mirror) }
     }
 
+    /** Fargen i hjørnet av bildet (bakgrunnen rundt bilen), så feltet rundt kan få nøyaktig samme farge. */
+    val corner: Int? = looks.firstOrNull()?.bmp?.let { b -> runCatching { b.getPixel(minOf(3, b.width - 1), minOf(3, b.height - 1)) or 0xFF000000.toInt() }.getOrNull() }
+
     private val pic = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val fadeX = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
-    private val fadeY = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN) }
     private val dst = RectF()
     private var index = 0
     private var fade = 1f
@@ -482,18 +530,13 @@ private class OpenPhotoView(ctx: Context, mask: Int, first: Int) : View(ctx) {
 
     private fun draw(c: Canvas, look: Look, alpha: Float) {
         val b = look.bmp
-        val k = minOf(width * 1.0f / b.width, height * 0.95f / b.height)
+        val k = minOf(width * 1.0f / b.width, height * 1.0f / b.height)
         val w = b.width * k; val h = b.height * k
         dst.set((width - w) / 2, (height - h) / 2, (width + w) / 2, (height + h) / 2)   // midt på
         val layer = c.saveLayerAlpha(dst, (alpha * 255).toInt())
         if (look.mirror) { c.save(); c.scale(-1f, 1f, dst.centerX(), 0f); c.drawBitmap(b, null, dst, pic); c.restore() }
         else c.drawBitmap(b, null, dst, pic)
-        // Kantene toner ut, så den svarte bakgrunnen i bildet glir over i varselet
-        val clear = 0x00000000; val full = 0xFF000000.toInt()
-        fadeX.shader = android.graphics.LinearGradient(dst.left, 0f, dst.right, 0f, intArrayOf(clear, full, full, clear), floatArrayOf(0f, 0.14f, 0.86f, 1f), android.graphics.Shader.TileMode.CLAMP)
-        c.drawRect(dst, fadeX)
-        fadeY.shader = android.graphics.LinearGradient(0f, dst.top, 0f, dst.bottom, intArrayOf(clear, full, full, clear), floatArrayOf(0f, 0.12f, 0.88f, 1f), android.graphics.Shader.TileMode.CLAMP)
-        c.drawRect(dst, fadeY)
+        // Bildet vises helt, uten at noe toner inn i bilen (eier, 12. desember): feltet rundt har samme farge som bakgrunnen
         c.restoreToCount(layer)
     }
 }

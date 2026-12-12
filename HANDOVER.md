@@ -86,6 +86,14 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – New look for door warning, call window and phone menu; answer button calls the marked contact.** Owner approved mockups
+  (frameless dark field that fades into the dimmed screen, slightly rounded corners, all text at full strength, screen dimmed more: `SoftPanel.DIM`
+  = 0xA5). `SoftPanel` (new) = the faded field + optional cover-colour glow; `PanelBehind` draws it behind the phone card. Door warning: field
+  covers 79 % × full height, car picture shown whole (no fade into it, field takes the picture's corner colour), text = «WARNING: DOORS & BOOT OPEN»,
+  a red dot + «OPEN» per item, «Close all doors … before driving»; no «NOT READY TO DRIVE». Call window: field drawn by a separate
+  non-touchable window under it (`CallWindow.Back`), green «INCOMING CALL» / «IN CALL · mm:ss». Phone menu: no card background,
+  green «PHONE» title, plain tiles/rows. Wheel answer (`21 2 4`) → `wheelAnswer` dials what is marked green in the phone menu
+  (`PhoneCard.armed`); with nothing marked CarLink does nothing (the Lexus redials on 2–3 presses). **Not tested in the car yet.**
 - **2026-12-12 – Logs 1215/1219.** (1) Light stayed at night after starting the car: the screen cold-booted with the clock at 2023-09-05 22:57
   until 12:14:17 (network time). Now: a clock before 2026 counts as day, and the phone sends its clock in `hello` → `ClockSync` sets the screen's
   clock (root, `service call alarm 2 i64` / `date -u`) if it is more than 1 min off. (2) Door card stayed only 6 s – now until everything is

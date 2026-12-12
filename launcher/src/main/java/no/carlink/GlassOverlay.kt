@@ -50,7 +50,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         visibility = INVISIBLE
         isClickable = true                      // fanger trykk så de ikke går til skjermen bak
         setOnClickListener { close() }          // trykk utenfor innholdet lukker
-        if (dimOnly) smoke.setBackgroundColor(0x61000000) else smoke.background = smokeBg
+        if (dimOnly) smoke.setBackgroundColor(SoftPanel.DIM) else smoke.background = smokeBg
         if (oldAndroid) addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(smoke, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -62,6 +62,8 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
     protected open fun onTheme(t: Ambient.Theme) {}
     protected open fun onOpening() {}
     protected open fun onClosing() {}
+    /** Hvor langt den har kommet med å åpne seg (0–1), for det som skal tone sammen med innholdet. */
+    protected open fun onProgress(p: Float) {}
 
     fun open() {
         if (isOpen) return
@@ -114,6 +116,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         body.alpha = p
         val s = 0.94f + 0.06f * p
         body.scaleX = s; body.scaleY = s
+        onProgress(p)
         if (Build.VERSION.SDK_INT >= 31 && !dimOnly) {
             // Uskarpheten oppdateres i 5 trinn: bakgrunnen står stille mellom trinnene → jevn animasjon
             val step = ceil(p * 5f).toInt().coerceIn(0, 5)

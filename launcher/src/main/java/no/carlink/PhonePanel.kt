@@ -12,7 +12,13 @@ class PhonePanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget,
     override val body: View get() = card
     private var mode = PhoneCard.Mode.CALLS
 
-    init { addView(card, LayoutParams(0, LayoutParams.WRAP_CONTENT, Gravity.CENTER)) }
+    /** Mørkt felt bak kortet, større enn kortet og tonet ut mot skjermen (samme stil som dørvarselet). */
+    private val behind = PanelBehind(ctx, card, 100.dp, SoftPanel(100.dp.toFloat(), peak = 240, glowX = 0.35f, glow = 45))
+
+    init {
+        addView(behind, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(card, LayoutParams(0, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -32,6 +38,7 @@ class PhonePanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget,
     /** Rattknappen: åpne, eller lukk hvis den alt er åpen. */
     fun toggle(m: PhoneCard.Mode) { if (isOpen && mode == m) close() else show(m) }
 
-    override fun onOpening() { card.show(mode); size() }
-    override fun onClosing() { card.active = false }
+    override fun onOpening() { card.show(mode); behind.visibility = if (card.full) GONE else VISIBLE; size() }
+    override fun onClosing() { card.disarm(); card.active = false }
+    override fun onProgress(p: Float) { behind.alpha = p }
 }

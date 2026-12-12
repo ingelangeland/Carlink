@@ -694,6 +694,14 @@ class JoyMouseService : AccessibilityService() {
         openPhoneWindow()
     }
 
+    /** Svarknappen på rattet: er et navn eller nummer markert (grønt) i telefonmenyen, ringes det (eier, 12. desember). */
+    private fun wheelAnswer() {
+        if (callOn || CarPhone.call.value != null) return
+        val dial = PhoneCard.armed ?: return
+        AppLog.i("buttons", "answer button → calling the marked contact")
+        dial()
+    }
+
     private fun openPhoneWindow() {
         val w = phoneWindow ?: PhoneWindow(this, wm ?: return).also { phoneWindow = it }
         if (w.open(PhoneCard.Mode.CALLS) && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
@@ -1089,8 +1097,10 @@ class JoyMouseService : AccessibilityService() {
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
-        // Legg på på rattet: 21 02 05 01. (Svar, 21 02 04, brukes ikke: bilen ringer selv siste nummer når den trykkes flere ganger.)
+        // Legg på på rattet: 21 02 05 01. Svar, 21 02 04: ringer bare den som er markert i telefonmenyen (bilen ringer selv siste
+        // nummer når den trykkes 2–3 ganger, så uten noe markert gjør CarLink ingenting).
         if (b[0] == 0x21 && b[2] == 0x05 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
+        if (b[0] == 0x21 && b[2] == 0x04 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelAnswer() }
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
         if (b[0] == 0x2a && b[1] == 0x0a) { carCall = b[2] == 0x0b; if (carCall) lastCallAt = SystemClock.elapsedRealtime() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
