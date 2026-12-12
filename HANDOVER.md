@@ -86,6 +86,13 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – CarLink's own keyboard (`CarLinkKeyboard`, an InputMethodService in the launcher).** Owner approved the mockups. Big keys in
+  the dark faded style; T9 (one press per letter, suggestions above the keys), ABC (multi-tap, 900 ms), 123; * = caps (once/all/none),
+  0 = space, 1 = punctuation, # = numbers, side keys Delete (long = word), «NO · T9» (tap = mode, long = language), Hide and the green action
+  key (Search/Go/Send/Next/Done/Enter). Always shown even with the car's «hardware keyboard» (`onEvaluateInputViewShown`). Words:
+  `core/Lexicon.kt` (T9 lookup, `LexiconTest`) via `KeyboardWords` = optional word list asset `keyboard/words_no|en.txt` (not added yet –
+  waiting for the owner's OK to download FrequencyWords no/en 50k, CC BY-SA 4.0) + contact names + words you typed (kept on the screen).
+  `Keyboards.wanted` now prefers this keyboard. Mouse key focus reverted to 1.0.224 behaviour (owner). **Not tested in the car yet.**
 - **2026-12-12 – Keyboard still hidden (log 2121, Maps search 21:19:22):** Maps opens its text field after the tap, so the tap-only hand-back
   did not help. The mouse overlay now only takes key focus while CarLink itself is in front; other apps keep their focus (the key filter in
   `onKeyEvent` still stops the car's Tab/Enter there). If Traditional T9 still shows nothing, it may hide its keys because Android reports a

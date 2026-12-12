@@ -127,5 +127,16 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+        <!-- CarLinks eget skjermtastatur (T9 / ABC / 123) -->
+        <service
+            android:name="no.carlink.CarLinkKeyboard"
+            android:label="CarLink keyboard"
+            android:permission="android.permission.BIND_INPUT_METHOD"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/carlink_keyboard" />
+        </service>
     </application>
 </manifest>

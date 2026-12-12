@@ -1603,9 +1603,6 @@ class JoyMouseService : AccessibilityService() {
 
     private fun joyActive() {
         main.removeCallbacks(dropFocus)
-        // Bare i CarLink: i andre apper tok laget fokuset fra appen, så tastaturet aldri kom (Maps' søk, loggen 12. desember 21:19).
-        // Bilens Tab/Enter stoppes der uansett av tastefilteret (onKeyEvent).
-        if (currentPkg != packageName) { if (keyFocus) setKeyFocus(false); return }
         if (!keyFocus && SystemClock.uptimeMillis() >= noFocusUntil) {
             if (keyboardShown()) noFocusUntil = SystemClock.uptimeMillis() + 2000     // du skriver: la appen beholde fokuset
             else setKeyFocus(true)

@@ -1,0 +1,290 @@
+package no.carlink
+
+import android.content.Context
+import android.graphics.Color
+import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import android.text.InputType
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+
+/**
+ * CarLinks eget skjermtastatur (eier, 12. desember): store taster for joysticken, samme mørke stil som varslene.
+ * T9: ett trykk per bokstav, ordforslag over tastene. ABC: flere trykk per bokstav (2-2 = b). 123: tall.
+ * Vises alltid – også når Android tror bilens knapper er et fysisk tastatur.
+ */
+class CarLinkKeyboard : InputMethodService() {
+    private enum class Mode(val label: String) { T9("T9"), ABC("ABC"), NUM("123") }
+    private enum class Caps { NONE, ONCE, ALL }
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var ctx: Context
+    private var mode = Mode.T9
+    private var caps = Caps.ONCE
+    private var lang = "NO"
+    private var info: EditorInfo? = null
+
+    // T9: tastene for ordet du holder på med, og hvilket forslag som er valgt
+    private var seq = ""
+    private var pick = 0
+    private var words: List<String> = emptyList()
+    // ABC: siste tast og hvor mange ganger den er trykket
+    private var abcKey = ' '
+    private var abcCount = 0
+    private val abcDone = Runnable { finishAbc() }
+
+    private var suggestions: LinearLayout? = null
+    private var modeKey: TextView? = null
+    private var actionKey: TextView? = null
+    private var capsKey: TextView? = null
+
+    companion object {
+        private val letters = mapOf('1' to ".,?!'-", '2' to "abcæå", '3' to "def", '4' to "ghi", '5' to "jkl", '6' to "mnoø",
+            '7' to "pqrs", '8' to "tuv", '9' to "wxyz", '0' to " ")
+        private const val GREEN = 0xFF28AA50.toInt()
+        private const val TILE = 0x1EFFFFFF
+    }
+
+    override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO" }
+
+    /** Alltid vis tastaturet, også når Android tror et fysisk tastatur er koblet til (bilens knapper). */
+    override fun onEvaluateInputViewShown(): Boolean = true
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onCreateInputView(): View {
+        window.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        val h = (resources.displayMetrics.heightPixels * 0.5f).toInt()
+        val root = FrameLayout(ctx).apply { background = SoftPanel(70.dp.toFloat(), peak = 250, glowY = 0.6f, glow = 35) }
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 34.dp, 0, 6.dp) }
+        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.66f).toInt(), h, Gravity.CENTER_HORIZONTAL))
+        // Forslag
+        val sugg = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        suggestions = sugg
+        col.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(sugg) },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 38.dp).apply { bottomMargin = 6.dp })
+        // Taster: 3 kolonner tall og en kolonne med funksjoner
+        val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        col.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        val keys = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        grid.addView(keys, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 3f))
+        listOf("123", "456", "789", "*0#").forEach { row ->
+            keys.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                row.forEachIndexed { i, d -> addView(key(d), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 6.dp }) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
+        }
+        val side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        grid.addView(side, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = 12.dp })
+        fun sideKey(text: String, bg: Int = TILE, click: () -> Unit, long: (() -> Unit)? = null) = ctx.label(text, 17f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; background = rounded(bg, 22); setOnClickListener { click() }
+            long?.let { l -> setOnLongClickListener { l(); true } }
+        }.also { side.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp }) }
+        sideKey("⌫  Delete", click = { delete() }, long = { clearWord() })
+        modeKey = sideKey("", click = { nextMode() }, long = { switchLang() })
+        sideKey("⌄  Hide", click = { commitAll(); requestHideSelf(0) })
+        actionKey = sideKey("Enter", GREEN, click = { action() })
+        showState()
+        return root
+    }
+
+    /** Bare tastene tar plass i appen – det tonede feltet over dem ligger over appen. */
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        val top = outInsets.contentTopInsets + 34.dp
+        outInsets.contentTopInsets = top; outInsets.visibleTopInsets = top
+    }
+
+    private fun key(d: Char): View = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(18.dp, 0, 10.dp, 0)
+        background = rounded(TILE, 22)
+        addView(ctx.label(d.toString(), 21f, Color.WHITE, true).apply { includeFontPadding = false })
+        val sub = when (d) { '*' -> "⇧ Aa"; '0' -> "space"; '#' -> "123"; else -> letters[d] ?: "" }
+        addView(ctx.label(sub, 14f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 })
+        if (d == '*') capsKey = getChildAt(1) as TextView
+        setOnClickListener { press(d) }
+        setOnLongClickListener { if (d.isDigit()) { commitAll(); type(d.toString()) } else if (d == '0') { commitAll(); type("0") }; true }
+    }
+
+    // ------------------------------------------------------------------ oppstart
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        info = attribute
+        seq = ""; words = emptyList(); pick = 0; abcKey = ' '; abcCount = 0
+        val cls = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
+        mode = when (cls) {
+            InputType.TYPE_CLASS_NUMBER, InputType.TYPE_CLASS_PHONE, InputType.TYPE_CLASS_DATETIME -> Mode.NUM
+            else -> if (prefs().getString("kbMode", "T9") == "ABC") Mode.ABC else Mode.T9
+        }
+        val variation = (attribute?.inputType ?: 0) and InputType.TYPE_MASK_VARIATION
+        val noCaps = variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || variation == InputType.TYPE_TEXT_VARIATION_URI ||
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD
+        caps = if (noCaps || cls != InputType.TYPE_CLASS_TEXT) Caps.NONE else Caps.ONCE
+        showState()
+    }
+
+    override fun onFinishInput() { commitAll(); super.onFinishInput() }
+
+    // ------------------------------------------------------------------ taster
+
+    private fun press(d: Char) {
+        when (d) {
+            '*' -> { caps = when (caps) { Caps.NONE -> Caps.ONCE; Caps.ONCE -> Caps.ALL; Caps.ALL -> Caps.NONE }; showState(); refreshWord() }
+            '#' -> { commitAll(); mode = if (mode == Mode.NUM) (if (prefs().getString("kbMode", "T9") == "ABC") Mode.ABC else Mode.T9) else Mode.NUM; showState() }
+            else -> when (mode) {
+                Mode.NUM -> type(d.toString())
+                Mode.ABC -> abc(d)
+                Mode.T9 -> t9(d)
+            }
+        }
+    }
+
+    private fun applyCaps(s: String): String = when (caps) {
+        Caps.ALL -> s.uppercase()
+        Caps.ONCE -> s.replaceFirstChar { it.uppercase() }
+        Caps.NONE -> s
+    }
+
+    private fun afterLetter() { if (caps == Caps.ONCE) { caps = Caps.NONE; showState() } }
+
+    private fun type(s: String) { currentInputConnection?.commitText(s, 1) }
+
+    // ---- T9
+
+    private fun t9(d: Char) {
+        if (d == '0') { commitWord(); type(" "); autoCaps(); return }
+        if (d == '1') { commitWord(); abcKey = ' '; abc('1'); return }
+        seq += d; pick = 0
+        refreshWord()
+    }
+
+    private fun refreshWord() {
+        if (seq.isEmpty()) { showSuggestions(emptyList()); return }
+        words = KeyboardWords.lookup(this, seq, lang).ifEmpty { listOf(fallback(seq)) }
+        if (pick >= words.size) pick = 0
+        currentInputConnection?.setComposingText(capsFor(words[pick]), 1)
+        showSuggestions(words)
+    }
+
+    /** Ingen ord passer: vis første bokstav på hver tast (så du ser hva du har tastet). */
+    private fun fallback(s: String) = s.map { letters[it]?.first() ?: it }.joinToString("")
+
+    private fun capsFor(w: String) = if (caps == Caps.NONE) w else applyCaps(w)
+
+    private fun commitWord() {
+        if (seq.isEmpty()) return
+        val w = capsFor(words.getOrElse(pick) { fallback(seq) })
+        currentInputConnection?.commitText(w, 1)
+        KeyboardWords.learn(this, w, lang)
+        seq = ""; words = emptyList(); pick = 0; showSuggestions(emptyList()); afterLetter()
+    }
+
+    private fun chooseSuggestion(i: Int) {
+        if (mode == Mode.T9 && seq.isNotEmpty()) { pick = i; commitWord(); type(" "); autoCaps() }
+    }
+
+    // ---- ABC (flere trykk)
+
+    private fun abc(d: Char) {
+        val set = letters[d] ?: return
+        main.removeCallbacks(abcDone)
+        if (d == abcKey) abcCount++ else { finishAbc(); abcKey = d; abcCount = 0 }
+        val c = set[abcCount % set.length].toString()
+        currentInputConnection?.setComposingText(if (d == '0') c else capsFor(c), 1)
+        main.postDelayed(abcDone, 900)
+    }
+
+    private fun finishAbc() {
+        main.removeCallbacks(abcDone)
+        if (abcKey == ' ') return
+        currentInputConnection?.finishComposingText()
+        if (abcKey in '2'..'9') afterLetter()
+        abcKey = ' '; abcCount = 0
+    }
+
+    private fun commitAll() { finishAbc(); commitWord() }
+
+    /** Stor forbokstav etter punktum, spørsmålstegn og utropstegn. */
+    private fun autoCaps() {
+        if (caps != Caps.NONE) return
+        val before = currentInputConnection?.getTextBeforeCursor(3, 0)?.toString() ?: return
+        if (before.isEmpty() || Regex("[.?!]\\s$").containsMatchIn(before)) { caps = Caps.ONCE; showState() }
+    }
+
+    private fun delete() {
+        if (mode == Mode.T9 && seq.isNotEmpty()) {
+            seq = seq.dropLast(1); pick = 0
+            if (seq.isEmpty()) { currentInputConnection?.commitText("", 1); showSuggestions(emptyList()) } else refreshWord()
+            return
+        }
+        if (abcKey != ' ') { main.removeCallbacks(abcDone); currentInputConnection?.commitText("", 1); abcKey = ' '; abcCount = 0; return }
+        val ic = currentInputConnection ?: return
+        val sel = ic.getSelectedText(0)
+        if (!sel.isNullOrEmpty()) ic.commitText("", 1) else {
+            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+        }
+    }
+
+    /** Langt trykk på Delete: hele ordet du holder på med (eller ordet foran markøren). */
+    private fun clearWord() {
+        if (seq.isNotEmpty()) { seq = ""; words = emptyList(); currentInputConnection?.commitText("", 1); showSuggestions(emptyList()); return }
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(40, 0)?.toString() ?: return
+        val n = before.length - before.trimEnd().length + before.trimEnd().takeLastWhile { !it.isWhitespace() }.length
+        if (n > 0) ic.deleteSurroundingText(n, 0)
+    }
+
+    private fun nextMode() {
+        commitAll()
+        mode = when (mode) { Mode.T9 -> Mode.ABC; Mode.ABC -> Mode.NUM; Mode.NUM -> Mode.T9 }
+        if (mode != Mode.NUM) prefs().edit().putString("kbMode", mode.name).apply()
+        showState()
+    }
+
+    private fun switchLang() {
+        commitAll()
+        lang = if (lang == "NO") "EN" else "NO"
+        prefs().edit().putString("kbLang", lang).apply(); showState()
+    }
+
+    /** Den grønne knappen: det appen ber om (Search, Go, Send, Next, Done) – ellers ny linje. */
+    private fun action() {
+        commitAll()
+        val ic = currentInputConnection ?: return
+        val a = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val noEnter = (info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0
+        if (a != EditorInfo.IME_ACTION_NONE && a != EditorInfo.IME_ACTION_UNSPECIFIED && !noEnter) ic.performEditorAction(a)
+        else { ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER)); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER)) }
+    }
+
+    // ------------------------------------------------------------------ visning
+
+    private fun showState() {
+        modeKey?.text = "$lang  ·  ${mode.label}"
+        capsKey?.text = when (caps) { Caps.NONE -> "⇧ aa"; Caps.ONCE -> "⇧ Aa"; Caps.ALL -> "⇧ AA" }
+        val a = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        actionKey?.text = when (a) {
+            EditorInfo.IME_ACTION_SEARCH -> "Search"; EditorInfo.IME_ACTION_GO -> "Go"; EditorInfo.IME_ACTION_SEND -> "Send"
+            EditorInfo.IME_ACTION_NEXT -> "Next"; EditorInfo.IME_ACTION_DONE -> "Done"; else -> "Enter"
+        }
+    }
+
+    private fun showSuggestions(list: List<String>) {
+        val row = suggestions ?: return
+        row.removeAllViews()
+        list.forEachIndexed { i, w ->
+            row.addView(ctx.label(capsFor(w), 17f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0)
+                background = rounded(if (i == pick) GREEN else TILE, 19)
+                setOnClickListener { chooseSuggestion(i) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT).apply { rightMargin = 8.dp })
+        }
+    }
+}

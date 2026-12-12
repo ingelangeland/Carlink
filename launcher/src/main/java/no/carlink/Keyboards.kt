@@ -6,7 +6,7 @@ import android.view.inputmethod.InputMethodManager
 
 /**
  * Skjermtastaturet (Settings → Screen → Display → On-screen keyboard). Valget settes med root, så det gjelder i alle apper og
- * står seg etter omstart. Uten eget valg brukes Traditional T9 når det er installert (eier, 12. desember).
+ * står seg etter omstart. Uten eget valg brukes CarLinks eget tastatur (ellers Traditional T9 når det er installert).
  */
 object Keyboards {
     const val T9 = "io.github.sspanak.tt9"
@@ -25,7 +25,8 @@ object Keyboards {
     fun wanted(ctx: Context): String? {
         val list = installed(ctx)
         ctx.prefs().getString("keyboard", null)?.let { id -> if (list.any { it.id == id }) return id }
-        return list.firstOrNull { it.id.startsWith("$T9/") }?.id
+        // CarLinks eget tastatur først (eier, 12. desember), ellers Traditional T9
+        return list.firstOrNull { it.id == "${ctx.packageName}/no.carlink.CarLinkKeyboard" }?.id ?: list.firstOrNull { it.id.startsWith("$T9/") }?.id
     }
 
     fun choose(ctx: Context, id: String) { ctx.prefs().edit().putString("keyboard", id).apply(); apply(ctx) }
