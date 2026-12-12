@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Mouse scrolling starts at the dot; phone lists keep their place.** `JoyMouseService.scrollAtDot`: the drag now starts at
+  the mouse (it started half a drag above/below, so «scroll up» with the mouse near the top of a list began outside it). `PhoneCard`: each list
+  remembers how far it is scrolled until the card is closed (tapping a conversation no longer jumps to the top), with a «↑ Top» button.
+  New winter pictures (all 7) in the owner's Drive.
 - **2026-12-12 – Log 1621: messages never reached the screen** (`LinkService` did not route `msgs` to `CarPhone`; the phone sent 142
   messages each time). Fixed. Contacts (346) and the hash check worked; all 14 car pictures saved 16:18:51–54. Keypad: «Call» moved up next to
   the typed number so the keys fill the whole height. New winter pictures (fordor-bakdor, bakdor) with the boot spoiler in the owner's Drive.

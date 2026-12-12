@@ -82,6 +82,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private var listHead: TextView? = null
     private var typedView: TextView? = null
     private var callTyped: TextView? = null
+    /** Hvor langt hver liste er rullet (glemmes når kortet lukkes). */
+    private val scrolls = HashMap<String, Int>()
     /** Samtalen som er valgt i meldingene. */
     private var conv: String? = null
 
@@ -147,7 +149,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         if (full) setPadding(48.dp, 22.dp, 48.dp, 20.dp) else setPadding(6.dp, 4.dp, 6.dp, 4.dp)
         look(Ambient.theme.value)
         if (m == Mode.MESSAGES) { CarPhone.readAll(); conv = null } else if (CarPhone.allowed.value) CarPhone.requestBook()
-        typed = ""
+        typed = ""; scrolls.clear()
         build()
     }
 
@@ -193,10 +195,23 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         addView(LinearLayout(context).apply {
             orientation = VERTICAL
             h?.let { addView(it) }
-            addView(ScrollView(context).apply {
+            // Lista står der du var når kortet bygges på nytt (f.eks. når du trykker på en samtale), til du lukker det (eier, 12. desember)
+            val key = "$mode/$tab/${head ?: "list"}"
+            val sv = ScrollView(context).apply {
                 isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER
                 isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(24.dp)
                 addView(inner)
+            }
+            // Til toppen
+            val top = context.label("↑  Top", 15f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(14.dp, 0, 14.dp, 0); background = rounded(0x66333333, 18); visibility = GONE
+                setOnClickListener { sv.smoothScrollTo(0, 0) }
+            }
+            sv.setOnScrollChangeListener { _, _, y, _, _ -> scrolls[key] = y; top.visibility = if (y > 60.dp) VISIBLE else GONE }
+            scrolls[key]?.takeIf { it > 0 }?.let { y -> sv.post { sv.scrollTo(0, y) } }
+            addView(FrameLayout(context).apply {
+                addView(sv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                addView(top, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 36.dp, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 8.dp, 8.dp) })
             }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         }, LayoutParams(0, LayoutParams.MATCH_PARENT, weight).apply { leftMargin = left })
         return h to inner
@@ -270,6 +285,9 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         fillContacts()
     }
 
+    /** Nytt søk: kontaktlista fra toppen. */
+    private fun toTop() { scrolls.keys.removeAll { it.startsWith("$mode/${Tab.CONTACTS}") }; (list?.parent as? ScrollView)?.scrollTo(0, 0) }
+
     private fun fillContacts() {
         val b = CarPhone.book.value ?: return
         val col = list ?: return
@@ -316,8 +334,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(shown, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(Backspace(context).apply {
-                setOnClickListener { if (typed.isNotEmpty()) { typed = typed.dropLast(1); fillContacts() } }
-                setOnLongClickListener { typed = ""; fillContacts(); true }
+                setOnClickListener { if (typed.isNotEmpty()) { typed = typed.dropLast(1); toTop(); fillContacts() } }
+                setOnLongClickListener { typed = ""; toTop(); fillContacts(); true }
             }, LayoutParams(44.dp, 36.dp))
             // Ringer det som er tastet – oppe ved nummeret, så tastene kan fylle hele høyden under (eier, 12. desember)
             callTyped = context.label("Call", 17f, Color.WHITE, true).apply {
@@ -344,8 +362,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                         if (letters.isNotEmpty() && showLetters) addView(context.label(letters, lettersSp, Color.WHITE).apply {
                             gravity = Gravity.CENTER; includeFontPadding = false; setPadding(0, 1.dp, 0, 0)
                         })
-                        setOnClickListener { if (typed.length < 20) { typed += d; fillContacts() } }
-                        if (d == "0") setOnLongClickListener { if (typed.length < 20) { typed += "+"; fillContacts() }; true }
+                        setOnClickListener { if (typed.length < 20) { typed += d; toTop(); fillContacts() } }
+                        if (d == "0") setOnLongClickListener { if (typed.length < 20) { typed += "+"; toTop(); fillContacts() }; true }
                     }, LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 8.dp })
                 }
             }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })

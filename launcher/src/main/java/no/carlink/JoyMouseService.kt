@@ -842,10 +842,12 @@ class JoyMouseService : AccessibilityService() {
         // Hold dra-bevegelsen unna kantene: et drag som starter helt nede ved kanten tolkes av
         // bilskjermen som «sveip opp = hjem», og et helt oppe som nedtrekksmenyen.
         val m = screenH * 0.14f
-        val y0 = (y - d / 2).coerceIn(m, screenH - m)
-        val y1 = (y + d / 2).coerceIn(m, screenH - m)
+        // Draget starter der musa står (eier, 12. desember): før startet det et stykke over eller under, og sto musa øverst i en
+        // liste, startet «rull opp» utenfor lista – da skjedde ingenting. Lista følger fingeren selv om den drar ut over kanten.
+        val start = y.toFloat().coerceIn(m, screenH - m)
+        val end = (if (up) start + d else start - d).coerceIn(m / 2, screenH - m / 2)
         // Rulle opp = fingeren drar nedover
-        val p = Path().apply { if (up) { moveTo(x, y0); lineTo(x, y1) } else { moveTo(x, y1); lineTo(x, y0) } }
+        val p = Path().apply { moveTo(x, start); lineTo(x, end) }
         runCatching {
             dispatchGesture(GestureDescription.Builder()
                 .addStroke(GestureDescription.StrokeDescription(p, 0, 220)).build(), null, null)
