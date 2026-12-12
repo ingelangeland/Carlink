@@ -432,7 +432,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                     setPadding(14.dp, 9.dp, 14.dp, 9.dp); maxWidth = (cardW * 0.42f).toInt()
                     background = rounded(if (m.me) 0xFF23784F.toInt() else 0x2DFFFFFF, 18)
                 }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-                addView(context.label(time(m.at, clockOnly = true), 11f, Color.WHITE).apply { setPadding(6.dp, 2.dp, 6.dp, 0) })
+                addView(context.label(time(m.at, clockOnly = true), 11f, Color.WHITE).apply { setPadding(6.dp, 2.dp, 6.dp, 0) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp })
         }
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
