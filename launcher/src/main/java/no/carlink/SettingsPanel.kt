@@ -301,7 +301,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             null -> {
                 submenu("Brightness", if (Brightness.enabled(context)) Brightness.status(context) else "Automatic brightness is off")
                 submenu("Car screen", "Start screen, door warning, climate pop-up and side panel")
-                submenu("Display", "Text size, animations and system bars")
+                submenu("Display", "Text size, keyboard, animations and system bars")
                 toggle("Screen off: completely dark", "Turns the backlight off, not just a black picture. Touch, joystick or any button wakes it; so does reversing",
                     PanelOff.wanted(context)) { context.prefs().edit().putBoolean("panelOff", it).apply() }
             }
@@ -390,6 +390,13 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 choice("Battery and weather background", "Makes them easy to read on every cover",
                     listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
                     context.prefs().edit().putInt("topStatusStyle", it).apply()
+                }
+                // Skjermtastaturet i alle apper (eier, 12. desember)
+                val kbs = Keyboards.installed(context)
+                if (kbs.isNotEmpty()) {
+                    val want = Keyboards.wanted(context)
+                    choice("On-screen keyboard", "Used when you type in any app. Traditional T9 types with the number keys, like an old phone",
+                        kbs.map { it.label }, kbs.indexOfFirst { it.id == want }) { Keyboards.choose(context, kbs[it].id) }
                 }
                 choice("Android animations", "Speed of opening apps and switching screens in the whole system",
                     listOf("Normal", "Fast", "Off"), context.prefs().getInt("sysAnim", 0)) {

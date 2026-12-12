@@ -86,6 +86,9 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-12 – Keyboard choice in Settings → Screen → Display → «On-screen keyboard».** `Keyboards.kt`: lists the installed keyboards,
+  sets the chosen one with root (`ime enable` + `ime set`) at start-up and when picked; with no choice Traditional T9 (`io.github.sspanak.tt9`)
+  is used when installed. Logged as «on-screen keyboard: set to …».
 - **2026-12-12 – Log 2050: keyboard never came up; status bar only on a held drag from the top.** Cause: when the joystick moves, the
   mouse overlay takes key focus for 3 s (to eat the car's Tab/Enter), so a tap in a text field left the app without focus and Android
   dropped its keyboard request («Ignoring showSoftInput», 20:49:20, 20:50:11; Traditional T9 = `io.github.sspanak.tt9` could not open the
