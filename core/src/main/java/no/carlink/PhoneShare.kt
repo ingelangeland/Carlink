@@ -164,9 +164,16 @@ object PhoneShare {
         if (!Perms.has(ctx, Manifest.permission.READ_SMS)) return
         val out = ArrayList<JSONObject>(); var max = since
         val cutoff = System.currentTimeMillis() - 90L * 86_400_000L
+        // Eldste først, i bolker: tidligere ble bare de 800 nyeste tatt, og resten kom aldri (kodegjennomgang 13. desember)
+        var from = since
+        var done = false
+        repeat(5) {
+        if (done) return@repeat
+        var got = 0
         ctx.contentResolver.query(Uri.parse("content://sms"), arrayOf("_id", "address", "body", "date", "type"),
-            "_id > ? AND date > ?", arrayOf(since.toString(), cutoff.toString()), "_id DESC")?.use { c ->
-            while (c.moveToNext() && out.size < 800) {
+            "_id > ? AND date > ?", arrayOf(from.toString(), cutoff.toString()), "_id ASC")?.use { c ->
+            while (c.moveToNext() && got < 800) {
+                got++; from = maxOf(from, c.getLong(0))
                 val id = c.getLong(0); val addr = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
                 val type = c.getInt(4); if (type != 1 && type != 2) continue      // 1 = mottatt, 2 = sendt
                 max = maxOf(max, id)
@@ -176,9 +183,10 @@ object PhoneShare {
                 book += addr
             }
         }
-        smsSent = max
+        if (got < 800) done = true
+        }
+        smsSent = maxOf(max, from)
         if (out.isEmpty()) return
-        out.reverse()                                                      // eldste først
         out.chunked(200).forEach { ch -> Hub.send(JSONObject().put("t", "msgs").put("live", live).put("smsMax", max).put("m", JSONArray(ch))) }
         if (!live) AppLog.i("phone", "messages sent to the screen: ${out.size}")
     }

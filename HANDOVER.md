@@ -86,6 +86,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Code review (medium) of a2b4bdb..HEAD: 9 findings fixed.** Keyboard: a digit after 1-key punctuation no longer deletes it
+  (`finishAbc` first); only real dictionary words are learned (no fallback junk); ABC words are learned when they end; contact names reach a
+  language loaded later; the word list loads in the background without blocking key presses (`KeyboardWords.preload`). `CarPhone`: the
+  cache restore applies under the same lock as incoming messages and never replaces a newer book. `PhoneShare.sendSms`: oldest first in
+  chunks of 800 (up to 5) instead of only the newest 800. Status bar: only closed when the mouse caused it (quick drag from the top or a
+  plain tap in the band); other systemui windows are left alone. Door warning fallback window is not touchable.
 - **2026-12-12 – Log 2236: keys hit, but Maps restarts the field on every letter** (hidden/shown pairs 22:35:45), so the keyboard reset its
   word and the next key replaced the letters; in the short «hidden» gap the mouse could take focus and the keyboard was gone (22:35:48).
   Now: on a restart in the same app the word is kept if the text before the cursor still ends with it; T9 words and ABC letters are

@@ -61,19 +61,33 @@ object CarPhone {
 
     private fun save() {
         val k = cacheKey ?: return; val ctx = app ?: return
+        val o = synchronized(this) { snapshot() }
+        PhoneCache.save(ctx, k, o.toString())
+    }
+
+    private fun snapshot(): JSONObject {
         val b = book.value
         val o = JSONObject().put("ch", contactsHash).put("smsMax", smsMax).put("msgs", JSONArray().apply { msgs.value.forEach { put(json(it)) } })
         if (b != null) o.put("fav", people(b.fav)).put("recent", people(b.recent)).put("contacts", people(b.contacts)).put("perm", b.permitted)
-        PhoneCache.save(ctx, k, o.toString())
+        return o
     }
 
     private fun restore(ctx: Context, k: String) {
         val text = PhoneCache.load(ctx, k) ?: run { if (PhoneCache.exists(ctx)) AppLog.i("phone", "saved contacts and messages are from another phone – starting over"); return }
+        // Lest og pakket ut her i bakgrunnen, men lagt inn under samme lås som meldingene fra telefonen, så en melding som kommer
+        // samtidig ikke blir overskrevet (kodegjennomgang 13. desember)
         runCatching {
             val o = JSONObject(text)
-            contactsHash = o.optString("ch"); smsMax = o.optLong("smsMax")
-            if (o.has("fav")) book.value = Book(list(o, "fav"), list(o, "recent"), list(o, "contacts"), o.optBoolean("perm"))
-            msgs.value = merge(msgs.value, msgList(o.optJSONArray("msgs")))
+            val saved = msgList(o.optJSONArray("msgs"))
+            synchronized(this) {
+                smsMax = maxOf(smsMax, o.optLong("smsMax"))
+                // Har telefonen alt sendt nyere lister, beholdes de
+                if (book.value == null) {
+                    contactsHash = o.optString("ch")
+                    if (o.has("fav")) book.value = Book(list(o, "fav"), list(o, "recent"), list(o, "contacts"), o.optBoolean("perm"))
+                }
+                msgs.value = merge(msgs.value, saved)
+            }
             AppLog.i("phone", "saved lists loaded: ${book.value?.contacts?.size ?: 0} contacts, ${msgs.value.size} messages")
         }.onFailure { AppLog.w("phone", "saved lists unreadable: ${it.javaClass.simpleName}") }
     }
@@ -108,7 +122,9 @@ object CarPhone {
         }
     }
 
-    fun received(ctx: Context, o: JSONObject) {
+    fun received(ctx: Context, o: JSONObject) = synchronized(this) { receivedLocked(ctx, o) }
+
+    private fun receivedLocked(ctx: Context, o: JSONObject) {
         app = ctx.applicationContext
         when (o.optString("t")) {
             "phone" -> {

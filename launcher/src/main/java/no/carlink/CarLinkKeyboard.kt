@@ -58,7 +58,7 @@ class CarLinkKeyboard : InputMethodService() {
 
     override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
         // Ordlista lastes i bakgrunnen, så første tastetrykk ikke venter
-        val l = lang; Thread { runCatching { KeyboardWords.lookup(this, "2", l) } }.start() }
+        KeyboardWords.preload(this, lang) }
 
     /** Alltid vis tastaturet, også når Android tror et fysisk tastatur er koblet til (bilens knapper). */
     override fun onEvaluateInputViewShown(): Boolean = true
@@ -215,6 +215,18 @@ class CarLinkKeyboard : InputMethodService() {
      * skrev sist – ikke som «midlertidig» tekst, som apper kan nullstille når de starter feltet på nytt.
      */
     private var shown = ""
+    /** Kom ordforslagene fra ordboka (ikke bare første bokstav på hver tast)? */
+    private var fromDict = false
+
+    /** ABC: ordet foran markøren er ferdig – husk det, så det kommer som forslag i T9 senere. */
+    private var abcTyped = false
+    private fun learnLastWord() {
+        if (!abcTyped) return
+        abcTyped = false
+        val before = currentInputConnection?.getTextBeforeCursor(40, 0)?.toString() ?: return
+        val w = before.takeLastWhile { it.isLetter() }
+        if (w.length > 1) KeyboardWords.learn(this, w, lang)
+    }
 
     private fun replaceShown(text: String) {
         val ic = currentInputConnection ?: return
@@ -230,13 +242,17 @@ class CarLinkKeyboard : InputMethodService() {
     private fun t9(d: Char) {
         if (d == '0') { commitWord(); type(" "); autoCaps(); return }
         if (d == '1') { commitWord(); abcKey = ' '; abc('1'); return }
+        // Et tegn fra 1-tasten kan stå «åpent» (flere trykk): lukk det først, ellers ble det slettet av ordet som kom etter
+        finishAbc()
         seq += d; pick = 0
         refreshWord()
     }
 
     private fun refreshWord() {
         if (seq.isEmpty()) { showSuggestions(emptyList()); return }
-        words = KeyboardWords.lookup(this, seq, lang).ifEmpty { listOf(fallback(seq)) }
+        val found = KeyboardWords.lookup(this, seq, lang)
+        fromDict = found.isNotEmpty()
+        words = found.ifEmpty { listOf(fallback(seq)) }
         if (pick >= words.size) pick = 0
         replaceShown(capsFor(words[pick]))
         showSuggestions(words)
@@ -251,7 +267,8 @@ class CarLinkKeyboard : InputMethodService() {
         if (seq.isEmpty()) return
         val w = capsFor(words.getOrElse(pick) { fallback(seq) })
         if (w != shown) replaceShown(w)
-        KeyboardWords.learn(this, w, lang)
+        // Bare ekte ord huskes – ikke «rotord» (første bokstav på hver tast) når ingenting passet
+        if (fromDict) KeyboardWords.learn(this, w, lang)
         seq = ""; words = emptyList(); pick = 0; shown = ""; showSuggestions(emptyList()); afterLetter()
     }
 
@@ -264,8 +281,13 @@ class CarLinkKeyboard : InputMethodService() {
     private fun abc(d: Char) {
         val set = letters[d] ?: return
         main.removeCallbacks(abcDone)
-        if (d == abcKey) abcCount++ else { finishAbc(); abcKey = d; abcCount = 0 }
+        if (d == abcKey) abcCount++ else {
+            finishAbc()
+            if (mode == Mode.ABC && (d == '0' || d == '1')) learnLastWord()     // mellomrom eller tegn: ordet er ferdig
+            abcKey = d; abcCount = 0
+        }
         val c = set[abcCount % set.length].toString()
+        if (d in '2'..'9') abcTyped = true
         replaceShown(if (d == '0') c else capsFor(c))
         main.postDelayed(abcDone, 900)
     }
@@ -278,7 +300,7 @@ class CarLinkKeyboard : InputMethodService() {
         abcKey = ' '; abcCount = 0
     }
 
-    private fun commitAll() { finishAbc(); commitWord() }
+    private fun commitAll() { finishAbc(); if (mode == Mode.ABC) learnLastWord(); commitWord() }
 
     /** Stor forbokstav etter punktum, spørsmålstegn og utropstegn. */
     private fun autoCaps() {
@@ -320,6 +342,7 @@ class CarLinkKeyboard : InputMethodService() {
     private fun switchLang() {
         commitAll()
         lang = if (lang == "NO") "EN" else "NO"
+        KeyboardWords.preload(this, lang)
         prefs().edit().putString("kbLang", lang).apply(); showState()
     }
 

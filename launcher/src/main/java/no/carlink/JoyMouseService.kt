@@ -1441,11 +1441,14 @@ class JoyMouseService : AccessibilityService() {
      */
     private fun undoTopTap() {
         if (pressed && dragging && dragHeldMs >= 500) return
+        // Bare når det var musa som trakk den ned: et raskt drag fra toppen, eller et vanlig klikk i stripen øverst. Andre
+        // systemvinduer (dialoger du skal svare på) får stå (kodegjennomgang 13. desember).
+        val quickDrag = pressed && dragging && downY < barBand
+        val topTap = !pressed && !dragging && SystemClock.uptimeMillis() - topTapAt <= 1500 && topTapY < barBand
+        if (!quickDrag && !topTap) return
         @Suppress("DEPRECATION") runCatching { sendBroadcast(android.content.Intent(android.content.Intent.ACTION_CLOSE_SYSTEM_DIALOGS)) }
         // Et vanlig klikk øverst (f.eks. søkefeltet i Maps): klikk på nytt like under stripen, så det havner i feltet
-        if (pressed || dragging || SystemClock.uptimeMillis() - topTapAt > 1500 || topTapY >= barBand) {
-            AppLog.i("app", "status bar closed again (not a held drag from the top)"); return
-        }
+        if (quickDrag) { AppLog.i("app", "status bar closed again (drag from the top without holding first)"); return }
         val x = topTapX; val y = barBand + 6f
         topTapAt = 0L
         AppLog.i("app", "status bar came down after a tap at the top – closed it and tapped again just below")

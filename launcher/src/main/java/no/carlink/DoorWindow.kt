@@ -152,9 +152,10 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         val row = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         card.addView(row, FrameLayout.LayoutParams(fill, fill))
         fill(row)
+        // Trykk går rett igjennom (feltet er stort nå: 79 % av bredden og hele høyden – kodegjennomgang 13. desember)
         val lp = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
         // Resten av skjermen blir mørkere, men kartet og musikken går som vanlig, og trykk går rett igjennom.
         // Eget lag (ikke Androids egen demping, som kommer og går brått), så alt kan tone mykt inn og ut sammen.
         val shade = View(ctx).apply { setBackgroundColor(SoftPanel.DIM) }
