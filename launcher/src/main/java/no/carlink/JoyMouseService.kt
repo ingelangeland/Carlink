@@ -185,6 +185,8 @@ class JoyMouseService : AccessibilityService() {
     /** Androids egen app-veksler vises. */
     private var androidRecents = false
     private var accOffAt = 0L
+    /** Da skjermspareren kom første gang denne gangen bilen ble slått av. */
+    private var offStartedAt = 0L
     @Volatile private var accOnAt = 0L
 
     /** Like etter at bilen er slått på (eller tjenesten nettopp startet). */
@@ -302,9 +304,13 @@ class JoyMouseService : AccessibilityService() {
             }
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
+                if (accOffAt == 0L || accOnAt != 0L) offStartedAt = SystemClock.uptimeMillis()   // første gang skjermspareren kom denne gangen
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
                 LocalResume.carOff(this)
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
+            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000) {
+                // Rett etter at skjermspareren kom (bilen slås av): statuslinja o.l. som dukker opp da, er ikke en bilstart (17:49:37-loggen 13. desember)
+                AppLog.i("app", "$pkg came up ${(SystemClock.uptimeMillis() - offStartedAt) / 1000} s after the car was switched off – not a start")
             } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); StartPicture.show(this, wm, "car switched on") }
             if (pkg != null && pkg != SCREEN_SAVER && pkg != "com.android.systemui" && Hub.parked.value) setParked(false)
             // Androids egen app-veksler ligger i samme app som fabrikkens hjemmeskjerm: den skal få stå
