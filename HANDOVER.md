@@ -86,6 +86,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Version numbers (owner):** `VERSION` file = shown version (2.0.0 now). Bug fix / small fix → 2.0.1, 2.0.2 …; new function → 2.1.0. Read by all three build.gradle.kts and CI's version.json; versionCode is still the run number. Rule also in CLAUDE.md → Building.
 - **2026-12-13 – Version 2.0 (owner).** versionName is now `2.0.<run number>` in launcher, sender, diagnose, version.json and the Updater fallback; versionCode (run number) is unchanged, so updates work as before. Later steps: 2.1, 2.2 … when the owner says so.
 - **2026-12-13 – Night level can go down to 1 %** (choices 4, 3, 2, 1 % added; 1 % = level 3, the screen's minimum).
 - **2026-12-13 – 20:22 log.** (1) Screen on again after «screen off»: the light glides up from 3 (Android value step by step; hardware set to 3 first when the car lights are on), except while reversing (straight to the level). (2) Snapchat sends stories as category msg with MessagingStyle: now the channel id («stor»/«histor») or, for Snapchat, story/historie in title/text makes it a notification; the classification log also shows the channel.

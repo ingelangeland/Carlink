@@ -12,7 +12,7 @@ android {
         targetSdk = 35
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = run
-        versionName = "2.0.$run"
+        versionName = rootProject.file("VERSION").readText().trim()   // 2.0.1 = feilretting, 2.1.0 = ny funksjon (eier, 13. desember)
     }
     signingConfigs {
         // Hemmelig nøkkel utenfor repoet – se rotens build.gradle.kts

@@ -64,7 +64,7 @@ object Updater {
             val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             val vc = j.getLong("versionCode")
             val mine = currentVersion(ctx).first
-            val info = if (vc > mine) Info(vc, j.optString("versionName", "2.0.$vc"), apkName) else null
+            val info = if (vc > mine) Info(vc, j.optString("versionName", "$vc"), apkName) else null
             available.value = info
             status.value = if (info == null) "Up to date" else "Version ${info.versionName} is available"
             if (info != null && notify) notifyAvailable(ctx, info)

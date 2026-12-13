@@ -67,6 +67,9 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 ## Building
 - Gradle, Kotlin, JDK 17, compileSdk 35, minSdk 24. All apps are signed with the **new secret key** (not in
   the repo) and, in CI, with key rotation from the old public `carlink.keystore` – see `signing/README.md`.
+- **Version name** (owner, 13 Dec 2026): the file `VERSION` (e.g. `2.0.0`) is the name shown in all apps and version.json.
+  Bump it in every commit that publishes: bug fix or small fix → last number (2.0.0 → 2.0.1); new function → middle
+  number and last back to 0 (2.0.3 → 2.1.0). Docs-only `[skip ci]` commits don't bump. versionCode stays the run number.
 - CI: `.github/workflows` builds launcher, sender and diagnose on every push to `main` and publishes them to
   the GitHub release **`siste`** (`CarLink-bilskjerm.apk`, `CarLink-Sender-telefon.apk`,
   `CarLink-Diagnose.apk`, `version.json`). versionCode = GitHub run number. The apps update themselves from there.
