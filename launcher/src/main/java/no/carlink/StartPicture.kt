@@ -14,13 +14,16 @@ import android.widget.ImageView
 
 /**
  * Oppstartsbildet (eier, 13. desember): et eget bilde fra telefonen («carlink-oppstart.jpg», delt som dørbildene, ligger bare
- * på skjermen) vises over hele skjermen i 2 s når bilen slås på, og toner så bort. Alt annet starter som vanlig bak bildet,
+ * på skjermen) vises over hele skjermen når bilen slås på (3 s etter at skjermen lyser), og toner så bort. Alt annet starter som vanlig bak bildet,
  * så oppstarten blir ikke tregere. Et trykk tar det bort med en gang. Aldri mens bilen rygger (ryggekameraet går foran),
  * og ikke når CarLink bare startes på nytt mens du kjører (oppdatering o.l.).
  */
 object StartPicture {
-    private const val SHOW_MS = 2000L
-    private const val FADE_MS = 400L
+    /** Så lenge bildet står etter at skjermen faktisk lyser og CarLink er klar (eier, 13. desember: 2 s var for kort). */
+    private const val SHOW_MS = 3000L
+    private const val FADE_MS = 500L
+    /** Lengst bildet kan stå i alt, om skjermen aldri melder at den er klar. */
+    private const val MAX_MS = 12_000L
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
     private var bmp: Bitmap? = null
@@ -33,7 +36,8 @@ object StartPicture {
 
     fun noteProcessStart(ctx: Context) {
         val alive = ctx.prefs().getLong("resumeAliveAt", 0)
-        freshStart = alive == 0L || System.currentTimeMillis() - alive > 60_000
+        // Skjermen har nettopp startet fra null (17:07-loggen 13. desember: den gamle prosessen levde helt til slutt): også en bilstart
+        freshStart = alive == 0L || System.currentTimeMillis() - alive > 60_000 || SystemClock.elapsedRealtime() < 180_000
     }
 
     /** Skjermen startet (ny prosess etter at CarLink har vært borte): vis bildet én gang. */
@@ -61,9 +65,30 @@ object StartPicture {
         if (runCatching { wm.addView(v, lp) }.isFailure) { b.recycle(); return }
         view = v; bmp = b; shownIn = wm; shownAt = now
         AppLog.i("app", "start picture shown ($why)")
-        main.postDelayed({ hide(now = false) }, SHOW_MS)
+        waitUntilLit(ctx, now)
         // Like etter start kan revers-meldingen ha kommet før CarLink: står bilen i revers, bort med en gang
         Reversing.ifReversing { hide(now = true) }
+    }
+
+    /**
+     * Bildet legges på idet bilen slås på, men da er skjermen ofte ennå mørk. Tiden telles først når skjermen er på og CarLinks
+     * hjemmeskjerm finnes (lyset settes samtidig), og tidligst 1 s etter at bildet kom.
+     */
+    private fun waitUntilLit(ctx: Context, start: Long) {
+        val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+        val check = object : Runnable {
+            override fun run() {
+                if (view == null) return
+                val t = SystemClock.elapsedRealtime()
+                val on = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state == android.view.Display.STATE_ON
+                val ready = on && ReceiverActivity.shown?.get() != null && t - start >= 1000
+                if (ready || t - start >= MAX_MS - SHOW_MS) {
+                    AppLog.i("app", "start picture: screen ready after ${(t - start) / 100 / 10.0} s – showing it ${SHOW_MS / 1000} s more")
+                    main.postDelayed({ hide(now = false) }, SHOW_MS)
+                } else main.postDelayed(this, 200)
+            }
+        }
+        main.post(check)
     }
 
     private fun hide(now: Boolean) {
