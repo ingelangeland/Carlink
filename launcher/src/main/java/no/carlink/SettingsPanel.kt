@@ -373,10 +373,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 }
                 if (CarViews.has(context) || CarViews.hasOpen(context) || CarViews.hasTop(context) || CarViews.path(context, CarViews.STARTUP) != null) action("Car pictures from the phone", "Used in the door warning, kept only on this screen. Tap to delete them and use the standard pictures") { CarViews.clear(context); refresh() }
                 else action("Car pictures from the phone", "Share two PNG pictures of your car (from the side, and one with «bak» in its name from behind) to «Send to car» on the phone") {}
-                if (BootAnimInstall.hasBackup(context)) action("Original boot animation", "Puts the screen maker's own start animation back. Shown the next time the screen starts from scratch") {
-                    val ctx = context; android.widget.Toast.makeText(ctx, "Putting the original boot animation back …", android.widget.Toast.LENGTH_SHORT).show()
-                    Thread({ val ok = BootAnimInstall.restore(ctx) { Root.run(it, 30) }; post { android.widget.Toast.makeText(ctx, if (ok) "The original boot animation is back" else "Could not put the original back – see the log", android.widget.Toast.LENGTH_LONG).show() } }, "carlink-bootanim").start()
-                }
                 choice("Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
                     listOf("Show", "Hide"), if (context.prefs().getBoolean("hideSidePanel", false)) 1 else 0) {
                     SystemFix.sidePanel(context, it == 0)

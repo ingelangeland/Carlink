@@ -18,8 +18,6 @@ object CarViews {
     const val SUMMER_FRONT = "summer-front"; const val SUMMER_REAR = "summer-rear"
     /** Oppstartsbildet (hele skjermen i 2 s når bilen slås på), «oppstart»/«startup» i navnet. */
     const val STARTUP = "startup"
-    /** Oppstartsanimasjonen til skjermen (bootanimation.zip), ikke et bilde: legges inn av [BootAnimInstall]. */
-    const val BOOTANIM = "bootanim"
     private val ALL = listOf(SIDE, REAR, WINTER_FRONT, WINTER_REAR, SUMMER_FRONT, SUMMER_REAR, STARTUP)
     private val CODES = listOf("F", "R", "B", "FR", "FB", "RB", "FRB")
     private fun valid(which: String) = which in ALL || Regex("open-(winter|summer)-(F|R|B|FR|FB|RB|FRB)").matches(which) ||
@@ -88,7 +86,6 @@ object CarViews {
     fun which(name: String): String {
         // Bilde med noe åpent: «fordor», «bakdor», «bagasje» eller «alt» i navnet
         val n = name.lowercase()
-        if ("bootanim" in n || n.endsWith(".zip")) return BOOTANIM
         if ("oppstart" in n || "startup" in n || "splash" in n) return STARTUP
         // Ovenfra: «topp» i navnet og hva som er åpent, f.eks. carlink-topp-LF-RR-B.jpg
         if ("topp" in n || Regex("(^|[-_ ])top([-_ ])").containsMatchIn(n)) {
@@ -121,7 +118,7 @@ object CarViews {
     } else when (which) {
         SUMMER_FRONT -> "summer, from the front"; SUMMER_REAR -> "summer, from behind"
         WINTER_FRONT -> "winter, from the front"; WINTER_REAR -> "winter, from behind"
-        REAR -> "from behind"; STARTUP -> "start picture"; BOOTANIM -> "boot animation"; else -> "from the side"
+        REAR -> "from behind"; STARTUP -> "start picture"; else -> "from the side"
     }
 
     /** Lagrer bildet (PNG eller WebP) hvis det er et ordentlig bilde. */

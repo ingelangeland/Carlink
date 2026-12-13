@@ -26,7 +26,8 @@ class CarLinkApp : Application() {
         Hub.backgroundNet = { pkg, silent -> if (silent) BackgroundNet.reportLater(this, pkg) else BackgroundNet.allow(this, pkg) }
         Hub.openHidden = { pkg, open -> JoyMouseService.instance?.openHidden(pkg, open) ?: open() }
         AppCatalog.start(this)
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ BootAnimCheck.maybeRun(this) }, 30_000)   // bare lesing, til loggen
+        // Oppstartsanimasjonen kan ikke byttes (dm-verity, 13. desember): rydd bort sikkerhetskopien fra forsøket
+        java.io.File(filesDir, "bootanim").deleteRecursively()
         RoadWatch.start(this)   // fartsgrense og tunnel (står stille når bilen er av)
         Updater.apkName = "CarLink-bilskjerm.apk"
         Perf.startup("app setup done")
