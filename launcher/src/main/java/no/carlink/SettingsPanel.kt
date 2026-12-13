@@ -352,6 +352,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 }
             }
             "Car screen" -> {
+                choice("Start picture", "Your own picture (shared from the phone with «oppstart» in its name) over the whole screen when the car is switched on, this long after the screen lights up",
+                    StartPicture.choices.map { if (it == 0) "Off" else "$it s" }, StartPicture.choices.indexOf(StartPicture.seconds(context)).let { if (it < 0) 2 else it }) {
+                    context.prefs().edit().putInt("startPicSecs", StartPicture.choices[it]).apply()
+                }
                 choice("Car's start screen", "When the car is switched on, show the car's own start screen this long before CarLink",
                     CarIntro.choices.map { if (it == 0) "Off" else "$it s" }, CarIntro.choices.indexOf(CarIntro.seconds(context)).let { if (it < 0) 0 else it }) {
                     context.prefs().edit().putInt("introSecs", CarIntro.choices[it]).apply()

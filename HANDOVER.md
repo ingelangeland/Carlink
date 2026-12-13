@@ -86,6 +86,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Start picture time in Settings → Car screen → «Start picture»** (Off / 3 / 5 / 8 s, default 5, pref `startPicSecs`), counted after the screen is lit (waits at most 9 s for that).
 - **2026-12-13 – Start picture stays 5 s** after the screen is lit (owner).
 - **2026-12-13 – Boot animation dropped (owner: forget it).** Removed BootAnimInstall, BootAnimCheck, zip sharing and the «Original boot animation» button; CarLinkApp deletes the leftover `files/bootanim` backup. The CarLink start picture stays.
 - **2026-12-13 – Boot animation cannot be replaced (checked with adb in the car).** / is dm-verity (`root=/dev/dm-0`, `androidboot.veritymode=enforcing`, verifiedbootstate orange): the system part is read-only by design, and writing the raw partition (mmcblk0p29) would make verity refuse to boot. libbootanimation only looks in /oem/media, /product/media (→ /system/product) and /system/media – all on the verified system; /oem is an empty dir on it. No Magisk (/data/adb empty, system su in /system/xbin). So: leave the maker's animation; never write mmcblk0p29. The CarLink start picture is the way to show the owner's picture. adb this time: 10.45.254.252:7575, adbd already root.

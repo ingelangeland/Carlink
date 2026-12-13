@@ -20,10 +20,14 @@ import android.widget.ImageView
  */
 object StartPicture {
     /** Så lenge bildet står etter at skjermen faktisk lyser og CarLink er klar (eier, 13. desember: 2 s var for kort; 5 s fra 13. desember kveld). */
-    private const val SHOW_MS = 5000L
+    private const val SHOW_MS_DEFAULT = 5000L
+    /** Valgene i Settings → Car screen → «Start picture» (0 = av). */
+    val choices = intArrayOf(0, 3, 5, 8)
+    fun seconds(ctx: Context) = ctx.prefs().getInt("startPicSecs", (SHOW_MS_DEFAULT / 1000).toInt())
     private const val FADE_MS = 500L
     /** Lengst bildet kan stå i alt, om skjermen aldri melder at den er klar. */
-    private const val MAX_MS = 12_000L
+    /** Lengst skjermen får bruke på å bli klar før tiden begynner å telle uansett. */
+    private const val WAIT_MAX_MS = 9_000L
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
     private var bmp: Bitmap? = null
@@ -62,6 +66,8 @@ object StartPicture {
         if ((wm == null && host == null) || view != null) return
         val now = SystemClock.elapsedRealtime()
         if (shownAt > 0 && now - shownAt < 60_000) return
+        val showMs = seconds(ctx) * 1000L
+        if (showMs <= 0) return
         if (Reversing.known) { AppLog.i("app", "start picture skipped: reversing"); return }
         val path = CarViews.path(ctx, CarViews.STARTUP) ?: return
         val b = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return
@@ -78,7 +84,7 @@ object StartPicture {
         if (!added) { b.recycle(); return }
         view = v; bmp = b; shownIn = if (host != null) null else wm; shownHost = host; shownAt = now
         AppLog.i("app", "start picture shown ($why)")
-        waitUntilLit(ctx, now)
+        waitUntilLit(ctx, now, showMs)
         // Like etter start kan revers-meldingen ha kommet før CarLink: står bilen i revers, bort med en gang
         Reversing.ifReversing { hide(now = true) }
     }
@@ -87,7 +93,7 @@ object StartPicture {
      * Bildet legges på idet bilen slås på, men da er skjermen ofte ennå mørk. Tiden telles først når skjermen er på og CarLinks
      * hjemmeskjerm finnes (lyset settes samtidig), og tidligst 1 s etter at bildet kom.
      */
-    private fun waitUntilLit(ctx: Context, start: Long) {
+    private fun waitUntilLit(ctx: Context, start: Long, showMs: Long) {
         val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
         val check = object : Runnable {
             override fun run() {
@@ -95,9 +101,9 @@ object StartPicture {
                 val t = SystemClock.elapsedRealtime()
                 val on = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state == android.view.Display.STATE_ON
                 val ready = on && ReceiverActivity.shown?.get() != null && t - start >= 1000
-                if (ready || t - start >= MAX_MS - SHOW_MS) {
-                    AppLog.i("app", "start picture: screen ready after ${(t - start) / 100 / 10.0} s – showing it ${SHOW_MS / 1000} s more")
-                    main.postDelayed({ hide(now = false) }, SHOW_MS)
+                if (ready || t - start >= WAIT_MAX_MS) {
+                    AppLog.i("app", "start picture: screen ready after ${(t - start) / 100 / 10.0} s – showing it ${showMs / 1000} s more")
+                    main.postDelayed({ hide(now = false) }, showMs)
                 } else main.postDelayed(this, 200)
             }
         }
