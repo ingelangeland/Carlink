@@ -54,6 +54,7 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 - Do not decompile the vendor's apps.
 - Nothing in CarLink or Diagnose may keep the screen awake when the car is off (no wake locks/alarms for that).
 - Do not factory-reset or reboot the screen without asking.
+- **Never write the system partition** (mmcblk0p29): / is dm-verity enforcing, so a changed system part stops the screen from booting. The boot animation cannot be replaced.
 
 ### Known behaviour
 - YouTube Music after a cold start ignores play until it has loaded («player wasn't loaded»), and
