@@ -18,7 +18,31 @@ object CarViews {
     const val SUMMER_FRONT = "summer-front"; const val SUMMER_REAR = "summer-rear"
     private val ALL = listOf(SIDE, REAR, WINTER_FRONT, WINTER_REAR, SUMMER_FRONT, SUMMER_REAR)
     private val CODES = listOf("F", "R", "B", "FR", "FB", "RB", "FRB")
-    private fun valid(which: String) = which in ALL || Regex("open-(winter|summer)-(F|R|B|FR|FB|RB|FRB)").matches(which)
+    private fun valid(which: String) = which in ALL || Regex("open-(winter|summer)-(F|R|B|FR|FB|RB|FRB)").matches(which) ||
+        which.removePrefix("top-") in TOP_CODES
+
+    // ---- Bilen sett ovenfra og bakfra, når det er åpne dører på begge sider (eier, 13. desember): ett bilde viser alt,
+    //      så varselet ikke veksler mellom to bilder. Ett sett for hele året. LF/LR = venstre for/bak, RF/RR = høyre, B = bagasjeluke.
+
+    private val TOP_TOKENS = listOf("LF", "LR", "RF", "RR", "B")
+    /** De 18 kombinasjonene: minst én dør åpen på hver side, med eller uten bagasjeluka. */
+    val TOP_CODES: List<String> = buildList {
+        for (l in listOf("LF", "LR", "LF-LR")) for (r in listOf("RF", "RR", "RF-RR")) for (b in listOf("", "-B")) add("$l-$r$b")
+    }
+
+    fun hasTop(ctx: Context) = dir(ctx).list().orEmpty().any { it.startsWith("top-") }
+
+    /**
+     * Bildet ovenfra med akkurat dette åpent. Finnes ikke det, det minste som viser mer åpent (teksten sier hva som faktisk er åpent).
+     * null = det er ikke åpent på begge sider, eller ingen bilder passer.
+     */
+    fun topPicture(ctx: Context, lf: Boolean, lr: Boolean, rf: Boolean, rr: Boolean, boot: Boolean): String? {
+        if (!(lf || lr) || !(rf || rr)) return null
+        val want = listOfNotNull("LF".takeIf { lf }, "LR".takeIf { lr }, "RF".takeIf { rf }, "RR".takeIf { rr }, "B".takeIf { boot })
+        path(ctx, "top-" + want.joinToString("-"))?.let { return it }
+        return TOP_CODES.map { it.split('-') }.filter { c -> c.size > want.size && want.all { it in c } }.sortedBy { it.size }
+            .firstNotNullOfOrNull { path(ctx, "top-" + it.joinToString("-")) }
+    }
 
     // ---- Bilder med det som er åpent (fordør F, bakdør R, bagasjeluke B), sett fra førersiden; speilvendes for høyre side
 
@@ -60,6 +84,11 @@ object CarViews {
     fun which(name: String): String {
         // Bilde med noe åpent: «fordor», «bakdor», «bagasje» eller «alt» i navnet
         val n = name.lowercase()
+        // Ovenfra: «topp» i navnet og hva som er åpent, f.eks. carlink-topp-LF-RR-B.jpg
+        if ("topp" in n || Regex("(^|[-_ ])top([-_ ])").containsMatchIn(n)) {
+            val tokens = n.substringBeforeLast('.').split('-', '_', ' ').map { it.uppercase() }.toSet()
+            return "top-" + TOP_TOKENS.filter { it in tokens }.joinToString("-")
+        }
         val f = "fordor" in n || "fordør" in n; val r = "bakdor" in n || "bakdør" in n; val b = "bagasje" in n || "boot" in n || "trunk" in n
         if ("-alt" in n || f || r || b) {
             val season = if (Regex("sommer|summer").containsMatchIn(n)) "summer" else "winter"
@@ -75,7 +104,11 @@ object CarViews {
     }
 
     /** Til telefonen: hva bildet ble lagret som. */
-    fun label(which: String) = if (which.startsWith("open-")) {
+    fun label(which: String) = if (which.startsWith("top-")) {
+        val c = which.removePrefix("top-").split('-')
+        "from above, open: " + listOfNotNull("left front door".takeIf { "LF" in c }, "left rear door".takeIf { "LR" in c },
+            "right front door".takeIf { "RF" in c }, "right rear door".takeIf { "RR" in c }, "boot".takeIf { "B" in c }).joinToString(" + ")
+    } else if (which.startsWith("open-")) {
         val p = which.split('-'); val c = p.getOrElse(2) { "" }
         (if (p.getOrNull(1) == "summer") "summer" else "winter") + ", open: " +
             listOfNotNull("front door".takeIf { 'F' in c }, "rear door".takeIf { 'R' in c }, "boot".takeIf { 'B' in c }).joinToString(" + ")

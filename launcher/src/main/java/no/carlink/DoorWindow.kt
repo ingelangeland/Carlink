@@ -189,8 +189,10 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         row.removeAllViews()
         val carW = (cardW * 0.36f).toInt(); val carH = (cardH * 0.48f).toInt()
         // Egne bilder (fra telefonen) vises hele; den mørke bakgrunnen deres går i ett med feltet rundt
-        if (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted)) {
-            val v = OpenPhotoView(ctx, wanted, side)
+        // Åpent på begge sider: ett bilde ovenfra som viser alt (eier, 13. desember), ellers bildene fra siden som veksler
+        val top = OpenPhotoView.topFor(base, wanted)
+        if (top != null || (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted))) {
+            val v = OpenPhotoView(ctx, wanted, side, top)
             v.corner?.let { panel?.color = it }
             row.addView(v, LinearLayout.LayoutParams(carW, carH))
         } else if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams(carW, carH))
@@ -471,7 +473,7 @@ private class CarPhotoView(ctx: Context, private val mask: Int, first: Int) : Vi
  * Ingen glød – bildet viser selv hva som er åpent. Bildets kanter toner mykt over i varselet. Er dører åpne på begge sider,
  * toner det mellom de to bildene.
  */
-private class OpenPhotoView(ctx: Context, mask: Int, first: Int) : View(ctx) {
+private class OpenPhotoView(ctx: Context, mask: Int, first: Int, top: String? = null) : View(ctx) {
     companion object {
         private fun codes(mask: Int): List<kotlin.Pair<String, Boolean>> {
             val b = if (mask and Doors.BOOT != 0) "B" else ""
@@ -483,6 +485,9 @@ private class OpenPhotoView(ctx: Context, mask: Int, first: Int) : View(ctx) {
                 if (isEmpty() && b.isNotEmpty()) add(b to false)
             }
         }
+        /** Bildet ovenfra når det er åpne dører på begge sider (null = ikke begge sider, eller ingen bilder). */
+        fun topFor(ctx: Context, mask: Int): String? = if (!CarViews.hasTop(ctx)) null else CarViews.topPicture(ctx,
+            mask and Doors.FL != 0, mask and Doors.RL != 0, mask and Doors.FR != 0, mask and Doors.RR != 0, mask and Doors.BOOT != 0)
         /** Finnes det et bilde for alt som er åpent? */
         fun fits(ctx: Context, mask: Int) = codes(mask).let { c -> c.isNotEmpty() && c.all { CarViews.openPicture(ctx, it.first) != null } }
         private const val SHOW_MS = 2600L
@@ -491,7 +496,8 @@ private class OpenPhotoView(ctx: Context, mask: Int, first: Int) : View(ctx) {
 
     private class Look(val bmp: Bitmap, val mirror: Boolean)
 
-    private val looks: List<Look> = codes(mask).let { c ->
+    private val looks: List<Look> = if (top != null) listOfNotNull(runCatching { BitmapFactory.decodeFile(top) }.getOrNull()?.let { Look(it, false) })
+    else codes(mask).let { c ->
         // Siden som nettopp ble åpnet, først
         val right = first == Doors.FR || first == Doors.RR
         if (c.size > 1 && right) c.reversed() else c

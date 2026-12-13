@@ -86,6 +86,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Door warning: one picture from above when doors are open on both sides.** 18 pictures (Gemini, from the owner's
+  press photo) of the car from above/behind: at least one door open on each side, boot open or closed; one set all year. Name
+  `carlink-topp-<LF|LR|RF|RR|B…>.jpg` → `top-<code>` (`CarViews.TOP_CODES`, `topPicture`; missing combo → smallest picture showing more).
+  `OpenPhotoView.topFor` shows it alone (no alternating, no mirroring); one side open → side pictures as before. Pictures normalised to
+  the same car size (1100×744) and kept in Google Drive `CarLink/Dorvarsel/Ovenfra` (not in repo); the owner shares them to the screen.
+  Also new winter pictures (all 7) and summer front door in `Dorvarsel`.
 - **2026-12-13 – Phone/Messages header on one line (owner chose from mockups).** Icon centred on the title, «Connected: …» on the
   same line as «Messages»/«Phone»; the content got the saved height. Messages: no name above the chat and no ✕ (closed with
   Back/Home/tap outside; full-screen mode keeps ✕), the call button sits where ✕ was, the day («Today», «Yesterday» …) sits in the

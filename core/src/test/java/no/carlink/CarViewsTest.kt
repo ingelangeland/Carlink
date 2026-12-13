@@ -11,6 +11,13 @@ class CarViewsTest {
         assertEquals("open-summer-FR", CarViews.which("carlink-sommer-fordor-bakdor.jpg"))
         assertEquals("open-winter-B", CarViews.which("carlink-vinter-bagasje.jpg"))
     }
+    @Test fun topPictures() {
+        assertEquals("top-LF-LR-RF-RR-B", CarViews.which("carlink-topp-LF-LR-RF-RR-B.jpg"))
+        assertEquals("top-LR-RF", CarViews.which("carlink-topp-LR-RF.jpg"))
+        assertEquals("top-LF-RR-B", CarViews.which("carlink-topp-LF-RR-B.jpg"))
+        assertEquals(18, CarViews.TOP_CODES.size)
+        assertEquals("from above, open: left rear door + right front door + boot", CarViews.label("top-LR-RF-B"))
+    }
     @Test fun closedPictures() {
         assertEquals(CarViews.WINTER_FRONT, CarViews.which("carlink-vinter-front.webp"))
         assertEquals(CarViews.SUMMER_REAR, CarViews.which("carlink-sommer-bak.webp"))
