@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Phone/Messages header on one line (owner chose from mockups).** Icon centred on the title, «Connected: …» on the
+  same line as «Messages»/«Phone»; the content got the saved height. Messages: no name above the chat and no ✕ (closed with
+  Back/Home/tap outside; full-screen mode keeps ✕), the call button sits where ✕ was, the day («Today», «Yesterday» …) sits in the
+  header centred over the chat and follows the scroll; the vertical divider runs up through the header, the header line only under the list.
 - **2026-12-13 – Review of mouse and buttons: 5 findings fixed.** Keyboard taps are no longer judged as mouse misses; the magnet now sees
   CarLink's own pop-ups (call window, phone window) and treats them as covering the app below – only windows marked
   `JoyMouseService.PASSIVE` (dot overlay, call window backdrop, door shade) are skipped; the mute check needs the volume frame `2a 0a 07`;

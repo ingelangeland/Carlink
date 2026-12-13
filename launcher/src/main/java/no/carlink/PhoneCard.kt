@@ -70,11 +70,14 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private val icon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; setPadding(10.dp, 10.dp, 10.dp, 10.dp); setColorFilter(Color.WHITE) }
     private val title = ctx.label("", 22f, Color.WHITE, true)
-    private val sub = ctx.label("", 14f, Color.WHITE)
-    /** Meldinger: navnet (eller nummeret) i samtalen som er valgt – øverst, over samtalevinduet (eier, 12. desember). */
-    private val convName = ctx.label("", 22f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-    private val convSub = ctx.label("", 14f, Color.WHITE).apply { maxLines = 1 }
-    private val convHead = LinearLayout(ctx).apply { orientation = VERTICAL; addView(convName); addView(convSub); visibility = GONE }
+    private val sub = ctx.label("", 14f, Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    /** Toppen: én linje med ikon, tittel og «Connected» – i meldingene også dagen og ringeknappen over samtalen (eier, 13. desember). */
+    private val head = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    /** Streken under toppen – i meldingene bare under lista til venstre. */
+    private val headLine = LinearLayout(ctx).apply { orientation = HORIZONTAL }
+    /** Meldinger: dagen for meldingene øverst i samtalen (følger med når du blar), og plassen til ringeknappen. */
+    private var dayHead: TextView? = null
+    private var callSlot: FrameLayout? = null
     private val tabs = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
     private val content = FrameLayout(ctx)
     /** Lukker markeringen som sist ble valgt. */
@@ -94,19 +97,63 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     init {
         orientation = VERTICAL
         isClickable = true                      // trykk på kortet skal ikke lukke det
-        addView(LinearLayout(ctx).apply {
-            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(icon, LayoutParams(40.dp, 40.dp).apply { rightMargin = 12.dp })
-            addView(LinearLayout(ctx).apply { orientation = VERTICAL; addView(title); addView(sub) }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            // Samme fordeling som lista (1) og samtalevinduet (1,3) under
-            addView(convHead, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1.3f).apply { leftMargin = 24.dp })
-            addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 16.dp })
-            addView(ctx.label("✕", 17f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER; background = rounded(TILE, 18); setOnClickListener { onClose() }
-            }, LayoutParams(36.dp, 36.dp))
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(View(ctx).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1).apply { topMargin = 12.dp })
-        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp })
+        addView(head, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        addView(headLine, LayoutParams(LayoutParams.MATCH_PARENT, 1))
+        addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    /** Ikon midt på teksten, og «Connected: …» på samme linje som tittelen. */
+    private fun titleBlock(): View = LinearLayout(context).apply {
+        orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        (icon.parent as? android.view.ViewGroup)?.removeView(icon)
+        (title.parent as? android.view.ViewGroup)?.removeView(title)
+        (sub.parent as? android.view.ViewGroup)?.removeView(sub)
+        addView(icon, LayoutParams(40.dp, 40.dp).apply { rightMargin = 12.dp })
+        addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL; isBaselineAligned = true
+            addView(title)
+            addView(sub, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 12.dp })
+        })
+    }
+
+    private fun closeButton(): View = context.label("✕", 17f, Color.WHITE, true).apply {
+        gravity = Gravity.CENTER; background = rounded(TILE, 18); setOnClickListener { onClose() }
+    }
+
+    /**
+     * Toppen. Telefon: tittel, faner og lukk, med strek under hele bredden.
+     * Meldinger (eier, 13. desember): samme fordeling som lista (1) og samtalen (1,3) under; skillestreken går helt opp,
+     * over samtalen står dagen i midten og ringeknappen der krysset var. Kortet lukkes med Tilbake/Hjem eller trykk utenfor
+     * (på hele skjermen er krysset der fortsatt, ved siden av ringeknappen).
+     */
+    private fun header() {
+        head.removeAllViews(); headLine.removeAllViews(); dayHead = null; callSlot = null
+        val gap = 12.dp
+        if (mode == Mode.MESSAGES) {
+            head.addView(titleBlock(), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { bottomMargin = gap })
+            head.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(1, LayoutParams.MATCH_PARENT).apply { leftMargin = 18.dp; rightMargin = 18.dp })
+            val right = FrameLayout(context)
+            dayHead = context.label("", 16f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 1 }
+            right.addView(dayHead, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply {
+                leftMargin = 56.dp; rightMargin = 56.dp })
+            val ends = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            callSlot = FrameLayout(context)
+            ends.addView(callSlot, LayoutParams(40.dp, 40.dp))
+            if (full) ends.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { leftMargin = 10.dp })
+            right.addView(ends, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 40.dp, Gravity.END or Gravity.CENTER_VERTICAL))
+            head.addView(right, LayoutParams(0, 40.dp, 1.3f).apply { bottomMargin = gap })
+            headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(0, 1, 1f))
+            headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(1, 1).apply { leftMargin = 18.dp; rightMargin = 18.dp })
+            headLine.addView(View(context), LayoutParams(0, 1, 1.3f))
+            (content.layoutParams as? LayoutParams)?.topMargin = 0
+        } else {
+            head.addView(titleBlock(), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { bottomMargin = gap })
+            (tabs.parent as? android.view.ViewGroup)?.removeView(tabs)
+            head.addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 16.dp; bottomMargin = gap })
+            head.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { bottomMargin = gap })
+            headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
+            (content.layoutParams as? LayoutParams)?.topMargin = gap
+        }
     }
 
     override fun onAttachedToWindow() {
@@ -141,7 +188,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     /** Hvor stort kortet skal være på en skjerm på [w] × [h]. Gir bredden. */
     fun fit(w: Int, h: Int): Int {
         val cw = if (full) w else min((w * 0.64f).toInt(), 940.dp)
-        val ch = if (full) h - 150.dp else (h * 0.84f).toInt() - 110.dp
+        // Toppen er én linje (eier, 13. desember): plassen den sparer går til listene og samtalen
+        val ch = if (full) h - 138.dp else (h * 0.84f).toInt() - 98.dp
         if (cw != cardW || ch != contentH) { cardW = cw; contentH = ch; if (active) build() }
         return cw
     }
@@ -166,6 +214,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         icon.setImageResource(if (mode == Mode.CALLS) R.drawable.ic_phone else R.drawable.ic_sms)
         subtitle()
         buildTabs()
+        header()
         disarm()
         content.removeAllViews(); list = null; listHead = null; typedView = null; callTyped = null
         val box = LinearLayout(context).apply { orientation = HORIZONTAL }
@@ -180,7 +229,6 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     }
 
     private fun buildTabs() {
-        convHead.visibility = GONE      // meldingene viser den igjen når en samtale er valgt
         tabs.removeAllViews()
         if (mode != Mode.CALLS) return
         for ((t, name) in listOf(Tab.FAVOURITES to "★  Favourites", Tab.CONTACTS to "Contacts")) {
@@ -196,7 +244,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
 
     /** En kolonne med overskrift og en liste som ruller for seg selv. */
-    private fun LinearLayout.column(head: String?, weight: Float, left: Int = 0): kotlin.Pair<TextView?, LinearLayout> {
+    private fun LinearLayout.column(head: String?, weight: Float, left: Int = 0, top: Int = 0): kotlin.Pair<TextView?, LinearLayout> {
         val inner = LinearLayout(context).apply { orientation = VERTICAL }
         val h = head?.let { context.label(it, 13f, Color.WHITE, true).apply { setPadding(4.dp, 0, 0, 6.dp); letterSpacing = 0.04f } }
         addView(LinearLayout(context).apply {
@@ -220,7 +268,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 addView(sv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 addView(top, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 36.dp, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 8.dp, 8.dp) })
             }, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
-        }, LayoutParams(0, LayoutParams.MATCH_PARENT, weight).apply { leftMargin = left })
+        }, LayoutParams(0, LayoutParams.MATCH_PARENT, weight).apply { leftMargin = left; topMargin = top })
         return h to inner
     }
 
@@ -387,13 +435,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         }
         val chosen = convs.firstOrNull { it.key == conv } ?: convs.first()
         conv = chosen.key
-        convName.text = chosen.title.ifBlank { chosen.number.ifBlank { "Unknown" } }
-        convSub.text = listOf(chosen.app.takeIf { it != "SMS" }.orEmpty(), chosen.number.takeIf { it != convName.text }.orEmpty()).filter { it.isNotBlank() }.joinToString(" · ")
-        convHead.visibility = VISIBLE
-        val (_, left) = box.column(null, 1f)
+        // Skillestreken går helt opp i toppen, så lista og samtalen begynner litt under streken under toppen
+        val (_, left) = box.column(null, 1f, top = 12.dp)
         convs.forEach { c -> left.convRow(c, c.key == chosen.key) }
         box.divider()
-        box.addView(thread(chosen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f))
+        box.addView(thread(chosen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f).apply { topMargin = 12.dp })
+        callSlot?.let { slot -> if (chosen.number.isNotBlank()) slot.addView(threadCall(chosen), FrameLayout.LayoutParams(40.dp, 40.dp)) }
     }
 
     private fun LinearLayout.convRow(c: CarPhone.Conv, on: Boolean) {
@@ -425,24 +472,21 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     }
 
     /** Meldingene i én samtale, som bobler: dine til høyre i grønt, de andres til venstre. Nyeste nederst. */
+    /** Ringeknappen øverst til høyre. Samme regel som i telefonmenyen: første trykk markerer (grønn), neste – eller svarknappen på rattet – ringer. */
+    private fun threadCall(c: CarPhone.Conv): View {
+        val call = callButton(40).apply { visibility = VISIBLE; background = rounded(TILE, 20) }
+        var asking = false
+        call.setOnClickListener {
+            if (asking) { armed = null; CarPhone.send("dial", c.number); onClose(); return@setOnClickListener }
+            unask?.invoke(); asking = true; call.background = rounded(CALL_GREEN, 20)
+            armed = { if (asking && active && call.isAttachedToWindow) { armed = null; CarPhone.send("dial", c.number); onClose() } }
+            unask = { asking = false; armed = null; call.background = rounded(TILE, 20) }
+        }
+        return call
+    }
+
     private fun thread(c: CarPhone.Conv): View = LinearLayout(context).apply {
         orientation = VERTICAL
-        addView(LinearLayout(context).apply {
-            // Uten navn: samtalen er markert i lista til venstre (eier, 12. desember). Bare ringeknappen står igjen her.
-            orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL or Gravity.END
-            if (c.number.isNotBlank()) {
-                // Samme regel som i telefonmenyen: første trykk markerer (grønn), neste – eller svarknappen på rattet – ringer
-                val call = callButton(40).apply { visibility = VISIBLE; background = rounded(TILE, 20) }
-                addView(call, LayoutParams(40.dp, 40.dp))
-                var asking = false
-                call.setOnClickListener {
-                    if (asking) { armed = null; CarPhone.send("dial", c.number); onClose(); return@setOnClickListener }
-                    unask?.invoke(); asking = true; call.background = rounded(CALL_GREEN, 20)
-                    armed = { if (asking && active && call.isAttachedToWindow) { armed = null; CarPhone.send("dial", c.number); onClose() } }
-                    unask = { asking = false; armed = null; call.background = rounded(TILE, 20) }
-                }
-            }
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 8.dp })
         val bubbles = LinearLayout(context).apply { orientation = VERTICAL }
         val scroll = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(24.dp)
@@ -450,11 +494,17 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         }
         addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
         var day = ""
+        // Dagen står i toppen og følger med når du blar; inne i samtalen står bare skiftet til en ny dag
+        val days = ArrayList<kotlin.Pair<View, String>>()
         CarPhone.msgs.value.filter { it.conv == c.key }.sortedBy { it.at }.takeLast(60).forEach { m ->
             val d = dayName(m.at)
-            if (d != day) { day = d; bubbles.addView(context.label(d, 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, 6.dp, 0, 4.dp) },
-                LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+            if (d != day) {
+                if (day.isNotEmpty()) bubbles.addView(context.label(d, 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, 6.dp, 0, 4.dp) },
+                    LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+                day = d
+            }
             bubbles.addView(LinearLayout(context).apply {
+                days.add(this to d)
                 orientation = VERTICAL; gravity = if (m.me) Gravity.END else Gravity.START
                 if (!m.me && m.from.isNotBlank() && m.from != c.title) addView(context.label(m.from, 12f, Color.WHITE, true).apply { setPadding(6.dp, 0, 6.dp, 1.dp) })
                 addView(context.label(m.text, 16f, Color.WHITE).apply {
@@ -464,7 +514,10 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 addView(context.label(time(m.at, clockOnly = true), 11f, Color.WHITE).apply { setPadding(6.dp, 2.dp, 6.dp, 0) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp })
         }
-        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        val showDay = { y: Int -> dayHead?.text = days.lastOrNull { it.first.top <= y + 8.dp }?.second ?: days.firstOrNull()?.second ?: "" }
+        scroll.setOnScrollChangeListener { _, _, y, _, _ -> showDay(y) }
+        dayHead?.text = days.lastOrNull()?.second ?: ""
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN); scroll.post { showDay(scroll.scrollY) } }
     }
 
     // ------------------------------------------------------------------ felles
