@@ -56,7 +56,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         private const val MAX_ROWS = 120
     }
 
-    enum class Mode(val title: String) { MESSAGES("Messages"), CALLS("Phone") }
+    enum class Mode(val title: String) { MESSAGES("Messages"), CALLS("Phone"), NOTIFS("Notifications") }
     private enum class Tab { FAVOURITES, CONTACTS }
 
     var mode = Mode.CALLS; private set
@@ -151,6 +151,11 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             head.addView(titleBlock(), LayoutParams(0, 40.dp, 1f).apply { bottomMargin = gap })
             (tabs.parent as? android.view.ViewGroup)?.removeView(tabs)
             head.addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
+            // Notifikasjoner: «Clear all» der telefonen har fanene
+            if (mode == Mode.NOTIFS && CarNotifs.list.value.isNotEmpty()) head.addView(context.label("Clear all", 16f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(20.dp, 0, 20.dp, 0); background = rounded(0x3CFFFFFF, 20)
+                setOnClickListener { CarNotifs.clear(); build() }
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
             head.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { topMargin = 2.dp; bottomMargin = gap })
             headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
             (content.layoutParams as? LayoutParams)?.topMargin = gap
@@ -163,6 +168,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             s.launch { Ambient.theme.collect { look(it) } }
             s.launch { CarPhone.msgs.collect { if (active && mode == Mode.MESSAGES) { CarPhone.readAll(); build() } } }
             s.launch { CarPhone.book.collect { if (active && mode == Mode.CALLS) build() } }
+            s.launch { CarNotifs.list.collect { if (active && mode == Mode.NOTIFS) { CarNotifs.readAll(); build() } } }
             s.launch { CarPhone.allowed.collect { if (active) { if (it) CarPhone.requestBook(); build() } } }
             s.launch { Hub.peerName.collect { subtitle() } }
         }
@@ -203,7 +209,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         tab = Tab.FAVOURITES
         if (full) setPadding(48.dp, 22.dp, 48.dp, 20.dp) else setPadding(6.dp, 4.dp, 6.dp, 4.dp)
         look(Ambient.theme.value)
-        if (m == Mode.MESSAGES) { CarPhone.readAll(); conv = null } else if (CarPhone.allowed.value) CarPhone.requestBook()
+        if (m == Mode.MESSAGES) { CarPhone.readAll(); conv = null } else if (m == Mode.NOTIFS) { CarNotifs.readAll(); openNotif = null }
+        else if (CarPhone.allowed.value) CarPhone.requestBook()
         typed = ""; scrolls.clear()
         build()
     }
@@ -212,7 +219,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private fun build() {
         title.text = mode.title
-        icon.setImageResource(if (mode == Mode.CALLS) R.drawable.ic_phone else R.drawable.ic_sms)
+        icon.setImageResource(when (mode) { Mode.CALLS -> R.drawable.ic_phone; Mode.NOTIFS -> R.drawable.ic_bell; else -> R.drawable.ic_sms })
         subtitle()
         buildTabs()
         header()
@@ -220,6 +227,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         content.removeAllViews(); list = null; listHead = null; typedView = null; callTyped = null
         val box = LinearLayout(context).apply { orientation = HORIZONTAL }
         content.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, contentH))
+        if (mode == Mode.NOTIFS) { notifs(box); return }
         if (!Hub.connected.value && CarPhone.book.value == null && CarPhone.msgs.value.isEmpty()) { box.note("The phone is not connected"); return }
         if (mode == Mode.MESSAGES) { messages(box); return }
         if (!CarPhone.allowed.value && CarPhone.book.value == null) {
@@ -519,6 +527,54 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         scroll.setOnScrollChangeListener { _, _, y, _, _ -> showDay(y) }
         dayHead?.text = days.lastOrNull()?.second ?: ""
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN); scroll.post { showDay(scroll.scrollY) } }
+    }
+
+    // ------------------------------------------------------------------ Notifications
+
+    /** Notifikasjonen som er åpnet (hele teksten vises). */
+    private var openNotif: String? = null
+
+    /** Alle notifikasjoner fra telefonen som ikke er meldinger, nyeste øverst. Trykk viser hele teksten og «Hide <app>». */
+    private fun notifs(box: LinearLayout) {
+        val all = CarNotifs.list.value
+        if (all.isEmpty()) {
+            box.note(if (!Hub.connected.value) "The phone is not connected" else "No notifications"); return
+        }
+        val (_, col) = box.column(null, 1f)
+        all.forEach { n -> col.notifRow(n, n.id == openNotif) }
+    }
+
+    private fun LinearLayout.notifRow(n: CarNotifs.Notif, open: Boolean) {
+        val r = row()
+        if (open) r.background = selected()
+        r.addView(avatar(n.app, 44), LayoutParams(44.dp, 44.dp).apply { rightMargin = 14.dp })
+        r.addView(LinearLayout(context).apply {
+            orientation = VERTICAL
+            addView(LinearLayout(context).apply {
+                orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                addView(context.label(n.app, 12f, Color.WHITE, true).apply { maxLines = 1 }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                addView(context.label(time(n.at), 12f, Color.WHITE), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 8.dp })
+            })
+            addView(LinearLayout(context).apply {
+                orientation = if (open) VERTICAL else HORIZONTAL
+                if (n.title.isNotBlank()) addView(context.label(n.title, 17f, Color.WHITE, true).apply { maxLines = if (open) 3 else 1; ellipsize = TextUtils.TruncateAt.END },
+                    LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (!open) rightMargin = 12.dp })
+                addView(context.label(n.text.replace('\n', if (open) '\n' else ' '), 15f, Color.WHITE).apply { maxLines = if (open) 12 else 1; ellipsize = TextUtils.TruncateAt.END },
+                    LayoutParams(if (open) LayoutParams.MATCH_PARENT else 0, LayoutParams.WRAP_CONTENT, if (open) 0f else 1f))
+            })
+            if (open) addView(LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                addView(context.label("Remove", 14f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER; setPadding(16.dp, 7.dp, 16.dp, 7.dp); background = rounded(TILE, 16)
+                    setOnClickListener { openNotif = null; CarNotifs.dismiss(n.id) }
+                })
+                addView(context.label("Hide ${n.app}", 14f, Color.WHITE, true).apply {
+                    gravity = Gravity.CENTER; setPadding(16.dp, 7.dp, 16.dp, 7.dp); background = rounded(TILE, 16)
+                    setOnClickListener { openNotif = null; CarNotifs.hide(context, n.pkg) }
+                }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 10.dp })
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 8.dp })
+        }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        r.setOnClickListener { openNotif = if (open) null else n.id; build() }
     }
 
     // ------------------------------------------------------------------ felles

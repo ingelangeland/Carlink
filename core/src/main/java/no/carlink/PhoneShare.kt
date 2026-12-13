@@ -111,7 +111,11 @@ object PhoneShare {
         val n = sbn.notification
         if (sbn.packageName == ctx.packageName || n.category == Notification.CATEGORY_CALL) return
         val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
-        if (style == null && n.category != Notification.CATEGORY_MESSAGE) return
+        // Bare ekte samtaler er meldinger (eier, 13. desember: en Snapchat-story havnet blant SMS-ene). Resten er notifikasjoner.
+        val isMsg = n.category != Notification.CATEGORY_SOCIAL &&
+            (if (style != null) style.messages.isNotEmpty() else n.category == Notification.CATEGORY_MESSAGE)
+        if (!isMsg) { other(ctx, sbn); return }
+        kindOnce(sbn.packageName, n.category, "message")
         val msg = style?.messages?.lastOrNull()
         val me = msg != null && msg.person == null
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -129,6 +133,36 @@ object PhoneShare {
         val m = JSONObject().put("id", id).put("c", "${sbn.packageName}:$conv").put("ti", conv.take(80)).put("f", from.take(80)).put("x", text.take(2000))
             .put("at", at).put("me", me).put("a", app.take(30))
         Hub.send(JSONObject().put("t", "msgs").put("live", true).put("m", JSONArray().put(m)))
+    }
+
+    // ---------------------------------------------------------------- Notifikasjoner som ikke er meldinger
+
+    private val skipCategories = setOf(Notification.CATEGORY_CALL, Notification.CATEGORY_TRANSPORT, Notification.CATEGORY_SERVICE,
+        Notification.CATEGORY_PROGRESS, Notification.CATEGORY_SYSTEM, Notification.CATEGORY_STATUS, Notification.CATEGORY_NAVIGATION,
+        "stopwatch", "location_sharing", "workout")
+    private val sentNotifs = LinkedHashSet<String>()
+    private val kinds = HashSet<String>()
+
+    /** Til loggen én gang per app og type (uten innhold): hva telefonen regnet varselet som. */
+    private fun kindOnce(pkg: String, category: String?, kind: String) {
+        if (kinds.add("$pkg|$category|$kind")) AppLog.i("phone", "notification from $pkg (category ${category ?: "none"}) → $kind")
+    }
+
+    private fun other(ctx: Context, sbn: StatusBarNotification) {
+        val n = sbn.notification
+        if (!sbn.isClearable || n.category in skipCategories) return
+        if (n.extras.getString(Notification.EXTRA_TEMPLATE).orEmpty().contains("MediaStyle")) return
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+        if (title.isBlank() && text.isBlank()) return
+        kindOnce(sbn.packageName, n.category, "notification")
+        val app = chatApps.getOrPut(sbn.packageName) {
+            runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
+        }
+        val at = if (n.`when` > 0) n.`when` else sbn.postTime
+        if (sentNotifs.add(sbn.key) && sentNotifs.size > 200) sentNotifs.remove(sentNotifs.first())
+        Hub.send(JSONObject().put("t", "notif").put("id", sbn.key).put("p", sbn.packageName).put("a", app.take(30))
+            .put("ti", title.take(120)).put("x", text.take(1000)).put("at", at))
     }
 
     // ---------------------------------------------------------------- SMS fra telefonen
@@ -193,6 +227,7 @@ object PhoneShare {
 
     fun removed(ctx: Context, sbn: StatusBarNotification) {
         if (sbn.key == callKey) { callKey = null; callNotif = null; callState(ctx) }
+        if (trusted && sentNotifs.remove(sbn.key)) Hub.send(JSONObject().put("t", "notif_rm").put("id", sbn.key))
     }
 
     private fun isDialer(ctx: Context, pkg: String) = pkg == runCatching { ctx.getSystemService(TelecomManager::class.java).defaultDialerPackage }.getOrNull() ||

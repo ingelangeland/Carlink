@@ -86,6 +86,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Notifications apart from messages (owner).** Phone: only real conversations are messages (MessagingStyle with messages, or category MESSAGE without style; never CATEGORY_SOCIAL – a Snapchat story landed among SMS); everything else clearable and not call/media/progress/system goes as `notif` (removed → `notif_rm`); logs once per app and category «→ message/notification» (no content). Screen: `CarNotifs` (memory only, 60), bell button right of Messages with badge, the phone/SMS divider removed (row centred as a whole), `PhoneCard.Mode.NOTIFS` list (tap = full text + Remove / Hide <app>, «Clear all»), `NotifWindow` pop-up like the call window but 0.75 size and no dimming, 7 s, Open/Dismiss/✕; not during a call or reversing. Settings → Phone: Notifications button, Notification pop-up, Hidden notification apps. Sim shot 20l-notifikasjoner.
 - **2026-12-13 – Start picture time in Settings → Car screen → «Start picture»** (Off / 3 / 5 / 8 s, default 5, pref `startPicSecs`), counted after the screen is lit (waits at most 9 s for that).
 - **2026-12-13 – Start picture stays 5 s** after the screen is lit (owner).
 - **2026-12-13 – Boot animation dropped (owner: forget it).** Removed BootAnimInstall, BootAnimCheck, zip sharing and the «Original boot animation» button; CarLinkApp deletes the leftover `files/bootanim` backup. The CarLink start picture stays.

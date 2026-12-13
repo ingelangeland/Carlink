@@ -475,6 +475,14 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             CarPhone.smsOn(context)) { p.edit().putBoolean("phoneUiSms", it).apply() }
         toggle("Phone button", "On the home screen: call your favourites and recent calls",
             CarPhone.phoneOn(context)) { p.edit().putBoolean("phoneUiCalls", it).apply() }
+        toggle("Notifications button", "On the home screen, right of Messages: everything from the phone that isn't a message (stories, likes, e-mail, calendar …)",
+            CarNotifs.on(context)) { p.edit().putBoolean("notifShow", it).apply() }
+        toggle("Notification pop-up", "A small card at the top when a new notification comes. The screen isn't dimmed",
+            CarNotifs.popupOn(context)) { p.edit().putBoolean("notifPopup", it).apply() }
+        val hiddenApps = CarNotifs.hidden(context)
+        if (hiddenApps.isNotEmpty()) action("Hidden notification apps (${hiddenApps.size})", "Hidden with «Hide» in the notification list. Tap to show them all again") {
+            CarNotifs.showAll(context); refresh()
+        }
         choice("Phone menu", "Favourites, recent calls and messages. The call window is always a pop-up. On the steering wheel, Hang up opens and closes the phone menu when you are not in a call",
             listOf("Pop-up", "Full screen"), if (CarPhone.fullOn(context)) 1 else 0) { p.edit().putBoolean("phoneUiFull", it == 1).apply() }
         toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +

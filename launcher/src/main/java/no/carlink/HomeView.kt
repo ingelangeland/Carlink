@@ -47,6 +47,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         fun openRecents()
         fun openMessages()
         fun openCalls()
+        fun openNotifs()
         fun screenOff()
     }
 
@@ -67,7 +68,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val quickFirst: View by lazy { roundIcon(R.drawable.ic_tune, 44) { actions.openSettings() } }
     private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k?.startsWith("speed") == true) placeSign()
-        if (k?.startsWith("phoneUi") == true) placePhoneButtons()
+        if (k?.startsWith("phoneUi") == true || k == "notifShow") placePhoneButtons()
         if (k == "topStatusSize") sizeTopStatus()
         if (k == "topStatusStyle") protectTopRight(Ambient.theme.value, Ambient.topRightNeed.value)
     }
@@ -80,7 +81,6 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val topBar = LinearLayout(ctx)
     /** Snarveiene midt oppe. Ligger oppå toppstripen, så skillestreken alltid kan stå midt på skjermen. */
     private val shortcuts = LinearLayout(ctx)
-    private val divider = View(ctx)
     private val phoneBtn: View by lazy { roundIcon(R.drawable.ic_phone, 44) { actions.openCalls() } }
     private val smsBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
     private val smsBtn: View by lazy {
@@ -91,10 +91,21 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
     }
 
+    private val notifBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
+    /** Notifikasjoner fra telefonen (eier, 13. desember): rett til høyre for meldinger. */
+    private val notifBtn: View by lazy {
+        FrameLayout(context).apply {
+            clipChildren = false
+            addView(roundIcon(R.drawable.ic_bell, 44) { actions.openNotifs() }, FrameLayout.LayoutParams(44.dp, 44.dp))
+            addView(notifBadge, FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.TOP or Gravity.END))
+        }
+    }
+
     /** Knappene for telefon og meldinger vises bare når de er slått på (Settings → Phone). */
     private fun placePhoneButtons() {
         phoneBtn.visibility = if (CarPhone.phoneOn(context)) VISIBLE else GONE
         smsBtn.visibility = if (CarPhone.smsOn(context)) VISIBLE else GONE
+        notifBtn.visibility = if (CarNotifs.on(context)) VISIBLE else GONE
     }
     private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52) { actions.openApps() } }
     private val statusDot = View(ctx)
@@ -153,8 +164,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         mids.addView(quickFirst)
         mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        mids.addView(divider.apply { setBackgroundColor(0x40FFFFFF) }, lp(1.dp, 26.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
-        mids.addView(smsBtn, lp(44.dp, 44.dp).apply { rightMargin = 14.dp })
+        // Ingen skillestrek mellom telefon og meldinger lenger (eier, 13. desember); raden står midt på skjermen som helhet
+        mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
         placePhoneButtons()
         mids.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })
         mids.addView(roundIcon(R.drawable.ic_recent, 44) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
@@ -330,6 +342,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
         scope.launch { RoadWatch.speed.collect { updateSign() } }
         scope.launch { CarPhone.unread.collect { n -> smsBadge.text = if (n > 9) "9+" else "$n"; smsBadge.visibility = if (n > 0) VISIBLE else GONE } }
+        scope.launch { CarNotifs.unread.collect { n -> notifBadge.text = if (n > 9) "9+" else "$n"; notifBadge.visibility = if (n > 0) VISIBLE else GONE } }
         scope.launch { Hub.connected.collect { updateSign() } }
         context.prefs().registerOnSharedPreferenceChangeListener(signPrefs)
         scope.launch { try { kotlinx.coroutines.awaitCancellation() } finally { context.prefs().unregisterOnSharedPreferenceChangeListener(signPrefs) } }
@@ -449,11 +462,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
     }
 
-    /** Skillestreken midt på skjermen, og fart, batteri og vær midt på høyden av snarveiene – uansett valgt størrelse. */
+    /** Snarveiene midt på skjermen, og fart, batteri og vær midt på høyden av snarveiene – uansett valgt størrelse. */
     private fun alignTop() {
         val frame = topBar.parent as? View ?: return
         if (frame.width == 0 || shortcuts.width == 0) return
-        val tx = frame.width * 0.5f - (divider.left + divider.width * 0.5f)
+        val tx = frame.width * 0.5f - shortcuts.width * 0.5f
         if (shortcuts.translationX != tx) { shortcuts.translationX = tx; post { arrangeSign() } }
         val iconMid = shortcuts.top + quickFirst.top + quickFirst.height / 2f
         for (tv in arrayOf(speedTv, voltTv, weatherTv)) {

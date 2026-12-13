@@ -223,6 +223,14 @@ object DemoFeeder {
             m("5", "com.whatsapp:Ola Nordmann", "Ola Nordmann", "Ses på trening i kveld?", 9_000_000, app = "WhatsApp"),
             m("6", "sms:41000000", "Mamma", "Takk for i går!", 90_000_000, num = "410 00 000")).sortedByDescending { it.at }
         CarPhone.unreadConvs.value = setOf("sms:90000000", "sms:22000000"); CarPhone.unread.value = 2
+        fun n(id: String, pkg: String, app: String, ti: String, x: String, ago: Long) = CarNotifs.Notif(id, pkg, app, ti, x, now - ago)
+        CarNotifs.list.value = listOf(
+            n("n1", "com.snapchat.android", "Snapchat", "Kari Nordmann", "Added to their story", 60_000),
+            n("n2", "com.google.android.calendar", "Calendar", "Dentist", "Tomorrow 10:15 · Storgata 12", 1_500_000),
+            n("n3", "com.google.android.gm", "Gmail", "Statens vegvesen", "Your EU control is due in January", 3_000_000),
+            n("n4", "com.instagram.android", "Instagram", "ola.nordmann", "liked your photo", 7_000_000),
+            n("n5", "no.nrk.yr", "Yr", "Weather warning", "Icy roads tonight in Rogaland", 12_000_000))
+        CarNotifs.unread.value = 3
         fun p(n: String, num: String, ty: String = "Mobile") = CarPhone.Person(n, num, "", 0, ty)
         val fav = listOf(p("Kari Nordmann", "900 00 000"), p("Ola Nordmann", "901 00 000"), p("Mamma", "410 00 000"), p("Pappa", "411 00 000"),
             p("Jobben", "22 00 00 01", "Work"), p("Barnehagen", "22 00 00 02", "Home"), p("Per Hansen", "412 34 567"), p("Lise Berg", "413 00 000"), p("Hytta", "61 00 00 00", "Home"))

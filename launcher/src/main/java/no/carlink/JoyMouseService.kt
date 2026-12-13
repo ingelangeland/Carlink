@@ -141,9 +141,11 @@ class JoyMouseService : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
+        notifWindow = NotifWindow(this, wm!!)
         Hub.clockChanged = { main.post { Brightness.tick(this) } }
         phoneScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main).also { s ->
             s.launch { CarPhone.call.collect { showCall(it) } }
+            s.launch { CarNotifs.incoming.collect { showNotif(it) } }
             s.launch { Hub.localMedia.collect { musicSeen(it) } }
         }
         prefs().registerOnSharedPreferenceChangeListener(prefListener)
@@ -159,6 +161,7 @@ class JoyMouseService : AccessibilityService() {
         Hub.onCall = null
         phoneScope?.cancel(); phoneScope = null
         callWindow?.show(null); callWindow = null
+        notifWindow?.hide(); notifWindow = null
         phoneWindow?.close(now = true); phoneWindow = null
         doorWindow?.hide(now = true); doorWindow = null
         uncover()
@@ -627,6 +630,7 @@ class JoyMouseService : AccessibilityService() {
 
     private var phoneScope: kotlinx.coroutines.CoroutineScope? = null
     private var callWindow: CallWindow? = null
+    private var notifWindow: NotifWindow? = null
 
     /** Samtalevinduet (hvem, Svar / Legg på) over alt annet. Museprikken legges øverst igjen, så den ikke havner bak. */
     // ---- Åpen dør eller bagasjeluke
@@ -660,6 +664,7 @@ class JoyMouseService : AccessibilityService() {
     private fun reverseChanged(on: Boolean) {
         callWindow?.reversing = on
         if (on) phoneWindow?.close(now = true)
+        if (on) notifWindow?.hide()
         if (on) {
             uncover()
             if (reverseNow) return
@@ -730,8 +735,14 @@ class JoyMouseService : AccessibilityService() {
     /** Simuleringen: kortet slik det vises over andre apper. */
     fun demoPhone() = openPhoneWindow()
 
+    /** En ny notifikasjon: kortet øverst – ikke under samtale, rygging, eller når kortet er slått av. */
+    private fun showNotif(n: CarNotifs.Notif) {
+        if (!CarNotifs.popupOn(this) || !CarNotifs.on(this) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
+        if (notifWindow?.show(n) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+    }
+
     private fun showCall(c: CarPhone.Call?) {
-        if (c != null) phoneWindow?.close()
+        if (c != null) { phoneWindow?.close(); notifWindow?.hide() }
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }

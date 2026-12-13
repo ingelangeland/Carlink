@@ -259,6 +259,7 @@ class ReceiverActivity : AppCompatActivity() {
             override fun openRecents() { recents.open(); AppLog.i("ui", "app switcher opened") }
             override fun openMessages() { phonePanel.show(PhoneCard.Mode.MESSAGES); AppLog.i("ui", "messages opened") }
             override fun openCalls() { phonePanel.show(PhoneCard.Mode.CALLS); AppLog.i("ui", "calls opened") }
+            override fun openNotifs() { phonePanel.show(PhoneCard.Mode.NOTIFS); AppLog.i("ui", "notifications opened") }
             override fun screenOff() {
                 val svc = JoyMouseService.instance
                 if (svc != null) svc.blackout(true) else blackoutHere()
@@ -525,7 +526,7 @@ class ReceiverActivity : AppCompatActivity() {
         DemoFeeder.showNav = show == "nav"
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
         if (show != "recents" && ::recents.isInitialized) recents.close(immediate = true)
-        if (show != "messages" && show != "calls" && show != "contacts" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
+        if (show != "messages" && show != "calls" && show != "contacts" && show != "notifs" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
         if (DemoFeeder.active && i.hasExtra("phonedemo")) DemoFeeder.phoneDemo(i.getStringExtra("phonedemo").orEmpty())
         if (show != "menu" && ::settings.isInitialized) settings.close(immediate = true)
         when (show) {
@@ -539,6 +540,7 @@ class ReceiverActivity : AppCompatActivity() {
             "recents" -> { showHome(); recents.open() }
             "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES) }
             "calls" -> { showHome(); phonePanel.show(PhoneCard.Mode.CALLS) }
+            "notifs" -> { showHome(); phonePanel.show(PhoneCard.Mode.NOTIFS) }
             "contacts" -> { showHome(); phonePanel.contacts(i.getStringExtra("t9").orEmpty()) }
             "menu" -> {
                 showHome()

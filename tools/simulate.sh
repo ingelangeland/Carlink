@@ -136,6 +136,8 @@ adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show messa
           shot 20b-meldinger 3
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show calls $EXTRA > /dev/null
           shot 20c-samtaler 3
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show notifs $EXTRA > /dev/null
+          shot 20l-notifikasjoner 3
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez phonefull true --es show calls $EXTRA > /dev/null
           shot 20c2-samtaler-fullskjerm 3
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez phonefull false --es show contacts --es t9 527 $EXTRA > /dev/null
