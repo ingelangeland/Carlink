@@ -184,33 +184,19 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
         Doors.cardShown(base)
     }
 
-    private val CAR_SLOT = "carSlot"
-    private val SWAP_MS = 300L
-
     private fun fill(row: LinearLayout) {
-        // Bilen og teksten er én gruppe som alltid står midt på varselet. Bilen står i en egen ramme som blir stående,
-        // så et nytt bilde kan tone inn over det gamle (0,3 s, eier 13. desember) – f.eks. fra siden til ovenfra.
-        val slot = (row.getChildAt(0) as? FrameLayout)?.takeIf { it.tag == CAR_SLOT }
-        if (slot == null) row.removeAllViews() else while (row.childCount > 1) row.removeViewAt(1)
+        // Bilen og teksten er én gruppe som alltid står midt på varselet
+        row.removeAllViews()
         val carW = (cardW * 0.36f).toInt(); val carH = (cardH * 0.48f).toInt()
         // Egne bilder (fra telefonen) vises hele; den mørke bakgrunnen deres går i ett med feltet rundt
         // Åpent på begge sider: ett bilde ovenfra som viser alt (eier, 13. desember), ellers bildene fra siden som veksler
         val top = OpenPhotoView.topFor(base, wanted)
-        var w = carW
-        val car: View = if (top != null || (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted))) {
-            OpenPhotoView(ctx, wanted, side, top).also { v -> v.corner?.let { panel?.color = it } }
-        } else if (CarViews.has(base)) CarPhotoView(ctx, wanted, side)
-        else { w = (carW * 0.75f).toInt(); DoorCarView(ctx, wanted, side) }
-        val frame = slot ?: FrameLayout(ctx).apply { tag = CAR_SLOT }.also { row.addView(it, LinearLayout.LayoutParams(w, carH)) }
-        frame.layoutParams = frame.layoutParams.apply { width = w; height = carH }
-        val old = (0 until frame.childCount).map { frame.getChildAt(it) }
-        frame.addView(car, FrameLayout.LayoutParams(w, carH, Gravity.CENTER))
-        if (old.isEmpty()) car.alpha = 1f
-        else {
-            car.alpha = 0f
-            car.animate().alpha(1f).setDuration(SWAP_MS).withEndAction { old.forEach { frame.removeView(it) } }.start()
-            old.forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(SWAP_MS).start() }
-        }
+        if (top != null || (CarViews.hasOpen(base) && OpenPhotoView.fits(base, wanted))) {
+            val v = OpenPhotoView(ctx, wanted, side, top)
+            v.corner?.let { panel?.color = it }
+            row.addView(v, LinearLayout.LayoutParams(carW, carH))
+        } else if (CarViews.has(base)) row.addView(CarPhotoView(ctx, wanted, side), LinearLayout.LayoutParams(carW, carH))
+        else row.addView(DoorCarView(ctx, wanted, side), LinearLayout.LayoutParams((carW * 0.75f).toInt(), carH))
         row.addView(DoorText.build(ctx, wanted), LinearLayout.LayoutParams((cardW * 0.215f).toInt(), LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = (cardW * 0.036f).toInt() })
     }
 }
