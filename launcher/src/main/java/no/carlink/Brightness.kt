@@ -342,12 +342,19 @@ object Brightness {
             current = 0; target = 0; write(ctx, 0)
         } else {
             paused = false
-            // Rett på riktig nivå, uten å gli opp fra mørkt: du (eller ryggekameraet) trenger bildet nå
-            waking = false
-            current = if (enabled(ctx)) (levelNow(ctx).coerceIn(1, 100) * 255 / 100).coerceIn(3, 255) else if (before > 0) before else 200
-            target = current
-            write(ctx, current)
-            if (enabled(ctx)) { lastPhase = null; tick(ctx) }
+            val level = if (enabled(ctx)) (levelNow(ctx).coerceIn(1, 100) * 255 / 100).coerceIn(3, 255) else if (before > 0) before else 200
+            if (Reversing.known) {
+                // Ryggekameraet trenger bildet nå: rett på riktig nivå
+                waking = false; current = level; target = level; write(ctx, current)
+                if (enabled(ctx)) { lastPhase = null; tick(ctx) }
+            } else {
+                // Skjermen slått på igjen med knappen: lyset glir mykt opp fra nesten mørkt (eier, 13. desember)
+                waking = true; current = 3; target = level; write(ctx, current)
+                if (carLights(ctx)) writeHardware(ctx.applicationContext, 3, "wake")   // billysene på: lyset styres i maskinvaren
+                main.removeCallbacksAndMessages(this)
+                main.postAtTime({ step(ctx) }, this, android.os.SystemClock.uptimeMillis() + 80)
+                if (enabled(ctx)) main.postDelayed({ lastPhase = null; tick(ctx) }, 2500)
+            }
         }
     }
 }

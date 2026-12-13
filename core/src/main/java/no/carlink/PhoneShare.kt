@@ -112,10 +112,16 @@ object PhoneShare {
         if (sbn.packageName == ctx.packageName || n.category == Notification.CATEGORY_CALL) return
         val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
         // Bare ekte samtaler er meldinger (eier, 13. desember: en Snapchat-story havnet blant SMS-ene). Resten er notifikasjoner.
-        val isMsg = n.category != Notification.CATEGORY_SOCIAL &&
+        // Snapchat merker også stories som «melding» (loggen 13. desember 20:20): kanalen eller teksten avslører dem
+        val channel = if (android.os.Build.VERSION.SDK_INT >= 26) n.channelId.orEmpty() else ""
+        val story = Regex("stor|histor", RegexOption.IGNORE_CASE).containsMatchIn(channel) ||
+            sbn.packageName == "com.snapchat.android" && Regex("\bstor(y|ies)\b|historie", RegexOption.IGNORE_CASE).containsMatchIn(
+                listOf(n.extras.getCharSequence(Notification.EXTRA_TITLE), n.extras.getCharSequence(Notification.EXTRA_TEXT), style?.messages?.lastOrNull()?.text)
+                    .joinToString(" ") { it?.toString().orEmpty() })
+        val isMsg = !story && n.category != Notification.CATEGORY_SOCIAL &&
             (if (style != null) style.messages.isNotEmpty() else n.category == Notification.CATEGORY_MESSAGE)
         if (!isMsg) { other(ctx, sbn); return }
-        kindOnce(sbn.packageName, n.category, "message")
+        kindOnce(sbn.packageName, n.category, "message", channel)
         val msg = style?.messages?.lastOrNull()
         val me = msg != null && msg.person == null
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -144,8 +150,8 @@ object PhoneShare {
     private val kinds = HashSet<String>()
 
     /** Til loggen én gang per app og type (uten innhold): hva telefonen regnet varselet som. */
-    private fun kindOnce(pkg: String, category: String?, kind: String) {
-        if (kinds.add("$pkg|$category|$kind")) AppLog.i("phone", "notification from $pkg (category ${category ?: "none"}) → $kind")
+    private fun kindOnce(pkg: String, category: String?, kind: String, channel: String = "") {
+        if (kinds.add("$pkg|$category|$kind|$channel")) AppLog.i("phone", "notification from $pkg (category ${category ?: "none"}, channel ${channel.ifBlank { "-" }}) → $kind")
     }
 
     private fun other(ctx: Context, sbn: StatusBarNotification) {
@@ -155,7 +161,7 @@ object PhoneShare {
         val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
-        kindOnce(sbn.packageName, n.category, "notification")
+        kindOnce(sbn.packageName, n.category, "notification", if (android.os.Build.VERSION.SDK_INT >= 26) n.channelId.orEmpty() else "")
         val app = chatApps.getOrPut(sbn.packageName) {
             runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
         }
