@@ -96,8 +96,9 @@ object StartPicture {
         view = null
         val wm = shownIn ?: return
         val done = {
-            runCatching { wm.removeView(v) }
-            bmp?.recycle(); bmp = null
+            runCatching { wm.removeViewImmediate(v) }
+            // Ikke recycle(): vinduet kan tegne én gang til etter at det er fjernet (krasj 13. desember 17:47:18). Minnet ryddes av seg selv.
+            bmp = null
         }
         if (now) done() else v.animate().alpha(0f).setDuration(FADE_MS).withEndAction { done() }.start()
     }
