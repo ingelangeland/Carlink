@@ -12,7 +12,7 @@ android {
         targetSdk = 35
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = run
-        versionName = "1.0.$run"
+        versionName = "2.0.$run"
     }
     signingConfigs {
         // Hemmelig nøkkel utenfor repoet – se rotens build.gradle.kts

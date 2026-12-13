@@ -12,7 +12,7 @@ android {
         // Nytt versjonsnummer for hvert bygg (vises under App-info → versjon)
         val run = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
         versionCode = run
-        versionName = "1.0.$run"
+        versionName = "2.0.$run"
     }
     // Fast signeringsnøkkel, så nye versjoner kan installeres oppå de gamle.
     // Nøkkelen er hemmelig og skal aldri inn i repoet.

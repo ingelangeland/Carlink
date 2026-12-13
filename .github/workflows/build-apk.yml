@@ -61,7 +61,7 @@ jobs:
           cp sender/build/outputs/apk/release/sender-release.apk ut/CarLink-Sender-telefon.apk
           cp diagnose/build/outputs/apk/release/diagnose-release.apk ut/CarLink-Diagnose.apk
           # Version info for the built-in updater in both apps
-          echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"1.0.${GITHUB_RUN_NUMBER}\"}" > ut/version.json
+          echo "{\"versionCode\": ${GITHUB_RUN_NUMBER}, \"versionName\": \"2.0.${GITHUB_RUN_NUMBER}\"}" > ut/version.json
           ls -l ut
 
       # Nøkkelbytte (APK Signature Scheme v3): Android 9+ ser den nye, hemmelige nøkkelen sammen med et
