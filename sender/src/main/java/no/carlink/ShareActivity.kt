@@ -14,7 +14,8 @@ class ShareActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Bilde av bilen til dørvarselet på bilskjermen («bak» i navnet = bakfra, ellers fra siden)
-        if (intent?.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
+        val zip = intent?.type?.let { it.contains("zip") || it == "application/octet-stream" } == true
+        if (intent?.action == Intent.ACTION_SEND && (intent.type?.startsWith("image/") == true || zip)) {
             @Suppress("DEPRECATION") val u = intent.getParcelableExtra<android.net.Uri>(Intent.EXTRA_STREAM)
             Toast.makeText(this, sendPicture(u), Toast.LENGTH_LONG).show(); finish(); return
         }
@@ -48,7 +49,8 @@ class ShareActivity : Activity() {
             ?: uri?.lastPathSegment.orEmpty()
         val msg = when {
             bytes == null -> "Could not read the picture"
-            bytes.size > 6_000_000 -> "The picture is too big (max 6 MB)"
+            CarViews.which(name) == CarViews.BOOTANIM && bytes.size > 12_000_000 -> "The boot animation is too big (max 12 MB)"
+            CarViews.which(name) != CarViews.BOOTANIM && bytes.size > 6_000_000 -> "The picture is too big (max 6 MB)"
             !Hub.connected.value -> "Not connected to the car – open CarLink Sender and tap \"Connect\""
             Hub.send(JSONObject().put("t", "carimg").put("which", CarViews.which(name)).put("data", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))) ->
                 "Sending the car picture (${CarViews.label(CarViews.which(name))}) …"

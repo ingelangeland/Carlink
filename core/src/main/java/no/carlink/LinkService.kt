@@ -938,12 +938,21 @@ class LinkService : Service() {
             }
             "mapsurl" -> if (!isSender) main.post { Hub.mapsLinks.tryEmit(o.optString("url")) }
             // Bilder av bilen til dørvarselet (delt fra telefonen). Lagres bare på bilskjermen.
-            "carimg" -> if (!isSender) runCatching {
+            // Oppstartsanimasjonen (zip): legges inn med root i bakgrunnen, svaret sendes når det er ferdig
+            "carimg" -> if (!isSender && o.optString("which") == CarViews.BOOTANIM) {
+                val bytes = runCatching { android.util.Base64.decode(o.optString("data"), android.util.Base64.DEFAULT) }.getOrNull()
+                Thread({
+                    val ok = bytes != null && runCatching { BootAnimInstall.install(this, bytes) { rootSh(it) } }.getOrDefault(false)
+                    Hub.send(JSONObject().put("t", "carimg_ok").put("which", CarViews.BOOTANIM).put("ok", ok))
+                }, "carlink-bootanim").apply { isDaemon = true; start() }
+            } else if (!isSender) runCatching {
                 val ok = CarViews.save(this, o.optString("which"), android.util.Base64.decode(o.optString("data"), android.util.Base64.DEFAULT))
                 Hub.send(JSONObject().put("t", "carimg_ok").put("which", o.optString("which")).put("ok", ok))
             }
             "carimg_ok" -> if (isSender) main.post {
-                android.widget.Toast.makeText(this, if (o.optBoolean("ok")) "The car screen saved the picture (${CarViews.label(o.optString("which"))})"
+                val anim = o.optString("which") == CarViews.BOOTANIM
+                android.widget.Toast.makeText(this, if (anim) { if (o.optBoolean("ok")) "The car screen put in the new boot animation – it shows the next time the screen starts from scratch" else "The car screen could not put in the boot animation – nothing was changed" }
+                    else if (o.optBoolean("ok")) "The car screen saved the picture (${CarViews.label(o.optString("which"))})"
                     else "The car screen could not use that picture", android.widget.Toast.LENGTH_LONG).show()
             }
             "audio" -> if (!isSender) startAudioPlayback(o)
