@@ -86,6 +86,10 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Review of mouse and buttons: 5 findings fixed.** Keyboard taps are no longer judged as mouse misses; the magnet now sees
+  CarLink's own pop-ups (call window, phone window) and treats them as covering the app below – only windows marked
+  `JoyMouseService.PASSIVE` (dot overlay, call window backdrop, door shade) are skipped; the mute check needs the volume frame `2a 0a 07`;
+  Menu/Home button handling runs on the main thread; `topApp()` recycles its window objects.
 - **2026-12-13 – Code review (medium) of a2b4bdb..HEAD: 9 findings fixed.** Keyboard: a digit after 1-key punctuation no longer deletes it
   (`finishAbc` first); only real dictionary words are learned (no fallback junk); ABC words are learned when they end; contact names reach a
   language loaded later; the word list loads in the background without blocking key presses (`KeyboardWords.preload`). `CarPhone`: the

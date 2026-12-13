@@ -158,7 +158,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
         // Resten av skjermen blir mørkere, men kartet og musikken går som vanlig, og trykk går rett igjennom.
         // Eget lag (ikke Androids egen demping, som kommer og går brått), så alt kan tone mykt inn og ut sammen.
-        val shade = View(ctx).apply { setBackgroundColor(SoftPanel.DIM) }
+        val shade = View(ctx).apply { setBackgroundColor(SoftPanel.DIM); contentDescription = JoyMouseService.PASSIVE }
         // Musepekerens lag ligger alltid over hele skjermen: legg varselet der (under prikken). Da slipper Android å opprette og
         // fjerne lag – skjermen kunne blinke når de ble borte (eier, 11. desember). Trykk går da rett igjennom varselet.
         layer()?.let { host ->

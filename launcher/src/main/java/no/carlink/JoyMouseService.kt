@@ -38,6 +38,8 @@ import kotlin.math.hypot
 class JoyMouseService : AccessibilityService() {
 
     companion object {
+        /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
+        const val PASSIVE = "carlink-passive"
         /** Hvor mye knappen lyser opp: 0 av, 1 lite, 2 middels, 3 mye. */
         const val GLOW = "joyGlow"
         const val GLOW_DEFAULT = 2
@@ -267,8 +269,12 @@ class JoyMouseService : AccessibilityService() {
 
     /** Appen som faktisk vises øverst – uten CarLinks egne lag (museprikk, varsler), som også er vinduer. */
     private fun topApp(): String? = runCatching {
-        windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
-            .maxByOrNull { it.layer }?.root?.packageName?.toString()
+        val ws = windows
+        val top = ws.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }
+        val root = top?.root
+        val pkg = root?.packageName?.toString()
+        root?.recycle(); ws.forEach { it.recycle() }
+        pkg
     }.getOrNull()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -456,13 +462,14 @@ class JoyMouseService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         Hub.userActiveAt = now
         when (code) {
-            0x2a -> if (!wakePress(0x2a, state)) onMenu(state)
+            // På hovedtråden, som tidtakeren for ett/to trykk (kodegjennomgang 13. desember)
+            0x2a -> main.post { if (!wakePress(0x2a, state)) onMenu(state) }
             0x32, 0x33 -> {
                 scrollKeyAt = now
                 if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32) }
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
-            0x34 -> { homeKeyAt = now; if (!wakePress(0x34, state)) homeButton.on(state) }
+            0x34 -> { homeKeyAt = now; main.post { if (!wakePress(0x34, state)) homeButton.on(state) } }
         }
     }
 
@@ -1112,7 +1119,7 @@ class JoyMouseService : AccessibilityService() {
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
         if (b[0] == 0x2a && b[1] == 0x0a) { carCall = b[2] == 0x0b; if (carCall) lastCallAt = SystemClock.elapsedRealtime() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
-        if (b[0] == 0x2a && b[1] == 0x0a && b.size >= 5 && b[4] >= 0) { val m = b[4] and 0x80 != 0; if (m != carMuted) main.post { carMute(m) } }
+        if (b[0] == 0x2a && b[1] == 0x0a && b[2] == 0x07 && b.size >= 5 && b[4] >= 0) { val m = b[4] and 0x80 != 0; if (m != carMuted) main.post { carMute(m) } }
         if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }
         when {
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
@@ -1459,7 +1466,8 @@ class JoyMouseService : AccessibilityService() {
 
     private fun tap(x: Float, y: Float, duration: Long) {
         if (duration < 300) { topTapX = x; topTapY = y; topTapAt = SystemClock.uptimeMillis() }
-        if (duration < 300) judgeTap(x, y)
+        // Trykk på CarLink-tastaturet er skriving, ikke bom (kodegjennomgang 13. desember: ble lært som bom i appen bak)
+        if (duration < 300 && !CarLinkKeyboard.showing) judgeTap(x, y)
         log("TAP at %.0f,%.0f duration=%d".format(x, y, duration))
         val p = Path().apply { moveTo(x, y) }
         val send = {
@@ -1546,9 +1554,12 @@ class JoyMouseService : AccessibilityService() {
             val ws = windows ?: return@runCatching
             for (w in ws.sortedByDescending { it.layer }) {
                 // Prikk-laget vårt (og andre overlegg) dekker hele skjermen, men har ingen knapper
-                if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY) { w.recycle(); continue }
-                val wb = Rect(); w.getBoundsInScreen(wb)
+                // CarLinks egne vinduer (samtale, telefonmeny, dørvarsel) har knapper og dekker appen bak – bare de som ikke
+                // tar trykk (prikken, dempingen bak varsler) hoppes over (kodegjennomgang 13. desember)
                 val root = w.root
+                if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+                    (root == null || root.contentDescription == PASSIVE)) { root?.recycle(); w.recycle(); continue }
+                val wb = Rect(); w.getBoundsInScreen(wb)
                 if (root != null) { collect(root, 0); root.recycle() }
                 covers.add(wb)
                 w.recycle()
@@ -1625,7 +1636,7 @@ class JoyMouseService : AccessibilityService() {
         val w = wm ?: return
         val pt = Point(); @Suppress("DEPRECATION") w.defaultDisplay.getRealSize(pt)
         screenW = pt.x.toFloat(); screenH = pt.y.toFloat()
-        val root = KeyEater(this)
+        val root = KeyEater(this).apply { contentDescription = PASSIVE }
         val g = GlowView(this).apply { alpha = 0f }
         root.addView(g, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val d = DotView(this)

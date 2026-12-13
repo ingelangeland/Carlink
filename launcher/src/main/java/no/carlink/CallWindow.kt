@@ -84,6 +84,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
 
     /** Mørkt felt bak samtalevinduet (større enn vinduet, tonet ut), og demping over resten av skjermen mens det ringer. */
     private inner class Back : View(ctx) {
+        init { contentDescription = JoyMouseService.PASSIVE }
         private val panel = SoftPanel(EDGE.dp.toFloat(), peak = 240, glowX = 0.3f, glow = 55).also { it.callback = this }
         private val at = IntArray(2)
         private val me = IntArray(2)
