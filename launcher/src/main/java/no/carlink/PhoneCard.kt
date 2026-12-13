@@ -188,8 +188,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     /** Hvor stort kortet skal være på en skjerm på [w] × [h]. Gir bredden. */
     fun fit(w: Int, h: Int): Int {
         val cw = if (full) w else min((w * 0.64f).toInt(), 940.dp)
-        // Toppen er én linje (eier, 13. desember): plassen den sparer går til listene og samtalen
-        val ch = if (full) h - 138.dp else (h * 0.84f).toInt() - 98.dp
+        // Samme høyde som før: kortet må ikke bli høyere enn vinduet (da kuttes toppen). Plassen toppen sparer går til innholdet.
+        val ch = if (full) h - 150.dp else (h * 0.84f).toInt() - 110.dp
         if (cw != cardW || ch != contentH) { cardW = cw; contentH = ch; if (active) build() }
         return cw
     }
