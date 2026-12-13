@@ -86,6 +86,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-13 – Door warning: the car picture fades over in 0.3 s** when it changes (e.g. side → from above when a door on the other side opens); the text still changes at once.
 - **2026-12-13 – Door warning: one picture from above when doors are open on both sides.** 18 pictures (Gemini, from the owner's
   press photo) of the car from above/behind: at least one door open on each side, boot open or closed; one set all year. Name
   `carlink-topp-<LF|LR|RF|RR|B…>.jpg` → `top-<code>` (`CarViews.TOP_CODES`, `topPicture`; missing combo → smallest picture showing more).
