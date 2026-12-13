@@ -318,7 +318,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     choice("Day level", null, day.map { "$it %" }, day.indexOf(Brightness.dayLevel(context)).let { if (it < 0) 1 else it }) {
                         context.prefs().edit().putInt("brightDay", day[it]).apply(); Brightness.preview(context, day[it])
                     }
-                    val night = intArrayOf(50, 40, 30, 20, 15, 10, 5)
+                    val night = intArrayOf(50, 40, 30, 20, 15, 10, 5, 4, 3, 2, 1)
                     choice("Night level", null, night.map { "$it %" }, night.indexOf(Brightness.nightLevel(context)).let { if (it < 0) 4 else it }) {
                         context.prefs().edit().putInt("brightNight", night[it]).apply(); Brightness.preview(context, night[it])
                     }
