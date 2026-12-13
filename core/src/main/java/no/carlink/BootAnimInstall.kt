@@ -65,7 +65,17 @@ object BootAnimInstall {
     private fun put(src: File, what: String, root: (String) -> String?, fallback: File? = null): Boolean {
         val script = """
             want=${'$'}(md5sum ${src.path} | cut -d' ' -f1)
-            mount -o rw,remount / 2>/dev/null || mount -o rw,remount /system 2>/dev/null || { echo NOREMOUNT; exit 0; }
+            isrw() { grep -E ' / ' /proc/mounts | grep -q ' rw,'; }
+            echo "mount: ${'$'}(mount -o rw,remount / 2>&1)"
+            # Skjermen 13. desember: remount alene holdt ikke (lesebeskyttet blokkenhet) – lås opp blokkenheten og prøv igjen
+            if ! isrw; then
+              dev=${'$'}(readlink -f /dev/block/bootdevice/by-name/system 2>/dev/null); [ -e "${'$'}dev" ] || dev=${'$'}(readlink -f /dev/block/bootdevice/by-name/system_a 2>/dev/null)
+              echo "device: ${'$'}dev"
+              [ -e "${'$'}dev" ] && blockdev --setrw "${'$'}dev" 2>&1
+              echo "mount again: ${'$'}(mount -o rw,remount / 2>&1)"
+            fi
+            isrw || { echo NOREMOUNT; grep -E ' / ' /proc/mounts; exit 0; }
+            echo "space: ${'$'}(df / 2>/dev/null | tail -n 1)"
             cp ${src.path} $TARGET.new && chmod 644 $TARGET.new && chown root:root $TARGET.new && mv $TARGET.new $TARGET
             restorecon $TARGET 2>/dev/null || chcon u:object_r:system_file:s0 $TARGET 2>/dev/null
             rm -f $TARGET.new
@@ -77,12 +87,12 @@ object BootAnimInstall {
         val out = root(script).orEmpty()
         val ok = "SAME" in out
         when {
-            "NOREMOUNT" in out -> AppLog.w("bootanim", "$what not put in: the system part could not be unlocked – nothing changed")
+            "NOREMOUNT" in out -> AppLog.w("bootanim", "$what not put in: the system part could not be unlocked – nothing changed (${out.lines().filter { it.isNotBlank() }.joinToString(" | ").take(300)})")
             ok -> AppLog.i("bootanim", "$what put in (${src.length() / 1024} kB) – shown the next time the screen starts from scratch")
             else -> AppLog.w("bootanim", "$what: the copy did not match (${out.lines().filter { it.isNotBlank() }.joinToString(" | ").take(200)})")
         }
         // Ble kopien feil, legges originalen tilbake med en gang
-        if (!ok && "NOREMOUNT" !in out && fallback != null && fallback.exists()) put(fallback, "original boot animation (after a failed copy)", root)
+        if (!ok && "NOREMOUNT" !in out && "Read-only" !in out && fallback != null && fallback.exists()) put(fallback, "original boot animation (after a failed copy)", root)
         return ok
     }
 }

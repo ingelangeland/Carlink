@@ -28,6 +28,7 @@ object StartPicture {
     private var view: View? = null
     private var bmp: Bitmap? = null
     private var shownIn: WindowManager? = null
+    private var shownHost: android.view.ViewGroup? = null
     private var shownAt = 0L
 
     /** CarLink hadde ikke levd det siste minuttet da prosessen startet (skjermen ble nettopp slått på). Settes i [CarLinkApp]. */
@@ -40,6 +41,16 @@ object StartPicture {
         freshStart = alive == 0L || System.currentTimeMillis() - alive > 60_000 || SystemClock.elapsedRealtime() < 180_000
     }
 
+    /**
+     * CarLinks hjemmeskjerm lages i en ny prosess etter at CarLink har vært borte (bilen slått på): bildet legges rett over
+     * hjemmeskjermen før den tegnes første gang, så den ikke vises først (18:45-loggen 13. desember: bildet kom 4 s for sent).
+     */
+    fun atActivityStart(ctx: Context, host: android.view.ViewGroup) {
+        if (!freshStart) return
+        freshStart = false
+        show(ctx, null, "screen started", host)
+    }
+
     /** Skjermen startet (ny prosess etter at CarLink har vært borte): vis bildet én gang. */
     fun atServiceStart(ctx: Context, wm: WindowManager?) {
         if (!freshStart) return
@@ -47,8 +58,8 @@ object StartPicture {
         show(ctx, wm, "screen started")
     }
 
-    fun show(ctx: Context, wm: WindowManager?, why: String) {
-        if (wm == null || view != null) return
+    fun show(ctx: Context, wm: WindowManager?, why: String, host: android.view.ViewGroup? = null) {
+        if ((wm == null && host == null) || view != null) return
         val now = SystemClock.elapsedRealtime()
         if (shownAt > 0 && now - shownAt < 60_000) return
         if (Reversing.known) { AppLog.i("app", "start picture skipped: reversing"); return }
@@ -62,8 +73,10 @@ object StartPicture {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE)
-        if (runCatching { wm.addView(v, lp) }.isFailure) { b.recycle(); return }
-        view = v; bmp = b; shownIn = wm; shownAt = now
+        val added = if (host != null) runCatching { host.addView(v, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)) }.isSuccess
+            else runCatching { wm!!.addView(v, lp) }.isSuccess
+        if (!added) { b.recycle(); return }
+        view = v; bmp = b; shownIn = if (host != null) null else wm; shownHost = host; shownAt = now
         AppLog.i("app", "start picture shown ($why)")
         waitUntilLit(ctx, now)
         // Like etter start kan revers-meldingen ha kommet før CarLink: står bilen i revers, bort med en gang
@@ -94,9 +107,11 @@ object StartPicture {
     private fun hide(now: Boolean) {
         val v = view ?: return
         view = null
-        val wm = shownIn ?: return
+        val wm = shownIn; val host = shownHost
+        if (wm == null && host == null) return
         val done = {
-            runCatching { wm.removeViewImmediate(v) }
+            runCatching { if (host != null) host.removeView(v) else wm!!.removeViewImmediate(v) }
+            shownHost = null
             // Ikke recycle(): vinduet kan tegne én gang til etter at det er fjernet (krasj 13. desember 17:47:18). Minnet ryddes av seg selv.
             bmp = null
         }
