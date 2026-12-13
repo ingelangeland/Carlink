@@ -269,7 +269,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun LinearLayout.recent(p: CarPhone.Person) {
         val missed = p.kind == "missed"
         val r = row()
-        r.addView(CallKindIcon(context, p.kind), LayoutParams(50.dp, 28.dp).apply { rightMargin = 12.dp })
+        r.addView(CallKindIcon(context, p.kind), LayoutParams(34.dp, 34.dp).apply { rightMargin = 12.dp })
         r.addView(LinearLayout(context).apply {
             orientation = VERTICAL
             addView(context.label(p.name, 17f, if (missed) RED else Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
@@ -532,21 +532,40 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         private val phone = ContextCompat.getDrawable(ctx, R.drawable.ic_phone)?.mutate()?.apply { setTint(color) }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = color; it.style = Paint.Style.STROKE; it.strokeCap = Paint.Cap.ROUND; it.strokeJoin = Paint.Join.ROUND }
         private val path = Path()
-        /** Telefonrøret til venstre, og den klassiske pila ved siden av (eier, 12. desember): ↙ inn, ↗ ut, og ↘↗ for ubesvart. */
+        /**
+         * Stil 4 (eier, 13. desember): fylt telefonrør med pil øverst til høyre – ↙ inn (grønn), ↗ ut (blå) – og for ubesvart et
+         * liggende rør (som «legg på») med den klassiske V-pila over (rød).
+         */
         override fun onDraw(c: Canvas) {
-            val w = width.toFloat(); val h = height.toFloat()
-            phone?.setBounds(0, 0, h.toInt(), h.toInt()); phone?.draw(c)
-            p.strokeWidth = h * 0.1f
-            val pad = h * 0.14f
-            val l = h * 1.12f; val r = w - pad; val t = pad; val b = h - pad; val head = h * 0.34f
+            val s = min(width, height).toFloat()
+            val ox = (width - s) / 2f; val oy = (height - s) / 2f
+            c.save(); c.translate(ox, oy)
+            p.strokeWidth = s * 0.09f
+            val head = s * 0.2f
             path.reset()
-            when (kind) {
-                // Ubesvart: ned og så opp igjen, med pilspiss opp til høyre
-                "missed" -> { path.moveTo(l, t); path.lineTo((l + r) / 2, b); path.lineTo(r, t); path.moveTo(r - head, t); path.lineTo(r, t); path.lineTo(r, t + head) }
-                "out" -> { path.moveTo(l, b); path.lineTo(r, t); path.moveTo(r - head, t); path.lineTo(r, t); path.lineTo(r, t + head) }
-                else -> { path.moveTo(r, t); path.lineTo(l, b); path.moveTo(l, b - head); path.lineTo(l, b); path.lineTo(l + head, b) }
+            if (kind == "missed") {
+                // Liggende rør: telefonikonet dreid 135°, nederst
+                val sz = s * 0.78f; val cx = s * 0.5f; val cy = s * 0.7f
+                c.save(); c.rotate(135f, cx, cy)
+                phone?.setBounds((cx - sz / 2).toInt(), (cy - sz / 2).toInt(), (cx + sz / 2).toInt(), (cy + sz / 2).toInt()); phone?.draw(c)
+                c.restore()
+                // V-pil over: ned, knekk, opp til høyre med pilspiss
+                val x0 = s * 0.16f; val y0 = s * 0.08f; val xm = s * 0.46f; val ym = s * 0.36f; val x1 = s * 0.88f; val y1 = s * 0.06f
+                path.moveTo(x0, y0); path.lineTo(xm, ym); path.lineTo(x1, y1)
+                path.moveTo(x1 - head, y1); path.lineTo(x1, y1); path.lineTo(x1, y1 + head)
+            } else {
+                phone?.setBounds(0, (s * 0.25f).toInt(), (s * 0.75f).toInt(), s.toInt()); phone?.draw(c)
+                val ax0 = s * 0.56f; val ay0 = s * 0.44f; val ax1 = s * 0.94f; val ay1 = s * 0.06f
+                if (kind == "out") {
+                    path.moveTo(ax0, ay0); path.lineTo(ax1, ay1)
+                    path.moveTo(ax1 - head, ay1); path.lineTo(ax1, ay1); path.lineTo(ax1, ay1 + head)
+                } else {
+                    path.moveTo(ax1, ay1); path.lineTo(ax0, ay0)
+                    path.moveTo(ax0, ay0 - head); path.lineTo(ax0, ay0); path.lineTo(ax0 + head, ay0)
+                }
             }
             c.drawPath(path, p)
+            c.restore()
         }
     }
 
