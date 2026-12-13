@@ -16,6 +16,7 @@ class CarViewsTest {
         assertEquals("top-LR-RF", CarViews.which("carlink-topp-LR-RF.jpg"))
         assertEquals("top-LF-RR-B", CarViews.which("carlink-topp-LF-RR-B.jpg"))
         assertEquals(18, CarViews.TOP_CODES.size)
+        assertEquals(CarViews.STARTUP, CarViews.which("carlink-oppstart.jpg"))
         assertEquals("from above, open: left rear door + right front door + boot", CarViews.label("top-LR-RF-B"))
     }
     @Test fun closedPictures() {

@@ -16,7 +16,9 @@ object CarViews {
     const val SIDE = "side"; const val REAR = "rear"
     const val WINTER_FRONT = "winter-front"; const val WINTER_REAR = "winter-rear"
     const val SUMMER_FRONT = "summer-front"; const val SUMMER_REAR = "summer-rear"
-    private val ALL = listOf(SIDE, REAR, WINTER_FRONT, WINTER_REAR, SUMMER_FRONT, SUMMER_REAR)
+    /** Oppstartsbildet (hele skjermen i 2 s når bilen slås på), «oppstart»/«startup» i navnet. */
+    const val STARTUP = "startup"
+    private val ALL = listOf(SIDE, REAR, WINTER_FRONT, WINTER_REAR, SUMMER_FRONT, SUMMER_REAR, STARTUP)
     private val CODES = listOf("F", "R", "B", "FR", "FB", "RB", "FRB")
     private fun valid(which: String) = which in ALL || Regex("open-(winter|summer)-(F|R|B|FR|FB|RB|FRB)").matches(which) ||
         which.removePrefix("top-") in TOP_CODES
@@ -84,6 +86,7 @@ object CarViews {
     fun which(name: String): String {
         // Bilde med noe åpent: «fordor», «bakdor», «bagasje» eller «alt» i navnet
         val n = name.lowercase()
+        if ("oppstart" in n || "startup" in n || "splash" in n) return STARTUP
         // Ovenfra: «topp» i navnet og hva som er åpent, f.eks. carlink-topp-LF-RR-B.jpg
         if ("topp" in n || Regex("(^|[-_ ])top([-_ ])").containsMatchIn(n)) {
             val tokens = n.substringBeforeLast('.').split('-', '_', ' ').map { it.uppercase() }.toSet()
@@ -115,7 +118,7 @@ object CarViews {
     } else when (which) {
         SUMMER_FRONT -> "summer, from the front"; SUMMER_REAR -> "summer, from behind"
         WINTER_FRONT -> "winter, from the front"; WINTER_REAR -> "winter, from behind"
-        REAR -> "from behind"; else -> "from the side"
+        REAR -> "from behind"; STARTUP -> "start picture"; else -> "from the side"
     }
 
     /** Lagrer bildet (PNG eller WebP) hvis det er et ordentlig bilde. */

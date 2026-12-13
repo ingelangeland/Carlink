@@ -7,6 +7,7 @@ class CarLinkApp : Application() {
     override fun onCreate() {
         super.onCreate()
         AppLog.init(this)
+        StartPicture.noteProcessStart(this)   // før noe skriver at CarLink lever
         Perf.startup("app process ready")
         Perf.startWatchdog()
         Configuration.getInstance().load(this, prefs())

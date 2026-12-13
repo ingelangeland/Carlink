@@ -115,6 +115,7 @@ class JoyMouseService : AccessibilityService() {
             val front = frontPkg()
             if (front != null) currentPkg = front
             AppLog.i("app", "in front when the mouse service started: $front")
+            if (front != SCREEN_SAVER) StartPicture.atServiceStart(this, wm)
             // Bilskjermen stopper CarLink når bilen slås av, og noe starter det igjen litt etter.
             // Står hvileskjermen da, er bilen av: slipp alt.
             if (front == SCREEN_SAVER) setParked(true)
@@ -304,7 +305,7 @@ class JoyMouseService : AccessibilityService() {
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
                 LocalResume.carOff(this)
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
-            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)") }
+            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); StartPicture.show(this, wm, "car switched on") }
             if (pkg != null && pkg != SCREEN_SAVER && pkg != "com.android.systemui" && Hub.parked.value) setParked(false)
             // Androids egen app-veksler ligger i samme app som fabrikkens hjemmeskjerm: den skal få stå
             val cls = event.className?.toString().orEmpty()
