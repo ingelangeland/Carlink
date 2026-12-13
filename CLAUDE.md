@@ -37,7 +37,7 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 - Qualcomm msm8953, really Android 9 / API 28 (claims «Android 12»), 1920×720, **rooted**.
 - Root: run scripts as `su -c sh` with the script on **stdin**. `su -c "<cmd>"` fails («su: failed to exec»).
   In code: `Root.run()` (launcher), `rootSh()` (LinkService), `Sh.run()` (diagnose).
-- adb over Wi-Fi: port **7575**. The screen's address on the hotspot has been `10.67.90.252`
+- adb over Wi-Fi: port **7575** (adbd runs as root). The screen's address on the hotspot has been `10.67.90.252` and `10.45.254.252` (the subnet changes; scan port 7575)
   (check it if adb can't connect). The PC must be on the phone's hotspot.
 - Vendor parts: `com.spd.*` apps, car bus via logcat tag `XCarBusLexusCar` (rxData frames),
   `SpdService-HandlerManager voltage=137` (battery in tenths of a volt), screensaver `com.spd.screen.saver`.
