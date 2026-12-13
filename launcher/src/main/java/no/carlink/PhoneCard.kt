@@ -72,7 +72,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private val title = ctx.label("", 22f, Color.WHITE, true)
     private val sub = ctx.label("", 14f, Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     /** Toppen: én linje med ikon, tittel og «Connected» – i meldingene også dagen og ringeknappen over samtalen (eier, 13. desember). */
-    private val head = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    // Øverst (ikke midtstilt): en midtstilt rad med marg under skyver innholdet opp, og da kuttes toppen av ikonet og knappene
+    private val head = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.TOP; isBaselineAligned = false }
     /** Streken under toppen – i meldingene bare under lista til venstre. */
     private val headLine = LinearLayout(ctx).apply { orientation = HORIZONTAL }
     /** Meldinger: dagen for meldingene øverst i samtalen (følger med når du blar), og plassen til ringeknappen. */
@@ -130,7 +131,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         head.removeAllViews(); headLine.removeAllViews(); dayHead = null; callSlot = null
         val gap = 12.dp
         if (mode == Mode.MESSAGES) {
-            head.addView(titleBlock(), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { bottomMargin = gap })
+            head.addView(titleBlock(), LayoutParams(0, 40.dp, 1f).apply { bottomMargin = gap })
             head.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(1, LayoutParams.MATCH_PARENT).apply { leftMargin = 18.dp; rightMargin = 18.dp })
             val right = FrameLayout(context)
             dayHead = context.label("", 16f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 1 }
@@ -147,10 +148,10 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             headLine.addView(View(context), LayoutParams(0, 1, 1.3f))
             (content.layoutParams as? LayoutParams)?.topMargin = 0
         } else {
-            head.addView(titleBlock(), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f).apply { bottomMargin = gap })
+            head.addView(titleBlock(), LayoutParams(0, 40.dp, 1f).apply { bottomMargin = gap })
             (tabs.parent as? android.view.ViewGroup)?.removeView(tabs)
-            head.addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 16.dp; bottomMargin = gap })
-            head.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { bottomMargin = gap })
+            head.addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
+            head.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { topMargin = 2.dp; bottomMargin = gap })
             headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
             (content.layoutParams as? LayoutParams)?.topMargin = gap
         }
