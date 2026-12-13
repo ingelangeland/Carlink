@@ -14,13 +14,13 @@ import android.widget.ImageView
 
 /**
  * Oppstartsbildet (eier, 13. desember): et eget bilde fra telefonen («carlink-oppstart.jpg», delt som dørbildene, ligger bare
- * på skjermen) vises over hele skjermen når bilen slås på (3 s etter at skjermen lyser), og toner så bort. Alt annet starter som vanlig bak bildet,
+ * på skjermen) vises over hele skjermen når bilen slås på (5 s etter at skjermen lyser), og toner så bort. Alt annet starter som vanlig bak bildet,
  * så oppstarten blir ikke tregere. Et trykk tar det bort med en gang. Aldri mens bilen rygger (ryggekameraet går foran),
  * og ikke når CarLink bare startes på nytt mens du kjører (oppdatering o.l.).
  */
 object StartPicture {
-    /** Så lenge bildet står etter at skjermen faktisk lyser og CarLink er klar (eier, 13. desember: 2 s var for kort). */
-    private const val SHOW_MS = 3000L
+    /** Så lenge bildet står etter at skjermen faktisk lyser og CarLink er klar (eier, 13. desember: 2 s var for kort; 5 s fra 13. desember kveld). */
+    private const val SHOW_MS = 5000L
     private const val FADE_MS = 500L
     /** Lengst bildet kan stå i alt, om skjermen aldri melder at den er klar. */
     private const val MAX_MS = 12_000L
