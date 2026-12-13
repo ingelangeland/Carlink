@@ -37,6 +37,18 @@ object BootAnimCheck {
             ls -l /system/bin/bootanimation 2>/dev/null
             echo '--- logo partitions'
             ls -l /dev/block/bootdevice/by-name 2>/dev/null | grep -i -E 'splash|logo' | head -n 5
+            echo '--- why read-only (13 Dec: remount refused)'
+            ls -l /dev/root 2>/dev/null; ls -lL /dev/root 2>/dev/null
+            p=$(readlink -f /dev/block/bootdevice/by-name/system); echo "system: ${'$'}p ro=$(blockdev --getro ${'$'}p 2>&1)"
+            n=${'$'}{p##*/}; echo "sysfs ro: $(cat /sys/class/block/${'$'}n/ro 2>/dev/null) force_ro: $(cat /sys/block/mmcblk0/force_ro 2>/dev/null) boot0 force_ro: $(cat /sys/block/mmcblk0boot0/force_ro 2>/dev/null)"
+            getprop ro.boot.veritymode; getprop ro.boot.verifiedbootstate; getprop ro.boot.flash.locked; getprop partition.system.verified
+            tr ' ' '\n' < /proc/cmdline | grep -i -E 'verity|^ro$|^rw$|root=|skip_initramfs|androidboot.dm|veritykey' | head -n 10
+            echo '--- root tools'
+            ls -ld /data/adb /data/adb/modules /data/adb/magisk /sbin/.magisk 2>&1 | head -n 6
+            for s in /system/xbin/su /system/bin/su /sbin/su /vendor/bin/su; do [ -e ${'$'}s ] && ls -l ${'$'}s; done
+            su -v 2>&1 | head -n 1; su -V 2>&1 | head -n 1
+            ls -ld /oem /product /system/product 2>&1
+            grep -E ' /oem | /product ' /proc/mounts
         """.trimIndent()
         val out = Root.run(script, 15) ?: "(no answer from root)"
         out.lines().filter { it.isNotBlank() }.forEach { AppLog.i("bootanim", it.trim()) }
