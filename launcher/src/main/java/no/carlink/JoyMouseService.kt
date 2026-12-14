@@ -116,6 +116,13 @@ class JoyMouseService : AccessibilityService() {
             if (front != null) currentPkg = front
             AppLog.i("app", "in front when the mouse service started: $front")
             if (front != SCREEN_SAVER) StartPicture.atServiceStart(this, wm)
+            // Bilen ble slått på samtidig som skjermen startet CarLink på nytt (21:08-loggen 13. desember): sist vi visste var bilen av
+            if (front != null && front != SCREEN_SAVER && prefs().getBoolean("carIsOff", false)) {
+                prefs().edit().putBoolean("carIsOff", false).apply()
+                StartPicture.show(this, wm, "car switched on while CarLink restarted", force = true)
+            }
+            // Hvileskjermen står: bilen er av – da merkes neste vindu som bilstart
+            if (front == SCREEN_SAVER && accOffAt == 0L) { accOffAt = SystemClock.uptimeMillis(); offStartedAt = accOffAt - 10_000 }
             // Bilskjermen stopper CarLink når bilen slås av, og noe starter det igjen litt etter.
             // Står hvileskjermen da, er bilen av: slipp alt.
             if (front == SCREEN_SAVER) setParked(true)
@@ -308,13 +315,14 @@ class JoyMouseService : AccessibilityService() {
             if (pkg == packageName && currentPkg != packageName) carLinkShown(event.className?.toString())
             if (pkg == SCREEN_SAVER) {
                 if (accOffAt == 0L || accOnAt != 0L) offStartedAt = SystemClock.uptimeMillis()   // første gang skjermspareren kom denne gangen
+                if (!prefs().getBoolean("carIsOff", false)) prefs().edit().putBoolean("carIsOff", true).apply()
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
                 LocalResume.carOff(this)
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
             } else if (pkg != null && accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000) {
                 // Rett etter at skjermspareren kom (bilen slås av): statuslinja o.l. som dukker opp da, er ikke en bilstart (17:49:37-loggen 13. desember)
                 AppLog.i("app", "$pkg came up ${(SystemClock.uptimeMillis() - offStartedAt) / 1000} s after the car was switched off – not a start")
-            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); StartPicture.show(this, wm, "car switched on") }
+            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); prefs().edit().putBoolean("carIsOff", false).apply(); StartPicture.show(this, wm, "car switched on", force = true) }
             if (pkg != null && pkg != SCREEN_SAVER && pkg != "com.android.systemui" && Hub.parked.value) setParked(false)
             // Androids egen app-veksler ligger i samme app som fabrikkens hjemmeskjerm: den skal få stå
             val cls = event.className?.toString().orEmpty()
@@ -1123,8 +1131,9 @@ class JoyMouseService : AccessibilityService() {
         lastLineAt = SystemClock.elapsedRealtime()
         // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
         if (tooLate(line) && b[0] != 0x0a) return
-        // Ukjente knapper på rattet og ved joysticken (21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
-        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x04, 0x05, 0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
+        // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
+        // 21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
+        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x01, 0x02, 0x04, 0x05, 0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
             SystemClock.elapsedRealtime() - readerStartedAt > 800) {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }

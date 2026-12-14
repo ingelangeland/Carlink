@@ -62,10 +62,14 @@ object StartPicture {
         show(ctx, wm, "screen started")
     }
 
-    fun show(ctx: Context, wm: WindowManager?, why: String, host: android.view.ViewGroup? = null) {
+    /** [force] = en ekte bilstart (kommer bare én gang per av og på): da gjelder ikke minuttet siden sist. */
+    fun show(ctx: Context, wm: WindowManager?, why: String, host: android.view.ViewGroup? = null, force: Boolean = false) {
         if ((wm == null && host == null) || view != null) return
         val now = SystemClock.elapsedRealtime()
-        if (shownAt > 0 && now - shownAt < 60_000) return
+        if (!force && shownAt > 0 && now - shownAt < 60_000) return
+        // Skjermen er av (CarLink startet på nytt mens bilen står): ikke vis det i mørket – bilstarten viser det senere
+        val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+        if (dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state != android.view.Display.STATE_ON) { AppLog.i("app", "start picture skipped: screen off ($why)"); return }
         val showMs = seconds(ctx) * 1000L
         if (showMs <= 0) return
         if (Reversing.known) { AppLog.i("app", "start picture skipped: reversing"); return }
