@@ -119,7 +119,7 @@ class JoyMouseService : AccessibilityService() {
             // Bilen ble slått på samtidig som skjermen startet CarLink på nytt (21:08-loggen 13. desember): sist vi visste var bilen av
             if (front != null && front != SCREEN_SAVER && prefs().getBoolean("carIsOff", false)) {
                 prefs().edit().putBoolean("carIsOff", false).apply()
-                StartPicture.show(this, wm, "car switched on while CarLink restarted", force = true)
+                StartPicture.atCarOn(this, wm)
             }
             // Hvileskjermen står: bilen er av – da merkes neste vindu som bilstart
             if (front == SCREEN_SAVER && accOffAt == 0L) { accOffAt = SystemClock.uptimeMillis(); offStartedAt = accOffAt - 10_000 }
@@ -316,13 +316,14 @@ class JoyMouseService : AccessibilityService() {
             if (pkg == SCREEN_SAVER) {
                 if (accOffAt == 0L || accOnAt != 0L) offStartedAt = SystemClock.uptimeMillis()   // første gang skjermspareren kom denne gangen
                 if (!prefs().getBoolean("carIsOff", false)) prefs().edit().putBoolean("carIsOff", true).apply()
+                StartPicture.atCarOff()   // bildet legges klart bak skjermspareren
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
                 LocalResume.carOff(this)
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
             } else if (pkg != null && accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000) {
                 // Rett etter at skjermspareren kom (bilen slås av): statuslinja o.l. som dukker opp da, er ikke en bilstart (17:49:37-loggen 13. desember)
                 AppLog.i("app", "$pkg came up ${(SystemClock.uptimeMillis() - offStartedAt) / 1000} s after the car was switched off – not a start")
-            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); prefs().edit().putBoolean("carIsOff", false).apply(); StartPicture.show(this, wm, "car switched on", force = true) }
+            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); prefs().edit().putBoolean("carIsOff", false).apply(); StartPicture.atCarOn(this, wm) }
             if (pkg != null && pkg != SCREEN_SAVER && pkg != "com.android.systemui" && Hub.parked.value) setParked(false)
             // Androids egen app-veksler ligger i samme app som fabrikkens hjemmeskjerm: den skal få stå
             val cls = event.className?.toString().orEmpty()

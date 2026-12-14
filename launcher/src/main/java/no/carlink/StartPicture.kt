@@ -1,7 +1,7 @@
 package no.carlink
 
+import android.app.Activity
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PixelFormat
@@ -9,69 +9,81 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
+import java.io.File
 
 /**
- * Oppstartsbildet (eier, 13. desember): et eget bilde fra telefonen («carlink-oppstart.jpg», delt som dørbildene, ligger bare
- * på skjermen) vises over hele skjermen når bilen slås på (5 s etter at skjermen lyser), og toner så bort. Alt annet starter som vanlig bak bildet,
- * så oppstarten blir ikke tregere. Et trykk tar det bort med en gang. Aldri mens bilen rygger (ryggekameraet går foran),
- * og ikke når CarLink bare startes på nytt mens du kjører (oppdatering o.l.).
+ * Oppstartsbildet (eier, 13.–14. desember): et eget bilde fra telefonen («carlink-oppstart.jpg», delt som dørbildene, ligger bare
+ * på skjermen). Det legges klart over CarLinks hjemmeskjerm allerede når bilen slås av (eller når CarLink startes mens bilen står),
+ * så hjemmeskjermen aldri rekker å vises først. Tiden (Settings → Car screen → Start picture) teller først når skjermen er på,
+ * baklyset lyser, CarLink er fremme og bildet er tegnet på den tente skjermen. Så toner det bort. Alt annet starter som vanlig
+ * bak bildet. Et trykk tar det bort med en gang; under rygging bort med en gang (ryggekameraet går foran).
+ * Ikke når CarLink bare startes på nytt mens du kjører (oppdatering o.l.).
  */
 object StartPicture {
-    /** Så lenge bildet står etter at skjermen faktisk lyser og CarLink er klar (eier, 13. desember: 2 s var for kort; 5 s fra 13. desember kveld). */
     private const val SHOW_MS_DEFAULT = 5000L
     /** Valgene i Settings → Car screen → «Start picture» (0 = av). */
     val choices = intArrayOf(0, 3, 5, 8)
     fun seconds(ctx: Context) = ctx.prefs().getInt("startPicSecs", (SHOW_MS_DEFAULT / 1000).toInt())
     private const val FADE_MS = 500L
-    /** Lengst bildet kan stå i alt, om skjermen aldri melder at den er klar. */
-    /** Lengst skjermen får bruke på å bli klar før tiden begynner å telle uansett. */
-    private const val WAIT_MAX_MS = 9_000L
+    /** Er bilen på og skjermen lys så lenge uten at alt ble «klart» (f.eks. lyset kan ikke leses): tell ned likevel. */
+    private const val READY_FALLBACK_MS = 12_000L
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
-    private var bmp: Bitmap? = null
-    private var shownIn: WindowManager? = null
-    private var shownHost: android.view.ViewGroup? = null
-    private var shownAt = 0L
+    private var host: ViewGroup? = null
+    private var wm: WindowManager? = null
+    private var armedAt = 0L
+    private var litSince = 0L
+    private var counting = false
 
-    /** CarLink hadde ikke levd det siste minuttet da prosessen startet (skjermen ble nettopp slått på). Settes i [CarLinkApp]. */
+    /** CarLink hadde ikke levd det siste minuttet da prosessen startet, eller skjermen startet nettopp fra null. Settes i [CarLinkApp]. */
     @Volatile var freshStart = false
         private set
 
     fun noteProcessStart(ctx: Context) {
         val alive = ctx.prefs().getLong("resumeAliveAt", 0)
-        // Skjermen har nettopp startet fra null (17:07-loggen 13. desember: den gamle prosessen levde helt til slutt): også en bilstart
         freshStart = alive == 0L || System.currentTimeMillis() - alive > 60_000 || SystemClock.elapsedRealtime() < 180_000
     }
 
-    /**
-     * CarLinks hjemmeskjerm lages i en ny prosess etter at CarLink har vært borte (bilen slått på): bildet legges rett over
-     * hjemmeskjermen før den tegnes første gang, så den ikke vises først (18:45-loggen 13. desember: bildet kom 4 s for sent).
-     */
-    fun atActivityStart(ctx: Context, host: android.view.ViewGroup) {
-        if (!freshStart) return
+    private fun carIsOff(ctx: Context) = ctx.prefs().getBoolean("carIsOff", false)
+    private fun displayOn(ctx: Context) = (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager)
+        .getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state == android.view.Display.STATE_ON
+    private val backlight = File("/sys/class/leds/lcd-backlight/brightness")
+    /** Lyser baklyset? (Kan det ikke leses, regnes det som på.) */
+    private fun lit(): Boolean = runCatching { backlight.readText().trim().toInt() > 0 }.getOrDefault(true)
+
+    /** Hjemmeskjermen lages: legg bildet klart før første tegning når bilen er av, nettopp startet, eller skjermen er mørk. */
+    fun atActivityStart(ctx: Context, host: ViewGroup) {
+        val why = when { freshStart -> "screen started"; carIsOff(ctx) -> "car is off"; !displayOn(ctx) -> "screen dark"; else -> return }
         freshStart = false
-        show(ctx, null, "screen started", host)
+        arm(ctx, host, null, why)
     }
 
-    /** Skjermen startet (ny prosess etter at CarLink har vært borte): vis bildet én gang. */
+    /** Bilen slås av (skjermspareren kom): legg bildet klart bak skjermspareren til neste start. */
+    fun atCarOff() {
+        val a = ReceiverActivity.shown?.get() ?: return
+        main.post { if (!a.isFinishing) arm(a, a.window.decorView as ViewGroup, null, "car switched off – ready for the next start") }
+    }
+
+    /** Bilen slått på: ligger bildet klart, er alt i orden; ellers legges det på nå (over alt). */
+    fun atCarOn(ctx: Context, wm: WindowManager?) {
+        if (view != null) return
+        val host = ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.window?.decorView as? ViewGroup
+        arm(ctx, host, wm, "car switched on")
+    }
+
+    /** Musetjenesten startet i en ny prosess (og hjemmeskjermen fantes ikke): som en bilstart. */
     fun atServiceStart(ctx: Context, wm: WindowManager?) {
         if (!freshStart) return
         freshStart = false
-        show(ctx, wm, "screen started")
+        atCarOn(ctx, wm)
     }
 
-    /** [force] = en ekte bilstart (kommer bare én gang per av og på): da gjelder ikke minuttet siden sist. */
-    fun show(ctx: Context, wm: WindowManager?, why: String, host: android.view.ViewGroup? = null, force: Boolean = false) {
-        if ((wm == null && host == null) || view != null) return
-        val now = SystemClock.elapsedRealtime()
-        if (!force && shownAt > 0 && now - shownAt < 60_000) return
-        // Skjermen er av (CarLink startet på nytt mens bilen står): ikke vis det i mørket – bilstarten viser det senere
-        val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
-        if (dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state != android.view.Display.STATE_ON) { AppLog.i("app", "start picture skipped: screen off ($why)"); return }
-        val showMs = seconds(ctx) * 1000L
-        if (showMs <= 0) return
+    private fun arm(ctx: Context, host: ViewGroup?, wm: WindowManager?, why: String) {
+        if (view != null || (host == null && wm == null)) return
+        if (seconds(ctx) <= 0) return
         if (Reversing.known) { AppLog.i("app", "start picture skipped: reversing"); return }
         val path = CarViews.path(ctx, CarViews.STARTUP) ?: return
         val b = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return
@@ -79,36 +91,46 @@ object StartPicture {
             setImageBitmap(b); scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(Color.BLACK)
             setOnClickListener { hide(now = true) }
         }
-        val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE)
-        val added = if (host != null) runCatching { host.addView(v, android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)) }.isSuccess
-            else runCatching { wm!!.addView(v, lp) }.isSuccess
-        if (!added) { b.recycle(); return }
-        view = v; bmp = b; shownIn = if (host != null) null else wm; shownHost = host; shownAt = now
-        AppLog.i("app", "start picture shown ($why)")
-        waitUntilLit(ctx, now, showMs)
-        // Like etter start kan revers-meldingen ha kommet før CarLink: står bilen i revers, bort med en gang
-        Reversing.ifReversing { hide(now = true) }
+        val added = if (host != null) runCatching { host.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }.isSuccess
+        else runCatching {
+            wm!!.addView(v, WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_FULLSCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.OPAQUE))
+        }.isSuccess
+        if (!added) return
+        view = v; this.host = host; this.wm = if (host != null) null else wm
+        armedAt = SystemClock.elapsedRealtime(); litSince = 0L; counting = false
+        AppLog.i("app", "start picture ready ($why)")
+        watch(ctx.applicationContext)
     }
 
-    /**
-     * Bildet legges på idet bilen slås på, men da er skjermen ofte ennå mørk. Tiden telles først når skjermen er på og CarLinks
-     * hjemmeskjerm finnes (lyset settes samtidig), og tidligst 1 s etter at bildet kom.
-     */
-    private fun waitUntilLit(ctx: Context, start: Long, showMs: Long) {
-        val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager
+    /** Venter til skjermen er tent og CarLink fremme; sjekker sjelden mens bilen står av. */
+    private fun watch(ctx: Context) {
         val check = object : Runnable {
             override fun run() {
-                if (view == null) return
-                val t = SystemClock.elapsedRealtime()
-                val on = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state == android.view.Display.STATE_ON
-                val ready = on && ReceiverActivity.shown?.get() != null && t - start >= 1000
-                if (ready || t - start >= WAIT_MAX_MS) {
-                    AppLog.i("app", "start picture: screen ready after ${(t - start) / 100 / 10.0} s – showing it ${showMs / 1000} s more")
-                    main.postDelayed({ hide(now = false) }, showMs)
-                } else main.postDelayed(this, 200)
+                val v = view ?: return
+                if (counting) return
+                if (Reversing.known) { hide(now = true); return }
+                val now = SystemClock.elapsedRealtime()
+                val screenUp = displayOn(ctx) && lit()
+                if (!screenUp) { litSince = 0L; main.postDelayed(this, if (carIsOff(ctx)) 1000 else 150); return }
+                if (litSince == 0L) litSince = now
+                val front = (host?.context as? Activity)?.hasWindowFocus() ?: true
+                val ready = !carIsOff(ctx) && front && v.isShown
+                if (ready || now - litSince >= READY_FALLBACK_MS) {
+                    counting = true
+                    // Telle først når bildet faktisk er tegnet på den tente skjermen: to bilder fram i tid
+                    v.invalidate()
+                    v.postOnAnimation {
+                        v.postOnAnimation {
+                            val ms = seconds(ctx) * 1000L
+                            AppLog.i("app", "start picture: on a lit screen ${(SystemClock.elapsedRealtime() - armedAt) / 100 / 10.0} s after it was put ready – " +
+                                "showing it ${ms / 1000} s${if (!ready) " (screen lit without CarLink in front)" else ""}")
+                            main.postDelayed({ hide(now = false) }, ms.coerceAtLeast(1000))
+                        }
+                    }
+                } else main.postDelayed(this, if (carIsOff(ctx)) 1000 else 150)
             }
         }
         main.post(check)
@@ -116,15 +138,11 @@ object StartPicture {
 
     private fun hide(now: Boolean) {
         val v = view ?: return
-        view = null
-        val wm = shownIn; val host = shownHost
-        if (wm == null && host == null) return
-        val done = {
-            runCatching { if (host != null) host.removeView(v) else wm!!.removeViewImmediate(v) }
-            shownHost = null
-            // Ikke recycle(): vinduet kan tegne én gang til etter at det er fjernet (krasj 13. desember 17:47:18). Minnet ryddes av seg selv.
-            bmp = null
-        }
+        view = null; counting = false
+        val wm = this.wm; val host = this.host
+        this.wm = null; this.host = null
+        // Ikke recycle(): vinduet kan tegne én gang til etter at det er fjernet (krasj 13. desember 17:47:18). Minnet ryddes av seg selv.
+        val done = { runCatching { if (host != null) host.removeView(v) else wm?.removeViewImmediate(v) }; Unit }
         if (now) done() else v.animate().alpha(0f).setDuration(FADE_MS).withEndAction { done() }.start()
     }
 }
