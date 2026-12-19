@@ -99,11 +99,25 @@ object SystemFix {
         clearing = true
         val apk = ctx.applicationInfo.sourceDir
         Thread {
-            val out = Root.run("CLASSPATH=$apk app_process /system/bin no.carlink.TaskCloser homes ${OTHER_HOMES.joinToString(" ")}\nsleep 1\necho \"CLEARED-CHECK com.spd.home ${'$'}(pidof com.spd.home >/dev/null && echo still running || echo not running)\"", 12)
+            // Kjører originalen videre i bakgrunnen etter at vinduet er borte (19. desember 11:52: etter en oppdatering av CarLink,
+            // 134 MB): stopp den skånsomt med «am kill» – bare det Android selv ville stoppe ved minnemangel (aldri mens den vises
+            // eller gjør noe for bilen). Den er fortsatt på, og fortsatt reserven om CarLink krasjer (CLAUDE.md: aldri slå den av).
+            val check = """
+                sleep 1
+                if pidof com.spd.home >/dev/null; then
+                  if dumpsys activity activities | grep -q 'mResumedActivity.*com.spd.home'; then echo 'CLEARED-CHECK com.spd.home is showing - left alone'
+                  else
+                    am kill com.spd.home; sleep 0.5
+                    if pidof com.spd.home >/dev/null; then echo 'CLEARED-CHECK com.spd.home still running (busy for the car - left alone)'
+                    else echo 'CLEARED-CHECK com.spd.home stopped in the background'; fi
+                  fi
+                else echo 'CLEARED-CHECK com.spd.home not running'; fi
+            """.trimIndent()
+            val out = Root.run("CLASSPATH=$apk app_process /system/bin no.carlink.TaskCloser homes ${OTHER_HOMES.joinToString(" ")}\n$check", 12)
             clearing = false
             val lines = out?.lines().orEmpty().filter { "CLEARED" in it || it.startsWith("ERROR") }
-            // Bare når noe faktisk ble ryddet (eller feilet), så loggen ikke fylles
-            if (lines.any { !it.startsWith("CLEARED-CHECK") }) lines.forEach { AppLog.i("app", "the car screen's own home screen: ${it.trim()}") }
+            // Bare når noe faktisk ble ryddet eller stoppet (eller feilet), så loggen ikke fylles
+            if (lines.any { !it.startsWith("CLEARED-CHECK") || !it.endsWith("not running") }) lines.forEach { AppLog.i("app", "the car screen's own home screen: ${it.trim()}") }
         }.start()
     }
 
