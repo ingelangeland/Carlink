@@ -1013,7 +1013,12 @@ class LinkService : Service() {
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
         }
-        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
+        // Android 12+: Googles blandede posisjon (GPS + kompass, gyroskop og bevegelse, som Maps bruker) – jevnere mellom høye hus og
+        // regner videre et stykke i tunneler (eier, 19. desember). Samme batteribruk. Finnes den ikke: GPS og nett som før.
+        val fused = Build.VERSION.SDK_INT >= 31 && runCatching { lm.hasProvider(LocationManager.FUSED_PROVIDER) && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false)
+        AppLog.i("link", "position source: ${if (fused) "fused (GPS + sensors)" else "GPS and network"}")
+        val providers = if (fused) listOf(LocationManager.FUSED_PROVIDER) else listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        for (p in providers) {
             try {
                 if (lm.isProviderEnabled(p)) {
                     lm.requestLocationUpdates(p, 1000L, 0f, listener, Looper.getMainLooper())

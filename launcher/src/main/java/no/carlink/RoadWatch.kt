@@ -33,6 +33,9 @@ object RoadWatch {
     private var lastLocAt = -1L
     private var hasData = false
     private var gpsLostLogged = false
+    /** Sporet: de siste posisjonene (høyst [TRACK_MS] gamle), eldste først. */
+    private val track = ArrayDeque<Pair<Long, RoadGeo.Pt>>()
+    private const val TRACK_MS = 6_000L
 
     fun speedSignOn(ctx: Context) = ctx.prefs().getBoolean("speedSign", true)
     fun tunnelDimOn(ctx: Context) = ctx.prefs().getBoolean("tunnelDim", true)
@@ -71,7 +74,10 @@ object RoadWatch {
             hasData = RoadData.has(p)
             val speedLines = lines.filter { it.kind == RoadGeo.Kind.SPEED }
             val tunnelLines = lines.filter { it.kind == RoadGeo.Kind.TUNNEL }
-            candidates = RoadGeo.candidates(speedLines, p, heading)
+            // Hele sporet de siste sekundene avgjør mellom veger som ligger nær hverandre (kryss, parallelle veger)
+            while (track.isNotEmpty() && now - track.first().first > TRACK_MS) track.removeFirst()
+            candidates = RoadGeo.withTrack(RoadGeo.candidates(speedLines, p, heading), track.map { it.second })
+            if (fresh) track.addLast(now to p)
             if (tunnelLines.isNotEmpty()) {
                 if (inTunnel.value) near = RoadGeo.match(tunnelLines, p, null, 45.0, 90.0) != null
                 here = RoadGeo.match(tunnelLines, p, heading, 25.0, 45.0)
@@ -80,6 +86,7 @@ object RoadWatch {
                 (here ?: ahead)?.line?.pts?.let { pts -> RoadData.prefetch(ctx, pts.first()); RoadData.prefetch(ctx, pts.last()) }
             }
         }
+        if (!gpsOk) track.clear()
         val t = tunnelLogic.update(now, gpsOk, here, ahead, if (gpsOk) l?.speed?.toDouble() else null, hasData, Brightness.carLights(ctx), fresh, near)
         // Til feilsøking av tunneler som ikke ble dimmet: når GPS-en forsvinner i fart, og hva CarLink gjorde
         if (!gpsOk && !gpsLostLogged && now - lastGoodAt in 5_000..60_000 && l != null && l.speed > 5f) {

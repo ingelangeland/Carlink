@@ -136,6 +136,23 @@ class RoadTest {
         assertEquals(50, out.limit); assertTrue(out.sure)
     }
 
+    @Test fun trackDecidesBetweenParallelRoads() {
+        val side = RoadGeo.Line(RoadGeo.Kind.SPEED, 40, "", listOf(RoadGeo.Pt(60.0, 10.00036), RoadGeo.Pt(60.01, 10.00036)))
+        val both = listOf(north, side)
+        // GPS-en hopper 14 m mot sidevegen, men sporet de siste sekundene ligger på hovedvegen
+        val p = RoadGeo.Pt(60.005, 10.00025)
+        assertEquals(40, RoadGeo.candidates(both, p, 0.0).first().line.value)
+        val track = (1..4).map { RoadGeo.Pt(60.005 - it * 0.0002, 10.0) }
+        assertEquals(80, RoadGeo.withTrack(RoadGeo.candidates(both, p, 0.0), track).first().line.value)
+        // Uten spor (eller bare én veg) endres ingenting
+        assertEquals(40, RoadGeo.withTrack(RoadGeo.candidates(both, p, 0.0), emptyList()).first().line.value)
+    }
+
+    @Test fun distanceToLine() {
+        assertEquals(0.0, RoadGeo.distToLine(north, RoadGeo.Pt(60.005, 10.0)), 0.01)
+        assertEquals(RoadGeo.TRACK_CAP_M, RoadGeo.distToLine(north, RoadGeo.Pt(60.005, 10.01)), 0.01)
+    }
+
     @Test fun joinedRoads() {
         val next = RoadGeo.Line(RoadGeo.Kind.SPEED, 50, "", listOf(RoadGeo.Pt(60.01, 10.0), RoadGeo.Pt(60.02, 10.0)))
         assertTrue(SpeedLimitLogic.joined(north, next))

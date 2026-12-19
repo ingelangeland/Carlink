@@ -154,6 +154,42 @@ object RoadGeo {
         return out
     }
 
+    /** Korteste avstand fra [p] til linjen (m), høyst [cap]. Linjer langt unna avvises på rammen først – billig. */
+    fun distToLine(l: Line, p: Pt, cap: Double = TRACK_CAP_M): Double {
+        val padLat = cap / M_PER_DEG_LAT
+        val k = M_PER_DEG_LON_EQ * cos(p.lat * PI / 180)
+        val padLon = cap / k
+        if (p.lat < l.minLat - padLat || p.lat > l.maxLat + padLat || p.lon < l.minLon - padLon || p.lon > l.maxLon + padLon) return cap
+        var best2 = cap * cap
+        for (i in 0 until l.pts.size - 1) {
+            val a = l.pts[i]; val b = l.pts[i + 1]
+            val ax = (a.lon - p.lon) * k; val ay = (a.lat - p.lat) * M_PER_DEG_LAT
+            val dx = (b.lon - p.lon) * k - ax; val dy = (b.lat - p.lat) * M_PER_DEG_LAT - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / len2).coerceIn(0.0, 1.0)
+            val cx = ax + t * dx; val cy = ay + t * dy
+            val d2 = cx * cx + cy * cy
+            if (d2 < best2) best2 = d2
+        }
+        return sqrt(best2)
+    }
+
+    const val TRACK_CAP_M = 60.0
+
+    /**
+     * Som Google Maps (eier, 19. desember): velg vegen som passer hele sporet de siste sekundene, ikke bare siste punkt.
+     * [track] = de siste posisjonene (uten den nye). Avstanden for hvert treff blir halvt siste punkt, halvt snittet av sporet,
+     * så en GPS-hopp mot en parallell veg ikke vinner. Bare når det er flere veger å velge mellom.
+     */
+    fun withTrack(c: List<Match>, track: List<Pt>): List<Match> {
+        if (c.size < 2 || track.size < 2) return c
+        return c.map { m ->
+            var sum = 0.0
+            for (p in track) sum += distToLine(m.line, p)
+            m.copy(dist = (m.dist + sum / track.size) / 2)
+        }.sortedBy { it.score }
+    }
+
     fun match(lines: List<Line>, p: Pt, heading: Double?, maxDist: Double = 30.0, maxAngle: Double = 40.0): Match? =
         candidates(lines, p, heading, maxDist, maxAngle).firstOrNull()
 }
