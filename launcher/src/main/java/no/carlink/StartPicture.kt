@@ -58,6 +58,9 @@ object StartPicture {
 
     /** Hjemmeskjermen lages: legg bildet klart før første tegning når bilen er av, nettopp startet, eller skjermen er mørk. */
     fun atActivityStart(ctx: Context, host: ViewGroup) {
+        // Hjemmeskjermen bygges på nytt mens bildet står (19. desember 11:55:51: hjemmeskjermen ble laget to ganger, og den nye
+        // viste seg et halvt sekund uten bildet): flytt bildet over hit nå, før noe er tegnet
+        view?.let { v -> freshStart = false; if (this.host != null) reattach(v); return }
         val why = when { freshStart -> "screen started"; carIsOff(ctx) -> "car is off"; !displayOn(ctx) -> "screen dark"; else -> return }
         freshStart = false
         arm(ctx, host, null, why)

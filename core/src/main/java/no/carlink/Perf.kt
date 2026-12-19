@@ -72,6 +72,28 @@ object Perf {
     @Volatile var where: () -> String = { "" }
     @Volatile private var watching = false
 
+    /**
+     * Bare til loggen (19. desember: pekeren og skjermen hakket de første minuttene etter start): hvilke oppgaver holder
+     * skjermtråden i 150 ms eller mer de første [ms] etter start. Endrer ingenting i hvordan CarLink virker, og slår seg av selv.
+     */
+    fun watchSlowTasks(ms: Long = 180_000) {
+        val looper = Looper.getMainLooper()
+        val until = SystemClock.uptimeMillis() + ms
+        var t0 = 0L; var what = ""; var found = 0
+        looper.setMessageLogging { s ->
+            val now = SystemClock.uptimeMillis()
+            if (s.startsWith(">")) { t0 = now; what = s }
+            else if (s.startsWith("<")) {
+                val d = now - t0
+                if (d >= 150 && found < 20) {
+                    found++
+                    AppLog.w("perf", "screen thread busy $d ms: " + what.substringAfter("Dispatching to ").replace(Regex("""\{[0-9a-f]+\}"""), "").take(160))
+                }
+                if (now > until) { looper.setMessageLogging(null); AppLog.i("perf", "busy-task watch over ($found found)") }
+            }
+        }
+    }
+
     fun startWatchdog() {
         if (watching) return
         watching = true

@@ -10,6 +10,7 @@ class CarLinkApp : Application() {
         StartPicture.noteProcessStart(this)   // før noe skriver at CarLink lever
         Perf.startup("app process ready")
         Perf.startWatchdog()
+        Perf.watchSlowTasks()
         Configuration.getInstance().load(this, prefs())
         Configuration.getInstance().userAgentValue = packageName
         // Bilskjermen tvangsavslutter CarLink når bilen slås av; Android starter den igjen kort etter
