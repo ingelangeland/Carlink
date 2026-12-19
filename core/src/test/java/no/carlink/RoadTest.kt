@@ -112,7 +112,35 @@ class RoadTest {
         val s = SpeedLimitLogic()
         s.update(0, true, RoadGeo.candidates(listOf(north), RoadGeo.Pt(60.002, 10.0), 0.0), false)
         assertEquals(80, s.update(60_000, false, emptyList(), inTunnel = true).limit)
-        assertNull(s.update(60_000, false, emptyList(), inTunnel = false).limit)
+        // Like etter tunnelen, før GPS-en er tilbake: fortsatt grå (19. desember – før ble det «ukjent» her)
+        val after = s.update(61_000, false, emptyList(), inTunnel = false)
+        assertEquals(80, after.limit); assertFalse(after.sure)
+        assertNull(s.update(60_000 + SpeedLimitLogic.HOLD_MS + 1, false, emptyList(), inTunnel = false).limit)
+    }
+
+    @Test fun limitKeptGreyShortlyWithoutRoad() {
+        val s = SpeedLimitLogic()
+        s.update(0, true, RoadGeo.candidates(listOf(north), RoadGeo.Pt(60.002, 10.0), 0.0), false)
+        val gap = s.update(30_000, true, emptyList(), false)
+        assertEquals(80, gap.limit); assertFalse(gap.sure)
+        assertNull(s.update(SpeedLimitLogic.HOLD_MS + 1, true, emptyList(), false).limit)
+    }
+
+    @Test fun newSignOnTheSameRoadAtOnce() {
+        val s = SpeedLimitLogic()
+        val next = RoadGeo.Line(RoadGeo.Kind.SPEED, 50, "", listOf(RoadGeo.Pt(60.01, 10.0), RoadGeo.Pt(60.02, 10.0)))
+        val both = listOf(north, next)
+        assertEquals(80, s.update(0, true, RoadGeo.candidates(both, RoadGeo.Pt(60.009, 10.0), 0.0), false).limit)
+        // 12 m fra vegen (ikke et «sterkt» treff), men strekningen fortsetter vegen bilen var på: nytt skilt med en gang
+        val out = s.update(1000, true, RoadGeo.candidates(both, RoadGeo.Pt(60.0102, 10.000216), 0.0), false)
+        assertEquals(50, out.limit); assertTrue(out.sure)
+    }
+
+    @Test fun joinedRoads() {
+        val next = RoadGeo.Line(RoadGeo.Kind.SPEED, 50, "", listOf(RoadGeo.Pt(60.01, 10.0), RoadGeo.Pt(60.02, 10.0)))
+        assertTrue(SpeedLimitLogic.joined(north, next))
+        assertTrue(SpeedLimitLogic.joined(north, north))
+        assertFalse(SpeedLimitLogic.joined(next, RoadGeo.Line(RoadGeo.Kind.SPEED, 50, "", listOf(RoadGeo.Pt(60.0, 10.0), RoadGeo.Pt(60.005, 10.0)))))
     }
 
     // ---------------------------------------------------------------- tunnel (avspilt kjøretur)
