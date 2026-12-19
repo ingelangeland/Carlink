@@ -934,6 +934,7 @@ class LinkService : Service() {
                 Hub.remoteMedia.value = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
             }
             "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; pushMockGps(it) }
+            "floc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.fusedLocAt = SystemClock.elapsedRealtime(); Hub.fusedLoc.value = it }
             "navinfo" -> if (!isSender) {
                 Hub.remoteNav.value = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
             }
@@ -1013,12 +1014,8 @@ class LinkService : Service() {
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
         }
-        // Android 12+: Googles blandede posisjon (GPS + kompass, gyroskop og bevegelse, som Maps bruker) – jevnere mellom høye hus og
-        // regner videre et stykke i tunneler (eier, 19. desember). Samme batteribruk. Finnes den ikke: GPS og nett som før.
-        val fused = Build.VERSION.SDK_INT >= 31 && runCatching { lm.hasProvider(LocationManager.FUSED_PROVIDER) && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER) }.getOrDefault(false)
-        AppLog.i("link", "position source: ${if (fused) "fused (GPS + sensors)" else "GPS and network"}")
-        val providers = if (fused) listOf(LocationManager.FUSED_PROVIDER) else listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-        for (p in providers) {
+        // Posisjonen («loc») som før: GPS, og nett når GPS mangler. Tunneldimming, kart og fart bygger på den.
+        for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) {
             try {
                 if (lm.isProviderEnabled(p)) {
                     lm.requestLocationUpdates(p, 1000L, 0f, listener, Looper.getMainLooper())
@@ -1026,7 +1023,20 @@ class LinkService : Service() {
                 }
             } catch (_: Exception) {}
         }
-        try { awaitCancellation() } finally { lm.removeUpdates(listener) }
+        // I tillegg (Android 12+): Googles blandede posisjon (GPS + kompass, gyroskop og bevegelse, som Maps bruker) som egen strøm
+        // («floc»), bare til fartsgrensen på skjermen (eier, 19. desember). GPS-en er på uansett, så det koster nesten ingenting.
+        val fusedListener = object : LocationListener {
+            override fun onLocationChanged(l: Location) { Hub.send(Protocol.loc(l).put("t", "floc")) }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+            override fun onProviderEnabled(provider: String) {}
+            override fun onProviderDisabled(provider: String) {}
+        }
+        val fused = Build.VERSION.SDK_INT >= 31 && runCatching {
+            lm.hasProvider(LocationManager.FUSED_PROVIDER) && lm.isProviderEnabled(LocationManager.FUSED_PROVIDER)
+        }.getOrDefault(false) && runCatching { lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, 1000L, 0f, fusedListener, Looper.getMainLooper()) }.isSuccess
+        AppLog.i("link", "position: GPS and network${if (fused) " + fused (for the speed sign only)" else ""}")
+        try { awaitCancellation() } finally { lm.removeUpdates(listener); lm.removeUpdates(fusedListener) }
     }
 
     // ---------------------------------------------------------------- LYD OVER WI-FI (sender)

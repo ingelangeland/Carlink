@@ -31,6 +31,7 @@ object RoadWatch {
     @Volatile private var lastGoodAt = -1_000_000_000L
     private var lastReason = ""
     private var lastLocAt = -1L
+    private var lastSpeedLocAt = -1L
     private var hasData = false
     private var gpsLostLogged = false
     /** Sporet: de siste posisjonene (høyst [TRACK_MS] gamle), eldste først. */
@@ -48,36 +49,34 @@ object RoadWatch {
         val app = ctx.applicationContext
         job = CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             launch { Hub.remoteLoc.collect { runCatching { step(app) } } }
+            // Den blandede posisjonen oppdaterer bare fartsgrensen – tunnelreglene får akkurat de samme kallene som før
+            launch { Hub.fusedLoc.collect { runCatching { step(app, speedOnly = true) } } }
             // Også uten nye posisjoner (GPS-en borte i tunnelen): sjekk annethvert sekund
             while (isActive) { delay(2000); runCatching { step(app) } }
         }
     }
 
-    @Synchronized private fun step(ctx: Context) {
+    @Synchronized private fun step(ctx: Context, speedOnly: Boolean = false) {
         if (Hub.parked.value) return
         if (!speedSignOn(ctx) && !tunnelDimOn(ctx)) return
         val now = SystemClock.elapsedRealtime()
         val l = Hub.remoteLoc.value
         val locAt = Hub.remoteLocAt
-        val fresh = locAt != lastLocAt
-        lastLocAt = locAt
+        val fresh = !speedOnly && locAt != lastLocAt
+        if (!speedOnly) lastLocAt = locAt
         val gpsOk = l != null && now - Hub.remoteLocAt < 5000 && l.accuracy <= 40f
         val heading = if (l != null && l.hasBearing && l.speed > 2f) l.bearing.toDouble() else null
-        var candidates: List<RoadGeo.Match> = emptyList()
+        var lines: List<RoadGeo.Line> = emptyList()
         var here: RoadGeo.Match? = null
         var ahead: RoadGeo.Match? = null
         var near = false
-        if (gpsOk && l != null) {
+        // ---- Tunnel: bare telefonens GPS-posisjon, nøyaktig som før (eier, 19. desember)
+        if (!speedOnly && gpsOk && l != null) {
             lastGoodAt = now
             val p = RoadGeo.Pt(l.lat, l.lon)
-            val lines = RoadData.around(ctx, p, heading?.let { RoadGeo.destination(p, it, 1500.0) })
+            lines = RoadData.around(ctx, p, heading?.let { RoadGeo.destination(p, it, 1500.0) })
             hasData = RoadData.has(p)
-            val speedLines = lines.filter { it.kind == RoadGeo.Kind.SPEED }
             val tunnelLines = lines.filter { it.kind == RoadGeo.Kind.TUNNEL }
-            // Hele sporet de siste sekundene avgjør mellom veger som ligger nær hverandre (kryss, parallelle veger)
-            while (track.isNotEmpty() && now - track.first().first > TRACK_MS) track.removeFirst()
-            candidates = RoadGeo.withTrack(RoadGeo.candidates(speedLines, p, heading), track.map { it.second })
-            if (fresh) track.addLast(now to p)
             if (tunnelLines.isNotEmpty()) {
                 if (inTunnel.value) near = RoadGeo.match(tunnelLines, p, null, 45.0, 90.0) != null
                 here = RoadGeo.match(tunnelLines, p, heading, 25.0, 45.0)
@@ -86,7 +85,27 @@ object RoadWatch {
                 (here ?: ahead)?.line?.pts?.let { pts -> RoadData.prefetch(ctx, pts.first()); RoadData.prefetch(ctx, pts.last()) }
             }
         }
-        if (!gpsOk) track.clear()
+        // ---- Fartsgrense: Googles blandede posisjon når telefonen sender den (fersk og presis), ellers GPS-posisjonen som før
+        val fl = Hub.fusedLoc.value
+        val useFused = fl != null && now - Hub.fusedLocAt < 5000 && fl.accuracy <= 40f
+        val sl = if (useFused) fl else l
+        val slAt = if (useFused) Hub.fusedLocAt else locAt
+        val sFresh = slAt != lastSpeedLocAt
+        lastSpeedLocAt = slAt
+        val sOk = useFused || gpsOk
+        var candidates: List<RoadGeo.Match> = emptyList()
+        if (sOk && sl != null) {
+            val sp = RoadGeo.Pt(sl.lat, sl.lon)
+            val sHeading = if (sl.hasBearing && sl.speed > 2f) sl.bearing.toDouble() else null
+            // Vegdataene rundt GPS-posisjonen dekker også den blandede (noen meter unna); uten GPS hentes de rundt den blandede
+            if (lines.isEmpty()) lines = RoadData.around(ctx, sp, sHeading?.let { RoadGeo.destination(sp, it, 1500.0) })
+            val speedLines = lines.filter { it.kind == RoadGeo.Kind.SPEED }
+            // Hele sporet de siste sekundene avgjør mellom veger som ligger nær hverandre (kryss, parallelle veger)
+            while (track.isNotEmpty() && now - track.first().first > TRACK_MS) track.removeFirst()
+            candidates = RoadGeo.withTrack(RoadGeo.candidates(speedLines, sp, sHeading), track.map { it.second })
+            if (sFresh) track.addLast(now to sp)
+        } else track.clear()
+        if (!speedOnly) {
         val t = tunnelLogic.update(now, gpsOk, here, ahead, if (gpsOk) l?.speed?.toDouble() else null, hasData, Brightness.carLights(ctx), fresh, near)
         // Til feilsøking av tunneler som ikke ble dimmet: når GPS-en forsvinner i fart, og hva CarLink gjorde
         if (!gpsOk && !gpsLostLogged && now - lastGoodAt in 5_000..60_000 && l != null && l.speed > 5f) {
@@ -101,13 +120,15 @@ object RoadWatch {
             main.post { Brightness.tick(ctx) }
         } else if (t.inTunnel && t.reason != lastReason) AppLog.i("road", "tunnel: ${t.reason}")
         lastReason = t.reason
-        val s = speedLogic.update(now, gpsOk, candidates, t.inTunnel, fresh)
+        }
+        val tIn = inTunnel.value
+        val s = speedLogic.update(now, sOk, candidates, tIn, sFresh)
         val sp = Speed(s.limit, s.sure)
         if (sp != speed.value) {
             if (sp.limit != speed.value.limit) {
                 val msg = "speed limit ${s.limit ?: "unknown"}${if (s.limit != null && !s.sure) " (not sure)" else ""}" +
                     (candidates.firstOrNull()?.let { " · road ${it.dist.toInt()} m away, ${it.headingDiff.toInt()}° off" } ?: "") +
-                    if (t.inTunnel) " · in tunnel" else ""
+                    if (tIn) " · in tunnel" else ""
                 AppLog.i("road", msg)
                 android.util.Log.i("CarLinkRoad", msg)
             }

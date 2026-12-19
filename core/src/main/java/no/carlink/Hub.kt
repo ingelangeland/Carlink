@@ -59,6 +59,12 @@ object Hub {
     val remoteLoc = MutableStateFlow<Loc?>(null)
     /** Når siste posisjon kom fra telefonen (elapsedRealtime) – samme posisjon to ganger gir ingen ny verdi i [remoteLoc]. */
     @Volatile var remoteLocAt = -1_000_000L
+    /**
+     * Googles blandede posisjon (GPS + sensorer) fra telefonen – brukes BARE til fartsgrensen (eier, 19. desember: tunneldimming,
+     * kart, fart og alt annet bruker [remoteLoc] som før, så funksjonene ikke påvirker hverandre).
+     */
+    val fusedLoc = MutableStateFlow<Loc?>(null)
+    @Volatile var fusedLocAt = -1_000_000L
     /** Sving-for-sving fra Google Maps på denne enheten (telefonen). */
     val localNav = MutableStateFlow<NavInfo?>(null)
     /** Sving-for-sving mottatt fra telefonen (bilskjermen). */
