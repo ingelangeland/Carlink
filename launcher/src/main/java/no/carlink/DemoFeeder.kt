@@ -83,7 +83,7 @@ object DemoFeeder {
         repeat(20) {
             if (!tunnelTest || !active) return
             Hub.remoteLocAt = SystemClock.elapsedRealtime()
-            Hub.remoteLoc.value = Hub.Loc(pts[0].first, pts[0].second, 0f, 0f, false, 5f, 100.0)
+            Hub.remoteLoc.value = Hub.Loc(pts[0].first, pts[0].second, 0f, 0f, false, 5f, 100.0); Hub.loc.value = Hub.remoteLoc.value
             delay(1000)
         }
         android.util.Log.i("CarLinkDemo", "tunnel test: driving through Lørentunnelen")
@@ -97,7 +97,7 @@ object DemoFeeder {
             if (gpsOff != gpsWasOff) { gpsWasOff = gpsOff; android.util.Log.i("CarLinkDemo", if (gpsOff) "tunnel test: GPS lost (inside the tunnel)" else "tunnel test: GPS back (after the tunnel)") }
             if (!gpsOff) {
                 Hub.remoteLocAt = SystemClock.elapsedRealtime()
-                Hub.remoteLoc.value = Hub.Loc(p.lat, p.lon, RoadGeo.bearing(a, b).toFloat(), v.toFloat(), true, 5f, 100.0)
+                Hub.remoteLoc.value = Hub.Loc(p.lat, p.lon, RoadGeo.bearing(a, b).toFloat(), v.toFloat(), true, 5f, 100.0); Hub.loc.value = Hub.remoteLoc.value
             }
             d += v
             delay(1000)
@@ -147,7 +147,7 @@ object DemoFeeder {
                     val lon = aLon + (bLon - aLon) * f
                     val brg = Math.toDegrees(atan2((bLon - aLon) * cos(Math.toRadians(aLat)), bLat - aLat)).let { (it + 360) % 360 }
                     Hub.remoteLocAt = android.os.SystemClock.elapsedRealtime()
-                    Hub.remoteLoc.value = Hub.Loc(lat, lon, brg.toFloat(), 16.7f, true, 5f, 20.0)
+                    Hub.remoteLoc.value = Hub.Loc(lat, lon, brg.toFloat(), 16.7f, true, 5f, 20.0); Hub.loc.value = Hub.remoteLoc.value
                     // segmentlengde i meter → hvor stor del av segmentet ett sekund er
                     val dy = (bLat - aLat) * 111_000.0
                     val dx = (bLon - aLon) * 111_000.0 * cos(Math.toRadians(aLat))
@@ -203,7 +203,7 @@ object DemoFeeder {
         Hub.audioStreaming.value = false
         Hub.remoteMedia.value = null
         Hub.remoteNav.value = null
-        Hub.remoteLoc.value = null
+        Hub.remoteLoc.value = null; Hub.loc.value = Hub.remoteLoc.value
         Hub.status.value = "Demo mode off"
     }
 

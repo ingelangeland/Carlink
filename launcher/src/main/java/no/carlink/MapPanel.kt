@@ -109,7 +109,7 @@ class MapPanel(ctx: Context) : ScopedFrame(ctx) {
         followBtn.text = if (f) "◎ Following" else "◎ Follow"
         followBtn.background = rounded(if (f) C.PANEL2 else C.WARN, 22)
         if (f) {
-            Hub.remoteLoc.value?.let { map.controller.animateTo(GeoPoint(it.lat, it.lon)) }
+            Hub.loc.value?.let { map.controller.animateTo(GeoPoint(it.lat, it.lon)) }
             myLoc?.enableFollowLocation()
         } else myLoc?.disableFollowLocation()
     }
@@ -133,7 +133,7 @@ class MapPanel(ctx: Context) : ScopedFrame(ctx) {
             }
         }
         scope.launch {
-            Hub.remoteLoc.collect { l ->
+            Hub.loc.collect { l ->
                 if (l == null) { ensureOwnLocation(); return@collect }
                 myLoc?.let { it.disableMyLocation(); map.overlays.remove(it); myLoc = null }
                 val gp = GeoPoint(l.lat, l.lon)

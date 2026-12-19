@@ -933,8 +933,9 @@ class LinkService : Service() {
             "media" -> if (!isSender) {
                 Hub.remoteMedia.value = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
             }
-            "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; pushMockGps(it) }
-            "floc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.fusedLocAt = SystemClock.elapsedRealtime(); Hub.fusedLoc.value = it }
+            // GPS: alltid til tunneldimmingen; til resten bare når den blandede posisjonen ikke er i bruk
+            "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; if (!Hub.fusedActive()) { Hub.loc.value = it; pushMockGps(it) } }
+            "floc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.fusedLocAt = SystemClock.elapsedRealtime(); Hub.fusedLoc.value = it; if (it.accuracy <= 40f) { Hub.loc.value = it; pushMockGps(it) } }
             "navinfo" -> if (!isSender) {
                 Hub.remoteNav.value = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
             }

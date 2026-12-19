@@ -36,7 +36,7 @@ object Weather {
     @SuppressLint("MissingPermission")
     suspend fun refresh(ctx: Context) = withContext(Dispatchers.IO) {
         if (fresh()) return@withContext
-        val pos = Hub.remoteLoc.value?.let { it.lat to it.lon } ?: run {
+        val pos = Hub.loc.value?.let { it.lat to it.lon } ?: run {
             if (!Perms.has(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)) return@withContext
             val lm = ctx.getSystemService(LocationManager::class.java)
             val l = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)

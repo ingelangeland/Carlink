@@ -60,11 +60,16 @@ object Hub {
     /** Når siste posisjon kom fra telefonen (elapsedRealtime) – samme posisjon to ganger gir ingen ny verdi i [remoteLoc]. */
     @Volatile var remoteLocAt = -1_000_000L
     /**
-     * Googles blandede posisjon (GPS + sensorer) fra telefonen – brukes BARE til fartsgrensen (eier, 19. desember: tunneldimming,
-     * kart, fart og alt annet bruker [remoteLoc] som før, så funksjonene ikke påvirker hverandre).
+     * Googles blandede posisjon (GPS + sensorer) fra telefonen. Tunneldimmingen bruker den aldri – den bruker bare [remoteLoc] (GPS).
      */
     val fusedLoc = MutableStateFlow<Loc?>(null)
     @Volatile var fusedLocAt = -1_000_000L
+    /**
+     * Beste posisjon for alt unntatt tunneldimmingen (eier, 19. desember): kart, fart, GPS til andre apper på skjermen, vær, dag/natt.
+     * Den blandede når den er fersk (< 3 s, så GPS tar over raskt om den uteblir) og presis (≤ 40 m), ellers GPS-posisjonen. Bare én kilde om gangen, så den ikke hopper.
+     */
+    val loc = MutableStateFlow<Loc?>(null)
+    fun fusedActive(): Boolean { val f = fusedLoc.value; return f != null && android.os.SystemClock.elapsedRealtime() - fusedLocAt < 3000 && f.accuracy <= 40f }
     /** Sving-for-sving fra Google Maps på denne enheten (telefonen). */
     val localNav = MutableStateFlow<NavInfo?>(null)
     /** Sving-for-sving mottatt fra telefonen (bilskjermen). */

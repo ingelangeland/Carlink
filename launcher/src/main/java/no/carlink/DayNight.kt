@@ -41,7 +41,7 @@ object DayNight {
 
     fun update(ctx: Context) {
         val p = ctx.prefs()
-        Hub.remoteLoc.value?.let { p.edit().putFloat("lastLat", it.lat.toFloat()).putFloat("lastLon", it.lon.toFloat()).apply() }
+        Hub.loc.value?.let { p.edit().putFloat("lastLat", it.lat.toFloat()).putFloat("lastLon", it.lon.toFloat()).apply() }
         if (settling) return
         night.value = when (mode(ctx)) {
             Mode.DAY -> false

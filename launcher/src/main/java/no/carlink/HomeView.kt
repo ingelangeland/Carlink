@@ -338,7 +338,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             }
         }
         scope.launch {
-            Hub.remoteLoc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h"; updateSign() }
+            Hub.loc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h"; updateSign() }
         }
         scope.launch { RoadWatch.speed.collect { updateSign() } }
         scope.launch { CarPhone.unread.collect { n -> smsBadge.text = if (n > 9) "9+" else "$n"; smsBadge.visibility = if (n > 0) VISIBLE else GONE } }
@@ -536,7 +536,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private fun updateSign() {
         val on = RoadWatch.speedSignOn(context)
         val s = RoadWatch.speed.value
-        val kmh = Hub.remoteLoc.value?.let { (it.speed * 3.6f).roundToInt() }
+        val kmh = Hub.loc.value?.let { (it.speed * 3.6f).roundToInt() }
         speedSign.limit = s.limit
         speedSign.sure = s.sure
         speedSign.speedKmh = kmh
