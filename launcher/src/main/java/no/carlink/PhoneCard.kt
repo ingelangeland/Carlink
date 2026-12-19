@@ -94,6 +94,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private val scrolls = HashMap<String, Int>()
     /** Samtalen som er valgt i meldingene. */
     private var conv: String? = null
+    /** Fanen i meldingene: SMS eller Messenger. */
+    private var messenger = false
 
     init {
         orientation = VERTICAL
@@ -154,7 +156,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             // Notifikasjoner: «Clear all» der telefonen har fanene
             if (mode == Mode.NOTIFS && CarNotifs.list.value.isNotEmpty()) head.addView(context.label("Clear all", 16f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; setPadding(20.dp, 0, 20.dp, 0); background = rounded(0x3CFFFFFF, 20)
-                setOnClickListener { CarNotifs.clear(); build() }
+                setOnClickListener { clearAll() }
             }, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
             head.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { topMargin = 2.dp; bottomMargin = gap })
             headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
@@ -205,7 +207,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     fun demoContacts(t9: String) { tab = Tab.CONTACTS; typed = t9; build() }
 
     fun show(m: Mode) {
-        mode = m; active = true; full = CarPhone.fullOn(context)
+        mode = m; active = true; clearing = false; clearGen++; full = CarPhone.fullOn(context)
         tab = Tab.FAVOURITES
         if (full) setPadding(48.dp, 22.dp, 48.dp, 20.dp) else setPadding(6.dp, 4.dp, 6.dp, 4.dp)
         look(Ambient.theme.value)
@@ -218,6 +220,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     // ------------------------------------------------------------------ oppbygging
 
     private fun build() {
+        if (clearing) return
         title.text = mode.title
         icon.setImageResource(when (mode) { Mode.CALLS -> R.drawable.ic_phone; Mode.NOTIFS -> R.drawable.ic_bell; else -> R.drawable.ic_sms })
         subtitle()
@@ -260,7 +263,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             orientation = VERTICAL
             h?.let { addView(it) }
             // Lista står der du var når kortet bygges på nytt (f.eks. når du trykker på en samtale), til du lukker det (eier, 12. desember)
-            val key = "$mode/$tab/${head ?: "list"}"
+            val key = "$mode/$tab/$messenger/${head ?: "list"}"
             val sv = ScrollView(context).apply {
                 isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER
                 isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(24.dp)
@@ -437,15 +440,26 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     // ------------------------------------------------------------------ Messages
 
     private fun messages(box: LinearLayout) {
-        val convs = CarPhone.convs()
-        if (convs.isEmpty()) {
-            box.note(if (!CarPhone.allowed.value) "Not allowed on the phone yet. In CarLink Sender on the phone, tap «Calls and messages in the car» while CarLink is connected."
-                else "No messages yet"); return
+        val all = CarPhone.convs()
+        val convs = all.filter { CarPhone.isMessenger(it.key) == messenger }
+        if (all.isEmpty() && !CarPhone.allowed.value) {
+            box.note("Not allowed on the phone yet. In CarLink Sender on the phone, tap «Calls and messages in the car» while CarLink is connected."); return
         }
-        val chosen = convs.firstOrNull { it.key == conv } ?: convs.first()
-        conv = chosen.key
         // Skillestreken går helt opp i toppen, så lista og samtalen begynner litt under streken under toppen
         val (_, left) = box.column(null, 1f, top = 12.dp)
+        left.addView(LinearLayout(context).apply {
+            orientation = HORIZONTAL
+            for ((m, name) in listOf(false to "SMS", true to "Messenger")) addView(context.label(name, 15f, Color.WHITE, true).apply {
+                gravity = Gravity.CENTER; setPadding(18.dp, 7.dp, 18.dp, 7.dp)
+                background = if (m == messenger) rounded(0x3CFFFFFF, 18) else null
+                val news = all.any { it.unread && CarPhone.isMessenger(it.key) == m }
+                if (news && m != messenger) text = "$name  •"
+                setOnClickListener { if (messenger != m) { messenger = m; conv = null; build() } }
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 6.dp })
+        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 8.dp })
+        if (convs.isEmpty()) { left.note(if (messenger) "No Messenger messages yet" else "No messages yet"); return }
+        val chosen = convs.firstOrNull { it.key == conv } ?: convs.first()
+        conv = chosen.key
         convs.forEach { c -> left.convRow(c, c.key == chosen.key) }
         box.divider()
         box.addView(thread(chosen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f).apply { topMargin = 12.dp })
@@ -466,7 +480,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             })
             addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                if (c.app != "SMS") addView(appChip(c.app), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 6.dp })
+                if (c.app != "SMS" && !CarPhone.isMessenger(c.key)) addView(appChip(c.app), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 6.dp })
                 addView(context.label((if (c.last.me) "You: " else "") + c.last.text.replace('\n', ' '), 14f, Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
                     LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 if (c.unread) addView(View(context).apply { background = rounded(GREEN, 5) }, LayoutParams(10.dp, 10.dp).apply { leftMargin = 8.dp })
@@ -536,12 +550,55 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     /** Alle notifikasjoner fra telefonen som ikke er meldinger, nyeste øverst. Trykk viser hele teksten og «Hide <app>». */
     private fun notifs(box: LinearLayout) {
+        notifCol = null
         val all = CarNotifs.list.value
         if (all.isEmpty()) {
             box.note(if (!Hub.connected.value) "The phone is not connected" else "No notifications"); return
         }
         val (_, col) = box.column(null, 1f)
+        notifCol = col
         all.forEach { n -> col.notifRow(n, n.id == openNotif) }
+    }
+
+    private var notifCol: LinearLayout? = null
+    /** «Clear all» er trykket og radene glir ut: ikke bygg lista på nytt imens. */
+    private var clearing = false
+    private var clearGen = 0
+
+    /**
+     * «Clear all» (eier, 19. desember, forslag C): radene du ser glir ut til høyre og tones bort én etter én, nederste først,
+     * og lista lukker seg bak hver rad (ca. 1 s i alt). Så er alle fjernet, og vinduet lukkes til hjemmeskjermen.
+     */
+    private fun clearAll() {
+        if (clearing) return
+        val col = notifCol ?: run { CarNotifs.clear(); build(); return }
+        clearing = true
+        val gen = ++clearGen
+        val sv = col.parent as? ScrollView
+        val top = sv?.scrollY ?: 0
+        val bottom = top + (sv?.height ?: col.height)
+        val rows = (0 until col.childCount).map { col.getChildAt(it) }.filter { it.bottom > top && it.top < bottom }.reversed()
+        val step = if (rows.size > 1) minOf(160L, 520L / (rows.size - 1)) else 0L
+        val dur = 300L
+        val shut = 180L    // lista begynner å lukke seg når raden er godt på vei ut
+        rows.forEachIndexed { i, r ->
+            r.animate().translationX(r.width * 1.1f).alpha(0f).setStartDelay(i * step).setDuration(dur)
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.2f)).start()
+            val h0 = r.height
+            android.animation.ValueAnimator.ofInt(h0, 0).apply {
+                startDelay = i * step + shut; duration = dur
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener { a -> r.layoutParams?.let { lp -> lp.height = a.animatedValue as Int; r.layoutParams = lp } }
+                start()
+            }
+        }
+        val end = (rows.size - 1).coerceAtLeast(0) * step + shut + dur + 60
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            CarNotifs.clear()
+            if (gen != clearGen) return@postDelayed   // vinduet ble åpnet på nytt imens: bare tøm lista
+            clearing = false
+            if (active && mode == Mode.NOTIFS) onClose()
+        }, end)
     }
 
     private fun LinearLayout.notifRow(n: CarNotifs.Notif, open: Boolean) {

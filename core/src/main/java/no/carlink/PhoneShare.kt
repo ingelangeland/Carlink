@@ -110,6 +110,8 @@ object PhoneShare {
     private fun chat(ctx: Context, sbn: StatusBarNotification) {
         val n = sbn.notification
         if (sbn.packageName == ctx.packageName || n.category == Notification.CATEGORY_CALL) return
+        // Bare SMS og Messenger hører hjemme i meldingene; WhatsApp, Snapchat og resten blir notifikasjoner (eier, 19. desember)
+        if (sbn.packageName != CarPhone.MESSENGER) { other(ctx, sbn); return }
         val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
         // Bare ekte samtaler er meldinger (eier, 13. desember: en Snapchat-story havnet blant SMS-ene). Resten er notifikasjoner.
         // Snapchat merker også stories som «melding» (loggen 13. desember 20:20): kanalen eller teksten avslører dem

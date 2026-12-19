@@ -105,16 +105,21 @@ object CarPhone {
     private fun msgList(a: JSONArray?) = a?.let { (0 until it.length()).map { i -> it.getJSONObject(i).let { m ->
         Msg(m.optString("id"), m.optString("c"), m.optString("ti"), m.optString("f"), m.optString("x"), m.optLong("at"), m.optBoolean("me"), m.optString("a", "SMS"), m.optString("p"))
     } } }.orEmpty()
+    /** Messenger har egen fane i meldingene (eier, 19. desember). */
+    const val MESSENGER = "com.facebook.orca"
+    fun isMessenger(conv: String) = conv.startsWith("$MESSENGER:")
+    /** Bare SMS og Messenger er meldinger; alt annet fra andre apper er notifikasjoner (eier, 19. desember). */
+    private fun kept(m: Msg) = m.app == "SMS" || m.conv.startsWith("sms:") || isMessenger(m.conv)
     private fun merge(old: List<Msg>, new: List<Msg>): List<Msg> {
-        if (new.isEmpty()) return old
+        if (new.isEmpty()) return old.filter(::kept)
         val ids = HashSet<String>(); val out = ArrayList<Msg>(old.size + new.size)
-        for (m in new + old) if (ids.add(m.id)) out += m
+        for (m in new + old) if (kept(m) && ids.add(m.id)) out += m
         return out.sortedByDescending { it.at }.take(KEEP)
     }
 
     private fun arrived(ctx: Context, new: List<Msg>) {
         val before = msgs.value.mapTo(HashSet()) { it.id }
-        val fresh = new.filter { it.id !in before && !it.me }
+        val fresh = new.filter { it.id !in before && !it.me && kept(it) }
         msgs.value = merge(msgs.value, new)
         if (fresh.isNotEmpty() && smsOn(ctx)) {
             unreadConvs.value = unreadConvs.value + fresh.map { it.conv }; unread.value = unreadConvs.value.size
