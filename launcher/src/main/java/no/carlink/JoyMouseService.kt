@@ -63,9 +63,6 @@ class JoyMouseService : AccessibilityService() {
         fun menuBack(ctx: Context) = ctx.prefs().getBoolean("menuBack", true)
         fun running() = instance != null
         // Faste tallsett for lesingen av bilens meldinger: laget én gang (før: nye sett for hver melding, mange i sekundet)
-        private val KNOWN_FRAMES = hashSetOf(0x57, 0x11, 0x30, 0x22, 0x0a)
-        private val KNOWN_WHEEL = hashSetOf(0x01, 0x02, 0x04, 0x05, 0x10, 0x11)
-        private val KNOWN_STICK = hashSetOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -1051,7 +1048,8 @@ class JoyMouseService : AccessibilityService() {
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (line in lines) {
                         if (!readerOn || proc !== p) break
-                        parse(line)
+                        // En feil i én melding skal ikke stoppe lesingen (før: joysticken død ~2 s mens alt startet på nytt)
+                        try { parse(line) } catch (e: Exception) { AppLog.caught("joystick: car message", e) }
                     }
                 }
             }.onFailure { if (it !is java.io.IOException) AppLog.caught("joystick: car-signal reader", it) }   // stenging ved omstart er ikke en feil
@@ -1164,57 +1162,53 @@ class JoyMouseService : AccessibilityService() {
     private fun newSignal(parts: List<String>, b: IntArray) {
         if (SystemClock.elapsedRealtime() - readerStartedAt < 800) return
         if (b[0] == 0x21) { if (b[3] == 1 && wheelLogs++ < 60) AppLog.i("buttons", "wheel button ${parts[2]}"); return }
-        if (b[0] in KNOWN_FRAMES) return
+        if (b[0] in CarFrames.KNOWN_FRAMES) return
         val s = parts.take(8).joinToString(" ")
         val seen = seenSignals.getOrPut(b[0]) { HashSet() }
         if (seen.size < 12 && seen.add(s)) AppLog.i("buttons", "car signal: $s")
     }
 
+    /** Én melding fra bilen. Hva den betyr, står i CarFrames (testet på ekte meldinger); her bestemmes hva CarLink gjør med den. */
     private fun parse(line: String) {
-        val i = line.indexOf("rxData:")
-        if (i < 0) return
-        frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
-        val end = line.indexOf(',', i).let { if (it < 0) line.length else it }
-        val parts = line.substring(i + 7, end).trim().split(' ')
+        val text = CarFrames.payload(line) ?: return
+        frameTap?.invoke(text)
+        val parts = text.split(' ')
         if (parts.size < 4) return
-        val b = IntArray(parts.size) { parts[it].toIntOrNull(16) ?: -1 }
+        val b = CarFrames.bytes(parts)
         lastLineAt = SystemClock.elapsedRealtime()
         // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
         if (tooLate(line) && b[0] != 0x0a) return
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
         // 21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
-        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in KNOWN_WHEEL || b[0] == 0x22 && b[2] !in KNOWN_STICK) &&
-            SystemClock.elapsedRealtime() - readerStartedAt > 800) {
+        if (CarFrames.unknownButton(b) && SystemClock.elapsedRealtime() - readerStartedAt > 800) {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
         // Legg på på rattet: 21 02 05 01. Svar, 21 02 04: ringer bare den som er markert i telefonmenyen (bilen ringer selv siste
         // nummer når den trykkes 2–3 ganger, så uten noe markert gjør CarLink ingenting).
-        if (b[0] == 0x21 && b[2] == 0x05 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
-        if (b[0] == 0x21 && b[2] == 0x04 && b[3] == 1 && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelAnswer() }
+        if (CarFrames.hangUp(b) && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
+        if (CarFrames.answer(b) && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelAnswer() }
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
-        if (b[0] == 0x2a && b[1] == 0x0a) { carCall = b[2] == 0x0b; if (carCall) lastCallAt = SystemClock.elapsedRealtime() }
+        CarFrames.inCall(b)?.let { carCall = it; if (it) lastCallAt = SystemClock.elapsedRealtime() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
-        if (b[0] == 0x2a && b[1] == 0x0a && b[2] == 0x07 && b.size >= 5 && b[4] >= 0) { val m = b[4] and 0x80 != 0; if (m != carMuted) main.post { carMute(m) } }
-        if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) { val m = b[3] and Doors.ALL; main.post { doorsChanged(m) } }
-        when {
-            // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
+        CarFrames.muted(b)?.let { m -> if (m != carMuted) main.post { carMute(m) } }
+        CarFrames.doors(b).let { d -> if (d >= 0) { val m = d and Doors.ALL; main.post { doorsChanged(m) } } }
+        when (CarFrames.kind(b)) {
             // Trykk-melding (byte 8 = 0): ta fokus før bilens Enter kommer
-            b[0] == 0x57 && b.size >= 14 && b[8] == 0 && wanted(this) -> {
-                val down = b[12] != 0 || b[13] != 0
+            CarFrames.STICK_TOUCH -> if (wanted(this)) {
+                val down = CarFrames.stickDown(b)
                 main.post { joyActive(); if (down && SystemClock.elapsedRealtime() - readerStartedAt > 800) onPress(true) }
             }
-            b[0] == 0x57 && b.size >= 14 && b[8] == 0x10 && wanted(this) -> {
+            // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
+            CarFrames.POSITION -> if (wanted(this)) {
                 lastFrameAt = SystemClock.elapsedRealtime()
                 main.post { joyActive() }
                 onPosition(b[12], b[13])
             }
+            CarFrames.CAR_BUTTON -> if (SystemClock.elapsedRealtime() - readerStartedAt > 800) onCarButton(b[2], b[3])
             // Trykk: 22 02 10 01 = ned, 22 02 10 00 = opp
-            b[0] == 0x22 && b.size >= 4 && b[2] != 0x10 && b[2] != 0x81 && b[2] != 0x82 &&
-                SystemClock.elapsedRealtime() - readerStartedAt > 800 -> onCarButton(b[2], b[3])
-            b[0] == 0x22 && b.size >= 4 && b[2] == 0x10 && wanted(this) &&
-                SystemClock.elapsedRealtime() - readerStartedAt > 800 -> {
+            CarFrames.STICK_PRESS -> if (wanted(this) && SystemClock.elapsedRealtime() - readerStartedAt > 800) {
                 val down = b[3] == 1
                 main.post { onPress(down) }
             }
