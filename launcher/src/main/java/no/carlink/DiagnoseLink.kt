@@ -17,7 +17,6 @@ import java.net.URL
  */
 object DiagnoseLink {
     const val PKG = "no.carlink.diagnose"
-    private const val BASE = "https://github.com/ingelangeland/Carlink/releases/download/siste/"
     @Volatile var status = ""
 
     fun installedVersion(ctx: Context): Long? = runCatching {
@@ -33,12 +32,22 @@ object DiagnoseLink {
     /** Laster ned diagnoseappen fra samme sted som CarLink og installerer den med root. Kjøres i en egen tråd. */
     fun installOrUpdate(ctx: Context): Boolean = runCatching {
         status = "Checking …"
-        val latest = JSONObject(get(BASE + "version.json").decodeToString()).getLong("versionCode")
+        // Samme versjonslinje som CarLink (Settings → Updates → Version line)
+        val base = UpdateLine.base(Updater.line(ctx))
+        val j = JSONObject(get(base + "version.json").decodeToString())
+        val latest = j.getLong("versionCode")
         val have = installedVersion(ctx)
-        if (have != null && have >= latest) { status = "Up to date"; return true }
+        if (have != null) {
+            val haveName = runCatching { ctx.packageManager.getPackageInfo(PKG, 0).versionName }.getOrNull()
+            when (UpdateLine.offer(latest, j.optString("versionName"), have, haveName)) {
+                UpdateLine.Offer.NONE -> { status = "Up to date"; return true }
+                UpdateLine.Offer.TOO_OLD -> { status = "The chosen version line has no newer build yet"; return true }
+                else -> {}
+            }
+        }
         status = "Downloading …"
         val f = File(ctx.cacheDir, "diagnose.apk")
-        f.writeBytes(get(BASE + "CarLink-Diagnose.apk"))
+        f.writeBytes(get(base + "CarLink-Diagnose.apk"))
         // Første installasjon: Android sjekker ingen signatur da (ved oppdatering gjør Android det selv),
         // så vi sjekker at filen er signert med CarLinks nøkkel før den installeres med root
         if (have == null) {

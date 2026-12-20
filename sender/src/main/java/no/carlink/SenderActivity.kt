@@ -423,6 +423,17 @@ class SenderActivity : AppCompatActivity() {
             versionTv = label("", 14f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 4.dp, 0, 0) }
             addView(versionTv)
             addView(second("Check for updates") { lifecycleScope.launch { Updater.check(this@SenderActivity) } }, full(12))
+            // Versjonslinjer (eier, 20. desember 2026): 2.x er beholdt som alternativ oppdatering, så du kan gå tilbake
+            fun lineText() = if (Updater.line(this@SenderActivity) == UpdateLine.OLD) "Version line: 2 (previous) – tap for 3 (new)"
+                             else "Version line: 3 (new) – tap for 2 (previous)"
+            addView(second(lineText()) {}.also { b ->
+                b.setOnClickListener {
+                    Updater.setLine(this@SenderActivity, if (Updater.line(this@SenderActivity) == UpdateLine.OLD) UpdateLine.NEW else UpdateLine.OLD)
+                    AppLog.i("update", "version line set to ${Updater.line(this@SenderActivity)}")
+                    b.text = lineText()
+                    lifecycleScope.launch { Updater.check(this@SenderActivity) }
+                }
+            }, full(8))
         }
     }
 

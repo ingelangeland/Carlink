@@ -27,11 +27,17 @@ import java.net.URL
  * Android 12+: after the first self-update, later updates install without a prompt.
  */
 object Updater {
-    private const val BASE = "https://github.com/ingelangeland/Carlink/releases/download/siste/"
+    /** Versjonslinja appen henter oppdateringer fra (Settings → Updates): «3» = den nye (standard), «2» = den forrige. */
+    fun line(ctx: Context): String = UpdateLine.normalize(ctx.prefs().getString(UpdateLine.PREF, UpdateLine.NEW))
+    fun setLine(ctx: Context, line: String) {
+        ctx.prefs().edit().putString(UpdateLine.PREF, UpdateLine.normalize(line)).apply()
+        available.value = null; lastCheck = 0L
+    }
     private const val NOTIF = 45
     internal const val WAIT = "Installing – after you tap Install, Google checks the app first. It can take a minute or two; no need to tap again"
 
-    data class Info(val versionCode: Long, val versionName: String, val apk: String)
+    /** [base] = adressen i versjonslinja filen hentes fra; [switch] = en annen linje enn den som er installert (3 ↔ 2). */
+    data class Info(val versionCode: Long, val versionName: String, val apk: String, val base: String = UpdateLine.base(UpdateLine.NEW), val switch: Boolean = false)
 
     /** Set by each app: which APK file in the release is this app. */
     @Volatile var apkName: String = ""
@@ -57,16 +63,28 @@ object Updater {
         lastCheck = SystemClock.elapsedRealtime()
         status.value = "Checking for updates …"
         try {
-            val c = URL(BASE + "version.json").openConnection() as HttpURLConnection
+            val base = UpdateLine.base(line(ctx))
+            val c = URL(base + "version.json").openConnection() as HttpURLConnection
             c.connectTimeout = 10_000; c.readTimeout = 15_000
             c.setRequestProperty("User-Agent", "CarLink-updater")
             if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
             val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             val vc = j.getLong("versionCode")
-            val mine = currentVersion(ctx).first
-            val info = if (vc > mine) Info(vc, j.optString("versionName", "$vc"), apkName) else null
+            val name = j.optString("versionName", "$vc")
+            val (mine, mineName) = currentVersion(ctx)
+            val offer = UpdateLine.offer(vc, name, mine, mineName)
+            val info = when (offer) {
+                UpdateLine.Offer.NEWER -> Info(vc, name, apkName, base)
+                UpdateLine.Offer.SWITCH -> Info(vc, name, apkName, base, switch = true)
+                else -> null
+            }
             available.value = info
-            status.value = if (info == null) "Up to date" else "Version ${info.versionName} is available"
+            status.value = when {
+                offer == UpdateLine.Offer.TOO_OLD -> "Version $name has no build newer than this one yet – it is offered after the next build"
+                info == null -> "Up to date"
+                info.switch -> "Version $name (version line ${UpdateLine.major(name)}) is available"
+                else -> "Version ${info.versionName} is available"
+            }
             if (info != null && notify) notifyAvailable(ctx, info)
             info
         } catch (e: Exception) {
@@ -95,7 +113,7 @@ object Updater {
         try {
             status.value = "Downloading version ${info.versionName} …"
             val file = File(ctx.cacheDir, "update.apk")
-            val c = URL(BASE + info.apk).openConnection() as HttpURLConnection
+            val c = URL(info.base + info.apk).openConnection() as HttpURLConnection
             c.connectTimeout = 10_000; c.readTimeout = 30_000
             c.setRequestProperty("User-Agent", "CarLink-updater")
             if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}")
@@ -108,7 +126,7 @@ object Updater {
                     if (total > 0) { val pct = (done * 100 / total).toInt(); if (pct != lastPct && pct % 10 == 0) { lastPct = pct; status.value = "Downloading … $pct %" } }
                 }
             } }
-            status.value = "Installing …"; AppLog.i("update", "installing ${info.versionName}")
+            status.value = "Installing …"; AppLog.i("update", "installing ${info.versionName}" + if (info.switch) " (switching version line)" else "")
             val pi = ctx.packageManager.packageInstaller
             // Rydd bort tidligere forsøk som aldri ble fullført
             runCatching { pi.mySessions.forEach { s -> runCatching { pi.abandonSession(s.sessionId) } } }

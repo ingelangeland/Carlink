@@ -11,7 +11,7 @@ class Overview(ctx: Context, private val sendReport: () -> Unit) : Section(ctx, 
 
     data class D(val carlink: Long?, val diag: Long?, val latest: Long?)
 
-    override fun collect(): Any = D(Installer.version(ctx, CarLinkData.PKG), Installer.version(ctx, ctx.packageName), Installer.latest())
+    override fun collect(): Any = D(Installer.version(ctx, CarLinkData.PKG), Installer.version(ctx, ctx.packageName), Installer.latest(ctx))
 
     override fun render(d: Any) {
         d as D

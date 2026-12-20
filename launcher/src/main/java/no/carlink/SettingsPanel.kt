@@ -440,6 +440,13 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             else action("Update to version ${u.versionName}", "Downloads and installs the new version") { host.installUpdate() }
         }
         action("Check for updates", null) { host.checkUpdates() }
+        // Versjonslinjer (eier, 20. desember 2026): 2.x er beholdt som alternativ oppdatering, så du kan gå tilbake
+        choice("Version line", "3 is the new line. 2 is the previous line, kept so you can go back: pick it, then update. Your settings are kept either way",
+            listOf("3 (new)", "2 (previous)"), if (Updater.line(context) == UpdateLine.OLD) 1 else 0) {
+            Updater.setLine(context, if (it == 1) UpdateLine.OLD else UpdateLine.NEW)
+            AppLog.i("update", "version line set to ${Updater.line(context)}")
+            host.checkUpdates()
+        }
         toggle("Check automatically", "Looks for a new version when CarLink starts and every 6 hours",
             Updater.autoCheck(context)) { context.prefs().edit().putBoolean("autoUpdate", it).apply() }
         action("Send log to Claude", "What CarLink did the last 7 days and the system recently – sent to the phone, share it from there") { host.sendLog() }

@@ -11,17 +11,26 @@ import java.net.URL
  * Lastes ned fra samme sted som CarLink og installeres med root.
  */
 object Installer {
-    private const val BASE = "https://github.com/ingelangeland/Carlink/releases/download/siste/"
+    /**
+     * Samme versjonslinje som denne diagnoseappen hører til (CarLink installerer den fra linja som er valgt der):
+     * 2.x henter fra utgivelsen «siste-2», alt annet fra «siste» (se UpdateLine i CarLink).
+     */
+    @Volatile private var BASE = "https://github.com/ingelangeland/Carlink/releases/download/siste/"
+    private fun line(ctx: Context) {
+        val name = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull().orEmpty()
+        BASE = "https://github.com/ingelangeland/Carlink/releases/download/" + (if (name.trim().substringBefore('.') == "2") "siste-2" else "siste") + "/"
+    }
 
     fun version(ctx: Context, pkg: String): Long? = runCatching {
         val p = ctx.packageManager.getPackageInfo(pkg, 0)
         if (android.os.Build.VERSION.SDK_INT >= 28) p.longVersionCode else @Suppress("DEPRECATION") p.versionCode.toLong()
     }.getOrNull()
 
-    fun latest(): Long? = runCatching { JSONObject(get(BASE + "version.json").decodeToString()).getLong("versionCode") }.getOrNull()
+    fun latest(ctx: Context): Long? = runCatching { line(ctx); JSONObject(get(BASE + "version.json").decodeToString()).getLong("versionCode") }.getOrNull()
 
     /** Last ned [apk] og installer den. Gir en kort tekst om hvordan det gikk. */
     fun install(ctx: Context, apk: String, status: (String) -> Unit): String = runCatching {
+        line(ctx)
         status("Downloading $apk …")
         val f = File(ctx.cacheDir, "install.apk")
         f.writeBytes(get(BASE + apk))
