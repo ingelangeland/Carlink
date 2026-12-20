@@ -67,7 +67,7 @@ class MediaListener : NotificationListenerService() {
         try { msm?.addOnActiveSessionsChangedListener(sessionsListener, cn(), main) }
         catch (e: SecurityException) { AppLog.w("music", "could not follow the music: ${e.message}") }
         select(null)
-        try { activeNotifications?.forEach { onNotificationPosted(it) } } catch (_: Exception) {}
+        try { activeNotifications?.forEach { onNotificationPosted(it) } } catch (e: Exception) { AppLog.caught("music: reading notifications", e) }
     }
 
     // ---------------- Navigasjon: les Google Maps sitt navigasjonsvarsel (neste sving, avstand, ankomst)

@@ -56,7 +56,7 @@ object Weather {
             now.value = Now(temp.roundToInt(), sym)
             lastFetch = SystemClock.elapsedRealtime()
             ctx.prefs().edit().putInt("weatherTemp", temp.roundToInt()).putString("weatherSym", sym).putLong("weatherAt", System.currentTimeMillis()).apply()
-        } catch (_: Exception) {}
+        } catch (e: Exception) { if (e !is java.io.IOException) AppLog.caught("weather", e) }   // ingen nett er vanlig, ikke en feil
     }
 
     fun icon(sym: String): String {

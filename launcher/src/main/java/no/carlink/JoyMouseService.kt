@@ -993,7 +993,7 @@ class JoyMouseService : AccessibilityService() {
                 p.outputStream.write(("set -- \$(pidof system_server)\nexec nice -n 10 logcat -b main -v epoch -T 1500 \${1:+--pid=\$1} -s SpdService-HandlerManager:I\n").toByteArray())
                 p.outputStream.flush()
                 p.inputStream.bufferedReader().useLines { lines -> for (l in lines) { if (!readerOn) break; voltage(l); systemKey(l) } }
-            }
+            }.onFailure { if (it !is java.io.IOException) AppLog.caught("joystick: voltage reader", it) }
             runCatching { voltProc?.destroy() }
             if (readerOn) runCatching { Thread.sleep(10_000) }
         }
@@ -1054,7 +1054,7 @@ class JoyMouseService : AccessibilityService() {
                         parse(line)
                     }
                 }
-            }
+            }.onFailure { if (it !is java.io.IOException) AppLog.caught("joystick: car-signal reader", it) }   // stenging ved omstart er ikke en feil
             if (readerOn) runCatching { Thread.sleep(if (quickRestart) 100 else 2000) }
             quickRestart = false
         }

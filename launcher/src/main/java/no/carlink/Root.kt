@@ -16,7 +16,7 @@ object Root {
         if (!p.waitSeconds(timeoutS.toLong())) { p.destroy(); AppLog.i("root", "timeout: ${script.lines().first().take(60)}"); return@runCatching null }
         reader.join(2000)
         out.toString()
-    }.getOrNull()
+    }.logFail("root command").getOrNull()
 
     fun available(): Boolean = run("id")?.contains("uid=0") == true
 

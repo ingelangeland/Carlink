@@ -282,7 +282,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (settings.isOpen) settings.close() else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
+                if (settings.isOpen) { if (!settings.back()) settings.close() } else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
                 // Ingenting oppå, og kartet/musikken vises: tilbake til hjemmeskjermen (Meny som Tilbake, eier 20. desember)
                 else if (::home.isInitialized && home.visibility != View.VISIBLE) { showHome(); AppLog.i("ui", "back → home screen") }
             }

@@ -72,6 +72,22 @@ object AppLog {
     /** Noe som ikke er en feil, men som er tregere eller rarere enn det skal være. */
     fun w(tag: String, msg: String) = add("$tag WARN: $msg", false)
 
+    /**
+     * En feil koden fanger og går videre fra (før: forsvant uten spor). Bare til loggen – koden gjør det samme som før.
+     * Høyst [CAUGHT_MAX] linjer per sted til CarLink starter på nytt, så en feil som gjentar seg ikke fyller loggen.
+     * Avbrudd (stopp av en jobb eller tråd) er ikke feil og logges ikke.
+     */
+    fun caught(where: String, t: Throwable) {
+        if (t is java.util.concurrent.CancellationException || t is InterruptedException) return
+        val n = caughtCount.merge(where, 1, Int::plus) ?: 1
+        if (n > CAUGHT_MAX) return
+        val stack = t.stackTrace.take(5).joinToString("\n") { "    at $it" }
+        add("caught WARN: $where: ${t.javaClass.simpleName}: ${t.message?.take(200) ?: "-"}" +
+            (if (n == CAUGHT_MAX) " (more from here not logged until CarLink restarts)" else "") + (if (stack.isEmpty()) "" else "\n$stack"), false)
+    }
+    private const val CAUGHT_MAX = 3
+    private val caughtCount = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     fun e(tag: String, msg: String, t: Throwable? = null) =
         add("$tag ERROR: $msg" + (t?.let { "\n" + android.util.Log.getStackTraceString(it).lines().take(25).joinToString("\n") } ?: ""), true)
 
@@ -196,3 +212,6 @@ object AppLog {
         override fun onConfigurationChanged(c: Configuration) {}
     }
 }
+
+/** `runCatching { … }.logFail("sted")`: som før, men en feil får én linje i loggen ([AppLog.caught]). */
+fun <T> Result<T>.logFail(where: String): Result<T> = onFailure { AppLog.caught(where, it) }

@@ -316,7 +316,7 @@ class LinkService : Service() {
         notifiedStatus = s
         if (Hub.status.value != s) AppLog.i("link", s)
         Hub.status.value = s
-        try { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(s)) } catch (_: Exception) {}
+        try { getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification(s)) } catch (e: Exception) { AppLog.caught("link: status notification", e) }
     }
 
     // ---------------------------------------------------------------- livssyklus
@@ -390,7 +390,7 @@ class LinkService : Service() {
                 catch (e: IOException) { if (!isActive) break; delay(1000); continue }
             try {
                 runSession(sock, isSender = true)
-            } catch (e: CancellationException) { throw e } catch (_: Exception) {}
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { AppLog.caught("link: phone session", e) }
             Hub.connected.value = false
             if (isActive) setStatus(if (triggersUp.isEmpty() && autoStarted) "Car disconnected – CarLink will stop shortly"
                                      else "Disconnected – waiting for the screen …")
@@ -764,7 +764,7 @@ class LinkService : Service() {
                             .filter { !it.isAnyLocalAddress }.forEach { candidates[it.hostAddress!!] = n }
                         if (Build.VERSION.SDK_INT >= 30) (lp.dhcpServerAddress as? Inet4Address)?.let { candidates[it.hostAddress!!] = n }
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) { AppLog.caught("link: phone address on Wi-Fi", e) }
                 candidates.keys.firstOrNull()?.let { ConnTimeline.mark("on the phone's Wi-Fi (router $it)") }
                 prefs().getString("lastPhoneIp", null)?.let { if (it !in candidates) candidates[it] = null }
                 // Test på én enhet: Sender-appen installert på samme enhet
@@ -883,8 +883,8 @@ class LinkService : Service() {
             while (isActive) {
                 val line = r.readLine() ?: break
                 val o = runCatching { JSONObject(line) }.getOrNull() ?: continue
-                // En feil i én melding skal aldri bryte forbindelsen
-                runCatching { handle(o, isSender) }
+                // En feil i én melding skal aldri bryte forbindelsen – men den skal synes i loggen
+                runCatching { handle(o, isSender) }.logFail("link: message «${o.optString("t")}»")
             }
             if (endReason == null) endReason = if (isActive) "the ${if (isSender) "screen" else "phone"} closed it" else "CarLink stopped it"
         } catch (e: IOException) {
@@ -1027,7 +1027,7 @@ class LinkService : Service() {
                     lm.requestLocationUpdates(p, 1000L, 0f, listener, Looper.getMainLooper())
                     lm.getLastKnownLocation(p)?.let { Hub.send(Protocol.loc(it)) }
                 }
-            } catch (_: Exception) {}
+            } catch (e: Exception) { AppLog.caught("link: position from $p", e) }
         }
         // I tillegg (Android 12+): Googles blandede posisjon (GPS + kompass, gyroskop og bevegelse, som Maps bruker) som egen strøm
         // («floc»), bare til fartsgrensen på skjermen (eier, 19. desember). GPS-en er på uansett, så det koster nesten ingenting.
@@ -1185,7 +1185,7 @@ class LinkService : Service() {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, savedVolume, 0)
                 savedVolume = -1
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { AppLog.caught("link: phone volume", e) }
     }
 
     // ---------------------------------------------------------------- LYD OVER WI-FI (mottaker)
@@ -1406,7 +1406,7 @@ class LinkService : Service() {
                 mockWarned = true
                 AppLog.w("link", "the phone's GPS can't be shared with other apps: select CarLink as the mock location app in developer options")
             }
-        } catch (_: Exception) {}
+        } catch (e: Exception) { AppLog.caught("link: sharing GPS", e) }
     }
 
     private var mockRetryAt = 0L

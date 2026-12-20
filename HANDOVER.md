@@ -95,11 +95,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-20 – 3.1.1: Back goes one level up in CarLink settings; caught errors now logged (R1, first step).** Log 16:01 (3.1.0, 15:55–16:01): Menu = Back worked in YouTube Music (15:55:31, 15:56:16, 15:57:05) and in CarLink settings, Home closed settings/all apps/app switcher/phone menu/notification each time; no freezes, start 3.1–4.6 s, connect 0.2–4.1 s. Owner: Back must work in CarLink menus too – Back in a settings sub-menu closed the whole settings; now it goes to the group page first (like «‹»), log «ui: back → settings …». R1: `AppLog.caught(where, e)` / `Result.logFail(where)` – line «caught WARN: <where>: <error>» + 5 stack lines, max 3 per place until restart, cancellations not logged; behaviour unchanged. Wired into: every phone↔screen message handler («link: message «t»»), phone session, Wi-Fi address, position, phone volume, GPS sharing, status notification, media notifications, weather (not offline), root commands, car-signal and voltage readers (not the normal close at restart). The other ~300 `runCatching` are left for later rounds. **Check in the next log:** any «caught WARN» lines; Back in Settings → Joystick → Car buttons goes to Joystick.
 - **2026-12-20 – Robustness review (no app change).** Owner asked if a rewrite from scratch would be better: no – rebuild
   the weakest parts one at a time instead. Ranked list R1–R6 in `REVIEW-3.0.md` («Robustness review»): R1 silent errors
   (~314 `runCatching`, log the first few per place), R2 split `JoyMouseService` (15 jobs; one throw in `parse()` stops the
   joystick reader ~2 s), R3 mouse learning shared between threads, R4 tests for car-frame decoding/buttons/music order,
-  R5 split `LinkService`, R6 link pairing. **Waiting for the owner to pick where to start** (proposed R1).
+  R5 split `LinkService`, R6 link pairing. Owner chose R1 first (done in 3.1.1, first step).
 - **2026-12-20 – 3.1.0: Home closes all windows; Menu is Back outside the home screen (owner chose: 1 yes, 2 yes, 3 as now).**
   Home pressed (car frame 22 02 34 01): closes settings, all apps, app switcher, phone menu/window, notification pop-up and
   CarLink menus/dialogs (`OpenWindows` tracks them); the call window and the door warning stay; logs «Home closed: …».

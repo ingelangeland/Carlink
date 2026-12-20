@@ -118,6 +118,14 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         runCatching { Group.valueOf(if (phone) "LINK" else name) }.getOrNull()?.let { current = it; sub = if (phone) "Phone" else subPage; if (isOpen) build() }
     }
 
+    /** Tilbake (eier, 20. desember 2026): fra en undermeny ett nivå opp, som «‹» øverst. Gir false når det ikke er noe å gå tilbake til. */
+    fun back(): Boolean {
+        val s = sub ?: return false
+        sub = null; build()
+        AppLog.i("ui", "back → settings ${current.label} (from $s)")
+        return true
+    }
+
     override fun onTheme(t: Ambient.Theme) {
         theme = t
         if (isOpen) build()
