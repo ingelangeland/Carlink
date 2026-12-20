@@ -42,3 +42,20 @@ There is no large hidden cost that can be removed blind. What is left is (a) was
 - Anything in CLAUDE.md «Never do this», start-up order and timing, Wi-Fi learning, music resume order, light keeper –
   tuned from car logs; changing them blind would break the owner's rule «don't touch what works».
 - Saved formats and phone↔screen messages – must stay readable by 2.x so going back works (TESTING.md §1).
+
+## Robustness review – where faults hide (20 Dec 2026)
+
+Owner asked whether a rewrite from scratch would help; answer: no (months of car-learned fixes would be lost, 2.x
+compatibility gets hard). Instead the weakest parts are rebuilt one at a time, same behaviour (TESTING.md §3).
+Ranked, most useful first. Nothing changed yet – each needs the owner's go-ahead.
+
+| # | Area | Finding | Proposal (same behaviour) |
+|---|---|---|---|
+| R1 | Silent errors | ~314 `runCatching` and 9 empty `catch {}` – most drop the error without a log line. Example: `LinkService.runSession` wraps `handle(o)` so a bug in one phone message type vanishes; a failing root call or window add is invisible in «Send log» | One helper that logs the first few errors per place per day (`AppLog.w`, rate-limited) and otherwise does exactly what the code does now. Pure diagnostics |
+| R2 | `JoyMouseService` (1965 lines) | One accessibility service does ~15 jobs: car-signal reader, mouse/magnet/drag, Menu/Home buttons, wheel phone buttons, doors, reversing, call/phone/notification windows, music after call, mute-pause, voltage reader, start guard, screen-off blackout, «hidden open» cover, parked detection, brightness observers. A throw anywhere inside `parse()` ends the whole `logcat` reader (outer `runCatching`) → joystick dead ~2 s while it restarts | Split step by step: (a) `CarBus` = reading + decoding frames into events (pure decoder, tested on recorded frames from logs); (b) pointer; (c) car buttons; (d) car events (doors/reverse/call/mute). One error is caught per frame, not per reader |
+| R3 | Threads in the mouse | `onPosition` runs on the reader thread and changes `JoyLearn` (edges, noise, detents) and speed fields that the screen thread reads at the same time, without a lock. Rare wrong values, small effect | Hand the raw position to the screen thread and do learning there (part of R2) |
+| R4 | Tests | 12 test files, all for pure rules (roads, buttons rule, T9, Wi-Fi ways, updates …). Car-frame decoding, Menu/Home press timing, music-resume order, start picture, link session have none – only tested in the car | Pull each decision into a pure `…Rules`/`…Logic` object like `ButtonRules`, test with real log data. Do with R2/R5 |
+| R5 | `LinkService` (1421 lines) | Phone side and screen side in one class, plus hotspot, Bluetooth, Wi-Fi join, audio stream both ways, GPS, mock GPS | Split into phone session / screen session / audio / Wi-Fi join, after R1–R2. Messages and saved keys unchanged (2.x must read them) |
+| R6 | Link security | Phone↔screen socket has no pairing: anything on the hotspot can send messages (already in HANDOVER «Security, lower priority») | Pairing code as a *new* field 2.x ignores |
+
+Suggested order: R1 → R2a + R4 (decoder with tests) → rest of R2/R3 → R5. One area per round, car log between rounds.

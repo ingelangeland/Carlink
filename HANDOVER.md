@@ -95,6 +95,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-20 – Robustness review (no app change).** Owner asked if a rewrite from scratch would be better: no – rebuild
+  the weakest parts one at a time instead. Ranked list R1–R6 in `REVIEW-3.0.md` («Robustness review»): R1 silent errors
+  (~314 `runCatching`, log the first few per place), R2 split `JoyMouseService` (15 jobs; one throw in `parse()` stops the
+  joystick reader ~2 s), R3 mouse learning shared between threads, R4 tests for car-frame decoding/buttons/music order,
+  R5 split `LinkService`, R6 link pairing. **Waiting for the owner to pick where to start** (proposed R1).
 - **2026-12-20 – 3.1.0: Home closes all windows; Menu is Back outside the home screen (owner chose: 1 yes, 2 yes, 3 as now).**
   Home pressed (car frame 22 02 34 01): closes settings, all apps, app switcher, phone menu/window, notification pop-up and
   CarLink menus/dialogs (`OpenWindows` tracks them); the call window and the door warning stay; logs «Home closed: …».
