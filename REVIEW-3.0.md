@@ -2,7 +2,8 @@
 
 Goal from the owner: optimise performance and everything to do with the interface **without changing any function or
 how it behaves**; more code where it gives better performance/stability, less where it can be removed; a solid test
-regime (see `TESTING.md`); 3.0 must not replace 2.x – going back must always be possible.
+regime (see `TESTING.md`); 3.0 must not replace 2.x – going back must always be possible. **Update 21 Dec 2026: the owner
+discontinued 2.x (3.x works well) – see TESTING.md §1.**
 
 Scope read: all four modules (~22 000 lines), with most time on what runs all the time – the car-signal reader and
 mouse (`JoyMouseService`), the phone link (`LinkService`), logging (`AppLog`, `Perf`), drawing (home screen, waves,
@@ -41,7 +42,8 @@ There is no large hidden cost that can be removed blind. What is left is (a) was
 ## Not changed on purpose
 - Anything in CLAUDE.md «Never do this», start-up order and timing, Wi-Fi learning, music resume order, light keeper –
   tuned from car logs; changing them blind would break the owner's rule «don't touch what works».
-- Saved formats and phone↔screen messages – must stay readable by 2.x so going back works (TESTING.md §1).
+- Saved formats and phone↔screen messages – change only by adding (TESTING.md §1). (Until 21 Dec 2026 the reason was 2.x;
+  now it is that phone and screen can run different 3.x versions for a while.)
 
 ## Robustness review – where faults hide (20 Dec 2026)
 

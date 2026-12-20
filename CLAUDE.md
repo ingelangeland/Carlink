@@ -67,17 +67,22 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 ## Building
 - Gradle, Kotlin, JDK 17, compileSdk 35, minSdk 24. All apps are signed with the **new secret key** (not in
   the repo) and, in CI, with key rotation from the old public `carlink.keystore` – see `signing/README.md`.
-- **Version lines** (owner, 20 Dec 2026): **3.x** = branch `main` → release `siste`; **2.x** = branch `v2` → release
-  `siste-2`, kept so the owner can always go back (Settings → Updates → «Version line»). Main's workflow builds both with
-  the same build number. 3.x must not change saved formats or the phone↔screen messages in a way 2.x can't read
-  (TESTING.md §1). Work goes on `main`. **`v2` is the owner's fallback (2.2.6): never commit, push or change anything on it
-  without the owner's explicit yes for that change (owner, 20 Dec 2026).**
+- **One version line: 3.x** = branch `main` → release `siste`. **2.x was discontinued by the owner on 21 Dec 2026**
+  («3.x fungerer så bra»): CI no longer builds it, «Version line» is gone from Settings and the phone app, and an app that
+  still had «2» stored comes back to 3 by itself. Branch `v2` and release `siste-2` are left untouched (not deleted) – don't
+  delete or change them without the owner's yes. Saved formats and phone↔screen messages still change only by *adding*
+  (TESTING.md §1): phone and screen can run different 3.x versions for a while.
 - **Version name** (owner, 13 Dec 2026): the file `VERSION` (e.g. `2.0.0`) is the name shown in all apps and version.json.
   Bump it in every commit that publishes: bug fix or small fix → last number (2.0.0 → 2.0.1); new function → middle
   number and last back to 0 (2.0.3 → 2.1.0). Docs-only `[skip ci]` commits don't bump. versionCode stays the run number.
 - CI: `.github/workflows` builds launcher, sender and diagnose on every push to `main` and publishes them to
   the GitHub release **`siste`** (`CarLink-bilskjerm.apk`, `CarLink-Sender-telefon.apk`,
   `CarLink-Diagnose.apk`, `version.json`). versionCode = GitHub run number. The apps update themselves from there.
+  Then emulator jobs run (`tools/simulate.sh`), among them **`bil-avspilling`**: real car messages recorded in the car
+  (`tools/simulering/bilsignaler-20261220.txt`) are replayed through CarLink's own code (`tools/replay.sh`); a failure
+  turns the build red (TESTING.md §2).
+- Car session tools (adb in the parked car): `tools/bilokt/` – `finn-skjerm.ps1` (find the screen), `opptak.sh` (record
+  car messages with µs time), `sim-sjekk.sh` (read-only SIM/4G), `SJEKKLISTE.md`; results in git-ignored `bilokt-resultat\`.
 - There is no `gradlew` script in the repo: CI uses Gradle **8.11.1**. Locally, install Gradle 8.11.1 (or generate
   the wrapper with it: `gradle wrapper --gradle-version 8.11.1`) and the Android SDK (platform 35, build-tools).
 - Local test build: `gradle :launcher:assembleDebug` (signed with the new key from `Documents/CarLink-nokkel/`;

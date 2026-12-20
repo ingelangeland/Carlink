@@ -17,9 +17,8 @@ permissions:
   contents: read
 
 jobs:
-  # Versjonslinjer (eier, 20. desember 2026): 3.x bygges fra «main» og legges ut som «siste». 2.x (grenen «v2») bygges i
-  # samme kjøring og legges ut som «siste-2», med samme byggnummer – da kan appene bytte linje begge veier uten å avinstallere
-  # (Android godtar samme byggnummer, men aldri et lavere). 2.x bygges bare når «main» publiseres, og en feil i 2.x stopper ikke 3.x.
+  # 3.x bygges fra «main» og legges ut som «siste». (20.–21. desember 2026 ble også 2.x fra grenen «v2» bygget til «siste-2»;
+  # eier la ned 2.x 21. desember 2026. Matrisen med «line» er beholdt, så jobbnavnene og stegene er uendret.)
   build:
     name: build ${{ matrix.line }}.x
     runs-on: ubuntu-latest
@@ -28,7 +27,8 @@ jobs:
     continue-on-error: ${{ matrix.line == '2' }}
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(github.ref == 'refs/heads/main' && '{"include":[{"line":"3","ref":"","tag":"siste","art":"CarLink-APK"},{"line":"2","ref":"v2","tag":"siste-2","art":"CarLink-APK-2"}]}' || '{"include":[{"line":"3","ref":"","tag":"siste","art":"CarLink-APK"}]}') }}
+      # 2.x er lagt ned (eier, 21. desember 2026): bare 3.x bygges. Grenen «v2» og utgivelsen «siste-2» står urørt.
+      matrix: ${{ fromJSON('{"include":[{"line":"3","ref":"","tag":"siste","art":"CarLink-APK"}]}') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -167,7 +167,7 @@ jobs:
             CarLink-Sender-telefon.apk – install on the phone.
             CarLink-Diagnose.apk – diagnostics app for the car screen (installed from CarLink: Settings → Updates).
             Both apps update themselves after this (Settings → Updates).
-            Version line ${{ matrix.line }}.x. Switch line in Settings → Updates → «Version line» (3 = new, 2 = previous); your settings are kept.
+            Version ${{ matrix.line }}.x.
 
   simulate:
     needs: build

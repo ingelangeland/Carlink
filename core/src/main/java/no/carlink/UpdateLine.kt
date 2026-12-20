@@ -1,8 +1,10 @@
 package no.carlink
 
 /**
- * Versjonslinjer (eier, 20. desember 2026): 3.x er den nye linja, 2.x beholdes som alternativ oppdatering, så det alltid går an
- * å gå tilbake. Hver linje har sin egen utgivelse på GitHub:
+ * Versjonslinjer. **21. desember 2026 (eier): 2.x er lagt ned – 3.x fungerer så bra.** Alt henter nå fra `siste`; en app som
+ * fortsatt har «2» lagret som valg, går tilbake til 3 av seg selv (ved neste sjekk). Valget er tatt bort fra appene. Grenen `v2`
+ * og utgivelsen `siste-2` er ikke slettet, men bygges ikke lenger.
+ * Før (20.–21. desember 2026) hadde hver linje sin egen utgivelse på GitHub:
  *  - «3» (standard): utgivelsen `siste`
  *  - «2» (forrige):  utgivelsen `siste-2`
  * Begge bygges i samme kjøring på GitHub og får samme byggnummer, så Android godtar byttet begge veier
@@ -16,8 +18,9 @@ object UpdateLine {
     const val PREF = "updateLine"
     private const val ROOT = "https://github.com/ingelangeland/Carlink/releases/download/"
 
-    /** Linja som er valgt; alt annet enn «2» betyr den nye. */
-    fun normalize(line: String?): String = if (line?.trim() == OLD) OLD else NEW
+    /** Linja som brukes: alltid den nye (2.x er lagt ned 21. desember 2026 – et lagret «2» betyr også 3). */
+    @Suppress("UNUSED_PARAMETER")
+    fun normalize(line: String?): String = NEW
 
     /** Utgivelsen (taggen på GitHub) for en linje. */
     fun tag(line: String?): String = if (normalize(line) == OLD) "siste-2" else "siste"

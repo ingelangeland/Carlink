@@ -34,19 +34,21 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
-- **Rule (owner, 2026-12-20): 2.2.6 on `v2` is the fallback – no changes there without the owner's yes for each change.**
-  Owner chose to keep rebuilding the unchanged 2.2.6 with every 3.x publish (same build number, so going back always works);
-  a 2.x device may offer «2.2.6» again – nothing has changed in it.
-- **Measuring session with the PC in the car** (after a day or two on 3.0): owner runs «Start ytelsesmåling.bat», then
-  tells Claude. Read `maling-resultat\<newest>\`: oversikt.txt (dexopt status → REVIEW F; root helpers → C), the two
-  .trace files (Perfetto trace_processor: long main-thread slices, slow frames → A/B), prosessor.txt.
+- **2.x discontinued (owner, 2026-12-21: «3.x fungerer så bra»).** CI builds only 3.x; «Version line» is gone from the apps;
+  a stored «2» goes back to 3 by itself. Branch `v2` (2.2.6) and release `siste-2` are left untouched – ask before deleting them.
+- **Measuring session done 2026-12-20** (car adb session, see the 3.1.4 log entry): dexopt already `speed-profile` (F done),
+  root helpers counted (C: merge StartGuard + LightKeeper, ~160 MB). Still open: analyse `maling-resultat\2026-12-20_1929\`
+  oppstart.trace / joystick.trace with Perfetto (A/B).
 - **3.0.0 (2026-12-20), untested in the car:** owner updates the phone, CarLink and Diagnose as usual, drives a day or two,
   sends a log. Claude fills the «Numbers Claude compares» table in `TESTING.md` and picks the next round from
-  `REVIEW-3.0.md` (A first). If anything is worse than 2.x: Settings → Updates → «Version line» → 2, then Update.
+  `REVIEW-3.0.md` (A first). (2.x as a way back is gone since 2026-12-21 – TESTING.md §1.)
 - **Version 2.0** (owner, 2026-12-10): suggest it unprompted when most of this is confirmed in car logs: calls + SMS (sound,
   reversing camera), light + tunnel on a long drive, speed sign on a whole drive, a week
   without faults. Already confirmed: screen off, smooth screen, Wi-Fi learning, music, mouse. Not required: 4G, automatic logs. The owner decides.
-- **SIM / 4G**: owner inserted a SIM (PIN removed, screen restarted), «Mobile network» in Android
+- **SIM / 4G – answer found 2026-12-20 (car session, `tools/bilokt/sim-sjekk.sh`)**: the modem works and sees GSM cells, but
+  **no SIM is detected at all** (no `gsm.sim.state`, `subList=null`, OUT_OF_SERVICE; mobile_data=1, airplane off) → physical:
+  card orientation / size (likely micro-SIM) / another card, then one restart. Waiting for the owner to check. Earlier notes:
+  owner inserted a SIM (PIN removed, screen restarted), «Mobile network» in Android
   Settings is still greyed out. Proposed: a read-only adb script for the PC folder (SIM state, operator,
   signal, airplane/mobile data, modem config in firmware `ro.baseband`, separate USB 4G module?), or a
   «Mobile network» section in CarLink Diagnose. Owner was asked which operator the SIM is from (for APN).
@@ -95,6 +97,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-21 – 3.3.1: 2.x discontinued; Fast response damped a little more; door-warning change (3.3.0) kept.** (1) Owner: «vi kvitter oss med 2.x fremover siden 3.x fungerer så bra». CI builds only 3.x (`build-apk.yml` matrix has one line); «Version line» removed from Settings → Updates and from the phone's Updates card; `UpdateLine.normalize` always returns «3», so a device that had chosen 2 comes back to `siste` at its next check (`UpdateLineTest` updated). Branch `v2` and release `siste-2` left untouched (not deleted). CLAUDE.md, TESTING.md §1/§2 (replay test + pointer tests listed), REVIEW-3.0.md and Open questions rewritten; the compatibility rule stays as «change formats only by adding» because phone and screen can run different 3.x versions. (2) Fast response (owner: «må dempes en liten smule til»): prediction 70 % → 55 % (`PointerMotion.DAMP`). Recording: lag while moving 52.6 → 43.5 px (−17 %), dancing 21.8 → 18.6 (−15 %), bounce-back 10.0 % (old 9.5 %), no shake. Test: ≥ 12 % less lag (was 15 %), ≤ 95 % of the old dancing. Still off by default. (3) The door-warning change from the other session (3.3.0, own right-side door pictures, commit 1010dc9) is kept as it is (owner). **Not tried in the car.**
 - **2026-12-20 – 3.3.0: own pictures of the right side for the door warning.** Right-hand doors used the mirrored driver-side
   pictures, so the open right front door showed the steering wheel, pedals and the driver's 4-switch door panel. Owner approved 6
   corrected pictures (Gemini edited only close-ups of the door opening / rear-door window / armrest; Claude pasted back only those

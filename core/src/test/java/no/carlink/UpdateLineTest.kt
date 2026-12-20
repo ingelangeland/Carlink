@@ -4,18 +4,18 @@ import no.carlink.UpdateLine.Offer
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Versjonslinjene 3.x / 2.x: riktig utgivelse, og bytte begge veier uten at Android nekter (nedgradering). */
+/** Versjonslinjene: 2.x er lagt ned (eier, 21. desember 2026) – alt henter fra `siste`; en 2.x-app tilbys 3.x uten å nekte. */
 class UpdateLineTest {
     @Test fun newLineIsTheDefault() {
         assertEquals("3", UpdateLine.normalize(null))
         assertEquals("3", UpdateLine.normalize(""))
         assertEquals("3", UpdateLine.normalize("x"))
-        assertEquals("2", UpdateLine.normalize(" 2 "))
+        assertEquals("3", UpdateLine.normalize(" 2 "))        // 2.x lagt ned: et gammelt valg «2» går tilbake til 3
     }
 
-    @Test fun eachLineHasItsOwnRelease() {
+    @Test fun everythingComesFromTheLatestRelease() {
         assertEquals("https://github.com/ingelangeland/Carlink/releases/download/siste/", UpdateLine.base("3"))
-        assertEquals("https://github.com/ingelangeland/Carlink/releases/download/siste-2/", UpdateLine.base("2"))
+        assertEquals("https://github.com/ingelangeland/Carlink/releases/download/siste/", UpdateLine.base("2"))
         assertEquals("siste", UpdateLine.tag(null))
     }
 
