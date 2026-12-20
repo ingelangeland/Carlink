@@ -258,7 +258,11 @@ class ReceiverActivity : AppCompatActivity() {
             override fun openSettings() = showSettings()
             override fun openRecents() { recents.open(); AppLog.i("ui", "app switcher opened") }
             override fun openMessages() { phonePanel.show(PhoneCard.Mode.MESSAGES); AppLog.i("ui", "messages opened") }
-            override fun openCalls() { phonePanel.show(PhoneCard.Mode.CALLS); AppLog.i("ui", "calls opened") }
+            override fun openCalls() {
+                // Under en samtale med samtalevinduet skjult (Hjem): få det fram igjen i stedet for telefonmenyen (eier, 20. desember 2026)
+                if (JoyMouseService.instance?.callWindowBack("phone button") == true) return
+                phonePanel.show(PhoneCard.Mode.CALLS); AppLog.i("ui", "calls opened")
+            }
             override fun openNotifs() { phonePanel.show(PhoneCard.Mode.NOTIFS); AppLog.i("ui", "notifications opened") }
             override fun screenOff() {
                 val svc = JoyMouseService.instance
@@ -517,6 +521,9 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }
+        // Simuleringen: spill av bilens meldinger fra et opptak (tools/simulate.sh, avspillingstesten)
+        if (DemoFeeder.active && i.hasExtra("replay"))
+            JoyMouseService.instance?.replay(java.io.File(getExternalFilesDir(null), i.getStringExtra("replay") ?: "replay.txt"))
         if (DemoFeeder.active && i.hasExtra("phonefull")) prefs().edit().putBoolean("phoneUiFull", i.getBooleanExtra("phonefull", false)).apply()
         if (DemoFeeder.active && i.getBooleanExtra("phonewindow", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoPhone() }, 1500)
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)

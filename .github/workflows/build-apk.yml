@@ -184,6 +184,8 @@ jobs:
           - { sim: "bil-160dpi", skin: "1920x720",  dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "" }
           # Same Android as the real car screen: Android 9 (API 28). (Android 7 ran out of time every build.)
           - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
+          # Ekte meldinger fra bilen spilt av gjennom musa, knappene, rattet og dørene (tools/replay.sh)
+          - { sim: "bil-avspilling", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -251,8 +253,10 @@ jobs:
             sim/EMULATOR-*.txt
             sim/LOGG-SISTE-*.txt
             sim/TUNNEL-FEIL-*.txt
+            sim/AVSPILLING-FEIL-*.txt
 
       - name: Feil hvis appen krasjet eller tunneltesten feilet
         run: |
           test -z "$(ls sim/KRASJ-*.txt 2>/dev/null)"
           test -z "$(ls sim/TUNNEL-FEIL-*.txt 2>/dev/null)"
+          test -z "$(ls sim/AVSPILLING-FEIL-*.txt 2>/dev/null)"

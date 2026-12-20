@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Avspillingstesten (3.1.6): ekte meldinger fra bilen (tools/simulering/bilsignaler-20261220.txt, tatt opp i eierens bil 20. desember
+# 2026) spilles av gjennom CarLinks egen tolkning og handling i en Android 9-emulator 1920×720, med samme tid mellom meldingene.
+# Kjøres av GitHub (simulate, SIM=bil-avspilling) via tools/simulate.sh. Går noe galt, lages AVSPILLING-FEIL-*.txt og bygget blir rødt.
+set -u
+ADB_BIN="$(command -v adb)"
+adb() { timeout 120 "$ADB_BIN" "$@"; }
+OUT=sim; mkdir -p "$OUT"
+SIM="${SIM:-bil-avspilling}"
+L=no.carlink.launcher/no.carlink.ReceiverActivity
+REC=tools/simulering/bilsignaler-20261220.txt
+fail() { echo "  FEIL $1"; ok=0; }
+
+adb shell settings put global window_animation_scale 0
+adb shell settings put global transition_animation_scale 0
+adb shell svc power stayon true
+adb shell wm density 160
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure immersive_mode_confirmations confirmed
+adb shell input keyevent 82
+"$ADB_BIN" logcat -v time > "$OUT/avspilling-logcat.txt" 2>&1 &
+
+adb install -r -g ut/CarLink-bilskjerm.apk
+adb shell cmd role add-role-holder android.app.role.HOME no.carlink.launcher 2>/dev/null || true
+adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 6
+adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+adb shell settings put secure accessibility_enabled 1
+sleep 6
+adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 4
+
+# Opptaket inn i CarLinks egen mappe (appen trenger ingen tillatelse for å lese den)
+DIR=/sdcard/Android/data/no.carlink.launcher/files
+adb shell mkdir -p "$DIR"
+adb push "$REC" "$DIR/replay.txt" > /dev/null
+pid0=$(adb shell pidof no.carlink.launcher | tr -d '\r')
+want=$(grep -c 'rxData:' "$REC")
+echo "Spiller av $want meldinger fra bilen (CarLink pid $pid0) ..."
+adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay replay.txt --es show home > /dev/null
+
+# Vent til avspillingen er ferdig (høyst 9 minutter), skjermbilde underveis
+for i in $(seq 1 108); do
+  sleep 5
+  if adb logcat -d -s CarLinkReplay:I | grep -qE 'done:|FAILED'; then break; fi
+  [ "$i" = 12 ] && adb exec-out screencap -p > "$OUT/$SIM-under.png"
+done
+adb exec-out screencap -p > "$OUT/$SIM-etter.png"
+pid1=$(adb shell pidof no.carlink.launcher | tr -d '\r')
+adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
+adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
+
+ok=1
+A="$OUT/avspilling.txt"
+{
+  echo "Avspilling av bilens meldinger ($want meldinger, opptak fra bilen 20. desember 2026):"
+  done=$(grep -m1 'done:' "$A")
+  if [ -n "$done" ]; then echo "  OK   $(echo "$done" | sed 's/.*done: /ferdig: /')"; else fail "avspillingen ble ikke ferdig: $(grep -m1 'FAILED' "$A")"; fi
+  got=$(echo "$done" | sed -n 's/.*done: \([0-9]*\) car messages.*/\1/p')
+  [ -n "$got" ] && [ "$got" = "$want" ] && echo "  OK   alle meldingene gikk gjennom tolkningen" || fail "bare ${got:-0} av $want meldinger gikk gjennom"
+  pos=$(echo "$done" | sed -n 's/.* \([0-9]*\) pointer positions.*/\1/p')
+  [ "${pos:-0}" -ge 900 ] && echo "  OK   pekeren fikk $pos posisjoner" || fail "pekeren fikk bare ${pos:-0} posisjoner (ventet over 900)"
+  [ -n "$pid1" ] && [ "$pid1" = "$pid0" ] && echo "  OK   CarLink kjørte hele tiden (ingen omstart)" || fail "CarLink startet på nytt eller stoppet (pid $pid0 → ${pid1:-ingen})"
+  for what in "Menu button:" "Home button:" "wheel button" "doors:" "hang-up button"; do
+    n=$(grep -c "$what" "$A")
+    [ "$n" -gt 0 ] && echo "  OK   «$what» $n gang(er)" || fail "ingen «$what» – bilens knapp ble ikke forstått"
+  done
+  c=$(grep -c 'caught WARN' "$A")
+  [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -A3 'caught WARN' "$A" | head -20 | sed 's/^/       /'; }
+  grep -q 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" && grep -A3 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" | grep -q carlink && fail "CarLink krasjet"
+  echo; echo "  Bilder under avspillingen:"; grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|99th percentile" "$OUT/avspilling-bilder.txt" | head -5 | sed 's/^/    /'
+  echo; echo "  Hendelser:"; grep -E 'step |Menu button|Home button|wheel button|doors:|hang-up|joystick:|screen:' "$A" | sed 's/^.*CarLink[A-Za-z]*( *[0-9]*): /    /' | head -60
+  [ "$ok" = 1 ] || echo "AVSPILLINGEN FEILET" > "$OUT/AVSPILLING-FEIL-$SIM.txt"
+} > "$OUT/RAPPORT-$SIM.txt"
+cat "$OUT/RAPPORT-$SIM.txt"
+exit 0

@@ -119,10 +119,6 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         })
     }
 
-    private fun closeButton(): View = context.label("✕", 17f, Color.WHITE, true).apply {
-        gravity = Gravity.CENTER; background = rounded(TILE, 18); setOnClickListener { onClose() }
-    }
-
     /**
      * Toppen. Telefon: tittel, faner og lukk, med strek under hele bredden.
      * Meldinger (eier, 13. desember): samme fordeling som lista (1) og samtalen (1,3) under; skillestreken går helt opp,
@@ -142,7 +138,6 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             val ends = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             callSlot = FrameLayout(context)
             ends.addView(callSlot, LayoutParams(40.dp, 40.dp))
-            if (full) ends.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { leftMargin = 10.dp })
             right.addView(ends, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 40.dp, Gravity.END or Gravity.CENTER_VERTICAL))
             head.addView(right, LayoutParams(0, 40.dp, 1.3f).apply { bottomMargin = gap })
             headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(0, 1, 1f))
@@ -158,7 +153,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 gravity = Gravity.CENTER; setPadding(20.dp, 0, 20.dp, 0); background = rounded(0x3CFFFFFF, 20)
                 setOnClickListener { clearAll() }
             }, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
-            head.addView(closeButton(), LayoutParams(36.dp, 36.dp).apply { topMargin = 2.dp; bottomMargin = gap })
+            // Ingen kryss (eier, 20. desember 2026): kortet lukkes med Hjem, Meny (Tilbake) eller trykk utenfor
             headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
             (content.layoutParams as? LayoutParams)?.topMargin = gap
         }

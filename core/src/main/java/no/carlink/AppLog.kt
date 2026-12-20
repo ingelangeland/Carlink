@@ -91,7 +91,11 @@ object AppLog {
     fun e(tag: String, msg: String, t: Throwable? = null) =
         add("$tag ERROR: $msg" + (t?.let { "\n" + android.util.Log.getStackTraceString(it).lines().take(25).joinToString("\n") } ?: ""), true)
 
+    /** Simuleringen: hver linje også i Androids logg (tag CarLinkApp), så testen på GitHub kan lese den. Aldri i bilen. */
+    @Volatile var mirror = false
+
     private fun add(text: String, urgent: Boolean) {
+        if (mirror) android.util.Log.i("CarLinkApp", text)
         val line = synchronized(fmt) { fmt.format(Date()) } + " " + text
         val w = writer
         synchronized(pending) {

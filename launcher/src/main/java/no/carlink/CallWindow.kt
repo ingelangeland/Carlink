@@ -166,12 +166,27 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         box.addView(txt, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = 36.dp })
 
         if (ring) box.addView(button("Answer", 0xFF28AA50.toInt()) { CarPhone.send("answer") })
-        box.addView(button(if (ring) "Decline" else "Hang up", 0xFFD73C37.toInt()) { CarPhone.send("end") })
-        // Liten lukkeknapp: vinduet bort, samtalen fortsetter
-        box.addView(ctx.label("✕", 19f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; setPadding(19.dp, 15.dp, 17.dp, 15.dp)
-            setOnClickListener { hiddenFor = call.state; remove() }
-        })
+        box.addView(button(if (ring) "Decline" else "Hang up", 0xFFD73C37.toInt()) { CarPhone.send("end") }, 
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = 12.dp })
+        // Ingen kryss (eier, 20. desember 2026): Hjem skjuler vinduet under en samtale, telefonknappen eller svarknappen henter det
+    }
+
+    /** Hjem under en samtale (ikke mens det ringer): vinduet bort, samtalen fortsetter. Gir true når det ble skjult. */
+    fun hideDuringCall(): Boolean {
+        val c = shown ?: return false
+        if (c.state != "active" || view == null) return false
+        hiddenFor = c.state; remove()
+        return true
+    }
+
+    /** Er vinduet skjult under en pågående samtale? */
+    fun hiddenInCall() = shown?.state == "active" && hiddenFor == "active" && view == null
+
+    /** Telefonknappen eller svarknappen under en samtale: vinduet fram igjen. Gir true hvis det ble lagt til (da må museprikken legges øverst). */
+    fun showAgain(): Boolean {
+        val c = shown ?: return false
+        hiddenFor = null; shown = null
+        return show(c)
     }
 
     private fun line(text: String, sp: Float, color: Int, bold: Boolean = false) =

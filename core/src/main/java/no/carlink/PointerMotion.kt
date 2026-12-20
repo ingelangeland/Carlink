@@ -9,10 +9,16 @@ import kotlin.math.abs
  * Bilen sender stikkas posisjon bare ~16 ganger i sekundet (hvert 30–60 ms, i snitt 63 ms), og pekeren glatter ut for å ikke
  * skjelve. Det gjorde at prikken i snitt lå ~37 punkter bak stikka. To grep, begge mest når du beveger fort:
  *  1) [predict]: mellom to meldinger fortsetter pekeren i samme retning og fart (høyst [LEAD_MS] fram, og bare like etter en melding).
- *  2) [follow]: utglattingen tilpasses farten – som før når du sikter sakte (rolig og presis), nesten ingen når du flytter fort.
+ *  2) [follow]: utglattingen tilpasses farten – som før når du sikter sakte (rolig og presis), litt mindre når du flytter fort.
  * Av-valget gir nøyaktig det gamle: ingen forutsigelse, samme utglatting.
  */
-class PointerMotion {
+class PointerMotion(
+    private val leadMs: Long = LEAD_MS,
+    private val damp: Float = DAMP,
+    private val maxPx: Float = MAX_PX,
+    /** Hvor mye av den forrige farten som beholdes per melding (resten er den nye) – høyere = jevnere fart. */
+    private val keep: Float = KEEP,
+) {
     private var lastT = -1L
     private var lastX = 0f
     private var lastY = 0f
@@ -26,7 +32,7 @@ class PointerMotion {
             val nx = (x - lastX) / dt; val ny = (y - lastY) / dt
             // Lang pause, eller et hopp (stikka sluppet og fjæret tilbake til midten): ingen fart å bygge på
             if (t - lastT > 200 || abs(x - lastX) + abs(y - lastY) > JUMP_PX) { vx = 0f; vy = 0f }
-            else { vx = vx * 0.3f + nx * 0.7f; vy = vy * 0.3f + ny * 0.7f }
+            else { vx = vx * keep + nx * (1 - keep); vy = vy * keep + ny * (1 - keep) }
         }
         lastT = t; lastX = x; lastY = y
     }
@@ -35,11 +41,11 @@ class PointerMotion {
     fun predict(now: Long): Pair<Float, Float> {
         val age = now - lastT
         if (lastT < 0 || age <= 0 || age > STALE_MS) return lastX to lastY
-        val lead = minOf(age, LEAD_MS).toFloat() * DAMP
+        val lead = minOf(age, leadMs).toFloat() * damp
         var dx = vx * lead; var dy = vy * lead
-        // Aldri mer enn [MAX_PX] foran siste kjente posisjon
+        // Aldri mer enn [maxPx] foran siste kjente posisjon
         val d = kotlin.math.hypot(dx, dy)
-        if (d > MAX_PX) { dx *= MAX_PX / d; dy *= MAX_PX / d }
+        if (d > maxPx) { dx *= maxPx / d; dy *= maxPx / d }
         return lastX + dx to lastY + dy
     }
 
@@ -51,12 +57,19 @@ class PointerMotion {
     companion object {
         const val LEAD_MS = 60L
         const val STALE_MS = 110L
-        private const val DAMP = 0.85f
-        private const val MAX_PX = 80f
+        const val DAMP = 0.85f
+        const val MAX_PX = 60f
+        const val KEEP = 0.3f
+        /** Hvor mye mindre utglatting når du flytter fort: den lærte + 0,05 (3.1.6). */
+        const val FOLLOW_GAIN = 0.05f
         private const val JUMP_PX = 400f
 
-        /** Utglattingen per bilde: [base] (den lærte) når du sikter sakte, opp mot 0,9 når du flytter fort. [speed] i punkter per ms. */
-        fun follow(base: Float, speed: Float): Float = base + (0.9f - base) * ((speed - 0.25f) / 1.0f).coerceIn(0f, 1f)
+        /**
+         * Utglattingen per bilde: [base] (den lærte) når du sikter sakte, opp mot [base] + [gain] når du flytter fort. [speed] i punkter per ms.
+         * 3.1.6: høyst den lærte + 0,05 (var opp til 0,9 i 3.1.5 – da slo bilens hakkete 16 meldinger i sekundet rett gjennom, og pekeren «danset som en
+         * sprettball» mens den ble beveget, eier 20. desember). Opptaket: etterslep 53 → 38 punkter, dansing 22 → 20,5 (gammel → ny).
+         */
+        fun follow(base: Float, speed: Float, gain: Float = FOLLOW_GAIN): Float = base + gain * ((speed - 0.25f) / 1.0f).coerceIn(0f, 1f)
 
         /**
          * Grensen for når et trykk blir til rulling: 60 % av den lærte (som bygger på hvor mye stikka glipper når du trykker), aldri under

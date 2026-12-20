@@ -122,10 +122,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
             }
         })
         box.addView(button("Dismiss", 0x28FFFFFF) { CarNotifs.dismiss(n.id); remove() })
-        box.addView(ctx.label("✕", 19f * S, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; setPadding(15.dp, 12.dp, 13.dp, 12.dp)
-            setOnClickListener { remove() }
-        })
+        // Ingen kryss (eier, 20. desember 2026): varselet går av seg selv, eller med Hjem / Meny
     }
 
     private fun line(text: String, sp: Float, bold: Boolean = false) =

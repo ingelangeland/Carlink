@@ -505,11 +505,14 @@ class JoyMouseService : AccessibilityService() {
 
     /**
      * Hjem trykket ned: lukk alt CarLink viser oppå – innstillinger, appmenyen, app-veksleren, telefonmenyen (også over andre apper),
-     * varsel-vinduet og menyer. Samtalevinduet og dørvarselet får stå (eier, 20. desember 2026). Hjem gjør ellers det samme som før.
+     * varsel-vinduet og menyer. Dørvarselet får stå (eier, 20. desember 2026). Samtalevinduet skjules under en samtale, men ikke
+     * mens det ringer (eier, 20. desember 2026, 3.1.6); telefonknappen på hjemmeskjermen eller svarknappen på rattet henter det.
+     * Hjem gjør ellers det samme som før.
      */
     private fun homeClosesWindows() {
         if (!homeClosesAll(this)) return
         val closed = ArrayList<String>()
+        if (callWindow?.hideDuringCall() == true) closed += "call window (the call goes on)"
         if (phoneWindow?.isOpen == true) { phoneWindow?.close(); closed += "phone window" }
         if (notifWindow?.showing == true) { notifWindow?.hide(); closed += "notification" }
         ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.let { closed += it.closeAllWindows() }
@@ -779,8 +782,17 @@ class JoyMouseService : AccessibilityService() {
     }
 
     /** Svarknappen på rattet: er et navn eller nummer markert (grønt) i telefonmenyen, ringes det (eier, 12. desember). */
+    /** Telefonknappen eller svarknappen under en samtale: samtalevinduet fram igjen (3.1.6). Gir true når det gjorde det. */
+    fun callWindowBack(how: String): Boolean {
+        val w = callWindow ?: return false
+        if (!w.hiddenInCall()) return false
+        if (w.showAgain() && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+        AppLog.i("phone", "call window shown again ($how)")
+        return true
+    }
+
     private fun wheelAnswer() {
-        if (callOn || CarPhone.call.value != null) return
+        if (callOn || CarPhone.call.value != null) { callWindowBack("answer button"); return }
         val dial = PhoneCard.armed ?: return
         AppLog.i("buttons", "answer button → calling the marked contact")
         dial()
@@ -1066,6 +1078,7 @@ class JoyMouseService : AccessibilityService() {
     private fun readLoop() {
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
         while (readerOn) {
+            if (replaying) { runCatching { Thread.sleep(500) }; continue }      // simuleringen spiller av et opptak i stedet
             runCatching {
                 val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
                 proc = p
@@ -1092,6 +1105,40 @@ class JoyMouseService : AccessibilityService() {
     }
 
     @Volatile private var quickRestart = false
+
+    // ---- Simuleringen (bare i demomodus, aldri i bilen): spiller av et opptak av bilens meldinger gjennom nøyaktig samme
+    // tolkning og handling som i bilen, med samme tid mellom meldingene. Brukes av tools/simulate.sh (avspilling på GitHub).
+    @Volatile private var replaying = false
+    @Volatile private var replayPositions = 0
+
+    fun replay(file: java.io.File) {
+        if (!DemoFeeder.active || replaying) return
+        replaying = true
+        Thread({
+            AppLog.mirror = true
+            val log = { m: String -> android.util.Log.i("CarLinkReplay", m); AppLog.i("replay", m) }
+            var frames = 0; var steps = 0
+            runCatching {
+                val lines = file.readLines()
+                log("start: ${lines.count { "rxData:" in it }} car messages")
+                var prevT = -1.0; replayPositions = 0
+                val t0 = SystemClock.elapsedRealtime()
+                // Opptakets egen tid står først på linja; meldingen sendes videre uten den (den ville sett «for gammel» ut)
+                for (l in lines) {
+                    val t = l.trim().substringBefore(' ').toDoubleOrNull() ?: continue
+                    if (prevT >= 0) { val ms = ((t - prevT) * 1000).toLong().coerceIn(0, 1200); if (ms > 0) Thread.sleep(ms) }
+                    prevT = t
+                    val step = l.substringAfter("CarLinkStep: ", "")
+                    if (step.isNotEmpty()) { steps++; log("step $step"); continue }
+                    val i = l.indexOf("rxData:"); if (i < 0) continue
+                    try { parse(l.substring(i)) } catch (e: Exception) { AppLog.caught("joystick: car message", e) }
+                    frames++
+                }
+                log("done: $frames car messages, $steps steps, ${replayPositions} pointer positions, ${(SystemClock.elapsedRealtime() - t0) / 1000} s")
+            }.onFailure { log("FAILED: ${it.javaClass.simpleName}: ${it.message}") }
+            replaying = false
+        }, "carlink-replay").apply { isDaemon = true; start() }
+    }
     private fun restartReader(why: String) {
         AppLog.i("joystick", "$why – starting the reading again")
         quickRestart = true
@@ -1256,6 +1303,7 @@ class JoyMouseService : AccessibilityService() {
 
     /** Stikkas posisjon fra bilen. Bare på skjermtråden. */
     private fun onPosition(x: Int, y: Int) {
+        if (replaying) replayPositions++
         if (black != null) { if (shouldWake(x, y)) hideBlack(); return }
         lastRawX = x; lastRawY = y
         if (logging()) log("CAR pos x=$x y=$y")
