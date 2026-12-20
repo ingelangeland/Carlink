@@ -2,7 +2,7 @@ package no.carlink
 
 /**
  * Bilens meldinger («XCarBusLexusCar rxData: 57 12 …») gjort om til hva de betyr – uten Android, testet i CarFramesTest på
- * ekte meldinger fra bilen. Flyttet ut av JoyMouseService i 3.2.0 (oppdeling R2): nøyaktig samme tolkning som før.
+ * ekte meldinger fra bilen. Flyttet ut av JoyMouseService i 3.1.2 (oppdeling R2a): nøyaktig samme tolkning som før.
  * Hva CarLink *gjør* med meldingene (og om musa er på) bestemmes fortsatt i JoyMouseService.
  */
 object CarFrames {
