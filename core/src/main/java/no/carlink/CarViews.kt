@@ -20,7 +20,7 @@ object CarViews {
     const val STARTUP = "startup"
     private val ALL = listOf(SIDE, REAR, WINTER_FRONT, WINTER_REAR, SUMMER_FRONT, SUMMER_REAR, STARTUP)
     private val CODES = listOf("F", "R", "B", "FR", "FB", "RB", "FRB")
-    private fun valid(which: String) = which in ALL || Regex("open-(winter|summer)-(F|R|B|FR|FB|RB|FRB)").matches(which) ||
+    private fun valid(which: String) = which in ALL || Regex("open-(winter|summer)-(F|R|B|FR|FB|RB|FRB)(-right)?").matches(which) ||
         which.removePrefix("top-") in TOP_CODES
 
     // ---- Bilen sett ovenfra og bakfra, når det er åpne dører på begge sider (eier, 13. desember): ett bilde viser alt,
@@ -64,6 +64,15 @@ object CarViews {
         return null
     }
 
+    /**
+     * Eget bilde av høyre side (eier, 20. desember 2026: høyre fordør viste rattet og førerens dørpanel når venstrebildet ble
+     * speilvendt). Bare akkurat det som er åpent, årstidens først. null = ingen slik – da brukes det speilvendte venstrebildet som før.
+     */
+    fun openPictureRight(ctx: Context, code: String): String? {
+        val seasons = if (summerNow()) listOf("summer", "winter") else listOf("winter", "summer")
+        return seasons.firstNotNullOfOrNull { path(ctx, "open-$it-$code-right") }
+    }
+
     private fun dir(ctx: Context) = File(ctx.filesDir, "carviews")
     fun file(ctx: Context, which: String) = File(dir(ctx), "$which.img")
     private fun legacy(ctx: Context, which: String) = File(dir(ctx), "$which.png")
@@ -96,7 +105,9 @@ object CarViews {
         if ("-alt" in n || f || r || b) {
             val season = if (Regex("sommer|summer").containsMatchIn(n)) "summer" else "winter"
             val code = if ("-alt" in n) "FRB" else (if (f) "F" else "") + (if (r) "R" else "") + (if (b) "B" else "")
-            return "open-$season-$code"
+            // «hoyre»/«høyre»/«right» i navnet: bildet av høyre side (brukes i stedet for å speilvende venstrebildet)
+            val right = Regex("h[oø]yre|right").containsMatchIn(n)
+            return "open-$season-$code" + if (right) "-right" else ""
         }
         val rear = Regex("bak|rear|back", RegexOption.IGNORE_CASE).containsMatchIn(name)
         return when {
@@ -114,7 +125,8 @@ object CarViews {
     } else if (which.startsWith("open-")) {
         val p = which.split('-'); val c = p.getOrElse(2) { "" }
         (if (p.getOrNull(1) == "summer") "summer" else "winter") + ", open: " +
-            listOfNotNull("front door".takeIf { 'F' in c }, "rear door".takeIf { 'R' in c }, "boot".takeIf { 'B' in c }).joinToString(" + ")
+            listOfNotNull("front door".takeIf { 'F' in c }, "rear door".takeIf { 'R' in c }, "boot".takeIf { 'B' in c }).joinToString(" + ") +
+            if (p.getOrNull(3) == "right") " (right side)" else ""
     } else when (which) {
         SUMMER_FRONT -> "summer, from the front"; SUMMER_REAR -> "summer, from behind"
         WINTER_FRONT -> "winter, from the front"; WINTER_REAR -> "winter, from behind"

@@ -502,7 +502,9 @@ private class OpenPhotoView(ctx: Context, mask: Int, first: Int, top: String? = 
         val right = first == Doors.FR || first == Doors.RR
         if (c.size > 1 && right) c.reversed() else c
     }.mapNotNull { (code, mirror) ->
-        CarViews.openPicture(ctx, code)?.let { p -> runCatching { BitmapFactory.decodeFile(p) }.getOrNull() }?.let { Look(it, mirror) }
+        // Høyre side: eget bilde av høyre side hvis det finnes (ikke speilvendt), ellers venstrebildet speilvendt som før
+        (if (mirror) CarViews.openPictureRight(ctx, code)?.let { p -> runCatching { BitmapFactory.decodeFile(p) }.getOrNull() }?.let { Look(it, false) } else null)
+            ?: CarViews.openPicture(ctx, code)?.let { p -> runCatching { BitmapFactory.decodeFile(p) }.getOrNull() }?.let { Look(it, mirror) }
     }
 
     /** Fargen i hjørnet av bildet (bakgrunnen rundt bilen), så feltet rundt kan få nøyaktig samme farge. */
