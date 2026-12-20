@@ -21,6 +21,8 @@ import java.util.Locale
 object PanelPower {
     private const val TAG = "CarLinkPanel"
     @Volatile private var viaCar = false
+    @Volatile private var watcher: Process? = null
+    @Volatile private var watchThread: Thread? = null
 
     @JvmStatic
     fun main(args: Array<String>) {
@@ -30,11 +32,21 @@ object PanelPower {
         report(ok, "PANEL-OFF")
         if (!ok) { carLight(true); panel(true); System.exit(1) }
         println("METHOD ${if (viaCar) "the car's own backlight switch" else "display power (slow to come back)"}")
-        Thread({ watchCar() }, "panel-log").apply { isDaemon = true; start() }
+        watchThread = Thread({ watchCar() }, "panel-log").apply { isDaemon = true; start() }
         val asked = runCatching { System.`in`.bufferedReader().readLine() }.getOrNull() == "ON"
         // Forbindelsen brutt uten beskjed (CarLink stoppet): på igjen, med mindre Android selv har skjermen av (bilen av)
         if (asked || interactive()) report(lightOn(), "PANEL-ON")
+        stopWatch()
         System.exit(0)
+    }
+
+    /**
+     * Stopp loggleseren før programmet avslutter. Før krasjet den (SIGSEGV i «panel-log», 5 ganger 10.–20. desember) fordi
+     * Android rev ned programmet mens tråden ennå leste – ufarlig, lyset var alt på, men unødvendig. Venter høyst 0,3 s.
+     */
+    private fun stopWatch() {
+        runCatching { watcher?.destroy() }
+        runCatching { watchThread?.join(300) }
     }
 
     private fun lightOn() = if (viaCar) carLight(true) || carLight(true) else panel(true)
@@ -81,6 +93,7 @@ object PanelPower {
     private fun watchCar() = runCatching {
         val now = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(Date())
         val p = ProcessBuilder("logcat", "-v", "brief", "-T", now, "-s", "SpdService-BKLight:I", "DVR:I").start()
+        watcher = p
         p.inputStream.bufferedReader().forEachLine { l ->
             val why = when {
                 l.contains("req:isOn = true") -> "the car turned its backlight on"

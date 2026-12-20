@@ -6,8 +6,6 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.Context
 import android.content.SharedPreferences
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Point
@@ -1304,12 +1302,8 @@ class JoyMouseService : AccessibilityService() {
 
     // ------------------------------------------------------------------ klikk og dra
 
-    // Hvor prikken var de siste ~0,5 s (for å finne stedet like før trykket)
-    private val histT = LongArray(32)
-    private val histX = FloatArray(32)
-    private val histY = FloatArray(32)
-    private var histI = 0
-    private var histN = 0
+    // Hvor prikken var de siste ~0,5 s (for å finne stedet like før trykket) – se PointerTrail
+    private val trail = PointerTrail<Rect>()
     private var rawPressX = 0f
     private var rawPressY = 0f
     private var holdUntil = 0L
@@ -1318,87 +1312,24 @@ class JoyMouseService : AccessibilityService() {
 
     // ------------------------------------------------------------------ musopptak (Settings → Joystick)
 
-    private var logUntil = 0L
-    private var logStart = 0L
-    private val logBuf = StringBuilder(256 * 1024)
+    private val recorder = MouseRecorder(this, main)
 
-    fun startLog(seconds: Int) {
-        logBuf.setLength(0)
-        logStart = SystemClock.uptimeMillis(); logUntil = logStart + seconds * 1000L
-        logBuf.append("CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)}\n")
-        logBuf.append("time ms · event\n")
-        main.postDelayed({ finishLog() }, seconds * 1000L + 200)
-    }
+    fun startLog(seconds: Int) = recorder.start(seconds,
+        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)}")
 
-    private fun logging() = SystemClock.uptimeMillis() < logUntil
+    private fun logging() = recorder.on()
 
-    private fun log(line: String) {
-        if (!logging() || logBuf.length > 3_000_000) return
-        synchronized(logBuf) { logBuf.append(SystemClock.uptimeMillis() - logStart).append(' ').append(line).append('\n') }
-    }
-
-    private fun finishLog() {
-        logUntil = 0
-        val text = synchronized(logBuf) { logBuf.toString() }
-        val name = "CarLink-mouse-log-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + ".txt"
-        val sent = Hub.send(org.json.JSONObject().put("t", "joylog").put("name", name).put("text", text))
-        runCatching { java.io.File(getExternalFilesDir(null) ?: filesDir, name).writeText(text) }
-        android.widget.Toast.makeText(this,
-            if (sent) "Mouse log sent to the phone – tap the notification there to share it" else "Phone not connected – log saved on the screen",
-            android.widget.Toast.LENGTH_LONG).show()
-    }
-
-    private val histRX = FloatArray(32)
-    private val histRY = FloatArray(32)
-    private val histTarget = arrayOfNulls<Rect>(32)
-    /** Øyeblikket [aimBefore] valgte. */
-    private var aimI = -1
+    private fun log(line: String) = recorder.log(line)
 
     /** Trykket treffer knappen som er valgt (lyser), selv om pekeren er litt utenfor. */
     private fun landOnButton(x: Float, y: Float): Pair<Float, Float> {
-        if (aimI < 0 || prefs().getInt("joySnap", 1) == 0) return x to y
-        val t = histTarget[aimI] ?: choose(histRX[aimI], histRY[aimI], null) ?: return x to y
+        if (trail.aim < 0 || prefs().getInt("joySnap", 1) == 0) return x to y
+        val t = trail.aimTarget() ?: choose(trail.aimRawX(), trail.aimRawY(), null) ?: return x to y
         snapTarget = t
         return SnapLogic.land(box(t), x, y)
     }
 
-    private fun record(now: Long) {
-        histRX[histI] = tx; histRY[histI] = ty
-        histT[histI] = now; histX[histI] = cx; histY[histI] = cy; histTarget[histI] = snapTarget
-        histI = (histI + 1) % 32; if (histN < 32) histN++
-    }
-
-    /**
-     * Stedet du siktet på: siste øyeblikk før trykket der stikka sto (nesten) stille.
-     * Finner ingen slikt øyeblikk de siste 0,45 s → posisjonen 0,18 s før.
-     */
-    private fun aimBefore(now: Long): Triple<Float, Float, Float> {
-        var prev = -1
-        for (k in 0 until histN) {
-            val i = (histI - 1 - k + 32) % 32
-            val age = now - histT[i]
-            if (age > 450) break
-            if (age >= 40 && prev >= 0) {
-                val v = hypot(histRX[prev] - histRX[i], histRY[prev] - histRY[i])
-                if (v < 6f) { aimI = i; return Triple(histX[i], histY[i], hypot(tx - histRX[i], ty - histRY[i])) }
-            }
-            prev = i
-        }
-        val (x, y) = posBefore(now - 180)
-        return Triple(x, y, -1f)
-    }
-
-    private fun posBefore(t: Long): Pair<Float, Float> {
-        var best = -1; var oldest = -1
-        for (k in 0 until histN) {
-            val i = (histI - 1 - k + 32) % 32
-            oldest = i
-            if (histT[i] <= t) { best = i; break }
-        }
-        val i = if (best >= 0) best else oldest
-        aimI = i
-        return if (i >= 0) histX[i] to histY[i] else cx to cy
-    }
+    private fun record(now: Long) = trail.record(now, tx, ty, cx, cy, snapTarget)
 
     private fun onPress(down: Boolean) {
         Hub.userActiveAt = SystemClock.elapsedRealtime()
@@ -1412,7 +1343,7 @@ class JoyMouseService : AccessibilityService() {
             if (pressed) return
             pressed = true; dragging = false; releasePending = false
             val now = SystemClock.uptimeMillis()
-            val (ax, ay, slipNow) = aimBefore(now)
+            val (ax, ay, slipNow) = trail.aimBefore(now, tx, ty, cx, cy)
             val (px, py) = landOnButton(ax, ay)
             downX = px; downY = py; downAt = now
             rawPressX = tx; rawPressY = ty
@@ -1882,78 +1813,4 @@ class JoyMouseService : AccessibilityService() {
 
     private var glow: GlowView? = null
 
-    /** Lyser opp knappen et trykk vil treffe (Settings → Joystick → Pointer): av, lite, middels eller mye. */
-    private class GlowView(ctx: Context) : View(ctx) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val box = android.graphics.RectF()
-        private var now: Rect? = null
-        private var shownLevel = -1
-
-        fun show(t0: Rect?) {
-            val level = context.prefs().getInt(GLOW, GLOW_DEFAULT)
-            // Svært store flater lyses ikke opp
-            val t = t0?.takeIf { level > 0 && it.width().toLong() * it.height() < width.toLong() * height / 8 }
-            if (t == now && level == shownLevel) return
-            shownLevel = level
-            val had = now != null
-            now = t?.let { Rect(it) }
-            animate().cancel()
-            if (t == null) { animate().alpha(0f).setDuration(150).start(); return }
-            box.set(t); box.inset(-3f.dp2(), -3f.dp2())
-            if (!had) animate().alpha(1f).setDuration(90).start() else alpha = 1f
-            invalidate()
-        }
-
-        private fun Float.dp2() = this * resources.displayMetrics.density
-
-        override fun onDraw(c: Canvas) {
-            if (box.isEmpty) return
-            val level = context.prefs().getInt(GLOW, GLOW_DEFAULT)
-            if (level <= 0) return
-            val color = androidx.core.graphics.ColorUtils.blendARGB(Ambient.theme.value.accent, 0xFFFFFFFF.toInt(), 0.45f) and 0xFFFFFF
-            val square = abs(box.width() - box.height()) < box.width() * 0.2f
-            val r = if (square) box.width() / 2f else minOf(box.height() / 2f, 16f.dp2())
-            p.style = Paint.Style.FILL; p.color = color or (intArrayOf(0, 0x0C, 0x22, 0x3C)[level] shl 24)
-            c.drawRoundRect(box, r, r, p)
-            p.style = Paint.Style.STROKE
-            if (level == 3) { p.strokeWidth = 9f.dp2(); p.color = color or (0x50 shl 24); c.drawRoundRect(box, r, r, p) }
-            p.strokeWidth = floatArrayOf(0f, 1.5f, 2.5f, 3.5f)[level].dp2(); p.color = color or (intArrayOf(0, 0x70, 0xC0, 0xFF)[level] shl 24)
-            c.drawRoundRect(box, r, r, p)
-        }
-    }
-
-    /** Samme prikk som i CarLink: mørk kant, hvit ring og coverfargen – større over knapper. */
-    private class DotView(ctx: Context) : View(ctx) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var hot = false
-        private var down = false
-        private var sizePx = 26.dp
-
-        init { refresh() }
-
-        fun refresh() {
-            val s = PointerRoot.size(context)
-            sizePx = (if (s == PointerRoot.Size.OFF) PointerRoot.Size.NORMAL.dp else s.dp).dp
-            requestLayout(); invalidate()
-        }
-
-        fun setHot(h: Boolean) { if (h != hot) { hot = h; invalidate() } }
-        fun setPressed2(d: Boolean) { if (d != down) { down = d; invalidate() } }
-
-        override fun setPressed(pressed: Boolean) { setPressed2(pressed) }
-
-        override fun onMeasure(w: Int, h: Int) { val s = (sizePx * 1.4f).toInt(); setMeasuredDimension(s, s) }
-
-        override fun onDraw(c: Canvas) {
-            val full = width / 2f
-            var r = if (hot) full else full / 1.4f
-            if (down) r *= 0.82f
-            val cx = width / 2f; val cy = height / 2f
-            val accent = Ambient.theme.value.accent
-            p.color = 0x66000000; c.drawCircle(cx, cy, r, p)
-            p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r - 2.dp, p)
-            p.color = accent or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 5.dp, p)
-            if (hot) { p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r * 0.22f, p) }
-        }
-    }
 }
