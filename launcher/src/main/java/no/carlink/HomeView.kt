@@ -163,9 +163,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         mids.addView(quickFirst)
         mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        // Ingen skillestrek mellom telefon og meldinger lenger (eier, 13. desember); raden står midt på skjermen som helhet
+        // Meldinger før telefon (eier, 20. desember 2026: lettere å treffe med joystickens hakk sidelengs).
+        // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
         placePhoneButtons()
         mids.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })

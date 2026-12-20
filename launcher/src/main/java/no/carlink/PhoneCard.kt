@@ -440,6 +440,24 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     // ------------------------------------------------------------------ Messages
 
     private fun messages(box: LinearLayout) {
+        val t0 = android.os.SystemClock.uptimeMillis()
+        messagesInner(box)
+        // Testversjon 2 (bil-økten): hvor lang tid det tar å bygge meldingene og få dem på skjermen (de første 12 gangene)
+        if (perfLogs++ < 12) {
+            val built = android.os.SystemClock.uptimeMillis() - t0
+            val ch = android.view.Choreographer.getInstance()
+            ch.postFrameCallback { ch.postFrameCallback {
+                AppLog.i("perf", "messages: built in $built ms (${CarPhone.msgs.value.size} messages, $lastConvs conversations, $lastBubbles bubbles), " +
+                    "on screen after ${android.os.SystemClock.uptimeMillis() - t0} ms")
+            } }
+        }
+    }
+    private var perfLogs = 0
+    private var rowsGen = 0
+    private var lastConvs = 0
+    private var lastBubbles = 0
+
+    private fun messagesInner(box: LinearLayout) {
         val all = CarPhone.convs()
         val convs = all.filter { CarPhone.isMessenger(it.key) == messenger }
         if (all.isEmpty() && !CarPhone.allowed.value) {
@@ -458,9 +476,25 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { rightMargin = 6.dp })
         }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 8.dp })
         if (convs.isEmpty()) { left.note(if (messenger) "No Messenger messages yet" else "No messages yet"); return }
+        lastConvs = convs.size
         val chosen = convs.firstOrNull { it.key == conv } ?: convs.first()
         conv = chosen.key
-        convs.forEach { c -> left.convRow(c, c.key == chosen.key) }
+        // De som får plass på skjermen først, resten 8 om gangen i de neste bildene: lista kommer opp med en gang (bil-økten
+        // 20. desember: 56 samtaler tok 170–280 ms å bygge før noe ble vist). Står lista rullet ned, bygges alt med en gang som før.
+        val first = if ((scrolls["$mode/$tab/$messenger/list"] ?: 0) > 0) convs.size else 12
+        convs.take(first).forEach { c -> left.convRow(c, c.key == chosen.key) }
+        if (convs.size > first) {
+            val gen = ++rowsGen
+            var next = first
+            val ch = android.view.Choreographer.getInstance()
+            fun more() {
+                if (gen != rowsGen || !left.isAttachedToWindow) return
+                convs.subList(next, minOf(next + 8, convs.size)).forEach { c -> left.convRow(c, c.key == chosen.key) }
+                next += 8
+                if (next < convs.size) ch.postFrameCallback { left.post { more() } }
+            }
+            ch.postFrameCallback { left.post { more() } }
+        }
         box.divider()
         box.addView(thread(chosen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f).apply { topMargin = 12.dp })
         callSlot?.let { slot -> if (chosen.number.isNotBlank()) slot.addView(threadCall(chosen), FrameLayout.LayoutParams(40.dp, 40.dp)) }
@@ -519,7 +553,9 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         var day = ""
         // Dagen står i toppen og følger med når du blar; inne i samtalen står bare skiftet til en ny dag
         val days = ArrayList<kotlin.Pair<View, String>>()
-        CarPhone.msgs.value.filter { it.conv == c.key }.sortedBy { it.at }.takeLast(60).forEach { m ->
+        val shown = CarPhone.msgs.value.filter { it.conv == c.key }.sortedBy { it.at }.takeLast(60)
+        lastBubbles = shown.size
+        shown.forEach { m ->
             val d = dayName(m.at)
             if (d != day) {
                 if (day.isNotEmpty()) bubbles.addView(context.label(d, 12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding(0, 6.dp, 0, 4.dp) },
@@ -680,7 +716,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun time(at: Long, clockOnly: Boolean = false): String {
         val d = Calendar.getInstance().apply { timeInMillis = at }; val n = Calendar.getInstance()
         val today = d.get(Calendar.YEAR) == n.get(Calendar.YEAR) && d.get(Calendar.DAY_OF_YEAR) == n.get(Calendar.DAY_OF_YEAR)
-        return SimpleDateFormat(if (today || clockOnly) "HH:mm" else "d MMM HH:mm", Locale.ENGLISH).format(Date(at))
+        return fmt(if (today || clockOnly) "HH:mm" else "d MMM HH:mm").format(Date(at))
     }
 
     private fun dayName(at: Long): String {
@@ -690,8 +726,20 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             if (diff == 0) return "Today"
             if (diff == 1) return "Yesterday"
         }
-        return SimpleDateFormat("EEEE d MMMM", Locale.ENGLISH).format(Date(at))
+        return fmt("EEEE d MMMM").format(Date(at))
     }
+
+    /**
+     * Datoformatene lages én gang (før: et nytt for hver melding og hver rad, flere hundre når meldingene åpnes). Samme tekst:
+     * lages på nytt hvis tidssonen er endret, siden et format husker tidssonen det ble laget i. Bare på skjermtråden.
+     */
+    private fun fmt(pattern: String): SimpleDateFormat {
+        val tz = java.util.TimeZone.getDefault().id
+        if (tz != fmtTz) { fmts.clear(); fmtTz = tz }
+        return fmts.getOrPut(pattern) { SimpleDateFormat(pattern, Locale.ENGLISH) }
+    }
+    private var fmtTz = ""
+    private val fmts = HashMap<String, SimpleDateFormat>()
 
     /** Telefonrør i fargen for samtalen, med en liten pil inn (grønn), ut (blå) eller et kryss (rød, ubesvart). */
     private class CallKindIcon(ctx: Context, private val kind: String) : View(ctx) {

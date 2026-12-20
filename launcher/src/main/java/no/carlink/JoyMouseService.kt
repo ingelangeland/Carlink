@@ -1199,10 +1199,12 @@ class JoyMouseService : AccessibilityService() {
                 main.post { joyActive(); if (down && SystemClock.elapsedRealtime() - readerStartedAt > 800) onPress(true) }
             }
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
+            // Lesetråden leverer bare tallene; all utregning og læring skjer på skjermtråden (R3, test 1): før delte de to
+            // trådene pekerens tall og læringen uten lås
             CarFrames.POSITION -> if (wanted(this)) {
                 lastFrameAt = SystemClock.elapsedRealtime()
-                main.post { joyActive() }
-                onPosition(b[12], b[13])
+                val x = b[12]; val y = b[13]
+                main.post { joyActive(); onPosition(x, y) }
             }
             CarFrames.CAR_BUTTON -> if (SystemClock.elapsedRealtime() - readerStartedAt > 800) onCarButton(b[2], b[3])
             // Trykk: 22 02 10 01 = ned, 22 02 10 00 = opp
@@ -1217,8 +1219,9 @@ class JoyMouseService : AccessibilityService() {
 
     private fun axis(v: Int): Float = ((v - 10) / 235f).coerceIn(0f, 1f)
 
+    /** Stikkas posisjon fra bilen. Bare på skjermtråden. */
     private fun onPosition(x: Int, y: Int) {
-        if (black != null) { if (shouldWake(x, y)) main.post { hideBlack() }; return }
+        if (black != null) { if (shouldWake(x, y)) hideBlack(); return }
         lastRawX = x; lastRawY = y
         if (logging()) log("CAR pos x=$x y=$y")
         val l = learn
@@ -1232,7 +1235,7 @@ class JoyMouseService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         speed = speed * 0.4f + hypot(tx - lastPx, ty - lastPy) / (now - posAt).coerceIn(20, 200) * 0.6f
         lastPx = tx; lastPy = ty; posAt = now
-        main.post { kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140) }
+        kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140)
     }
 
     // Farten på joysticken (skjermpunkter per ms): magneten slipper når du beveger deg raskt, og tar tak når du bremser
