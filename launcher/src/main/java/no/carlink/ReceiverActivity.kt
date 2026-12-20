@@ -281,7 +281,11 @@ class ReceiverActivity : AppCompatActivity() {
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() { if (settings.isOpen) settings.close() else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close() }
+            override fun handleOnBackPressed() {
+                if (settings.isOpen) settings.close() else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
+                // Ingenting oppå, og kartet/musikken vises: tilbake til hjemmeskjermen (Meny som Tilbake, eier 20. desember)
+                else if (::home.isInitialized && home.visibility != View.VISIBLE) { showHome(); AppLog.i("ui", "back → home screen") }
+            }
         })
 
         loadState()
@@ -638,7 +642,7 @@ class ReceiverActivity : AppCompatActivity() {
     /** Forklarer engangsoppsettet for «telefonens GPS i alle apper». */
     private fun explainMockGps() {
         run {
-            AlertDialog.Builder(this)
+            OpenWindows.track(AlertDialog.Builder(this)
                 .setTitle("Phone GPS in all apps")
                 .setMessage(
                     "Once: Settings → About device → tap \"Build number\" 7 times to enable developer options. " +
@@ -649,7 +653,24 @@ class ReceiverActivity : AppCompatActivity() {
                     Launch.start(this, Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
                 }
                 .setNegativeButton("OK", null)
-                .show()
+                .show())
         }
+    }
+
+    /** Står hjemmeskjermen fremme uten noe oppå (innstillinger, appmenyen, app-veksleren, telefonmenyen, en meny)? */
+    fun atHomeScreen(): Boolean =
+        ::home.isInitialized && home.visibility == View.VISIBLE &&
+            !(::settings.isInitialized && settings.isOpen) && !(::drawer.isInitialized && drawer.isOpen) &&
+            !(::recents.isInitialized && recents.isOpen) && !(::phonePanel.isInitialized && phonePanel.isOpen) && !OpenWindows.anyShowing()
+
+    /** Hjem-knappen: lukk alt som ligger oppå hjemmeskjermen. Gir navnene på det som ble lukket (til loggen). */
+    fun closeAllWindows(): List<String> {
+        val closed = ArrayList<String>()
+        if (::settings.isInitialized && settings.isOpen) { settings.close(); closed += "settings" }
+        if (::drawer.isInitialized && drawer.isOpen) { drawer.close(); closed += "all apps" }
+        if (::recents.isInitialized && recents.isOpen) { recents.close(); closed += "app switcher" }
+        if (::phonePanel.isInitialized && phonePanel.isOpen) { phonePanel.close(); closed += "phone menu" }
+        OpenWindows.closeAll().takeIf { it > 0 }?.let { closed += "$it menu(s)" }
+        return closed
     }
 }

@@ -73,7 +73,7 @@ object CarMenu {
         box.addRow(row(ctx, "Cancel", Ambient.theme.value.accent.let { if (ColorUtils.calculateLuminance(it) < 0.15) C.TEXT else it }) { d.dismiss() }.apply {
             background = null; gravity = Gravity.CENTER
         })
-        d.show()
+        d.show(); OpenWindows.track(d)
         d.window?.setLayout(560.dp, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
@@ -121,7 +121,7 @@ object CarMenu {
             gravity = Gravity.CENTER; background = rounded(t.accent, 16)
         }, LinearLayout.LayoutParams(160.dp, 54.dp))
         box.addView(buttons, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 14.dp })
-        d.show()
+        d.show(); OpenWindows.track(d)
         val h = (ctx.resources.displayMetrics.heightPixels * 0.9f).toInt()
         d.window?.setLayout(600.dp, h)
     }

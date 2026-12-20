@@ -277,6 +277,16 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
                 }
+                // Eier, 20. desember 2026: Hjem lukker alt, Meny er Tilbake utenfor hjemmeskjermen (begge kan slås av her)
+                toggle("Home closes all windows", "Settings, all apps, the app switcher, the phone menu, pop-ups and menus close when you press Home. " +
+                    "A call and the door warning stay", JoyMouseService.homeClosesAll(context)) {
+                    context.prefs().edit().putBoolean("homeClosesAll", it).apply()
+                }
+                toggle("Menu is Back outside the home screen", "In apps and in CarLink's own windows one press on Menu goes back, at once. " +
+                    "On the home screen and in the car's own system Menu works as set below. Holding Menu works everywhere",
+                    JoyMouseService.menuBack(context)) {
+                    context.prefs().edit().putBoolean("menuBack", it).apply()
+                }
                 toggle("Pause music when the car's sound is off", "The car's own play/pause button only turns the sound off. With this the music pauses too, and plays on when the sound is back",
                     context.prefs().getBoolean("mutePauses", true)) { context.prefs().edit().putBoolean("mutePauses", it).apply() }
                 // Hver knapp og hvert trykk kan velges fritt (en funksjon eller en app)
@@ -597,12 +607,12 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             .setItems(names.toTypedArray()) { _, i ->
                 if (keys[i] == "app") {
                     val apps = AppCatalog.apps.value
-                    android.app.AlertDialog.Builder(context).setTitle("Choose an app")
+                    OpenWindows.track(android.app.AlertDialog.Builder(context).setTitle("Choose an app")
                         .setItems(apps.map { it.label }.toTypedArray()) { _, j ->
                             MenuButton.set(context, p, "app:" + apps[j].component.packageName); build()
-                        }.show()
+                        }.show())
                 } else { MenuButton.set(context, p, keys[i]); build() }
-            }.show()
+            }.show().let { OpenWindows.track(it) }
     }
 
     /** Rad som åpner en undermeny. */

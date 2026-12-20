@@ -57,6 +57,10 @@ class JoyMouseService : AccessibilityService() {
         fun wanted(ctx: Context) = ctx.prefs().getBoolean("joyMouse", false)
         /** Bilens eget system bare ved dobbeltklikk på Hjem (scrolleknappene ruller i stedet). */
         fun homeOnly(ctx: Context) = ctx.prefs().getBoolean("carHomeOnly", true)
+        /** Hjem lukker alle CarLinks vinduer, unntatt samtalen og dørvarselet (eier, 20. desember 2026). */
+        fun homeClosesAll(ctx: Context) = ctx.prefs().getBoolean("homeClosesAll", true)
+        /** Ett trykk på Meny = Tilbake utenfor hjemmeskjermen, uten venting (eier, 20. desember 2026). */
+        fun menuBack(ctx: Context) = ctx.prefs().getBoolean("menuBack", true)
         fun running() = instance != null
         // Faste tallsett for lesingen av bilens meldinger: laget én gang (før: nye sett for hver melding, mange i sekundet)
         private val KNOWN_FRAMES = hashSetOf(0x57, 0x11, 0x30, 0x22, 0x0a)
@@ -494,8 +498,39 @@ class JoyMouseService : AccessibilityService() {
                 if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32) }
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
-            0x34 -> { homeKeyAt = now; main.post { if (!wakePress(0x34, state)) homeButton.on(state) } }
+            0x34 -> { homeKeyAt = now; main.post { if (!wakePress(0x34, state)) { if (state == 1) homeClosesWindows(); homeButton.on(state) } } }
         }
+    }
+
+    /**
+     * Hjem trykket ned: lukk alt CarLink viser oppå – innstillinger, appmenyen, app-veksleren, telefonmenyen (også over andre apper),
+     * varsel-vinduet og menyer. Samtalevinduet og dørvarselet får stå (eier, 20. desember 2026). Hjem gjør ellers det samme som før.
+     */
+    private fun homeClosesWindows() {
+        if (!homeClosesAll(this)) return
+        val closed = ArrayList<String>()
+        if (phoneWindow?.isOpen == true) { phoneWindow?.close(); closed += "phone window" }
+        if (notifWindow?.showing == true) { notifWindow?.hide(); closed += "notification" }
+        ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.let { closed += it.closeAllWindows() }
+        if (closed.isNotEmpty()) AppLog.i("joystick", "Home closed: ${closed.joinToString()}")
+    }
+
+    /**
+     * Skal ett trykk på Meny være Tilbake? Ja i andre apper og når noe ligger oppå CarLinks hjemmeskjerm (eller kartet/musikken vises);
+     * nei på selve hjemmeskjermen og i bilens eget system (com.spd.*) – der virker Meny som før (eier, 20. desember 2026).
+     */
+    private fun menuIsBack(pkg: String?): Boolean = ButtonRules.menuIsBack(menuBack(this), pkg, packageName,
+        popupOpen = phoneWindow?.isOpen == true || notifWindow?.showing == true,
+        carlinkAtHome = if (pkg == packageName) ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.atHomeScreen() else null)
+
+    /** Meny som Tilbake: CarLinks egne vinduer over andre apper lukkes først, ellers Androids egen Tilbake. */
+    private fun menuBackNow(from: String?) {
+        val what = when {
+            phoneWindow?.isOpen == true -> { phoneWindow?.close(); "closed the phone window" }
+            notifWindow?.showing == true -> { notifWindow?.hide(); "closed the notification" }
+            else -> { sendBack(); "Back" }
+        }
+        AppLog.i("joystick", "Menu button: one press in ${from ?: "?"} (not the home screen) → $what")
     }
 
     /** Bilens system på forespørsel. */
@@ -552,8 +587,11 @@ class JoyMouseService : AccessibilityService() {
      * en funksjon. Hvert trykk skrives i loggen med hvor lenge knappen var inne og om bilen sendte
      * «holdes»-signalet, så det kan ses hva bilen faktisk sender.
      */
-    private inner class CarButton(val name: String, val short: MenuButton.Press, val dbl: MenuButton.Press, val long: MenuButton.Press) {
+    private inner class CarButton(val name: String, val short: MenuButton.Press, val dbl: MenuButton.Press, val long: MenuButton.Press,
+                                  val backOutsideHome: Boolean = false) {
         private var downAt = 0L
+        /** Meny: dette trykket er Tilbake (bestemt da knappen ble trykket ned, ut fra hva som var fremme da). */
+        private var asBack = false
         private var longFired = false
         private var holdSeen = false
         private var upAt = 0L
@@ -575,12 +613,17 @@ class JoyMouseService : AccessibilityService() {
         fun on(state: Int) {
             val now = SystemClock.elapsedRealtime()
             when (state) {
-                1 -> { downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = topApp() ?: currentPkg ?: frontPkg() }
+                1 -> {
+                    downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = topApp() ?: currentPkg ?: frontPkg()
+                    asBack = backOutsideHome && upAt == 0L && menuIsBack(fromPkg)
+                }
                 2 -> { holdSeen = true; heldMs = if (downAt > 0) now - downAt else 0; if (!longFired) { longFired = true; main.post { fire(long, "hold") } } }
                 0 -> {
                     heldMs = if (downAt > 0) now - downAt else 0
                     if (longFired) return
                     if (downAt > 0 && heldMs > 650) { main.post { fire(long, "hold") }; return }   // holdt inne uten eget signal
+                    // Utenfor hjemmeskjermen: Tilbake med en gang – ingen venting på et trykk til (hold virker som før)
+                    if (asBack) { asBack = false; val from = fromPkg; main.post { menuBackNow(from) }; return }
                     if (upAt > 0 && now - upAt < 450) {
                         main.removeCallbacks(shortRun); upAt = 0L
                         main.post { fire(dbl, "two presses") }
@@ -612,7 +655,7 @@ class JoyMouseService : AccessibilityService() {
         return true
     }
 
-    private val menuButton = CarButton("Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG)
+    private val menuButton = CarButton("Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG, backOutsideHome = true)
     private val homeButton = CarButton("Home", MenuButton.Press.HOME_SHORT, MenuButton.Press.HOME_DOUBLE, MenuButton.Press.HOME_LONG)
 
     private fun onMenu(state: Int) = menuButton.on(state)

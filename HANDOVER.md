@@ -95,6 +95,15 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-20 – 3.1.0: Home closes all windows; Menu is Back outside the home screen (owner chose: 1 yes, 2 yes, 3 as now).**
+  Home pressed (car frame 22 02 34 01): closes settings, all apps, app switcher, phone menu/window, notification pop-up and
+  CarLink menus/dialogs (`OpenWindows` tracks them); the call window and the door warning stay; logs «Home closed: …».
+  Menu one press (decided at press-down from the app in front): Back at once – no 0.45 s wait – in other apps, over
+  CarLink pop-ups and when something lies over CarLink's home screen or the map/music view is shown (Back there now goes to
+  the home screen); on the home screen and in `com.spd.*` Menu works as set. Hold works everywhere as before. Rule in
+  `core/ButtonRules.kt` (7 tests). Both switchable in Settings → Joystick → Car buttons. Logs «Menu button: one press in
+  <app> (not the home screen) → Back». 3.x only (2.2.6 untouched). **Not tried in the car yet** – check in the next log that
+  Back works in Google Maps/YT Music and that nothing is left open after Home.
 - **2026-12-20 – 3.0.1 / 2.2.6: CarLink froze 16 s and «not responding» (log 1436, before updating to 3.0).** At car on
   (14:35:41) the screen was overloaded (load 9.9; system_server 115 %, logd 106 %, Play Store self-update, YT Music start).
   `LocalResume.waitForInternet` asked `ConnectivityManager.getActiveNetwork` on the screen thread every second; one call hung
