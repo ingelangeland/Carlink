@@ -35,6 +35,8 @@ performance or smoothness on screen.
 
 ## Open questions (waiting for the owner's answer)
 - **Rule (owner, 2026-12-20): 2.2.6 on `v2` is the fallback – no changes there without the owner's yes for each change.**
+  Owner chose to keep rebuilding the unchanged 2.2.6 with every 3.x publish (same build number, so going back always works);
+  a 2.x device may offer «2.2.6» again – nothing has changed in it.
 - **Measuring session with the PC in the car** (after a day or two on 3.0): owner runs «Start ytelsesmåling.bat», then
   tells Claude. Read `maling-resultat\<newest>\`: oversikt.txt (dexopt status → REVIEW F; root helpers → C), the two
   .trace files (Perfetto trace_processor: long main-thread slices, slow frames → A/B), prosessor.txt.
