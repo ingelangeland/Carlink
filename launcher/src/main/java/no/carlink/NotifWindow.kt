@@ -103,9 +103,15 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         box.removeAllViews()
         val color = tint(n.app)
         val size = (76 * S).toInt()
-        box.addView(ctx.label(n.app.trim().firstOrNull()?.uppercase() ?: "•", 32f * S, Color.WHITE, true).apply {
+        // Appens eget ikon fra telefonen (3.2.0), ellers bokstaven som før
+        val icon = AppIcons.get(ctx, n.pkg)
+        val badge: View = if (icon != null) android.widget.ImageView(ctx).apply {
+            setImageBitmap(icon); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            background = rounded(0x33FFFFFF, size / 4); clipToOutline = true; setPadding((6 * S).toInt().dp, (6 * S).toInt().dp, (6 * S).toInt().dp, (6 * S).toInt().dp)
+        } else ctx.label(n.app.trim().firstOrNull()?.uppercase() ?: "•", 32f * S, Color.WHITE, true).apply {
             gravity = Gravity.CENTER; background = rounded(color, size / 2)
-        }, LinearLayout.LayoutParams(size.dp, size.dp).apply { rightMargin = (22 * S).toInt().dp })
+        }
+        box.addView(badge, LinearLayout.LayoutParams(size.dp, size.dp).apply { rightMargin = (22 * S).toInt().dp })
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(View(ctx).apply { background = rounded(color, 3) }, LinearLayout.LayoutParams(6.dp, 6.dp).apply { rightMargin = 6.dp })

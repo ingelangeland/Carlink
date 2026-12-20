@@ -67,7 +67,8 @@ A="$OUT/avspilling.txt"
   [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -A3 'caught WARN' "$A" | head -20 | sed 's/^/       /'; }
   grep -q 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" && grep -A3 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" | grep -q carlink && fail "CarLink krasjet"
   echo; echo "  Bilder under avspillingen:"; grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|99th percentile" "$OUT/avspilling-bilder.txt" | head -5 | sed 's/^/    /'
-  echo; echo "  Hendelser:"; grep -E 'step |Menu button|Home button|wheel button|doors:|hang-up|joystick:|screen:' "$A" | sed 's/^.*CarLink[A-Za-z]*( *[0-9]*): /    /' | head -60
+  # (emulatoren har ikke root: startvaktens omstarter er støy her)
+  echo; echo "  Hendelser:"; grep -E 'CarLinkApp: .*(replay: step|Menu button|Home button|wheel button|doors:|hang-up|joystick:|screen:)' "$A" | grep -v 'start guard' | sed 's/^.*CarLinkApp: /    /' | head -80
   [ "$ok" = 1 ] || echo "AVSPILLINGEN FEILET" > "$OUT/AVSPILLING-FEIL-$SIM.txt"
 } > "$OUT/RAPPORT-$SIM.txt"
 cat "$OUT/RAPPORT-$SIM.txt"

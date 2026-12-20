@@ -84,9 +84,9 @@ class PointerMotionTest {
             println(("base $base · old: lag %.1f px (moving %.1f), dance %.2f, bounce back %.1f %%, shake when still %.2f px/frame, worst %.0f · " +
                 "new: lag %.1f px (moving %.1f), dance %.2f, bounce back %.1f %%, shake %.2f, worst %.0f").format(old.lag, old.lagMoving, old.dance, old.against,
                 old.jitterStill, old.worst, new.lag, new.lagMoving, new.dance, new.against, new.jitterStill, new.worst))
-            assertTrue("lag while moving must drop by at least 20 %: ${old.lagMoving} → ${new.lagMoving}", new.lagMoving < old.lagMoving * 0.8)
-            // 3.1.5 danset (eier: «sprettball»): 22 → 36. Aldri mer dansing eller sprett enn den gamle pekeren
-            assertTrue("no more dancing while moving: ${old.dance} → ${new.dance}", new.dance <= old.dance * 1.05)
+            assertTrue("lag while moving must drop by at least 15 %: ${old.lagMoving} → ${new.lagMoving}", new.lagMoving < old.lagMoving * 0.85)
+            // 3.1.5 danset (eier: «sprettball»): 22 → 36. 3.2.0 (eier: «kan dempes litt til»): roligere enn den gamle pekeren
+            assertTrue("calmer than before while moving: ${old.dance} → ${new.dance}", new.dance <= old.dance * 0.95)
             assertTrue("no more bouncing back: ${old.against} → ${new.against} %", new.against <= old.against + 2.0)
             assertTrue("overall lag must drop: ${old.lag} → ${new.lag}", new.lag < old.lag)
             assertTrue("no more shake when still: ${old.jitterStill} → ${new.jitterStill}", new.jitterStill <= old.jitterStill * 1.15 + 0.05)
@@ -101,7 +101,7 @@ class PointerMotionTest {
         m.sample(0, 100f, 100f)
         assertEquals(100f to 100f, m.predict(500))                   // gammel melding: ingen forutsigelse
         assertEquals(0.5f, PointerMotion.follow(0.5f, 0.1f), 0f)    // sakte: samme utglatting som før
-        assertEquals(0.55f, PointerMotion.follow(0.5f, 5f), 0f)     // fort: litt mindre utglatting (3.1.6, var 0,9 – danset)
+        assertEquals(0.5f, PointerMotion.follow(0.5f, 5f), 0f)      // fort: samme utglatting (3.2.0; 3.1.5 hadde 0,9 – danset)
         assertEquals(36f, PointerMotion.dragThreshold(60f), 0f)
         assertEquals(84f, PointerMotion.dragThreshold(140f), 0.01f)
     }

@@ -55,7 +55,7 @@ object PhoneShare {
     /** Skjermen har presentert seg. */
     fun hello(ctx: Context, key: String) { peerKey = key; check(ctx) }
 
-    fun ended() { peerKey = ""; trusted = false; book.clear(); smsSent = 0L }
+    fun ended() { peerKey = ""; trusted = false; book.clear(); smsSent = 0L; AppIcons.ended() }
 
     /** Nøkkelen skjermen krypterer det den lagrer med (bare telefonen har den fast). */
     private fun cacheKey(ctx: Context): String = ctx.prefs().getString("phoneCacheKey", null)
@@ -168,6 +168,7 @@ object PhoneShare {
         }
         val at = if (n.`when` > 0) n.`when` else sbn.postTime
         if (sentNotifs.add(sbn.key) && sentNotifs.size > 200) sentNotifs.remove(sentNotifs.first())
+        AppIcons.sendOnce(ctx, sbn.packageName)          // første gang fra denne appen: ikonet før varselet (3.2.0)
         Hub.send(JSONObject().put("t", "notif").put("id", sbn.key).put("p", sbn.packageName).put("a", app.take(30))
             .put("ti", title.take(120)).put("x", text.take(1000)).put("at", at))
     }

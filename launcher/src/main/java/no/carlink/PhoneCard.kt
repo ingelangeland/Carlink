@@ -635,7 +635,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun LinearLayout.notifRow(n: CarNotifs.Notif, open: Boolean) {
         val r = row()
         if (open) r.background = selected()
-        r.addView(avatar(n.app, 44), LayoutParams(44.dp, 44.dp).apply { rightMargin = 14.dp })
+        // Appens eget ikon fra telefonen (3.2.0), ellers bokstaven som før
+        val icon = AppIcons.get(context, n.pkg)
+        r.addView(if (icon != null) android.widget.ImageView(context).apply {
+            setImageBitmap(icon); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            background = rounded(0x33FFFFFF, 11); clipToOutline = true; setPadding(4.dp, 4.dp, 4.dp, 4.dp)
+        } else avatar(n.app, 44), LayoutParams(44.dp, 44.dp).apply { rightMargin = 14.dp })
         r.addView(LinearLayout(context).apply {
             orientation = VERTICAL
             addView(LinearLayout(context).apply {

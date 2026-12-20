@@ -929,6 +929,7 @@ class LinkService : Service() {
             "callcmd" -> if (isSender) main.post { PhoneShare.command(this, o) }
             "phone", "callinfo", "sms", "msgs", "book" -> if (!isSender) CarPhone.received(this, o)
             "notif", "notif_rm" -> if (!isSender) CarNotifs.received(this, o)
+            "appicon" -> if (!isSender) AppIcons.received(this, o)
             "call" -> if (!isSender) Hub.onCall?.invoke(o.optBoolean("on"))
             "joylog" -> if (isSender) JoyLog.received(this, o.optString("name", "CarLink-joystick.txt"), o.optString("text"))
             "cfg" -> if (isSender) {

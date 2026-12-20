@@ -57,17 +57,17 @@ class PointerMotion(
     companion object {
         const val LEAD_MS = 60L
         const val STALE_MS = 110L
-        const val DAMP = 0.85f
-        const val MAX_PX = 60f
+        const val DAMP = 0.7f
+        const val MAX_PX = 45f
         const val KEEP = 0.3f
-        /** Hvor mye mindre utglatting når du flytter fort: den lærte + 0,05 (3.1.6). */
-        const val FOLLOW_GAIN = 0.05f
+        /** Hvor mye mindre utglatting når du flytter fort: 3.2.0 ingen (eier: «kan dempes litt til»); 3.1.6 hadde 0,05. */
+        const val FOLLOW_GAIN = 0f
         private const val JUMP_PX = 400f
 
         /**
          * Utglattingen per bilde: [base] (den lærte) når du sikter sakte, opp mot [base] + [gain] når du flytter fort. [speed] i punkter per ms.
          * 3.1.6: høyst den lærte + 0,05 (var opp til 0,9 i 3.1.5 – da slo bilens hakkete 16 meldinger i sekundet rett gjennom, og pekeren «danset som en
-         * sprettball» mens den ble beveget, eier 20. desember). Opptaket: etterslep 53 → 38 punkter, dansing 22 → 20,5 (gammel → ny).
+         * sprettball» mens den ble beveget, eier 20. desember). 3.2.0 (eier: «kan dempes litt til»): ingen ekstra, forutsigelsen 70 % og høyst 45 punkter. Opptaket: etterslep 53 → 42 punkter, dansing 21,8 → 18,6 (gammel → ny).
          */
         fun follow(base: Float, speed: Float, gain: Float = FOLLOW_GAIN): Float = base + gain * ((speed - 0.25f) / 1.0f).coerceIn(0f, 1f)
 
