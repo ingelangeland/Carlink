@@ -85,4 +85,12 @@ compares with the table below before anything new is built. Things to notice whi
 | Mouse misses | `joystick: day status` | 0–4 % (19 Dec) | |
 | Memory | `memory` | from the next log | |
 
+### Deeper measuring (PC in the car)
+When the log shows *that* something is slow but not *why*: **«Start ytelsesmåling.bat»** in the PC folder
+(`tools/maling/carlink-maling.ps1`). PC on the phone's hotspot, car screen on, about 10 minutes. It only measures: a
+snapshot (versions, whether Android has pre-compiled CarLink, every process CarLink has started, CPU, memory, frame
+times), a timeline (`atrace`, opened with Perfetto) of a CarLink restart – only if you answer yes – and of 25 s
+joystick use, and a CPU profile (`simpleperf`, if the screen has it). Results in `maling-resultat\<date-time>`
+(kept out of git); Claude reads them from the PC folder.
+
 A 3.0 number that is worse than 2.x is treated as a fault: fix it, or go back to 2.x (section 1) until it is fixed.

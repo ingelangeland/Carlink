@@ -34,6 +34,9 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
+- **Measuring session with the PC in the car** (after a day or two on 3.0): owner runs «Start ytelsesmåling.bat», then
+  tells Claude. Read `maling-resultat\<newest>\`: oversikt.txt (dexopt status → REVIEW F; root helpers → C), the two
+  .trace files (Perfetto trace_processor: long main-thread slices, slow frames → A/B), prosessor.txt.
 - **3.0.0 (2026-12-20), untested in the car:** owner updates the phone, CarLink and Diagnose as usual, drives a day or two,
   sends a log. Claude fills the «Numbers Claude compares» table in `TESTING.md` and picks the next round from
   `REVIEW-3.0.md` (A first). If anything is worse than 2.x: Settings → Updates → «Version line» → 2, then Update.
@@ -89,6 +92,12 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-20 – PC measuring tool (no app change).** `tools/maling/carlink-maling.ps1` + «Start ytelsesmåling.bat»
+  (root of the PC folder, also in `tools/maling/`): finds the screen on port 7575, snapshot (dexopt status, all CarLink
+  child processes / root helpers, top, meminfo, gfxinfo), atrace timeline of a CarLink restart (only on «j») and of 25 s
+  joystick use, simpleperf if present. Output `maling-resultat\<stamp>\` (git-ignored). Not yet run against the car
+  (written and dry-run on the PC only). Finding: the start-up profile already pre-compiles all CarLink code (wildcards), so a
+  generated one adds little; the open question is whether the car screen ever compiles it (REVIEW-3.0.md F).
 - **2026-12-20 – 3.0.0: version lines, test regime, first optimisation round (owner: optimise everything without changing
   what any function does; 2.x must stay as an alternative update).** Branch `v2` = 2.x (2.2.5 = 2.2.4 + the version-line
   choice), built by main's workflow into release `siste-2` with the same build number as 3.x, so Settings → Updates →
