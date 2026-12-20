@@ -41,6 +41,10 @@ class JoyMouseService : AccessibilityService() {
         /** Hvor mye knappen lyser opp: 0 av, 1 lite, 2 middels, 3 mye. */
         const val GLOW = "joyGlow"
         const val GLOW_DEFAULT = 2
+        /** «Fast response» – av som standard (eieren slår det på og sammenligner). */
+        const val FAST = "joyFast"
+        /** Holde-rulling på rulleknappen – på som standard (eier ba om det). */
+        const val SCROLL_HOLD = "scrollHold"
         /** Joystick-treningen: får hver melding fra bilen (joystick, knapper) mens opptaket går. */
         @Volatile var frameTap: ((String) -> Unit)? = null
         const val COMPONENT = "no.carlink.launcher/no.carlink.JoyMouseService"
@@ -176,6 +180,7 @@ class JoyMouseService : AccessibilityService() {
         doorWindow?.hide(now = true); doorWindow = null
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
+        tapThread?.quitSafely(); tapThread = null; tapCheck = null
         instance = null
         super.onDestroy()
     }
@@ -490,7 +495,8 @@ class JoyMouseService : AccessibilityService() {
             0x2a -> main.post { if (!wakePress(0x2a, state)) onMenu(state) }
             0x32, 0x33 -> {
                 scrollKeyAt = now
-                if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32) }
+                if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32); scrollHoldStart(code == 0x32) }
+                if (state == 0) main.post { scrollHoldStop() }
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
             0x34 -> { homeKeyAt = now; main.post { if (!wakePress(0x34, state)) { if (state == 1) homeClosesWindows(); homeButton.on(state) } } }
@@ -919,10 +925,39 @@ class JoyMouseService : AccessibilityService() {
         backToLastApp("home screen after arrow button")
     }
 
-    private fun scrollAtDot(up: Boolean) {
+    // ---- Holde-rulling (eier, 20. desember 2026): holdes rulleknappen inne, ruller lista videre – raskere jo lenger du holder –
+    // til du slipper. Ett trykk er som før. Kan slås av (Settings → Joystick → Car buttons).
+    private var holdUp = false
+    private var holdSteps = 0
+    private val holdRun = object : Runnable {
+        override fun run() {
+            // Slipp-meldingen kom aldri (eller musa er av / skjermen av): stopp etter ~12 s
+            if (holdSteps >= 50 || black != null || !wanted(this@JoyMouseService)) { scrollHoldStop(); return }
+            if (holdSteps == 0) AppLog.i("joystick", "scroll button held – scrolling ${if (holdUp) "up" else "down"} until released")
+            holdSteps++
+            val k = (holdSteps / 6f).coerceAtMost(1f)            // de første par sekundene: fra rolig til raskt
+            scrollAtDot(holdUp, 0.3f + 0.12f * k)
+            main.postDelayed(this, (320 - 90 * k).toLong())
+        }
+    }
+
+    private fun scrollHoldStart(up: Boolean) {
+        main.removeCallbacks(holdRun)
+        if (!prefs().getBoolean(SCROLL_HOLD, true)) return
+        holdUp = up; holdSteps = 0
+        main.postDelayed(holdRun, 420)
+    }
+
+    private fun scrollHoldStop() {
+        main.removeCallbacks(holdRun)
+        if (holdSteps > 0) AppLog.i("joystick", "scroll button released after $holdSteps extra steps")
+        holdSteps = 0
+    }
+
+    private fun scrollAtDot(up: Boolean, share: Float = 0.3f) {
         val x = if (cx >= 0) cx else screenW / 2
         val y = if (cy >= 0) cy else screenH / 2
-        val d = (screenH * 0.3f)
+        val d = (screenH * share)
         // Hold dra-bevegelsen unna kantene: et drag som starter helt nede ved kanten tolkes av
         // bilskjermen som «sveip opp = hjem», og et helt oppe som nedtrekksmenyen.
         val m = screenH * 0.14f
@@ -1233,6 +1268,7 @@ class JoyMouseService : AccessibilityService() {
         tx = nx * (screenW - 1)
         ty = ny * (screenH - 1)
         val now = SystemClock.uptimeMillis()
+        motion.sample(now, tx, ty)
         speed = speed * 0.4f + hypot(tx - lastPx, ty - lastPy) / (now - posAt).coerceIn(20, 200) * 0.6f
         lastPx = tx; lastPy = ty; posAt = now
         kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140)
@@ -1244,6 +1280,9 @@ class JoyMouseService : AccessibilityService() {
     private var lastPx = 0f
     private var lastPy = 0f
     private val settled = Runnable { kick() }
+    /** «Fast response» (Settings → Joystick → Pointer, 3.1.5): forutsigelse og fartstilpasset utglatting – se PointerMotion. */
+    private val motion = PointerMotion()
+    private fun fastResponse() = prefs().getBoolean(FAST, false)
     private fun fast() = speed > 1.2f && SystemClock.uptimeMillis() - posAt < 120
 
     /** Simuleringen: sett pekeren her. */
@@ -1257,21 +1296,26 @@ class JoyMouseService : AccessibilityService() {
             if (!refresh && now - lastHoverCheck > 300) { lastHoverCheck = now; requestTargets() }
             // Trykk: stikka flytter seg litt når den trykkes ned. Prikken holdes i ro der den var
             // like før trykket, helt til du tydelig drar (da blir det rulling).
-            if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > (learn?.dragThreshold() ?: 70f) && Build.VERSION.SDK_INT >= 26) {
+            val fastMode = fastResponse()
+            val dragAt = (learn?.dragThreshold() ?: 70f).let { if (fastMode) PointerMotion.dragThreshold(it) else it }
+            if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > dragAt && Build.VERSION.SDK_INT >= 26) {
                 dragging = true; strokeX = downX; strokeY = downY; stroke = null
                 dragHeldMs = SystemClock.uptimeMillis() - downAt
                 log("DRAG start from %.0f,%.0f".format(downX, downY))
             }
+            // «Fast response»: målet er der stikka trolig er nå (forutsagt mellom bilens meldinger), ellers siste melding som før
+            val (px, py) = if (fastMode) motion.predict(now) else tx to ty
             when {
                 pressed && !dragging -> { sx = downX; sy = downY }
                 now < holdUntil -> { sx = holdX; sy = holdY }
-                pressed -> { sx = tx; sy = ty; snapTarget = null }
-                else -> snap(tx, ty)   // magnet mot nærmeste knapp
+                pressed -> { sx = px; sy = py; snapTarget = null }
+                else -> snap(px, py)   // magnet mot nærmeste knapp
             }
             glow?.show(snapTarget)
             if (cx < 0) { cx = sx; cy = sy }
             val dx = sx - cx; val dy = sy - cy
-            val f = learn?.follow() ?: 0.45f
+            val base = learn?.follow() ?: 0.45f
+            val f = if (fastMode) PointerMotion.follow(base, if (now - posAt < 250) speed else 0f) else base
             cx += dx * f; cy += dy * f
             placeDot()
             record(now)
@@ -1279,7 +1323,7 @@ class JoyMouseService : AccessibilityService() {
                 tx, ty, sx, sy, cx, cy, pressed, dragging, snapTarget?.flattenToString() ?: "-"))
             if (pressed && dragging) dragUpdate()
             hoverUpdate()
-            if (abs(dx) > 0.5f || abs(dy) > 0.5f) {
+            if (abs(dx) > 0.5f || abs(dy) > 0.5f || fastMode && motion.moving(now)) {
                 lastMoveAt = now
                 Choreographer.getInstance().postFrameCallback(this)
             } else {
@@ -1318,7 +1362,7 @@ class JoyMouseService : AccessibilityService() {
     private val recorder = MouseRecorder(this, main)
 
     fun startLog(seconds: Int) = recorder.start(seconds,
-        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)}")
+        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)} fast=${fastResponse()}")
 
     private fun logging() = recorder.on()
 
@@ -1429,7 +1473,8 @@ class JoyMouseService : AccessibilityService() {
         val moved = if (dx != null && dy != null) " · 2nd tap ${dx.toInt().let { if (it >= 0) "+$it" else "$it" }},${dy.toInt().let { if (it >= 0) "+$it" else "$it" }} px" else ""
         val magnet = listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
         AppLog.i("joystick", "miss in $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
-            "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}")
+            "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}" +
+            (if (fastResponse()) " · fast response" else ""))
     }
 
     // Siste vanlige klikk (for å angre et klikk øverst som trakk ned statuslinja)
@@ -1485,12 +1530,24 @@ class JoyMouseService : AccessibilityService() {
         // Har prikk-laget tastefokus (for å stoppe bilens Tab/Enter), får ikke appen åpne tastaturet når du trykker i et tekstfelt:
         // Android avviser det («Ignoring showSoftInput», loggen 12. desember 20:49). Gi fokuset tilbake til appen først – bare ved
         // tekstfelt, så alle andre klikk går rett igjennom som før (eier, 12. desember).
-        if (keyFocus && editableAt(x, y)) {
-            main.removeCallbacks(dropFocus); setKeyFocus(false)
-            noFocusUntil = SystemClock.uptimeMillis() + 1500
-            main.postDelayed({ send() }, 90)
+        // 3.1.5: sjekken går gjennom vinduets knapper (opptil 0,3 s, bil-økten 20. desember 19:46:18) – nå i en egen tråd, så
+        // pekeren og skjermen ikke står stille imens. Klikket sendes når svaret er klart, som før.
+        if (keyFocus) {
+            val h = tapCheck ?: android.os.HandlerThread("carlink-tap").also { it.start(); tapThread = it }.let { Handler(it.looper) }.also { tapCheck = it }
+            h.post {
+                val edit = editableAt(x, y)
+                main.post {
+                    if (edit && keyFocus) {
+                        main.removeCallbacks(dropFocus); setKeyFocus(false)
+                        noFocusUntil = SystemClock.uptimeMillis() + 1500
+                        main.postDelayed({ send() }, 90)
+                    } else send()
+                }
+            }
         } else send()
     }
+    private var tapThread: android.os.HandlerThread? = null
+    private var tapCheck: Handler? = null
 
     /** Står det et tekstfelt der du klikker? (Ser bare gjennom appvinduene, høyst 600 elementer.) */
     private fun editableAt(x: Float, y: Float): Boolean = runCatching {

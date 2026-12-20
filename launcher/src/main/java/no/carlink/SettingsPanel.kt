@@ -237,6 +237,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 submenu("Tools", "Train the joystick, system report")
             }
             "Pointer" -> {
+                toggle("Fast response", "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
+                    context.prefs().getBoolean(JoyMouseService.FAST, false)) {
+                    context.prefs().edit().putBoolean(JoyMouseService.FAST, it).apply()
+                    AppLog.i("joystick", "fast response ${if (it) "on" else "off"}")
+                }
                 choice("Snap to buttons", "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
                     listOf("Off", "Light", "Strong"), context.prefs().getInt("joySnap", 1)) {
                     context.prefs().edit().putInt("joySnap", it).apply()
@@ -284,6 +289,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     JoyMouseService.homeOnly(context)) {
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
+                }
+                toggle("Hold the scroll button to keep scrolling", "One press scrolls one step as before. Hold it and the list keeps scrolling, faster the longer you hold, until you let go",
+                    context.prefs().getBoolean(JoyMouseService.SCROLL_HOLD, true)) {
+                    context.prefs().edit().putBoolean(JoyMouseService.SCROLL_HOLD, it).apply()
                 }
                 // Eier, 20. desember 2026: Hjem lukker alt, Meny er Tilbake utenfor hjemmeskjermen (begge kan slås av her)
                 toggle("Home closes all windows", "Settings, all apps, the app switcher, the phone menu, pop-ups and menus close when you press Home. " +
