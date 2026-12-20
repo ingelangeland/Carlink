@@ -176,6 +176,7 @@ class JoyMouseService : AccessibilityService() {
         phoneWindow?.close(now = true); phoneWindow = null
         doorWindow?.hide(now = true); doorWindow = null
         uncover()
+        magnetThread?.quitSafely(); magnetThread = null; magnet = null
         instance = null
         super.onDestroy()
     }
@@ -335,6 +336,7 @@ class JoyMouseService : AccessibilityService() {
             else if (pkg != null && pkg !in otherHomes && pkg != "com.android.systemui" || cls.endsWith(".Launcher")) androidRecents = false
             if (pkg != null && pkg in otherHomes && !androidRecents) otherHomeShown(pkg)
             if (pkg == CAR_SYSTEM) startupCarSystem()
+            lastHoverCheck = 0L   // nytt vindu: hent knappene på nytt ved neste bevegelse
             if (pkg != null && pkg != "com.android.systemui" && pkg != packageName + ".none") {
                 if (pkg != CAR_SYSTEM && pkg != packageName && pkg !in otherHomes) { lastAppPkg = pkg; lastAppAt = SystemClock.elapsedRealtime() }
                 currentPkg = pkg
@@ -1213,7 +1215,8 @@ class JoyMouseService : AccessibilityService() {
         override fun doFrame(frameTimeNanos: Long) {
             if (tx < 0) { animating = false; return }
             val now = SystemClock.uptimeMillis()
-            if (now - lastHoverCheck > 300) { lastHoverCheck = now; collectTargets() }
+            val refresh = refreshOnly; refreshOnly = false
+            if (!refresh && now - lastHoverCheck > 300) { lastHoverCheck = now; requestTargets() }
             // Trykk: stikka flytter seg litt når den trykkes ned. Prikken holdes i ro der den var
             // like før trykket, helt til du tydelig drar (da blir det rulling).
             if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > (learn?.dragThreshold() ?: 70f) && Build.VERSION.SDK_INT >= 26) {
@@ -1571,17 +1574,40 @@ class JoyMouseService : AccessibilityService() {
 
     // ------------------------------------------------------------------ hover (lyd og større prikk)
 
-    /** Knapper på skjermen akkurat nå (hentes ca. 3 ganger i sekundet mens prikken flyttes). */
-    private val targets = ArrayList<Rect>(256)
-    private val covers = ArrayList<Rect>(8)
-    /** Som [targets], klare til SnapLogic (lages bare når knappene hentes, ikke for hvert bilde). */
-    private var boxes: List<SnapLogic.Box> = emptyList()
+    /**
+     * Knapper på skjermen akkurat nå (hentes ca. 3 ganger i sekundet mens prikken flyttes). [boxes] = de samme, klare til SnapLogic.
+     * 3.0.1: hentes i en egen tråd. Før sto skjermtråden og ventet mens Android gikk gjennom alle knappene (loggen 12. desember 22:07:29:
+     * pekeren sto i 1 s). Lista byttes ut i ett stykke når den er ferdig, så pekeren alltid ser en hel liste.
+     */
+    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>)
+    @Volatile private var tg = Targets(emptyList(), emptyList())
+    private val targets: List<Rect> get() = tg.rects
+    private var magnetThread: android.os.HandlerThread? = null
+    private var magnet: Handler? = null
+    @Volatile private var collecting = false
+    /** Neste bilde er bare for å bruke en ny knappeliste: det henter ikke en ny (ellers ville hentingen aldri stoppe). */
+    private var refreshOnly = false
     private var sx = -1f
     private var sy = -1f
     private var snapTarget: Rect? = null
 
-    private fun collectTargets() {
-        targets.clear(); covers.clear()
+    /** Be om en ny knappeliste (i magnettråden). Når den er klar, tegnes ett bilde til med den, så magneten bruker den med en gang. */
+    private fun requestTargets() {
+        if (collecting || instance == null) return
+        val h = magnet ?: android.os.HandlerThread("carlink-magnet").also { it.start(); magnetThread = it }.let { Handler(it.looper) }.also { magnet = it }
+        collecting = true
+        h.post {
+            try { tg = collectTargets() } finally { collecting = false }
+            main.post {
+                if (tx >= 0 && !animating && (dot?.alpha ?: 0f) > 0f) {
+                    refreshOnly = true; animating = true; Choreographer.getInstance().postFrameCallback(frame)
+                }
+            }
+        }
+    }
+
+    private fun collectTargets(): Targets {
+        val targets = ArrayList<Rect>(256); val covers = ArrayList<Rect>(8)
         runCatching {
             val ws = windows ?: return@runCatching
             for (w in ws.sortedByDescending { it.layer }) {
@@ -1592,16 +1618,16 @@ class JoyMouseService : AccessibilityService() {
                 if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
                     (root == null || root.contentDescription == PASSIVE)) { root?.recycle(); w.recycle(); continue }
                 val wb = Rect(); w.getBoundsInScreen(wb)
-                if (root != null) { collect(root, 0); root.recycle() }
+                if (root != null) { collect(root, 0, targets, covers); root.recycle() }
                 covers.add(wb)
                 w.recycle()
                 if (targets.size > 400) break
             }
         }
-        boxes = targets.map { box(it) }
+        return Targets(targets, targets.map { box(it) })
     }
 
-    private fun collect(n: AccessibilityNodeInfo, depth: Int) {
+    private fun collect(n: AccessibilityNodeInfo, depth: Int, targets: ArrayList<Rect>, covers: List<Rect>) {
         if (depth > 40 || targets.size > 400 || !n.isVisibleToUser) return
         val r = Rect(); n.getBoundsInScreen(r)
         if (r.isEmpty) return
@@ -1610,7 +1636,7 @@ class JoyMouseService : AccessibilityService() {
             covers.none { it.contains(r.centerX(), r.centerY()) }) targets.add(r)   // ikke skjult av et vindu over
         for (i in 0 until n.childCount) {
             val c = n.getChild(i) ?: continue
-            collect(c, depth + 1); c.recycle()
+            collect(c, depth + 1, targets, covers); c.recycle()
         }
     }
 
@@ -1625,8 +1651,9 @@ class JoyMouseService : AccessibilityService() {
         val b = learn?.boost(currentPkg) ?: 0f   // lært: sterkere magnet i apper der du bommer
         val range = (if (strong) 80f else 36f) * (1f + b)
         val side = if (prefs().getBoolean("joyClicks", true)) (if (strong) 130f else 95f) * (1f + b * 0.3f) else range
-        val i = SnapLogic.pick(boxes, x, y, range, (range / side).coerceAtMost(1f), if (current == null) -1 else targets.indexOf(current))
-        return targets.getOrNull(i)
+        val t = tg   // samme liste for valget og svaret
+        val i = SnapLogic.pick(t.boxes, x, y, range, (range / side).coerceAtMost(1f), if (current == null) -1 else t.rects.indexOf(current))
+        return t.rects.getOrNull(i)
     }
 
     private fun snap(x: Float, y: Float) {

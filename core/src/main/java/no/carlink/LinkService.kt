@@ -258,11 +258,16 @@ class LinkService : Service() {
             .build()
     }
 
+    @Volatile private var channelReady = false
+
     private fun goForeground(sender: Boolean, audio: Boolean = false): Boolean {
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) {
+        // Kanalen lages én gang per oppstart (den blir liggende i Android): før ble den slettet og laget ved hver start av tjenesten –
+        // to kall til Android i skjermtråden, ett av dem tok 0,7 s (loggen 14. desember 19:05:05)
+        if (Build.VERSION.SDK_INT >= 26 && !channelReady) {
             runCatching { nm.deleteNotificationChannel("link") }   // den gamle, som viste seg i statuslinja
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "Connection (silent)", NotificationManager.IMPORTANCE_MIN).apply { setShowBadge(false) })
+            channelReady = true
         }
         var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
         if (sender && Perms.has(this, Manifest.permission.ACCESS_FINE_LOCATION)) {

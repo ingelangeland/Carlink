@@ -407,13 +407,24 @@ object LocalResume {
             caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
     }.getOrDefault(false)
 
+    /**
+     * Spør Android om nettet i en egen tråd: svaret kom av og til svært sent når skjermen var travel (20. desember 14:36:04–14:36:21:
+     * 16 s), og mens spørsmålet sto i skjermtråden frøs CarLink og musa helt («CarLink svarer ikke»). Samme spørsmål, samme svar og
+     * samme ventetid (hvert sekund, høyst 2 min); bare avgjørelsen og [then] kjøres i skjermtråden, som før.
+     */
+    private val netCheck = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-netcheck").apply { isDaemon = true } }
+
     private fun waitForInternet(ctx: Context, started: Long, minWaitMs: Long, then: (Long) -> Unit) {
-        val waited = SystemClock.elapsedRealtime() - started
-        if ((hasInternet(ctx) && waited >= minWaitMs) || waited > 120_000) {
-            if (waited > 120_000) AppLog.i("music", "no internet after 2 min – trying anyway")
-            then(waited); return
+        netCheck.execute {
+            val online = hasInternet(ctx)
+            main.post {
+                val waited = SystemClock.elapsedRealtime() - started
+                if ((online && waited >= minWaitMs) || waited > 120_000) {
+                    if (waited > 120_000) AppLog.i("music", "no internet after 2 min – trying anyway")
+                    then(waited)
+                } else main.postDelayed({ waitForInternet(ctx, started, minWaitMs, then) }, 1000)
+            }
         }
-        main.postDelayed({ waitForInternet(ctx, started, minWaitMs, then) }, 1000)
     }
 
     /** Medieknapp til appen. [play] = false: bare vekk den (starter prosessen uten å spille). */

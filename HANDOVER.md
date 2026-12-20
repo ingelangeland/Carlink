@@ -92,6 +92,16 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-20 – 3.0.1 / 2.2.6: CarLink froze 16 s and «not responding» (log 1436, before updating to 3.0).** At car on
+  (14:35:41) the screen was overloaded (load 9.9; system_server 115 %, logd 106 %, Play Store self-update, YT Music start).
+  `LocalResume.waitForInternet` asked `ConnectivityManager.getActiveNetwork` on the screen thread every second; one call hung
+  ~14:36:04–14:36:21 → screen froze 15.9 s, mouse dead, Home presses queued and fired together at 14:36:21, ANR 14:36:18.
+  The 7-day log had 7 freezes: 4 from this check (1.3, 2.7, 6.8, 15.9 s), 1 mouse magnet `collectTargets` (1.0 s, 12 Dec),
+  1 `createNotificationChannel` in `LinkService.goForeground` (0.7 s, 14 Dec), 1 accessibility node building in CarLink's own
+  settings (0.7 s, 19 Dec – caused by the magnet's query). Fixed: the internet check runs on its own thread (same answer,
+  same 1 s / 2 min timing, decision and `then` still on the screen thread); the channel is created once per service
+  instance; (3.x only) the magnet's button list is fetched on its own thread `carlink-magnet` and swapped in whole, one
+  extra frame uses it, a window change asks for a fresh list on the next movement. 2.2.6 on `v2` = the first two only.
 - **2026-12-20 – PC measuring tool (no app change).** `tools/maling/carlink-maling.ps1` + «Start ytelsesmåling.bat»
   (root of the PC folder, also in `tools/maling/`): finds the screen on port 7575, snapshot (dexopt status, all CarLink
   child processes / root helpers, top, meminfo, gfxinfo), atrace timeline of a CarLink restart (only on «j») and of 25 s
