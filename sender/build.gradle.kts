@@ -42,9 +42,9 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    // Kodekontroll (Android Lint): rapport i stedet for å stoppe bygget
+    // Kodekontroll (Android Lint): feil stopper bygget, advarsler står i rapporten (build/lint.txt)
     lint {
-        abortOnError = false
+        abortOnError = true   // 3.0-testregimet: en Lint-feil (ikke advarsel) stopper bygget på GitHub før noe publiseres
         checkReleaseBuilds = false
         textReport = true
         textOutput = file("build/lint.txt")

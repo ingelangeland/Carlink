@@ -65,7 +65,9 @@ object AppLog {
         }
     }
 
-    fun i(tag: String, msg: String) = add("$tag: ${msg.replace(Regex("current_uid \\d+\\s*"), "")}", false)
+    /** Skjermens `su` skriver «current_uid N» foran svaret: tas bort. Laget én gang (før: et nytt mønster for hver logglinje). */
+    private val uidNoise = Regex("current_uid \\d+\\s*")
+    fun i(tag: String, msg: String) = add("$tag: ${if ("current_uid" in msg) msg.replace(uidNoise, "") else msg}", false)
 
     /** Noe som ikke er en feil, men som er tregere eller rarere enn det skal være. */
     fun w(tag: String, msg: String) = add("$tag WARN: $msg", false)

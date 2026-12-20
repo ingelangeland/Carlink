@@ -1364,7 +1364,8 @@ class LinkService : Service() {
      * på bilskjermen bruker den. Krever at CarLink er valgt som «app for simulert posisjon»
      * i utvikleralternativene på skjermen.
      */
-    @Suppress("DEPRECATION")
+    // 1, 1 = Criteria.POWER_LOW / ACCURACY_FINE – samme tall som ProviderProperties.POWER_USAGE_LOW / ACCURACY_FINE i nyere Android
+    @Suppress("DEPRECATION") @android.annotation.SuppressLint("WrongConstant")
     private fun pushMockGps(l: Hub.Loc) {
         if (!prefs().getBoolean("mockGps", false)) { if (mockReady) stopMockGps(); return }
         // Nektet sist: ikke prøv igjen hvert sekund (det ga mye unødig arbeid), bare hvert minutt

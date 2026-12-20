@@ -40,7 +40,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     lint {
-        abortOnError = false
+        abortOnError = true   // 3.0-testregimet: en Lint-feil (ikke advarsel) stopper bygget på GitHub før noe publiseres
         checkReleaseBuilds = false
         textReport = true
         textOutput = file("build/lint.txt")

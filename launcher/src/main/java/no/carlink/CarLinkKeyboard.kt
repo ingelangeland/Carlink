@@ -21,6 +21,8 @@ import android.widget.TextView
  * Vises alltid – også når Android tror bilens knapper er et fysisk tastatur.
  */
 class CarLinkKeyboard : InputMethodService() {
+    /** Slutten på en setning (punktum, ?, ! og mellomrom): laget én gang, ikke ved hvert tastetrykk. */
+    private val SENTENCE_END = Regex("[.?!]\\s$")
     private enum class Mode(val label: String) { T9("T9"), ABC("ABC"), NUM("123") }
     private enum class Caps { NONE, ONCE, ALL }
 
@@ -61,6 +63,7 @@ class CarLinkKeyboard : InputMethodService() {
         KeyboardWords.preload(this, lang) }
 
     /** Alltid vis tastaturet, også når Android tror et fysisk tastatur er koblet til (bilens knapper). */
+    @android.annotation.SuppressLint("MissingSuperCall")   // med vilje: standarden (super) svarer nei når bilens knapper teller som tastatur
     override fun onEvaluateInputViewShown(): Boolean = true
     override fun onEvaluateFullscreenMode(): Boolean = false
 
@@ -306,7 +309,7 @@ class CarLinkKeyboard : InputMethodService() {
     private fun autoCaps() {
         if (caps != Caps.NONE) return
         val before = currentInputConnection?.getTextBeforeCursor(3, 0)?.toString() ?: return
-        if (before.isEmpty() || Regex("[.?!]\\s$").containsMatchIn(before)) { caps = Caps.ONCE; showState() }
+        if (before.isEmpty() || SENTENCE_END.containsMatchIn(before)) { caps = Caps.ONCE; showState() }
     }
 
     private fun delete() {

@@ -164,6 +164,7 @@ object StartGuard {
         java.io.File("/proc").list().orEmpty().firstOrNull { it[0].isDigit() && cmdline(it) == name }
 
     /** Les én type linjer fra ett av bilskjermens programmer. Starter på nytt hvis programmet gjør det. */
+    @android.annotation.SuppressLint("NewApi")   // Process.isAlive (Android 8+): StartGuard kjører bare på bilskjermen (Android 9)
     private fun follow(program: String, tag: String, line: (String) -> Unit) {
         while (true) {
             runCatching {

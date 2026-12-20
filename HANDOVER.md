@@ -34,6 +34,9 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
+- **3.0.0 (2026-12-20), untested in the car:** owner updates the phone, CarLink and Diagnose as usual, drives a day or two,
+  sends a log. Claude fills the «Numbers Claude compares» table in `TESTING.md` and picks the next round from
+  `REVIEW-3.0.md` (A first). If anything is worse than 2.x: Settings → Updates → «Version line» → 2, then Update.
 - **Version 2.0** (owner, 2026-12-10): suggest it unprompted when most of this is confirmed in car logs: calls + SMS (sound,
   reversing camera), light + tunnel on a long drive, speed sign on a whole drive, a week
   without faults. Already confirmed: screen off, smooth screen, Wi-Fi learning, music, mouse. Not required: 4G, automatic logs. The owner decides.
@@ -86,6 +89,15 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-20 – 3.0.0: version lines, test regime, first optimisation round (owner: optimise everything without changing
+  what any function does; 2.x must stay as an alternative update).** Branch `v2` = 2.x (2.2.5 = 2.2.4 + the version-line
+  choice), built by main's workflow into release `siste-2` with the same build number as 3.x, so Settings → Updates →
+  «Version line» (phone: Updates card) switches both ways without uninstalling; settings are kept. Rules: `TESTING.md`
+  (read it before changing code; 3.x must not change saved formats/messages 2.x reads). Whole-app review in
+  `REVIEW-3.0.md`: done = patterns built once instead of per log line / road point / key / car message, dead Snapchat rule
+  removed, Diagnose timeout call fixed for Android 7, Lint errors now stop the build (0 left), `SameResultTest` keeps the
+  old code and compares on real data. Proposed (needs a car log first): start-up stalls («screen thread busy» lines),
+  mouse magnet off the screen thread, count root helpers. **Not yet tried in the car.**
 - **2026-12-19 – 2.2.4: factory home not left running in the background.** 11:56 log: after the CarLink update at 11:52 the head unit started `com.spd.home` as fallback; `clearOtherHomes` removed its window (11:52:40) but the process stayed (134 MB). Now, after clearing, if `com.spd.home` runs and is not the resumed activity, `am kill com.spd.home` (background-only kill – never while showing or while it runs a service for the car). Not disabled, not force-stopped: still Android's fallback if CarLink crashes. Logs «the car screen's own home screen: CLEARED-CHECK com.spd.home stopped in the background / still running (busy for the car – left alone) / is showing – left alone».
 - **2026-12-19 – 2.2.3: no home-screen glimpse before the start picture; busy-task log.** 11:56 log: at car on (11:55:51.168) the head unit reported a config change (keyboard/navigation, changes=0x70); ReceiverActivity was recreated (attachBaseContext again 11:55:51.519) and the new home screen showed ~0.5 s without the picture until `reattach` moved it (11:55:52.505). Now ReceiverActivity also handles `keyboard|navigation` (no recreate – also less work at start) and `StartPicture.atActivityStart` moves a showing picture into a new home screen at once. Mouse: misses 0–4 %, no signal errors; the lag was screen-thread jank in the minutes after the 11:52 restart (90 of 844 frames slow at 11:53:35, worst 539 ms). New `Perf.watchSlowTasks` (launcher only): first 3 min after start, logs up to 20 «screen thread busy N ms: <handler/callback>» (≥ 150 ms), then switches itself off – read it in the next log before changing start-up work. Nothing in start-up order or timing was changed.
 - **2026-12-19 – 2.2.2: fused position for everything except tunnel dimming.** New `Hub.loc` = best position: fused when fresh (< 3 s) and ≤ 40 m, else GPS; one source at a time (LinkService: «floc» sets it when ≤ 40 m, «loc» only when fused is not active). Map, speedometer, mock GPS for other apps on the screen, weather and day/night read `Hub.loc`. Tunnel dimming (`RoadWatch` tunnel rules) still reads only `remoteLoc` (GPS). DemoFeeder sets both.

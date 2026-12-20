@@ -1,7 +1,7 @@
 # CarLink – notes for Claude
 
 Read this first. It is written for Claude Code sessions on the owner's Windows PC.
-Then read **HANDOVER.md**: what was decided and found in the owner's other Claude sessions, and what is
+Then read **TESTING.md** (the 3.0 test regime: rules every change follows) and **HANDOVER.md**: what was decided and found in the owner's other Claude sessions, and what is
 waiting for an answer. Before you start: `git pull`. When you finish: add a short entry to HANDOVER.md,
 commit and push, so the other session sees it.
 
@@ -67,6 +67,10 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 ## Building
 - Gradle, Kotlin, JDK 17, compileSdk 35, minSdk 24. All apps are signed with the **new secret key** (not in
   the repo) and, in CI, with key rotation from the old public `carlink.keystore` – see `signing/README.md`.
+- **Version lines** (owner, 20 Dec 2026): **3.x** = branch `main` → release `siste`; **2.x** = branch `v2` → release
+  `siste-2`, kept so the owner can always go back (Settings → Updates → «Version line»). Main's workflow builds both with
+  the same build number. 3.x must not change saved formats or the phone↔screen messages in a way 2.x can't read
+  (TESTING.md §1). Work goes on `main`; only fixes that must reach 2.x are also committed on `v2` (bump its VERSION).
 - **Version name** (owner, 13 Dec 2026): the file `VERSION` (e.g. `2.0.0`) is the name shown in all apps and version.json.
   Bump it in every commit that publishes: bug fix or small fix → last number (2.0.0 → 2.0.1); new function → middle
   number and last back to 0 (2.0.3 → 2.1.0). Docs-only `[skip ci]` commits don't bump. versionCode stays the run number.

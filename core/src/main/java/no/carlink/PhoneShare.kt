@@ -24,6 +24,7 @@ import org.json.JSONObject
  */
 @SuppressLint("MissingPermission")
 object PhoneShare {
+    private val STORY = Regex("stor|histor", RegexOption.IGNORE_CASE)
     val perms = arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE,
         Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS)
 
@@ -116,10 +117,8 @@ object PhoneShare {
         // Bare ekte samtaler er meldinger (eier, 13. desember: en Snapchat-story havnet blant SMS-ene). Resten er notifikasjoner.
         // Snapchat merker også stories som «melding» (loggen 13. desember 20:20): kanalen eller teksten avslører dem
         val channel = if (android.os.Build.VERSION.SDK_INT >= 26) n.channelId.orEmpty() else ""
-        val story = Regex("stor|histor", RegexOption.IGNORE_CASE).containsMatchIn(channel) ||
-            sbn.packageName == "com.snapchat.android" && Regex("\bstor(y|ies)\b|historie", RegexOption.IGNORE_CASE).containsMatchIn(
-                listOf(n.extras.getCharSequence(Notification.EXTRA_TITLE), n.extras.getCharSequence(Notification.EXTRA_TEXT), style?.messages?.lastOrNull()?.text)
-                    .joinToString(" ") { it?.toString().orEmpty() })
+        // (Snapchat-regelen for teksten er fjernet i 3.0: hit kommer bare Messenger – alle andre apper går til notifikasjonene over)
+        val story = STORY.containsMatchIn(channel)
         val isMsg = !story && n.category != Notification.CATEGORY_SOCIAL &&
             (if (style != null) style.messages.isNotEmpty() else n.category == Notification.CATEGORY_MESSAGE)
         if (!isMsg) { other(ctx, sbn); return }

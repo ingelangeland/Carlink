@@ -15,6 +15,8 @@ import androidx.core.content.IntentCompat
  */
 class BtTrigger : BroadcastReceiver() {
 
+    // dev.name kan kaste SecurityException uten Bluetooth-tillatelsen: fanges av runCatching under
+    @android.annotation.SuppressLint("MissingPermission")
     override fun onReceive(ctx: Context, intent: Intent) {
         val dev = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java) ?: return
         val p = ctx.prefs()

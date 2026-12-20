@@ -58,6 +58,10 @@ class JoyMouseService : AccessibilityService() {
         /** Bilens eget system bare ved dobbeltklikk på Hjem (scrolleknappene ruller i stedet). */
         fun homeOnly(ctx: Context) = ctx.prefs().getBoolean("carHomeOnly", true)
         fun running() = instance != null
+        // Faste tallsett for lesingen av bilens meldinger: laget én gang (før: nye sett for hver melding, mange i sekundet)
+        private val KNOWN_FRAMES = hashSetOf(0x57, 0x11, 0x30, 0x22, 0x0a)
+        private val KNOWN_WHEEL = hashSetOf(0x01, 0x02, 0x04, 0x05, 0x10, 0x11)
+        private val KNOWN_STICK = hashSetOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -1115,16 +1119,16 @@ class JoyMouseService : AccessibilityService() {
     private fun newSignal(parts: List<String>, b: IntArray) {
         if (SystemClock.elapsedRealtime() - readerStartedAt < 800) return
         if (b[0] == 0x21) { if (b[3] == 1 && wheelLogs++ < 60) AppLog.i("buttons", "wheel button ${parts[2]}"); return }
-        if (b[0] in setOf(0x57, 0x11, 0x30, 0x22, 0x0a)) return
+        if (b[0] in KNOWN_FRAMES) return
         val s = parts.take(8).joinToString(" ")
         val seen = seenSignals.getOrPut(b[0]) { HashSet() }
         if (seen.size < 12 && seen.add(s)) AppLog.i("buttons", "car signal: $s")
     }
 
     private fun parse(line: String) {
-        if (line.contains("rxData:")) frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
         val i = line.indexOf("rxData:")
         if (i < 0) return
+        frameTap?.invoke(line.substringAfter("rxData:").substringBefore(',').trim())
         val end = line.indexOf(',', i).let { if (it < 0) line.length else it }
         val parts = line.substring(i + 7, end).trim().split(' ')
         if (parts.size < 4) return
@@ -1134,7 +1138,7 @@ class JoyMouseService : AccessibilityService() {
         if (tooLate(line) && b[0] != 0x0a) return
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
         // 21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
-        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in setOf(0x01, 0x02, 0x04, 0x05, 0x10, 0x11) || b[0] == 0x22 && b[2] !in setOf(0x10, 0x2a, 0x32, 0x33, 0x34, 0x81, 0x82)) &&
+        if (b.size >= 4 && (b[0] == 0x21 && b[2] !in KNOWN_WHEEL || b[0] == 0x22 && b[2] !in KNOWN_STICK) &&
             SystemClock.elapsedRealtime() - readerStartedAt > 800) {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }

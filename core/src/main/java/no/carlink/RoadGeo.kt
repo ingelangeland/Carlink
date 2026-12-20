@@ -31,17 +31,21 @@ object RoadGeo {
 
     // ---------------------------------------------------------------- WKT
 
+    // Laget én gang: før ble mønsteret laget på nytt for hvert punkt (tusenvis per område som lastes ned)
+    private val PART = Regex("""\(([^()]*)\)""")
+    private val SPACES = Regex("\\s+")
+
     /** «LINESTRING Z (lat lon h, …)» eller «MULTILINESTRING Z ((…),(…))» → linjer (minst to punkter). */
     fun parseWkt(wkt: String): List<List<Pt>> {
         val start = wkt.indexOf('(')
         if (start < 0) return emptyList()
         val body = wkt.substring(start)
         val parts = if (wkt.trimStart().uppercase().startsWith("MULTILINESTRING"))
-            Regex("""\(([^()]*)\)""").findAll(body).map { it.groupValues[1] }.toList()
+            PART.findAll(body).map { it.groupValues[1] }.toList()
         else listOf(body.trim().removePrefix("(").removeSuffix(")"))
         return parts.mapNotNull { part ->
             val pts = part.split(',').mapNotNull { c ->
-                val n = c.trim().split(Regex("\\s+"))
+                val n = c.trim().split(SPACES)
                 val lat = n.getOrNull(0)?.toDoubleOrNull(); val lon = n.getOrNull(1)?.toDoubleOrNull()
                 if (lat == null || lon == null) null else Pt(lat, lon)
             }

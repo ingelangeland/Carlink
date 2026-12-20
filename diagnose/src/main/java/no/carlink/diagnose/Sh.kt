@@ -9,11 +9,21 @@ object Sh {
         val out = StringBuilder()
         val reader = Thread { runCatching { p.inputStream.bufferedReader().use { out.append(it.readText()) } } }.apply { start() }
         p.outputStream.bufferedWriter().use { it.write(script); it.write("\nexit\n") }
-        if (!p.waitFor(timeoutS, TimeUnit.SECONDS)) { p.destroy(); return@runCatching out.toString() + "\n(timed out)" }
+        if (!waitSeconds(p, timeoutS)) { p.destroy(); return@runCatching out.toString() + "\n(timed out)" }
         reader.join(2000)
         // Bilskjermens «su» skriver selv en linje («current_uid 10082») først – den er ikke en del av svaret
         out.toString().lineSequence().filterNot { it.startsWith("current_uid ") }.joinToString("\n")
     }.getOrDefault("(root not available)")
+
+    /** Process.waitFor med tidsgrense, også på Android 7 (der den innebygde mangler – Lint-feil funnet i 3.0-gjennomgangen). */
+    private fun waitSeconds(p: Process, seconds: Long): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= 26) return p.waitFor(seconds, TimeUnit.SECONDS)
+        val end = System.currentTimeMillis() + seconds * 1000
+        while (System.currentTimeMillis() < end) {
+            try { p.exitValue(); return true } catch (_: IllegalThreadStateException) { Thread.sleep(50) }
+        }
+        return false
+    }
 
     /** Starter en root-prosess som skriver linjer fortløpende (f.eks. logcat). Stoppes med destroy(). */
     fun stream(script: String, onLine: (String) -> Unit): Process? = runCatching {

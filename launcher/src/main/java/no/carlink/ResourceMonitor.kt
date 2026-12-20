@@ -19,6 +19,7 @@ import android.widget.TextView
  * og stoppes når den lukkes – ingenting går i bakgrunnen.
  */
 class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
+    private val SPACES = Regex("\\s+")
 
     /** Minnebruk per app (MB), oppdateres hvert 3. sekund mens den er åpen. */
     var onAppMemory: ((Map<String, Int>) -> Unit)? = null
@@ -106,7 +107,7 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
             when (l) { "CPU", "MEM", "TEMP", "PS" -> { section = l; continue } }
             when (section) {
                 "CPU" -> if (l.startsWith("cpu ")) {
-                    val n = l.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
+                    val n = l.trim().split(SPACES).drop(1).mapNotNull { it.toLongOrNull() }
                     if (n.size >= 5) {
                         val idle = n[3] + n[4]; val total = n.sum()
                         if (lastIdle >= 0 && total > lastTotal) {
@@ -119,7 +120,7 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
                     }
                 }
                 "MEM" -> {
-                    val kb = l.split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: 0
+                    val kb = l.split(SPACES).getOrNull(1)?.toLongOrNull() ?: 0
                     if (l.startsWith("MemTotal")) memTotal = kb else memAvail = kb
                 }
                 "TEMP" -> {
@@ -131,7 +132,7 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
                     }
                 }
                 "PS" -> {
-                    val f = l.trim().split(Regex("\\s+"))
+                    val f = l.trim().split(SPACES)
                     val rss = f.getOrNull(0)?.toIntOrNull() ?: continue
                     val pkg = f.getOrNull(1)?.substringBefore(':') ?: continue
                     if ('.' in pkg) apps[pkg] = (apps[pkg] ?: 0) + rss / 1024
