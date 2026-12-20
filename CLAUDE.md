@@ -70,7 +70,8 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 - **Version lines** (owner, 20 Dec 2026): **3.x** = branch `main` → release `siste`; **2.x** = branch `v2` → release
   `siste-2`, kept so the owner can always go back (Settings → Updates → «Version line»). Main's workflow builds both with
   the same build number. 3.x must not change saved formats or the phone↔screen messages in a way 2.x can't read
-  (TESTING.md §1). Work goes on `main`; only fixes that must reach 2.x are also committed on `v2` (bump its VERSION).
+  (TESTING.md §1). Work goes on `main`. **`v2` is the owner's fallback (2.2.6): never commit, push or change anything on it
+  without the owner's explicit yes for that change (owner, 20 Dec 2026).**
 - **Version name** (owner, 13 Dec 2026): the file `VERSION` (e.g. `2.0.0`) is the name shown in all apps and version.json.
   Bump it in every commit that publishes: bug fix or small fix → last number (2.0.0 → 2.0.1); new function → middle
   number and last back to 0 (2.0.3 → 2.1.0). Docs-only `[skip ci]` commits don't bump. versionCode stays the run number.

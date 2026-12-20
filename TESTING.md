@@ -21,7 +21,8 @@ possible. This file is the rulebook every change follows. Claude reads it before
   (keys and value types), files in `files/` (logs, roads, battery, phone cache, learning), the phone↔screen messages in
   `Protocol.kt`/`LinkService`. New things get *new* keys/fields that 2.x simply ignores. A 3.x phone must work with a
   2.x screen and the other way round.
-- A fix that must also reach 2.x: commit it on `v2` too (cherry-pick), bump the last number in `v2`'s `VERSION`.
+- **2.x is the fallback and is frozen at 2.2.6** (owner, 20 Dec 2026): nothing is changed on `v2` without the owner's
+  explicit yes for that particular change. If a fix seems needed there, ask first.
 
 ## 2. Automatic checks – on every push, before anything is published
 
