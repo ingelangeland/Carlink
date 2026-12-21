@@ -399,20 +399,38 @@ class LinkService : Service() {
 
     /** Telefonen: når har den en Wi-Fi-/hotspot-adresse skjermen kan nå? (i tidslinjen) */
     private fun phoneNetMark() {
-        scope.launch {
+        netMarkJob?.cancel()
+        netMarkJob = scope.launch {
             var waited = 0
-            while (isActive && waited < 120_000 && !Hub.connected.value) {
+            // Når begynner Android å slå på hotspoten, og når er den på? (deler telefonens ~8 s i venting og oppstart; bare til loggen)
+            val apRx = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) {
+                    when (i.getIntExtra("wifi_state", -1)) { 12 -> ConnTimeline.mark("hotspot switching on"); 13 -> ConnTimeline.mark("hotspot on (Android)") }
+                }
+            }
+            runCatching { ContextCompat.registerReceiver(this@LinkService, apRx, android.content.IntentFilter("android.net.wifi.WIFI_AP_STATE_CHANGED"),
+                ContextCompat.RECEIVER_NOT_EXPORTED) }.logFail("link: hotspot state")
+            try { while (isActive && waited < 120_000 && !Hub.connected.value) {
                 val names = runCatching { NetworkInterface.getNetworkInterfaces().toList()
                     .filter { it.isUp && it.inetAddresses.toList().any { a -> a is Inet4Address && !a.isLoopbackAddress } }
                     .map { it.name } }.getOrDefault(emptyList())
                 val ap = names.firstOrNull { it.startsWith("ap") || it.startsWith("swlan") || it.startsWith("softap") || it == "wlan1" }
-                if (ap != null) { ConnTimeline.mark("hotspot ready ($ap)"); break }
-                if (names.any { it.startsWith("wlan") }) { ConnTimeline.mark("phone network ready (${names.joinToString(",")})"); break }
-                if (waited == 0) ConnTimeline.mark("no hotspot/Wi-Fi yet (${names.joinToString(",").ifBlank { "only mobile data" }})")
-                delay(500); waited += 500
-            }
+                if (ap != null) {
+                    // Sto den på alt ved første sjekk, vet vi ikke når den kom
+                    if (waited > 0 && hotspotUpAt == 0L) hotspotUpAt = android.os.SystemClock.elapsedRealtime()
+                    ConnTimeline.mark("hotspot ready ($ap)"); break
+                }
+                hotspotUpAt = 0L
+                // Hjemmenettet (wlan) er ikke hotspoten: noter det, men følg med videre til hotspoten kommer (før 3.3.4 stoppet målingen her)
+                if (names.any { it.startsWith("wlan") }) ConnTimeline.mark("phone network ready (${names.joinToString(",")})")
+                else if (waited == 0) ConnTimeline.mark("no hotspot/Wi-Fi yet (${names.joinToString(",").ifBlank { "only mobile data" }})")
+                delay(250); waited += 250
+            } } finally { runCatching { unregisterReceiver(apRx) } }
         }
     }
+    private var netMarkJob: Job? = null
+    /** Når telefonens hotspot kom på (elapsedRealtime), 0 = ikke sett komme på. */
+    @Volatile private var hotspotUpAt = 0L
 
     private suspend fun runInterruptibleAccept(server: ServerSocket): Socket = withContext(Dispatchers.IO) { server.accept() }
 
@@ -619,11 +637,26 @@ class LinkService : Service() {
             while (coroutineContext.isActive && (Hub.parked.value || !getSystemService(PowerManager::class.java).isInteractive)) delay(2000)
             var last = ""; var seen = false; var lastKick = -10_000L; var lastLook = -10_000L; var kicks = 0; var wifiOnAsked = false
             val t0 = android.os.SystemClock.elapsedRealtime()
+            trace.begin(t0)
+            val step = { s: String -> trace.add(android.os.SystemClock.elapsedRealtime(), s) }
+            // Hver endring i påkoblingen i det den skjer, også avviste forsøk (bare til loggen)
+            val supRx = object : android.content.BroadcastReceiver() {
+                @Suppress("DEPRECATION")
+                override fun onReceive(c: Context, i: Intent) {
+                    if (isInitialStickyBroadcast) return
+                    i.getParcelableExtra<android.net.wifi.SupplicantState>(WifiManager.EXTRA_NEW_STATE)?.let {
+                        step(it.name.lowercase().replace('_', ' ') + if (i.hasExtra(WifiManager.EXTRA_SUPPLICANT_ERROR)) " (refused)" else "") }
+                }
+            }
+            @Suppress("DEPRECATION")
+            runCatching { ContextCompat.registerReceiver(this, supRx, android.content.IntentFilter(WifiManager.SUPPLICANT_STATE_CHANGED_ACTION),
+                ContextCompat.RECEIVER_NOT_EXPORTED) }.logFail("wifi: joining state")
+            var searches = 0
             // Læring: hvilken måte å koble til på som brukes denne gangen. Måles bare når Wi-Fi starter helt fra av.
             val way = WifiLearn.choose(this@LinkService)
             val firstAsk = way.firstAsk(WifiLearn.usual(this@LinkService))
             var cold = false
-            while (coroutineContext.isActive && !Hub.connected.value && android.os.SystemClock.elapsedRealtime() - t0 < 90_000) {
+            try { while (coroutineContext.isActive && !Hub.connected.value && android.os.SystemClock.elapsedRealtime() - t0 < 90_000) {
                 @Suppress("DEPRECATION")
                 val st = when {
                     !wm.isWifiEnabled -> "Wi-Fi off"
@@ -671,6 +704,8 @@ class LinkService : Service() {
                     val found = ssid != null && out.substringAfter("RESULTS", "").lines().any { l ->
                         val f = l.split('\t'); f.size >= 5 && f[4].trim() == ssid
                     }
+                    searches++
+                    step(if (found) "search $searches: seen" else "search $searches: not there")
                     if (found && !seen) { seen = true; ConnTimeline.mark("hotspot visible") }
                     // Ble den tilkoblet mens vi lette? Da må vi ikke be på nytt – det kan bryte forbindelsen.
                     @Suppress("DEPRECATION")
@@ -690,6 +725,7 @@ class LinkService : Service() {
                                 if (a && b) "ok" else "refused"
                             }
                         }.getOrElse { it.javaClass.simpleName }
+                        step("asked to join")
                         ConnTimeline.mark("asked Android to join the hotspot (#$kicks: $note${if (found) "" else ", not seen yet"})")
                     }
                 }
@@ -702,17 +738,22 @@ class LinkService : Service() {
                     // Husk kanalen, så neste oppstart kan lete der først
                     @Suppress("DEPRECATION") val f = wm.connectionInfo?.frequency ?: 0
                     if (f > 0) prefs().edit().putInt("hotspotFreq", f).apply()
+                    step("address")
                     break
                 }
                 delay(300)
-            }
+            } } finally { runCatching { unregisterReceiver(supRx) } }
             // Vent til forbindelsen har vært oppe og falt igjen, og skjermen er på (ikke i hvile), før neste runde
             Hub.connected.first { it }
+            if (searches > 0) { step("connected"); AppLog.i("wifi", "how it went (s): ${trace.summary()}") }
             if (cold) WifiLearn.done(this@LinkService, way, android.os.SystemClock.elapsedRealtime() - t0)
             Hub.connected.first { !it }
             while (coroutineContext.isActive && (Hub.parked.value || !getSystemService(PowerManager::class.java).isInteractive)) delay(2000)
         }
     }
+
+    /** Hvert steg i skjermens siste Wi-Fi-tilkobling, til loggen (3.3.4). */
+    private val trace = WifiTrace()
 
     /** Kjører et lite skript som root (skriptet sendes inn, slik «su» på bilskjermen vil ha det). */
     private fun rootSh(script: String): String = runCatching {
@@ -840,7 +881,13 @@ class LinkService : Service() {
         }
         out.trySend(JSONObject().put("t", "hello").put("name", Build.MODEL)
             .put("tz", java.util.TimeZone.getDefault().id).put("now", System.currentTimeMillis())
-            .apply { if (!isSender) put("key", CarPhone.key(this@LinkService)) }.toString())
+            .apply { if (!isSender) put("key", CarPhone.key(this@LinkService)) }
+            // Til skjermens måling av tilkoblingen (3.3.4; eldre versjoner overser feltene): hvor lenge siden hotspoten og bilens Bluetooth kom
+            .apply { if (isSender) {
+                if (hotspotUpAt > 0) put("hsAgo", android.os.SystemClock.elapsedRealtime() - hotspotUpAt)
+                if (ConnTimeline.startReason().startsWith("car Bluetooth")) put("btAgo", ConnTimeline.age())
+                hotspotUpAt = 0L                       // gjelder bare den første tilkoblingen etter at den kom
+            } }.toString())
         if (isSender) Hub.onNotif = { sbn, posted -> if (posted) PhoneShare.posted(this@LinkService, sbn) else PhoneShare.removed(this@LinkService, sbn) }
         ConnTimeline.finish(if (isSender) "connected to the screen" else "connected to the phone")?.let { steps ->
             // Skjermen sender sin tidslinje til telefonen, så telefonens logg har begge sider
@@ -923,6 +970,7 @@ class LinkService : Service() {
                 if (!isSender) o.optString("tz").takeIf { it.isNotBlank() }?.let { TimeZoneSync.apply(this, it) }
                 // … og telefonens klokke (bilskjermen kan stå på feil dato etter en kald start)
                 if (!isSender && o.has("now")) ClockSync.fromPhone(this, o.optLong("now"))
+                if (!isSender) WifiTrace.afterHotspot(o.optLong("hsAgo", -1), o.optLong("btAgo", -1))?.let { AppLog.i("wifi", it) }
             }
             "cmd" -> if (isSender && Hub.shareMusic.value) MediaListener.control(o.optString("a"))
             "timeline" -> if (isSender) o.optJSONArray("steps")?.let { ConnTimeline.logRemote(o.optString("start"), it) }
