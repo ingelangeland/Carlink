@@ -19,6 +19,37 @@ bygg på nytt med det nummeret (`GITHUB_RUN_NUMBER=… gradle :launcher:assemble
 
 ## I bilen – i denne rekkefølgen
 
+**Rekkefølgen, bestemt av eieren 22. des.** (nettjenesten som står fast, forstyrrer de andre målingene, så den tas før musa og oppstarten):
+| Trinn | Hva | Merk |
+|---|---|---|
+| 1 | **Kald start med 3.4.0**, ingenting rørt: musa, hotspoten, Wi-Fi og musikken i samme start (mus-punkt 1, W1b/W2, N0) | Musikk på da bilen ble slått av sist. **Hent systemloggen straks PC-en er tilkoblet** – den dekker bare de siste minuttene |
+| 2 | **Ryddesjekken** (R1), bare lesing | Før noe endres |
+| 3 | **Musikken** (N0–N3) | Høyst ~20 min, så videre til musa |
+| 4 | **Musa**, resten av lista | Skal bli ferdig i denne økta |
+| 5 | **Wi-Fi** (W1–W3) | Hver start med hotspot teller også fra trinn 3 |
+| 6 | **Oppstarten** (S1–S3) | Kan utsettes |
+
+Dårlig tid: trinn 1–4, resten venter.
+
+### Hva kan ryddes på skjermen? (eier 22. des.) – ~5 min, bare lesing
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| R1 | Sjekken, **før N1** (så databruk-historikken ses slik den er) | `sh tools/bilokt/rydde-sjekk.sh <adresse:7575>`, lagres i `bilokt-resultat\`. Leser bare | Vi vet hvor stor databruk-historikken er, hva som ligger av feilrapporter og hva som starter samtidig med CarLink |
+| R2 | Kort liste til eieren: hva, gevinst, kan det angres | Ingenting slettes eller skrus av før eieren har sagt ja til akkurat den linja. Kopi til PC-en først. Aldri: systemdelen, `com.spd.*` | Eieren har svart på hver linje |
+
+### Musikken i gang uten å vente på Androids nettjeneste (logg 22. des., 2.1d) – ~10 min
+Skjermens nettjeneste står fast etter tilkobling mens den lagrer databruk-advarsler; «internett klart» kom 30 s etter at nettet virket.
+Hver måling = tenning av, vent til skjermen er av, tenning på. Musikken må spille når bilen slås av. Mål **én** ting om gangen:
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| N0 | Som i dag (3.4.0) | 2 starter. `sh tools/bilokt/nett-advarsler.sh <adresse:7575> status` rett etterpå | Tid fra «Wi-Fi i bruk» til «Android godkjente», og når musikken spilte |
+| N1 | Innstillingen: `… nett-advarsler.sh <adresse> av` på 3.4.0 | 2 starter. Selve advarslene kan fortsatt stå i loggen; det er **tiden** som teller | Kortere tid? Hvis ikke: `… paa` igjen |
+| N2 | Testversjon `CarLink-nett.apk` (grenen `bil-nett`), innstillingen `paa` | 2 starter. Les «internet works after … s (CarLink's own check)» og når det spiller. Riktig sang/kø? | Musikken spiller før «internet ready», og køen er den samme |
+| N3 | Begge sammen, hvis hver av dem hjalp | 2 starter | Best av alle, ingenting dårligere |
+
+Trykk også pause rett etter at musikken har startet av seg selv: den skal **ikke** starte igjen.
+
+### Musa
 | # | Hva | Hvordan | Ferdig når |
 |---|---|---|---|
 | 1 | **Kald start** (bilen har stått av lenge) | Logg rett etter start: «first live car signal … s», «car signal delay …» (3.3.3), om «RaiseGeneralHandle» er borte fra «busiest tags» (3.3.2) | Musa virker innen ~5 s etter at CarLink er på skjermen |
@@ -33,13 +64,6 @@ bygg på nytt med det nummeret (`GITHUB_RUN_NUMBER=… gradle :launcher:assemble
 | 10 | **Bom**: «no buttons known» i YouTube Music (magneten ser ikke knappene der) | Museopptak i YT Music | Forklart / rettet |
 | 11 | **Kappløp med to raske Meny-trykk** utenfor hjemmeskjermen: det andre kan åpne app-veksleren i stedet for «Tilbake» (avspillingen 21. des.) | To raske Meny-trykk i CarLinks innstillinger og i en app | Begge trykk gjør det samme hver gang |
 
-### Oppstarten – kort punkt på slutten (~6 min)
-| # | Hva | Hvordan | Ferdig når |
-|---|---|---|---|
-| S1 | Måle før og etter | `sh tools/bilokt/maal-oppstart.sh 3 …bilskjerm.apk …start-b.apk …start-b.apk …bilskjerm.apk` (a b b a = rettferdig; CarLink startes på nytt 12 ganger, ~15 s hver). Eieren rører ikke skjermen | Median for begge: første bilde, trege bilder, verste, tapt tid |
-| S2 | Avgjøre | B går videre bare hvis den er bedre og ingenting er dårligere. «parts»-linja viser hva som er tyngst av resten | Tall skrevet i HANDOVER |
-| S3 | «All apps» åpnet innen 3 s etter start, og senere | Eieren åpner med to Meny-trykk | Alle appene vises med en gang begge ganger |
-
 ### Wi-Fi: koble fortere til hotspoten (eier 21. des.) – ~10 min
 Kjent fra loggene (uke 51): telefonens hotspot er klar **7,5–8,5 s etter bilens Bluetooth** (nesten likt hver gang). Fra hotspoten er
 klar til tilkoblet: vanligvis 2–3 s, verst 6–7 s; selve påkoblingen er 1 s når alt går bra. Tap: søk bare hvert 2.–3. s, og avvist
@@ -51,23 +75,12 @@ første forsøk når hotspoten nettopp er startet (20. des. 17:28:01, kostet 1,2
 | W2 | Måle dagens måte | Hotspot og bilens Wi-Fi av og på 5 ganger; les «wifi: connected … s after the hotspot was on» og «how it went» | Median og verste |
 | W3 | Testversjon `CarLink-wifi.apk` (grenen `bil-wifi2`: tre korte søk på rad, stopper i det hotspoten er sett) | Som W2, 5 ganger, annenhver gang med W2 | Går videre bare hvis medianen er bedre og ingen forsøk er dårligere |
 
-### Musikken i gang uten å vente på Androids nettjeneste (logg 22. des., 2.1d) – ~10 min
-Skjermens nettjeneste står fast etter tilkobling mens den lagrer databruk-advarsler; «internett klart» kom 30 s etter at nettet virket.
-Hver måling = tenning av, vent til skjermen er av, tenning på. Musikken må spille når bilen slås av. Mål **én** ting om gangen:
+### Oppstarten – kort punkt helt til slutt (~6 min)
 | # | Hva | Hvordan | Ferdig når |
 |---|---|---|---|
-| N0 | Som i dag (3.4.0) | 2 starter. `sh tools/bilokt/nett-advarsler.sh <adresse:7575> status` rett etterpå | Tid fra «Wi-Fi i bruk» til «Android godkjente», og når musikken spilte |
-| N1 | Innstillingen: `… nett-advarsler.sh <adresse> av` på 3.4.0 | 2 starter. Selve advarslene kan fortsatt stå i loggen; det er **tiden** som teller | Kortere tid? Hvis ikke: `… paa` igjen |
-| N2 | Testversjon `CarLink-nett.apk` (grenen `bil-nett`), innstillingen `paa` | 2 starter. Les «internet works after … s (CarLink's own check)» og når det spiller. Riktig sang/kø? | Musikken spiller før «internet ready», og køen er den samme |
-| N3 | Begge sammen, hvis hver av dem hjalp | 2 starter | Best av alle, ingenting dårligere |
-
-Trykk også pause rett etter at musikken har startet av seg selv: den skal **ikke** starte igjen.
-
-### Hva kan ryddes på skjermen? (eier 22. des.) – ~5 min, bare lesing
-| # | Hva | Hvordan | Ferdig når |
-|---|---|---|---|
-| R1 | Sjekken, **før N1** (så databruk-historikken ses slik den er) | `sh tools/bilokt/rydde-sjekk.sh <adresse:7575>`, lagres i `bilokt-resultat\`. Leser bare | Vi vet hvor stor databruk-historikken er, hva som ligger av feilrapporter og hva som starter samtidig med CarLink |
-| R2 | Kort liste til eieren: hva, gevinst, kan det angres | Ingenting slettes eller skrus av før eieren har sagt ja til akkurat den linja. Kopi til PC-en først. Aldri: systemdelen, `com.spd.*` | Eieren har svart på hver linje |
+| S1 | Måle før og etter | `sh tools/bilokt/maal-oppstart.sh 3 …bilskjerm.apk …start-b.apk …start-b.apk …bilskjerm.apk` (a b b a = rettferdig; CarLink startes på nytt 12 ganger, ~15 s hver). Eieren rører ikke skjermen | Median for begge: første bilde, trege bilder, verste, tapt tid |
+| S2 | Avgjøre | B går videre bare hvis den er bedre og ingenting er dårligere. «parts»-linja viser hva som er tyngst av resten | Tall skrevet i HANDOVER |
+| S3 | «All apps» åpnet innen 3 s etter start, og senere | Eieren åpner med to Meny-trykk | Alle appene vises med en gang begge ganger |
 
 **Etter økta:** ørliten ekstra demping av Fast response (forutsigelsen 55 % → ~50 %, testet på opptaket som før).
 
