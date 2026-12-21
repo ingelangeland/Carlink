@@ -446,6 +446,8 @@ class JoyMouseService : AccessibilityService() {
                         if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
+                        // 3.3.3 (til bil-økten): bilens eget system startet uten at et pilknapp-trykk var sett like før – slik oppstår hoppene
+                        if (l.startsWith("CAR-LET-THROUGH")) AppLog.i("joystick", "start guard let the car's own system through (${l.substringAfter("CAR-LET-THROUGH").trim()})")
                     }
                 }
             }
@@ -1004,6 +1006,7 @@ class JoyMouseService : AccessibilityService() {
         if (readerOn) return
         readerOn = true
         usePid = true; quietLimit = 15_000L
+        lagSinceStart = SystemClock.elapsedRealtime(); firstLiveLogged = false; lagReset(lagSinceStart)
         reader = Thread({ readLoop() }, "carlink-joymouse").apply { isDaemon = true; start() }
         Thread({ voltageLoop() }, "carlink-voltage").apply { isDaemon = true; start() }
         if (!quietDone && !replaying) {
@@ -1112,6 +1115,33 @@ class JoyMouseService : AccessibilityService() {
 
     @Volatile private var quickRestart = false
 
+    // ---- Forsinkelsen på bilens meldinger (3.3.3, til bil-økten): de første 3 minuttene etter start hvert 30. sekund, siden hvert
+    // 10. minutt hvis noe var tregere enn 0,3 s. Og når den første ferske meldingen kom (da virker musa). Bare på lesetråden.
+    private var lagSinceStart = 0L
+    private var firstLiveLogged = false
+    private var lagN = 0
+    private var lagSum = 0L
+    private var lagMax = 0L
+    private var lagLate = 0
+    private var lagWinAt = 0L
+
+    private fun lagReset(now: Long) { lagN = 0; lagSum = 0L; lagMax = 0L; lagLate = 0; lagWinAt = now }
+
+    private fun noteLag(lag: Long, now: Long) {
+        if (lag < -2000 || lag > 120_000) return               // klokka ikke stilt ennå, eller en gammel linje
+        val l = lag.coerceAtLeast(0)
+        if (!firstLiveLogged && l < 700) {
+            firstLiveLogged = true
+            AppLog.i("joystick", "first live car signal ${(now - lagSinceStart) / 100 / 10.0} s after the reading started")
+        }
+        lagN++; lagSum += l; if (l > lagMax) lagMax = l; if (l >= 700) lagLate++
+        val early = now - lagSinceStart < 180_000
+        if (now - lagWinAt < (if (early) 30_000 else 600_000)) return
+        if (early || lagMax >= 300) AppLog.i("joystick", "car signal delay: avg ${lagSum / lagN} ms, max $lagMax ms, $lagLate of $lagN late" +
+            (if (early) " (${(now - lagSinceStart) / 1000} s after start)" else ""))
+        lagReset(now)
+    }
+
     // ---- Simuleringen (bare i demomodus, aldri i bilen): spiller av et opptak av bilens meldinger gjennom nøyaktig samme
     // tolkning og handling som i bilen, med samme tid mellom meldingene. Brukes av tools/simulate.sh (avspilling på GitHub).
     @Volatile private var replaying = false
@@ -1162,6 +1192,7 @@ class JoyMouseService : AccessibilityService() {
         val s = line.trimStart()
         val at = s.substringBefore(' ').toDoubleOrNull() ?: return false
         val lag = System.currentTimeMillis() - (at * 1000).toLong()
+        noteLag(lag, now)
         if (lag !in 700..120_000) { late = 0; return false }
         if (++late >= 5 && now - lastLateRestart > 3000) {
             lastLateRestart = now; late = 0

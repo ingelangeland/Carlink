@@ -69,6 +69,17 @@ A="$OUT/avspilling.txt"
   echo; echo "  Bilder under avspillingen:"; grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|99th percentile" "$OUT/avspilling-bilder.txt" | head -5 | sed 's/^/    /'
   # (emulatoren har ikke root: startvaktens omstarter er støy her)
   echo; echo "  Hendelser:"; grep -E 'CarLinkApp: .*(replay: step|Menu button|Home button|wheel button|doors:|hang-up|joystick:|screen:)' "$A" | grep -v 'start guard' | sed 's/^.*CarLinkApp: /    /' | head -80
+  # 3.3.3: hver reaksjon på bilens knapper, rattet og dørene, i rekkefølge og uten tider, sammenlignet med fasiten
+  # (tools/simulering/forventet-hendelser.txt, laget fra koden før oppdelingen). Ett avvik = feil.
+  grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$A" | grep -v 'start guard' |
+    sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' > "$OUT/avspilling-hendelser.txt"
+  n=$(wc -l < "$OUT/avspilling-hendelser.txt")
+  F=tools/simulering/forventet-hendelser.txt
+  if [ -f "$F" ]; then
+    if diff -u "$F" "$OUT/avspilling-hendelser.txt" > "$OUT/avspilling-avvik.txt"; then echo "  OK   alle $n reaksjoner er like som før oppdelingen"
+    else fail "reaksjonene er ikke som før:"; sed 's/^/       /' "$OUT/avspilling-avvik.txt" | head -40; fi
+  else echo "  (ingen fasit ennå – $n reaksjoner skrevet til avspilling-hendelser.txt)"; fi
+  echo; echo "  Alle reaksjoner (til fasiten):"; sed 's/^/    | /' "$OUT/avspilling-hendelser.txt"
   [ "$ok" = 1 ] || echo "AVSPILLINGEN FEILET" > "$OUT/AVSPILLING-FEIL-$SIM.txt"
 } > "$OUT/RAPPORT-$SIM.txt"
 cat "$OUT/RAPPORT-$SIM.txt"

@@ -147,8 +147,11 @@ object StartGuard {
             SystemClock.sleep(10)
         }
         if (reversing) return true                       // ryggekameraet slipper alltid igjennom
-        val block = SystemClock.elapsedRealtime() - arrowAt <= 1500
+        val since = SystemClock.elapsedRealtime() - arrowAt
+        val block = since <= 1500
         if (block) Log.i(TAG, "blocked car system after arrow button")
+        // 3.3.3: sluppet igjennom – fortell CarLink hvor lenge siden siste pilknapp (forklarer et hopp; samme avgjørelse som før)
+        else println("CAR-LET-THROUGH last arrow ${if (arrowAt == 0L) "never" else "${since / 100 / 10.0} s"} ago")
         return !block
     }
 
