@@ -40,6 +40,16 @@ bygg på nytt med det nummeret (`GITHUB_RUN_NUMBER=… gradle :launcher:assemble
 | S2 | Avgjøre | B går videre bare hvis den er bedre og ingenting er dårligere. «parts»-linja viser hva som er tyngst av resten | Tall skrevet i HANDOVER |
 | S3 | «All apps» åpnet innen 3 s etter start, og senere | Eieren åpner med to Meny-trykk | Alle appene vises med en gang begge ganger |
 
+### Wi-Fi: koble fortere til hotspoten (eier 21. des.) – ~10 min
+Kjent fra loggene (uke 51): telefonens hotspot er klar **7,5–8,5 s etter bilens Bluetooth** (nesten likt hver gang). Fra hotspoten er
+klar til tilkoblet: vanligvis 2–3 s, verst 6–7 s; selve påkoblingen er 1 s når alt går bra. Tap: søk bare hvert 2.–3. s, og avvist
+første forsøk når hotspoten nettopp er startet (20. des. 17:28:01, kostet 1,2 s).
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| W1 | Hotspoten slås på av en rutine i **Modes and Routines** (eier 21. des.). Hvor ligger de 8 s? | Se på rutinen sammen med eieren: betingelsen (hvilken Bluetooth-tilkobling), rekkefølgen på handlingene, ventetid mellom dem, Wi-Fi av/på før hotspoten. **Skjermbilde sett 22. des.:** If = Bluetooth «LEXUS» tilkoblet; Then = 1) Mobile Hotspot på, 2) Wi-Fi av; ved slutt går begge tilbake. Ingen ventetid, hotspoten er alt først. Prøv derfor: a) som nå, b) uten «Wi-Fi off» (slås Wi-Fi av midt i påslaget?), c) hotspoten slått på for hånd (hvor lang tid tar selve påslaget?) – 3 ganger hver, og sett rutinen tilbake etterpå. Eier 22. des.: for hånd kommer hotspoten «mer eller mindre umiddelbart» → trolig er rutinen treg. Se da i «If»-lista på telefonen etter en betingelse som kan starte tidligere, helst et varsel fra en app (CarLink vet om bilen med en gang). CarLink kan trolig ikke slå på hotspoten selv: Androids funksjon (API 36, `TetheringManager`) krever en rettighet vanlige apper ikke får – dokumentasjonen var ikke entydig, ikke prøvd. Undersøk om rutinen kan starte på noe som skjer tidligere enn at Bluetooth er helt tilkoblet (ikke bekreftet at det finnes). Se «hotspot switching on» i telefonens logg: venter den før den slår på, eller tar selve påslaget tid? | Vi vet hvor de 8 s ligger, og om innstillingen kan endres |
+| W2 | Måle dagens måte | Hotspot og bilens Wi-Fi av og på 5 ganger; les «wifi: connected … s after the hotspot was on» og «how it went» | Median og verste |
+| W3 | Testversjon `CarLink-wifi.apk` (grenen `bil-wifi2`: tre korte søk på rad, stopper i det hotspoten er sett) | Som W2, 5 ganger, annenhver gang med W2 | Går videre bare hvis medianen er bedre og ingen forsøk er dårligere |
+
 **Etter økta:** ørliten ekstra demping av Fast response (forutsigelsen 55 % → ~50 %, testet på opptaket som før).
 
 ## Neste steg i planen etter musa
