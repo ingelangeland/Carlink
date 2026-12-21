@@ -32,8 +32,11 @@ som er på skjermen, så de kan legges inn og tas ut igjen på sekunder.
 ## Neste steg i planen etter musa
 
 1. **Raskere oppstart** av hjemmeskjermen (det første sekundet: 0,2 + 0,25 s + tunge første bilder) – måles i bilen.
-2. **Resten av «feil som forsvinner uten spor»** (R1, ~300 steder) – litt hver runde, bare logging.
-3. **Telefon–skjerm-koblingen delt opp** (R5, `LinkService` ~1400 linjer) – med en avspillingstest av meldingene mellom telefon og skjerm først.
-4. **Paringskode** for koblingen (R6).
-5. Mindre: app-vekslerens minneliste lettere, animasjonene på hjemmeskjermen (tegnetråden ~15–20 % hele tiden).
-6. **Senere (eier):** SIM/4G (fysisk sjekk av kortet). Åpent spørsmål: skal nye versjoner vente på simuleringene (+~15 min)?
+2. **Ferske fartsgrenser** (eier 21. desember 2026): hver gang bilen kjører inn i en rute (~2×2 km), spør CarLink NVDB i bakgrunnen
+   om noe er endret i ruta siden den ble hentet, og henter den på nytt bare da (i dag: først etter 30 dager). Den lagrede brukes
+   med en gang; uten nett som før. Først: bekrefte at NVDB API v4 kan svare på «endret etter dato X» for et område.
+3. **Resten av «feil som forsvinner uten spor»** (R1, ~300 steder) – litt hver runde, bare logging.
+4. **Telefon–skjerm-koblingen delt opp** (R5, `LinkService` ~1400 linjer) – med en avspillingstest av meldingene mellom telefon og skjerm først.
+5. **Paringskode** for koblingen (R6).
+6. Mindre: app-vekslerens minneliste lettere, animasjonene på hjemmeskjermen (tegnetråden ~15–20 % hele tiden).
+7. **Senere (eier):** SIM/4G (fysisk sjekk av kortet). Åpent spørsmål: skal nye versjoner vente på simuleringene (+~15 min)?
