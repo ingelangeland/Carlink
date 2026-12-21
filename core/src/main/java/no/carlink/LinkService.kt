@@ -697,7 +697,7 @@ class LinkService : Service() {
                     lastLook = el
                     val freqs = (listOfNotNull(prefs().getInt("hotspotFreq", 0).takeIf { it > 0 }) + listOf(2412, 2437, 2462)).distinct()
                     val out = withContext(Dispatchers.IO) {
-                        rootSh("wpa_cli -i wlan0 scan freq=${freqs.joinToString(",")} 2>&1 | tail -1\nsleep 0.8\necho RESULTS\nwpa_cli -i wlan0 scan_results 2>&1")
+                        rootSh(WifiSearch.script(freqs, ssid))
                     }
                     ConnTimeline.mark("quick search on the hotspot's channel (${freqs.first()} MHz)")
                     // Kolonnene er adresse, frekvens, styrke, flagg, navn (tabulator mellom)
