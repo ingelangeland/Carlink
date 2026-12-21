@@ -63,6 +63,12 @@ Hver måling = tenning av, vent til skjermen er av, tenning på. Musikken må sp
 
 Trykk også pause rett etter at musikken har startet av seg selv: den skal **ikke** starte igjen.
 
+### Hva kan ryddes på skjermen? (eier 22. des.) – ~5 min, bare lesing
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| R1 | Sjekken, **før N1** (så databruk-historikken ses slik den er) | `sh tools/bilokt/rydde-sjekk.sh <adresse:7575>`, lagres i `bilokt-resultat\`. Leser bare | Vi vet hvor stor databruk-historikken er, hva som ligger av feilrapporter og hva som starter samtidig med CarLink |
+| R2 | Kort liste til eieren: hva, gevinst, kan det angres | Ingenting slettes eller skrus av før eieren har sagt ja til akkurat den linja. Kopi til PC-en først. Aldri: systemdelen, `com.spd.*` | Eieren har svart på hver linje |
+
 **Etter økta:** ørliten ekstra demping av Fast response (forutsigelsen 55 % → ~50 %, testet på opptaket som før).
 
 ## Neste steg i planen etter musa
