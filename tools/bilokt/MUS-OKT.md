@@ -40,6 +40,16 @@ bygg på nytt med det nummeret (`GITHUB_RUN_NUMBER=… gradle :launcher:assemble
 | S2 | Avgjøre | B går videre bare hvis den er bedre og ingenting er dårligere. «parts»-linja viser hva som er tyngst av resten | Tall skrevet i HANDOVER |
 | S3 | «All apps» åpnet innen 3 s etter start, og senere | Eieren åpner med to Meny-trykk | Alle appene vises med en gang begge ganger |
 
+### Wi-Fi: koble fortere til hotspoten (eier 21. des.) – ~10 min
+Kjent fra loggene (uke 51): telefonens hotspot er klar **7,5–8,5 s etter bilens Bluetooth** (nesten likt hver gang). Fra hotspoten er
+klar til tilkoblet: vanligvis 2–3 s, verst 6–7 s; selve påkoblingen er 1 s når alt går bra. Tap: søk bare hvert 2.–3. s, og avvist
+første forsøk når hotspoten nettopp er startet (20. des. 17:28:01, kostet 1,2 s).
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| W1 | Hva slår på hotspoten i telefonen? | Se på telefonen sammen med eieren (Modes and Routines / Auto Hotspot), og «hotspot switching on» i telefonens logg: venter den før den slår på, eller tar selve påslaget tid? | Vi vet hvor de 8 s ligger, og om innstillingen kan endres |
+| W2 | Måle dagens måte | Hotspot og bilens Wi-Fi av og på 5 ganger; les «wifi: connected … s after the hotspot was on» og «how it went» | Median og verste |
+| W3 | Testversjon `CarLink-wifi.apk` (grenen `bil-wifi2`: tre korte søk på rad, stopper i det hotspoten er sett) | Som W2, 5 ganger, annenhver gang med W2 | Går videre bare hvis medianen er bedre og ingen forsøk er dårligere |
+
 **Etter økta:** ørliten ekstra demping av Fast response (forutsigelsen 55 % → ~50 %, testet på opptaket som før).
 
 ## Neste steg i planen etter musa
