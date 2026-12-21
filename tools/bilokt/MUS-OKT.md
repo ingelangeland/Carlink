@@ -51,6 +51,18 @@ første forsøk når hotspoten nettopp er startet (20. des. 17:28:01, kostet 1,2
 | W2 | Måle dagens måte | Hotspot og bilens Wi-Fi av og på 5 ganger; les «wifi: connected … s after the hotspot was on» og «how it went» | Median og verste |
 | W3 | Testversjon `CarLink-wifi.apk` (grenen `bil-wifi2`: tre korte søk på rad, stopper i det hotspoten er sett) | Som W2, 5 ganger, annenhver gang med W2 | Går videre bare hvis medianen er bedre og ingen forsøk er dårligere |
 
+### Musikken i gang uten å vente på Androids nettjeneste (logg 22. des., 2.1d) – ~10 min
+Skjermens nettjeneste står fast etter tilkobling mens den lagrer databruk-advarsler; «internett klart» kom 30 s etter at nettet virket.
+Hver måling = tenning av, vent til skjermen er av, tenning på. Musikken må spille når bilen slås av. Mål **én** ting om gangen:
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| N0 | Som i dag (3.4.0) | 2 starter. `sh tools/bilokt/nett-advarsler.sh <adresse:7575> status` rett etterpå | Tid fra «Wi-Fi i bruk» til «Android godkjente», og når musikken spilte |
+| N1 | Innstillingen: `… nett-advarsler.sh <adresse> av` på 3.4.0 | 2 starter. Selve advarslene kan fortsatt stå i loggen; det er **tiden** som teller | Kortere tid? Hvis ikke: `… paa` igjen |
+| N2 | Testversjon `CarLink-nett.apk` (grenen `bil-nett`), innstillingen `paa` | 2 starter. Les «internet works after … s (CarLink's own check)» og når det spiller. Riktig sang/kø? | Musikken spiller før «internet ready», og køen er den samme |
+| N3 | Begge sammen, hvis hver av dem hjalp | 2 starter | Best av alle, ingenting dårligere |
+
+Trykk også pause rett etter at musikken har startet av seg selv: den skal **ikke** starte igjen.
+
 **Etter økta:** ørliten ekstra demping av Fast response (forutsigelsen 55 % → ~50 %, testet på opptaket som før).
 
 ## Neste steg i planen etter musa
