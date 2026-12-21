@@ -189,7 +189,7 @@ object LocalResume {
             }
         }
         // 2) Vent på internett (høyst 2 minutter), så spill – og sjekk at det faktisk spiller
-        waitForInternet(ctx, SystemClock.elapsedRealtime(), minWaitMs = if (alive) 0 else 3500) { waited ->
+        waitForInternet(ctx, pkg, SystemClock.elapsedRealtime(), minWaitMs = if (alive) 0 else 3500) { waited ->
             AppLog.i("music", "internet ready after ${waited / 1000} s – pressing play")
             val t0 = SystemClock.elapsedRealtime()
             val a = Attempt(t0)
@@ -413,18 +413,65 @@ object LocalResume {
      * samme ventetid (hvert sekund, høyst 2 min); bare avgjørelsen og [then] kjøres i skjermtråden, som før.
      */
     private val netCheck = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-netcheck").apply { isDaemon = true } }
+    /** CarLinks egen prøve går i en egen tråd: svaret fra Android kan stå fast, og da skal ikke denne vente på det. */
+    private val ownCheck = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-owncheck").apply { isDaemon = true } }
 
-    private fun waitForInternet(ctx: Context, started: Long, minWaitMs: Long, then: (Long) -> Unit) {
-        netCheck.execute {
-            val online = hasInternet(ctx)
-            main.post {
-                val waited = SystemClock.elapsedRealtime() - started
-                if ((online && waited >= minWaitMs) || waited > 120_000) {
-                    if (waited > 120_000) AppLog.i("music", "no internet after 2 min – trying anyway")
+    /** Virker nettet i det hele tatt: navneoppslag og en tom forbindelse til samme tjener som Android selv bruker til dette. */
+    private fun reachable(): Boolean = runCatching {
+        java.net.Socket().use { it.connect(java.net.InetSocketAddress(java.net.InetAddress.getByName("connectivitycheck.gstatic.com"), 443), 2000) }
+        true
+    }.getOrDefault(false)
+
+    /** Feltene fra trådene er @Volatile; resten brukes bare i skjermtråden. */
+    private class NetWait(val started: Long) {
+        @Volatile var android = false; @Volatile var own = false
+        @Volatile var askingAndroid = false; @Volatile var askingOwn = false
+        var early = false; var lastEarly = -1_000_000L; var done = false
+    }
+
+    private fun waitForInternet(ctx: Context, pkg: String, started: Long, minWaitMs: Long, then: (Long) -> Unit) {
+        val w = NetWait(started)
+        fun step() {
+            if (w.done) return
+            val now = SystemClock.elapsedRealtime()
+            val waited = now - started
+            val playing = Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true
+            when (NetReady.next(waited, minWaitMs, w.android, w.own, playing, w.early, now - w.lastEarly)) {
+                NetReady.Do.WAIT -> Unit
+                NetReady.Do.EARLY -> if (!Hub.parked.value) {
+                    if (!w.early) AppLog.i("music", "internet works after ${waited / 1000} s (CarLink's own check) – Android has not said so yet, trying play")
+                    w.early = true; w.lastEarly = now
+                    playGently(ctx, pkg)
+                }
+                NetReady.Do.GO -> {
+                    w.done = true
+                    if (waited > NetReady.MAX_MS) AppLog.i("music", "no internet after 2 min – trying anyway")
                     then(waited)
-                } else main.postDelayed({ waitForInternet(ctx, started, minWaitMs, then) }, 1000)
+                }
             }
         }
+        fun tick() {
+            if (w.done) return
+            if (!w.askingAndroid) {
+                w.askingAndroid = true
+                netCheck.execute { w.android = hasInternet(ctx); w.askingAndroid = false; main.post { step() } }
+            }
+            if (!w.own && !w.askingOwn) {
+                w.askingOwn = true
+                ownCheck.execute { w.own = reachable(); w.askingOwn = false }
+            }
+            step()   // også når svaret fra Android henger
+            main.postDelayed({ tick() }, 1000)
+        }
+        tick()
+    }
+
+    /** Bare «play», og bare hvis det er stille: aldri «neste», aldri åpne appen. */
+    private fun playGently(ctx: Context, pkg: String) {
+        if (runCatching { ctx.getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)) return
+        val c = ctl(pkg)
+        if (c != null) c.transportControls.play()
+        else if (!MediaListener.controlPkg(pkg, "play")) playButton(ctx, pkg)
     }
 
     /** Medieknapp til appen. [play] = false: bare vekk den (starter prosessen uten å spille). */
