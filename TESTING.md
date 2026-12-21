@@ -39,7 +39,9 @@ All of these run on GitHub; if one fails, **nothing is published** (the apps kee
 7. **Replay of real car messages** (job `bil-avspilling`, since 3.1.6): 2532 messages recorded in the owner's car on
    20 Dec 2026 (joystick, Menu/Home, scroll buttons, wheel, doors, sound) go through CarLink's own decoding and handling
    with the recorded timing. Red if not all messages pass, the pointer gets < 900 positions, Menu/Home/wheel/doors/hang-up
-   are not seen, an error is caught, or CarLink restarts or crashes (`RAPPORT-bil-avspilling.txt`).
+   are not seen, an error is caught, or CarLink restarts or crashes (`RAPPORT-bil-avspilling.txt`). Since 3.3.3 every reaction
+   (35: Menu/Home action, «Home closed», wheel, hang-up, doors) must match `tools/simulering/forventet-hendelser.txt` exactly.
+   Refactors are pushed to a branch first (CI tests, never publishes) and merged only when this is green.
 8. **Log noise** (`LogQuietTest`, 3.3.2): the vendor log tag CarLink quiets at start must never be one CarLink reads.
 9. **Pointer tests on real joystick data** (`PointerMotionTest`, `PointerTrailTest`, `CarFramesTest`): the same recording
    played at 60 fps; «Fast response» must lag clearly less than the old pointer, **dance less** (owner on 3.1.5:
