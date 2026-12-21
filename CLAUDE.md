@@ -1,9 +1,11 @@
 # CarLink – notes for Claude
 
 Read this first. It is written for Claude Code sessions on the owner's Windows PC.
-Then read **TESTING.md** (the 3.0 test regime: rules every change follows) and **HANDOVER.md**: what was decided and found in the owner's other Claude sessions, and what is
-waiting for an answer. Before you start: `git pull`. When you finish: add a short entry to HANDOVER.md,
-commit and push, so the other session sees it.
+Then read **PLAN.md** (the one list of everything to do or check – keep its status up to date, and add every new item
+there; owner, 21 Dec 2026: «hold kontroll på alle trinnene, så vi ikke misser noe – ingen feil»), **TESTING.md** (the 3.0
+test regime: rules every change follows) and **HANDOVER.md**: what was decided and found in the owner's other Claude
+sessions, and what is waiting for an answer. Before you start: `git pull`. When you finish: add a short entry to
+HANDOVER.md, update PLAN.md, commit and push, so the other session sees it.
 
 ## The owner
 - Write to the owner in **Norwegian**, in plain language. The owner is not a programmer: explain what

@@ -52,5 +52,8 @@ object ConnTimeline {
 
     fun startReason() = what
 
+    /** Hvor lenge siden tidslinjen startet, eller -1 når ingen tilkobling er i gang. */
+    @Synchronized fun age(): Long = if (done) -1L else SystemClock.elapsedRealtime() - t0
+
     private fun fmt(ms: Long) = String.format(java.util.Locale("nb", "NO"), "%.1f s", ms / 1000.0)
 }

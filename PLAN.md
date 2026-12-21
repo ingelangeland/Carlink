@@ -1,0 +1,78 @@
+# CarLink – samlet plan (alt som skal gjøres eller sjekkes)
+
+Eier, 21. desember 2026: «alle disse trinnene må du holde kontroll på, slik at vi ikke misser noe som er verdt å se på – ingen feil».
+Dette er **den ene lista**. Claude leser den ved hver økt (CLAUDE.md), oppdaterer status når noe er gjort eller funnet, og legger til
+nye punkter her i stedet for å la dem stå bare i en logg. Detaljer og bakgrunn står i HANDOVER.md (logg), REVIEW-3.0.md
+(gjennomgangen), TESTING.md (reglene) og `tools/bilokt/MUS-OKT.md` (mus-økta og oppstarten).
+
+**Regler for hvert punkt:** samme oppførsel med mindre eieren har sagt ja til en endring · testgren først, ut bare når alt er grønt ·
+tester (enhetstester + avspilling av ekte bilsignaler) · logglinje så virkningen kan ses · én endring per område per runde · måle før og etter.
+**Eier, 21. desember 2026:** planen følges så lenge hvert punkt er innenfor reglene under – hvert punkt sjekkes mot dem før det startes. Hver endring skal være beste praksis og **aldri et skritt tilbake** på noen av punktene i lista (ytelse,
+stabilitet, robusthet, oppførsel). Måles før og etter; blir et tall dårligere, går ikke endringen ut.
+Og hver endring skal ha **en tydelig fordel over det som finnes**, etter beste kjente praksis i app- og programmeringsmiljøet: bedre
+ytelse, bedre stabilitet eller bedre robusthet – og ingen feil i koden. Endringer uten en slik fordel gjøres ikke. Fordelen skrives
+ned (i HANDOVER) og vises med måling eller test.
+
+Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter på eieren
+
+## 1. Musa – i neste bil-økt (eier: «bli ferdig med alt som har med mus å gjøre»)
+| # | Punkt | Status |
+|---|---|---|
+| 1.1 | Kald start: musa skal virke innen ~5 s (3.3.2 demper loggstøy, 3.3.3 måler forsinkelsen) – les «first live car signal» / «car signal delay» | ☐ bil |
+| 1.2 | Opptak av en kald start → ny avspillingstest for starten | ☐ bil |
+| 1.3 | Lesingen av bilsignalene som egen del (`CarBusReader`, R2e) – testversjon `CarLink-mus1.apk` | ◐ grønn på GitHub, prøves i bil |
+| 1.4 | Batterilesingen (`-T 1500` ved start) – senere/kortere | ☐ bil |
+| 1.5 | Én felles lesing av bilsignalene for musa og startvakten | ☐ bil |
+| 1.6 | Slå sammen startvakten + lysholderen (~160 MB), ren avslutning (krasj «guard-buttons» 15. des.) | ☐ bil |
+| 1.7 | Resten av musa ut av den store fila: bevegelse/magnet/trykk/dra (R2b-rest), dører/revers/samtale (R2d-rest) – hver del med en skrevet fordel: ny test, en feil som ikke kan spre seg, **eller ryddighet som gjør koden lettere å holde feilfri og å forbedre videre** (eier 21. des.: ryddighet som er en fordel passer med regelen). Alltid samme oppførsel, vist med avspillingen | ☐ |
+| 1.8 | Kappløp: to raske Meny-trykk utenfor hjemmeskjermen gir ulikt resultat (funnet i avspillingen 21. des.) | ☐ bil |
+| 1.9 | Hopp til bilens system etter rulleknapper – les «start guard let … through» (3.3.3) | ☐ bil |
+| 1.10 | Bom i YouTube Music («no buttons known» – magneten ser ikke knappene) | ☐ bil |
+| 1.11 | Følelsen: Fast response, dra (36/60 punkter), holde-rulling, Meny-ventetid 0,45 s | ☐ bil |
+| 1.12 | **Etter økta:** ørliten ekstra demping av Fast response (55 % → ~50 %), testet på opptaket | ☐ |
+| 1.13 | Musa står i `OPTIMIZED.md` som «fully optimised» fra 11. des. – men eieren melder treg start: ta den ut, og inn igjen når 1.1–1.11 er gjort | ⏸ eier |
+
+## 2. Etter musa – i denne rekkefølgen
+| # | Punkt | Status |
+|---|---|---|
+| 2.1 | **Raskere oppstart** av hjemmeskjermen (første sekund: 0,23 + 0,25 s + tunge første bilder). Forberedt 21. des. (eier: «start med forberedelsene», bil-økt 22. des.): måling i loggen, `maal-oppstart.sh`, og første rettelse (rutenettet i «All apps» bygges etter starten). Måles i bilen, S1–S3 i MUS-OKT | ◐ prøves i bil |
+| 2.1b | Resten av det første bildet: skjermtråden venter ~180 ms på grafikkbrikken (oppsett 44 ms, ikoner 42 ms, bilder 66 ms) – se på det når S-A har vist delene | ☐ |
+| 2.1c | **Wi-Fi fortere på hotspoten** (eier 21. des.): måling fra hotspoten er klar til tilkoblet, og testversjon med tettere søk. Etterpå: la læringen (`WifiLearn`) måle fra hotspoten er klar, ikke totaltiden – den styres av telefonens 8 s, så alle måtene ser like ut (15,3–17,1 s) . 3.4.0: varsel som starter Samsungs hotspot-rutine med en gang (valg, av som standard) – den største delen av ventetiden | ◐ prøves i bil (W1–W3) |
+| 2.2 | **Ferske fartsgrenser**: spør NVDB om endringer hver gang bilen kjører inn i en rute (i dag: 30 dager). Først: bekrefte at NVDB v4 kan svare «endret etter dato» | ☐ |
+| 2.3 | **Resten av «feil som forsvinner uten spor»** (R1, ~300 steder) – litt hver runde, bare logging | ◐ første steg 3.1.1 |
+| 2.4 | **Telefon–skjerm-koblingen delt opp** (R5, `LinkService` ~1400 linjer) – med avspillingstest av meldingene først | ☐ |
+| 2.5 | **Paringskode** for koblingen (R6) – ny melding som eldre versjoner overser | ☐ |
+| 2.6 | App-vekslerens minneliste lettere (i dag `ps` hvert 3. s, nå lavest prioritet) | ◐ |
+| 2.7 | Animasjonene på hjemmeskjermen (tegnetråden 15–20 % av en kjerne hele tiden) – måles | ☐ |
+| 2.8 | Fremdriftslinja på hjemmeskjermen oppdateres hvert 0,5 s også uten musikk (REVIEW D) | ☐ |
+| 2.9 | Lint-advarsler (REVIEW E: 85 / 15 / 26) – én app om gangen | ☐ |
+
+## 3. Etter de seks – ny full gjennomgang
+| # | Punkt | Status |
+|---|---|---|
+| 3.1 | Full gjennomgang og måling som ved 3.0; før inn område for område i `OPTIMIZED.md` (mus, lys, fartsskilt, tilkobling, musikk, telefon) | ☐ |
+| 3.2 | Telefonappen og Diagnose gjennomgått like grundig som bilskjermen, flere tester der | ☐ |
+| 3.3 | Minnebruken (CarLink 150–190 MB) – egen gjennomgang | ☐ |
+| 3.4 | Flere tester fra bil-opptak: samtaler, tunneler, lange turer, kald vinterstart | ☐ |
+| 3.5 | Bekreftet i bil-logger (eierens liste 10. des.): samtale + SMS (lyd, ryggekamera), lys + tunnel på en lang tur, fartsskilt hele turen, en uke uten feil | ☐ |
+
+## 4. Venter på eieren
+| # | Punkt | Status |
+|---|---|---|
+| 4.1 | Skal nye versjoner vente på simuleringene før de legges ut (+~15 min per versjon)? (I dag: testgren først for større endringer) | ⏸ |
+| 4.2 | SIM/4G: modemet virker, men SIM-kortet blir ikke funnet → sjekk kortet (vei, størrelse, annet kort) – «senere» | ⏸ |
+| 4.3 | Grenen `v2` (2.2.6) og utgivelsen `siste-2` står urørt etter at 2.x ble lagt ned – slette? | ⏸ |
+
+## 5. Kjent, utenfor CarLinks kontroll (følges med på)
+- Tilkobling 15–17 s: telefonen bruker ~8 s på å starte hotspoten etter bilens Bluetooth (men se 2.1c: hva slår den på?).
+- Musikk 20–40 s etter kald start: YouTube Music venter på internett og nekter å spille før den er lastet (`LocalResume.playLoop`).
+- Bilskjermens egne programmer og Android 9 fyller loggen og prosessoren ved oppstart (vi demper, kan ikke endre).
+- Fartsgrenser i NVDB mangler midlertidige og variable skilt (veiarbeid, lysskilt).
+
+## Ferdig (kort, nyeste først – detaljer i HANDOVER.md)
+- 3.3.3 – mer logg til bil-økta; Meny/Hjem og lydpausen ut i egne deler; avspillingen sammenligner alle 35 reaksjoner
+- 3.3.2 – loggstøy dempet (`RaiseGeneralHandle`), ingen tømming av loggen, app-veksleren lavere prioritet
+- 3.3.1 – 2.x lagt ned; Fast response dempet · 3.3.0 – egne bilder for høyre dører
+- 3.2.0 – app-ikoner i varsler · 3.1.6 – avspillingstest på GitHub, ingen kryss, Hjem skjuler samtalevinduet
+- 3.1.5 – Fast response (valg), ingen stopp ved trykk, holde-rulling · 3.1.4 – R3, meldinger dobbelt så raske, bil-økt 20. des.
+- 3.1.1–3.1.3 – feil logges (R1 steg 1), Tilbake i innstillinger, tolkning/peker/opptak ut av musefila, ren avslutning av «Screen off»
