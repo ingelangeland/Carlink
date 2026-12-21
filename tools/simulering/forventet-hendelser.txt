@@ -1,0 +1,35 @@
+app: doors: all closed
+joystick: Menu button: one press in com.google.android.deskclock (not the home screen) → Back
+joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back
+joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back
+joystick: Home button: one press → Home screen
+joystick: Menu button: hold → CarLink settings
+joystick: Home closed: settings
+joystick: Home button: one press → Home screen
+joystick: Home button: one press → Home screen
+joystick: Home button: two presses → Car's own system (or back to CarLink from it)
+joystick: Home button: two presses → Car's own system (or back to CarLink from it)
+joystick: Home button: one press → Home screen
+joystick: Home button: two presses → Car's own system (or back to CarLink from it)
+joystick: Home button: hold → Nothing
+buttons: wheel button 11
+buttons: wheel button 10
+buttons: wheel button 11
+buttons: wheel button 10
+buttons: wheel button 1
+buttons: wheel button 2
+buttons: wheel button 5
+buttons: hang-up button, no call → phone menu
+joystick: Home button: one press → Home screen
+app: doors: Passenger door
+app: doors: all closed
+app: doors: Rear right door
+app: doors: all closed
+app: doors: Rear left door
+app: doors: all closed
+app: doors: Driver's door
+app: doors: all closed
+app: doors: Boot
+app: doors: all closed
+app: doors: Driver's door
+app: doors: all closed

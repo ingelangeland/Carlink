@@ -273,7 +273,7 @@ class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); main.removeCallbacks(muteApply); mutePaused = null; carMuted = null; CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -593,57 +593,6 @@ class JoyMouseService : AccessibilityService() {
      * en funksjon. Hvert trykk skrives i loggen med hvor lenge knappen var inne og om bilen sendte
      * «holdes»-signalet, så det kan ses hva bilen faktisk sender.
      */
-    private inner class CarButton(val name: String, val short: MenuButton.Press, val dbl: MenuButton.Press, val long: MenuButton.Press,
-                                  val backOutsideHome: Boolean = false) {
-        private var downAt = 0L
-        /** Meny: dette trykket er Tilbake (bestemt da knappen ble trykket ned, ut fra hva som var fremme da). */
-        private var asBack = false
-        private var longFired = false
-        private var holdSeen = false
-        private var upAt = 0L
-        private var heldMs = 0L
-        private var fromPkg: String? = null
-        private val shortRun = Runnable { upAt = 0L; fire(short, "one press") }
-
-        private fun fire(p: MenuButton.Press, how: String) {
-            val svc = this@JoyMouseService
-            val v = MenuButton.get(svc, p)
-            AppLog.i("joystick", "$name button: $how (held ${heldMs} ms, hold signal ${if (holdSeen) "yes" else "no"}) → ${MenuButton.label(svc, v)}")
-            buttonFromPkg = fromPkg
-            // Hjem med ett trykk = «Home screen» og vakten stopper ikke bilens eget Hjem: bilen har allerede
-            // gjort det (som før) – CarLink gjør ingenting ekstra (viktig i bilens eget system)
-            if (p == MenuButton.Press.HOME_SHORT && v == "home" && !MenuButton.homeBlockWanted(svc)) return
-            MenuButton.run(svc, v, svc)
-        }
-
-        fun on(state: Int) {
-            val now = SystemClock.elapsedRealtime()
-            when (state) {
-                1 -> {
-                    downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = topApp() ?: currentPkg ?: frontPkg()
-                    asBack = backOutsideHome && upAt == 0L && menuIsBack(fromPkg)
-                }
-                2 -> { holdSeen = true; heldMs = if (downAt > 0) now - downAt else 0; if (!longFired) { longFired = true; main.post { fire(long, "hold") } } }
-                0 -> {
-                    heldMs = if (downAt > 0) now - downAt else 0
-                    if (longFired) return
-                    if (downAt > 0 && heldMs > 650) { main.post { fire(long, "hold") }; return }   // holdt inne uten eget signal
-                    // Utenfor hjemmeskjermen: Tilbake med en gang – ingen venting på et trykk til (hold virker som før)
-                    if (asBack) { asBack = false; val from = fromPkg; main.post { menuBackNow(from) }; return }
-                    if (upAt > 0 && now - upAt < 450) {
-                        main.removeCallbacks(shortRun); upAt = 0L
-                        main.post { fire(dbl, "two presses") }
-                    } else if (MenuButton.get(this@JoyMouseService, dbl) == "none") {
-                        main.post(shortRun)                                       // ingen dobbelt: ingen venting
-                    } else {
-                        upAt = now
-                        main.postDelayed(shortRun, 450)
-                    }
-                }
-            }
-        }
-    }
-
     private var wakeCode = 0
     /**
      * Trykket som vekker den svarte skjermen, skal bare vekke. Da må også slippet av samme knapp overses – ellers ble
@@ -661,8 +610,18 @@ class JoyMouseService : AccessibilityService() {
         return true
     }
 
-    private val menuButton = CarButton("Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG, backOutsideHome = true)
-    private val homeButton = CarButton("Home", MenuButton.Press.HOME_SHORT, MenuButton.Press.HOME_DOUBLE, MenuButton.Press.HOME_LONG)
+    // Meny- og Hjem-knappen: se CarButton (flyttet ut i 3.3.3, oppdeling R2c – uendret)
+    private val buttonHost = object : CarButton.Host {
+        override val ctx get() = this@JoyMouseService
+        override val main get() = this@JoyMouseService.main
+        override fun front(): String? = topApp() ?: currentPkg ?: frontPkg()
+        override fun menuIsBack(pkg: String?) = this@JoyMouseService.menuIsBack(pkg)
+        override fun menuBackNow(from: String?) = this@JoyMouseService.menuBackNow(from)
+        override fun pressedIn(pkg: String?) { buttonFromPkg = pkg }
+        override fun run(v: String) = MenuButton.run(this@JoyMouseService, v, this@JoyMouseService)
+    }
+    private val menuButton = CarButton(buttonHost, "Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG, backOutsideHome = true)
+    private val homeButton = CarButton(buttonHost, "Home", MenuButton.Press.HOME_SHORT, MenuButton.Press.HOME_DOUBLE, MenuButton.Press.HOME_LONG)
 
     private fun onMenu(state: Int) = menuButton.on(state)
 
@@ -873,7 +832,7 @@ class JoyMouseService : AccessibilityService() {
         if (Hub.parked.value) { musicBeforeCall = null; return }
         if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) { musicBeforeCall = null; return }
         // Er lyden i bilen slått av, starter musikken når den slås på igjen
-        if (carMuted == true) { mutePaused = pkg; mutePausedAt = SystemClock.elapsedRealtime(); musicBeforeCall = null; return }
+        if (mute.muted == true) { mute.pausedDuringCall(pkg); musicBeforeCall = null; return }
         AppLog.i("music", "the call is over – playing on")
         if (!MediaListener.controlPkg(pkg, "play")) LocalResume.playLast(this)
     }
@@ -1225,43 +1184,8 @@ class JoyMouseService : AccessibilityService() {
         }
     }
 
-    // ---- Play/pause i midtkonsollen slår bare av lyden i bilen, og sangen gikk videre uten lyd: sett den på pause imens
-    @Volatile private var carMuted: Boolean? = null
-    /** Musikken CarLink satte på pause da lyden ble slått av: appen, eller "" for telefonen. */
-    private var mutePaused: String? = null
-    private var mutePausedAt = 0L
-    private val muteApply = Runnable { applyMute() }
-
-    private fun carMute(on: Boolean) {
-        val first = carMuted == null
-        if (carMuted == on) return
-        carMuted = on
-        if (first) return                       // bare slik det var da CarLink startet
-        main.removeCallbacks(muteApply); main.postDelayed(muteApply, 250)
-    }
-
-    private fun applyMute() {
-        val now = SystemClock.elapsedRealtime()
-        if (carMuted == true) {
-            // Samtale, bilen av: ikke rør noe. Da styrer Android og bilen lyden selv.
-            if (!prefs().getBoolean("mutePauses", true) || callOn || Hub.parked.value || mutePaused != null) return
-            val l = Hub.localMedia.value
-            if (l?.playing == true && l.pkg.isNotBlank()) {
-                LocalResume.carMuted()          // ikke regnet som at du pauset selv: musikken starter som vanlig neste gang
-                if (MediaListener.controlPkg(l.pkg, "pause")) { mutePaused = l.pkg; mutePausedAt = now }
-            } else if (Hub.remoteMedia.value?.playing == true) { Hub.mediaCommand("pause"); mutePaused = ""; mutePausedAt = now }
-            if (mutePaused != null) AppLog.i("music", "the car's sound was turned off – music paused")
-            return
-        }
-        val pkg = mutePaused ?: return
-        if (callOn) { main.postDelayed(muteApply, 2000); return }      // spill videre etter samtalen
-        mutePaused = null
-        if (now - mutePausedAt > 1_800_000 || Hub.parked.value) return
-        if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) return
-        AppLog.i("music", "the car's sound is back – playing on")
-        if (pkg.isEmpty()) Hub.mediaCommand("play")
-        else if (!MediaListener.controlPkg(pkg, "play")) LocalResume.playLast(this)
-    }
+    // ---- Play/pause i midtkonsollen slår bare av lyden i bilen: musikken settes på pause imens – se MutePause (3.3.3, R2d)
+    private val mute = MutePause(this, main) { callOn }
 
     private val unknownKeys = HashMap<String, Int>()
     private val seenSignals = HashMap<Int, HashSet<String>>()
@@ -1304,7 +1228,7 @@ class JoyMouseService : AccessibilityService() {
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
         CarFrames.inCall(b)?.let { carCall = it; if (it) lastCallAt = SystemClock.elapsedRealtime() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
-        CarFrames.muted(b)?.let { m -> if (m != carMuted) main.post { carMute(m) } }
+        CarFrames.muted(b)?.let { m -> if (m != mute.muted) main.post { mute.carMute(m) } }
         CarFrames.doors(b).let { d -> if (d >= 0) { val m = d and Doors.ALL; main.post { doorsChanged(m) } } }
         when (CarFrames.kind(b)) {
             // Trykk-melding (byte 8 = 0): ta fokus før bilens Enter kommer
