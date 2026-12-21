@@ -55,6 +55,34 @@ object Perf {
         AppLog.i("startup", "SUMMARY ($kind) → on screen in ${sec(marks.last().second)}: $parts")
     }
 
+    // ---- Delene av oppstarten: hvor lenge hver del av hjemmeskjermen holder skjermtråden, og hvor jevnt de første 5 sekundene er.
+    // Én logglinje per oppstart; etterpå måles ingenting mer. Bare på skjermtråden (tellingen av bilder på måletråden).
+    private val parts = LinkedHashMap<String, Long>()
+    @Volatile var partsOn = true
+        private set
+
+    fun addPart(name: String, ns: Long) { if (partsOn) parts[name] = (parts[name] ?: 0L) + ns }
+
+    /** Kjør [block] og husk hvor lang tid delen [name] av oppstarten tok. */
+    inline fun <T> part(name: String, block: () -> T): T {
+        if (!partsOn) return block()
+        val t0 = System.nanoTime()
+        try { return block() } finally { addPart(name, System.nanoTime() - t0) }
+    }
+
+    private val early = StartFrames()
+
+    /** Skriv delene og de første bildene i loggen (kalles når hjemmeskjermen åpnes; én gang per oppstart). */
+    fun reportStart(afterMs: Long = 8_000) {
+        early.begin(SystemClock.uptimeMillis())
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (!partsOn) return@postDelayed
+            partsOn = false
+            AppLog.i("startup", "parts on the screen thread: " + parts.entries.joinToString(" · ") { "${it.key} ${it.value / 1_000_000} ms" })
+            AppLog.i("startup", early.summary())
+        }, afterMs)
+    }
+
     /** Kjør [block] og skriv i loggen hvis det tok minst [warnMs]. */
     inline fun <T> timed(tag: String, what: String, warnMs: Long, block: () -> T): T {
         val t0 = SystemClock.uptimeMillis()
@@ -168,6 +196,7 @@ object Perf {
         val stats = FrameStats()
         runCatching {
             activity.window.addOnFrameMetricsAvailableListener(Window.OnFrameMetricsAvailableListener { _, m, _ ->
+                if (partsOn) early.add(SystemClock.uptimeMillis(), m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000)
                 if (Build.VERSION.SDK_INT >= 26 && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
                 stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, m)
             }, h)

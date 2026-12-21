@@ -185,6 +185,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Til loggen: hva som vises når noe hakker, og når første bilde er tegnet
         Perf.where = { uiState() }
         Perf.watchFrames(this)
+        Perf.reportStart()
         window.decorView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
@@ -238,17 +239,17 @@ class ReceiverActivity : AppCompatActivity() {
         // «content» = alt som blir uskarpt bak app-oversikten
         val content = CoverableFrame(this)
         frame.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        content.addView(ArtBackground(this), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        content.addView(Perf.part("background") { ArtBackground(this) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        rail = buildRail()
+        rail = Perf.part("rail") { buildRail() }
         root.addView(rail, LinearLayout.LayoutParams(88.dp, LinearLayout.LayoutParams.MATCH_PARENT))
         val stack = FrameLayout(this)
-        split = SplitLayout(this)
+        split = Perf.part("split") { SplitLayout(this) }
         split.onWeightsChanged = { saveState() }
         stack.addView(split, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
             setMargins(10.dp, 10.dp, 10.dp, 10.dp)
         })
-        home = HomeView(this, object : HomeView.Actions {
+        val homeActions = object : HomeView.Actions {
             override fun openMap() = setLayout(listOf(PaneType.MAP))
             override fun openMusic() = setLayout(listOf(PaneType.MUSIC))
             override fun openApps() { drawer.open(); AppLog.i("ui", "app drawer opened") }
@@ -268,19 +269,20 @@ class ReceiverActivity : AppCompatActivity() {
                 val svc = JoyMouseService.instance
                 if (svc != null) svc.blackout(true) else blackoutHere()
             }
-        })
+        }
+        home = Perf.part("home") { HomeView(this, homeActions) }
         stack.addView(home, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(stack, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
         content.addView(root, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        drawer = AppDrawer(this, content)
+        drawer = Perf.part("app drawer") { AppDrawer(this, content) }
         frame.addView(drawer, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        recents = RecentsPanel(this, content)
+        recents = Perf.part("app switcher") { RecentsPanel(this, content) }
         frame.addView(recents, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        phonePanel = PhonePanel(this, content)
+        phonePanel = Perf.part("phone menu") { PhonePanel(this, content) }
         frame.addView(phonePanel, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        settings = SettingsPanel(this, content, settingsHost)
+        settings = Perf.part("settings") { SettingsPanel(this, content, settingsHost) }
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        setContentView(frame)
+        Perf.part("content view") { setContentView(frame) }
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -292,8 +294,10 @@ class ReceiverActivity : AppCompatActivity() {
             }
         })
 
-        loadState()
-        if (prefs().getString("mode", "home") == "home") showHome() else showSplit()
+        Perf.part("show") {
+            loadState()
+            if (prefs().getString("mode", "home") == "home") showHome() else showSplit()
+        }
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {

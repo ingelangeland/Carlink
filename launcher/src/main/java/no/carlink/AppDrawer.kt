@@ -74,6 +74,9 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
         buildModeRow()
     }
 
+    /** Oppstartsmålingen: hva det koster å måle og plassere den skjulte oversikten. */
+    override fun onMeasure(w: Int, h: Int) = Perf.part("app grid measure") { super.onMeasure(w, h) }
+
     override fun onStart(scope: CoroutineScope) {
         super.onStart(scope)
         // Rutenettet bygges på forhånd (skjult), så det er klart når oversikten åpnes
@@ -111,11 +114,11 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
         if (cols != lastCols || rowsBox.childCount != rows) {
             lastCols = cols
             rowsBox.removeAllViews()
-            apps.chunked(cols).forEach { chunk ->
+            Perf.part("app grid") { apps.chunked(cols).forEach { chunk ->
                 val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
                 chunk.forEach { a -> row.addView(appTile(a), LinearLayout.LayoutParams(colW, rowH)) }
                 rowsBox.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            }
+            } }
         }
         panel.requestLayout()
     }
