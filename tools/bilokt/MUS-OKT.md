@@ -1,0 +1,39 @@
+# Bil-økt: bli ferdig med alt som har med musa å gjøre
+
+Bestemt av eieren 21. desember 2026: neste økt i bilen (om noen dager) skal gjøre musa ferdig. Etter økta: en ørliten ekstra
+demping av «Fast response». Så går vi videre til neste steg i planen (nederst). Verktøy og regler som før: `SJEKKLISTE.md`
+(tilkobling, opptak, ingen omstart uten ja, ingen `dumpsys` mot spd). Testversjoner bygges med byggnummeret til den versjonen
+som er på skjermen, så de kan legges inn og tas ut igjen på sekunder.
+
+## Forberedt før økta (på testgrener, ikke lagt ut)
+
+| # | Hva | Gren | Status |
+|---|---|---|---|
+| F1 | Lesingen av bilsignalene som egen del (`CarBusReader`, R2e), avspillingen går nå gjennom den | `bil-mus` | se HANDOVER |
+
+## I bilen – i denne rekkefølgen
+
+| # | Hva | Hvordan | Ferdig når |
+|---|---|---|---|
+| 1 | **Kald start** (bilen har stått av lenge) | Logg rett etter start: «first live car signal … s», «car signal delay …» (3.3.3), om «RaiseGeneralHandle» er borte fra «busiest tags» (3.3.2) | Musa virker innen ~5 s etter at CarLink er på skjermen |
+| 2 | **Opptak av en kald start** | `opptak.sh` fra før tenningen slås på; brukes til en ny avspillingstest av starten | Opptaket har start-signalene |
+| 3 | **Testversjon F1** (lesingen som egen del) | Legg inn, slå bilen av/på 2–3 ganger, bruk musa | Samme som 1, ingen «caught WARN», ingen forsinkelse som ikke var der før |
+| 4 | **Batterilesingen** (`-T 1500` akkurat ved start) | Mål «first live car signal» med og uten at den venter til musa er i gang | Raskere start uten at batteritallet kommer senere enn ~20 s |
+| 5 | **Én felles lesing av bilsignalene** for musa og startvakten (startvakten får pil/Hjem fra CarLink i stedet for å lese loggen selv) | Mål hvor fort startvakten får pilknappene; prøv rulleknappene mange ganger | Ingen «start guard let the car's own system through» etter en pil |
+| 6 | **Hjelpeprogrammene slått sammen** (StartGuard + LightKeeper, ~160 MB) og ren avslutning (krasjen «guard-buttons» 15. des.) | Minne før/etter, lys og ryggekamera, Hjem, rulleknapper | Mindre minne, alt virker som før |
+| 7 | **Resten av musa ut av den store fila**: bevegelse/magnet/trykk/dra (R2b-rest) og dører/revers/samtale (R2d-rest) | Avspillingen (35 reaksjoner + pekeren) + revers og samtale i bilen | Alt likt, revers og samtalevindu som før |
+| 8 | **Følelsen**: Fast response, dra (starter etter 36/60 punkter), holde-rulling, Meny-ventetid 0,45 s | Eieren prøver, sier hva som føles feil | Eieren fornøyd |
+| 9 | **Hopp til bilens system** etter rulleknapper | Les «let through»-linjene fra 3.3.3 mens eieren ruller | Årsak funnet, eller ingen hopp |
+| 10 | **Bom**: «no buttons known» i YouTube Music (magneten ser ikke knappene der) | Museopptak i YT Music | Forklart / rettet |
+| 11 | **Kappløp med to raske Meny-trykk** utenfor hjemmeskjermen: det andre kan åpne app-veksleren i stedet for «Tilbake» (avspillingen 21. des.) | To raske Meny-trykk i CarLinks innstillinger og i en app | Begge trykk gjør det samme hver gang |
+
+**Etter økta:** ørliten ekstra demping av Fast response (forutsigelsen 55 % → ~50 %, testet på opptaket som før).
+
+## Neste steg i planen etter musa
+
+1. **Raskere oppstart** av hjemmeskjermen (det første sekundet: 0,2 + 0,25 s + tunge første bilder) – måles i bilen.
+2. **Resten av «feil som forsvinner uten spor»** (R1, ~300 steder) – litt hver runde, bare logging.
+3. **Telefon–skjerm-koblingen delt opp** (R5, `LinkService` ~1400 linjer) – med en avspillingstest av meldingene mellom telefon og skjerm først.
+4. **Paringskode** for koblingen (R6).
+5. Mindre: app-vekslerens minneliste lettere, animasjonene på hjemmeskjermen (tegnetråden ~15–20 % hele tiden).
+6. **Senere (eier):** SIM/4G (fysisk sjekk av kortet). Åpent spørsmål: skal nye versjoner vente på simuleringene (+~15 min)?

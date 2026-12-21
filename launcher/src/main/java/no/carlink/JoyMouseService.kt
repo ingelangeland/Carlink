@@ -101,9 +101,6 @@ class JoyMouseService : AccessibilityService() {
     private var hoverKey: String? = null
 
     @Volatile private var readerOn = false
-    @Volatile private var readerStartedAt = 0L
-    private var reader: Thread? = null
-    @Volatile private var proc: Process? = null
 
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "phoneUiStay" || key == "showBars" || key == "doorCard" || key == "replaceFactoryHome" ||
@@ -964,9 +961,7 @@ class JoyMouseService : AccessibilityService() {
     private fun start() {
         if (readerOn) return
         readerOn = true
-        usePid = true; quietLimit = 15_000L
-        lagSinceStart = SystemClock.elapsedRealtime(); firstLiveLogged = false; lagReset(lagSinceStart)
-        reader = Thread({ readLoop() }, "carlink-joymouse").apply { isDaemon = true; start() }
+        bus.start()
         Thread({ voltageLoop() }, "carlink-voltage").apply { isDaemon = true; start() }
         if (!quietDone && !replaying) {
             quietDone = true
@@ -974,19 +969,15 @@ class JoyMouseService : AccessibilityService() {
             Thread({ AppLog.i("joystick", "quieter system log: ${Root.run(LogQuiet.script())?.trim()?.replace('\n', ' ') ?: "no root"}") },
                 "carlink-quietlog").apply { isDaemon = true; start() }
         }
-        main.removeCallbacks(readerWatch); main.postDelayed(readerWatch, 5000)
     }
 
     private var quietDone = false
 
     private fun stop() {
         readerOn = false
-        runCatching { proc?.destroy() }
-        proc = null
+        bus.stop()
         runCatching { voltProc?.destroy() }
         voltProc = null
-        main.removeCallbacks(readerWatch)
-        reader?.interrupt(); reader = null
         removeOverlay()
     }
 
@@ -1035,71 +1026,22 @@ class JoyMouseService : AccessibilityService() {
         if (age <= 10) BatteryLog.add(this, v) else BatteryLog.addEarlier(this, listOf(at to v))
     }
 
-    // ---- Bilens signaler (joystick, knapper, dører). Høyeste prioritet: ingenting annet skal kunne forsinke dem.
-    @Volatile private var lastLineAt = 0L
-    @Volatile private var usePid = true
-    private var late = 0
-    private var lastLateRestart = -1_000_000L
-    private var quietLimit = 15_000L
-
-    /** Leser bilens meldinger fra systemloggen. Starter på nytt hvis noe stopper. */
-    private fun readLoop() {
-        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY)
-        while (readerOn) {
-            if (replaying) { runCatching { Thread.sleep(500) }; continue }      // simuleringen spiller av et opptak i stedet
-            runCatching {
-                val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
-                proc = p
-                readerStartedAt = SystemClock.elapsedRealtime(); lastLineAt = readerStartedAt; late = 0
-                // 1) Ut av Androids «bakgrunn»-gruppe (få og trege prosessorkjerner) og opp i prioritet.
-                // 2) --pid: Android sender bare linjene fra bilens eget program hit, i stedet for hele systemloggen. Er loggen
-                //    full eller det er mye annet som skjer, ble joysticken opptil 10 s forsinket (loggen 11. desember 13:24).
-                val pid = if (usePid) "set -- \$(pidof com.spd.carinfo)\n" else "set --\n"
-                p.outputStream.write(("for f in /dev/cpuset/foreground/tasks /dev/stune/foreground/tasks /dev/cpuctl/tasks; do echo \$\$ > \$f; done 2>/dev/null\n" +
-                    "renice -n -10 -p \$\$ >/dev/null 2>&1\n" + pid +
-                    "exec logcat -b main -v epoch -T 1 \${1:+--pid=\$1} -s XCarBusLexusCar:D\n").toByteArray())
-                p.outputStream.flush()
-                p.inputStream.bufferedReader().useLines { lines ->
-                    for (line in lines) {
-                        if (!readerOn || proc !== p) break
-                        // En feil i én melding skal ikke stoppe lesingen (før: joysticken død ~2 s mens alt startet på nytt)
-                        try { parse(line) } catch (e: Exception) { AppLog.caught("joystick: car message", e) }
-                    }
-                }
-            }.onFailure { if (it !is java.io.IOException) AppLog.caught("joystick: car-signal reader", it) }   // stenging ved omstart er ikke en feil
-            if (readerOn) runCatching { Thread.sleep(if (quickRestart) 100 else 2000) }
-            quickRestart = false
+    // ---- Bilens signaler (joystick, knapper, dører): lesingen fra loggen er en egen del – se CarBusReader (3.4.0, R2e)
+    private val bus = CarBusReader(object : CarBusReader.Host {
+        override val main get() = this@JoyMouseService.main
+        override fun onLine(line: String) = parse(line)
+        override fun parked() = Hub.parked.value
+        override fun carSilent(quietMs: Long): Boolean {
+            // Ingen signaler, og skjermen viser ikke CarLink eller en app (bare systemet/hvileskjermen): bilen er av.
+            // Natt til 12. desember våknet skjermen kl. 03:43 og CarLink sto aktiv til 12:07 uten at bilen var på.
+            if (!Hub.parked.value && quietMs > 90_000 && (currentPkg == "com.android.systemui" || currentPkg == SCREEN_SAVER ||
+                    !getSystemService(android.os.PowerManager::class.java).isInteractive)) {
+                AppLog.i("app", "no signals from the car for ${quietMs / 1000} s and nothing on the screen – the car is off")
+                setParked(true); return true
+            }
+            return false
         }
-    }
-
-    @Volatile private var quickRestart = false
-
-    // ---- Forsinkelsen på bilens meldinger (3.3.3, til bil-økten): de første 3 minuttene etter start hvert 30. sekund, siden hvert
-    // 10. minutt hvis noe var tregere enn 0,3 s. Og når den første ferske meldingen kom (da virker musa). Bare på lesetråden.
-    private var lagSinceStart = 0L
-    private var firstLiveLogged = false
-    private var lagN = 0
-    private var lagSum = 0L
-    private var lagMax = 0L
-    private var lagLate = 0
-    private var lagWinAt = 0L
-
-    private fun lagReset(now: Long) { lagN = 0; lagSum = 0L; lagMax = 0L; lagLate = 0; lagWinAt = now }
-
-    private fun noteLag(lag: Long, now: Long) {
-        if (lag < -2000 || lag > 120_000) return               // klokka ikke stilt ennå, eller en gammel linje
-        val l = lag.coerceAtLeast(0)
-        if (!firstLiveLogged && l < 700) {
-            firstLiveLogged = true
-            AppLog.i("joystick", "first live car signal ${(now - lagSinceStart) / 100 / 10.0} s after the reading started")
-        }
-        lagN++; lagSum += l; if (l > lagMax) lagMax = l; if (l >= 700) lagLate++
-        val early = now - lagSinceStart < 180_000
-        if (now - lagWinAt < (if (early) 30_000 else 600_000)) return
-        if (early || lagMax >= 300) AppLog.i("joystick", "car signal delay: avg ${lagSum / lagN} ms, max $lagMax ms, $lagLate of $lagN late" +
-            (if (early) " (${(now - lagSinceStart) / 1000} s after start)" else ""))
-        lagReset(now)
-    }
+    })
 
     // ---- Simuleringen (bare i demomodus, aldri i bilen): spiller av et opptak av bilens meldinger gjennom nøyaktig samme
     // tolkning og handling som i bilen, med samme tid mellom meldingene. Brukes av tools/simulate.sh (avspilling på GitHub).
@@ -1108,7 +1050,7 @@ class JoyMouseService : AccessibilityService() {
 
     fun replay(file: java.io.File) {
         if (!DemoFeeder.active || replaying) return
-        replaying = true
+        replaying = true; bus.paused = true
         Thread({
             AppLog.mirror = true
             val log = { m: String -> android.util.Log.i("CarLinkReplay", m); AppLog.i("replay", m) }
@@ -1126,62 +1068,13 @@ class JoyMouseService : AccessibilityService() {
                     val step = l.substringAfter("CarLinkStep: ", "")
                     if (step.isNotEmpty()) { steps++; log("step $step"); continue }
                     val i = l.indexOf("rxData:"); if (i < 0) continue
-                    try { parse(l.substring(i)) } catch (e: Exception) { AppLog.caught("joystick: car message", e) }
+                    bus.feed(l.substring(i))
                     frames++
                 }
                 log("done: $frames car messages, $steps steps, ${replayPositions} pointer positions, ${(SystemClock.elapsedRealtime() - t0) / 1000} s")
             }.onFailure { log("FAILED: ${it.javaClass.simpleName}: ${it.message}") }
-            replaying = false
+            replaying = false; bus.paused = false
         }, "carlink-replay").apply { isDaemon = true; start() }
-    }
-    private fun restartReader(why: String) {
-        AppLog.i("joystick", "$why – starting the reading again")
-        quickRestart = true
-        val p = proc; proc = null
-        Thread { runCatching { p?.destroy() } }.start()
-    }
-
-    /**
-     * Er signalet gammelt? Da skal det ikke brukes: pekeren ville hoppet rundt og knappene virket lenge etter at du trykket.
-     * Kommer flere gamle på rad, hopper lesingen rett til de nyeste.
-     */
-    private fun tooLate(line: String): Boolean {
-        val now = SystemClock.elapsedRealtime()
-        if (now - readerStartedAt < 800) return false
-        val s = line.trimStart()
-        val at = s.substringBefore(' ').toDoubleOrNull() ?: return false
-        val lag = System.currentTimeMillis() - (at * 1000).toLong()
-        noteLag(lag, now)
-        if (lag !in 700..120_000) { late = 0; return false }
-        if (++late >= 5 && now - lastLateRestart > 3000) {
-            lastLateRestart = now; late = 0
-            // 3.3.2: loggen tømmes ikke lenger. Det tok 3,8 s, hjalp ikke (21. desember 08:32:29 → fortsatt 8,0 s for sent 08:32:46)
-            // og slettet loggen som sendes til Claude. Mindre støy i loggen (LogQuiet) gjør jobben i stedet.
-            restartReader("signals from the car were ${"%.1f".format(java.util.Locale.US, lag / 1000.0)} s late")
-        }
-        return true
-    }
-
-    /** Helt stille fra bilen (den sender noe flere ganger i minuttet): start lesingen på nytt, sjeldnere og sjeldnere. */
-    private val readerWatch = object : Runnable {
-        override fun run() {
-            if (!readerOn) return
-            val quiet = SystemClock.elapsedRealtime() - lastLineAt
-            if (quiet < 10_000 && lastLineAt > readerStartedAt) quietLimit = 15_000L
-            // Ingen signaler, og skjermen viser ikke CarLink eller en app (bare systemet/hvileskjermen): bilen er av.
-            // Natt til 12. desember våknet skjermen kl. 03:43 og CarLink sto aktiv til 12:07 uten at bilen var på.
-            if (!Hub.parked.value && quiet > 90_000 && (currentPkg == "com.android.systemui" || currentPkg == SCREEN_SAVER ||
-                    !getSystemService(android.os.PowerManager::class.java).isInteractive)) {
-                AppLog.i("app", "no signals from the car for ${quiet / 1000} s and nothing on the screen – the car is off")
-                setParked(true); return
-            }
-            if (!Hub.parked.value && quiet > quietLimit) {
-                quietLimit = (quietLimit * 2).coerceAtMost(120_000L)
-                usePid = !usePid          // prøv også på den gamle måten (hele loggen), i tilfelle bilens program heter noe annet
-                restartReader("no signals from the car for ${quiet / 1000} s")
-            }
-            main.postDelayed(this, 5000)
-        }
     }
 
     // ---- Play/pause i midtkonsollen slår bare av lyden i bilen: musikken settes på pause imens – se MutePause (3.3.3, R2d)
@@ -1196,7 +1089,7 @@ class JoyMouseService : AccessibilityService() {
      * bilen (høyst 12 per slag per start, bare de første tallene), utenom joysticken, rattvinkelen, dørene og skjermens versjonsnummer.
      */
     private fun newSignal(parts: List<String>, b: IntArray) {
-        if (SystemClock.elapsedRealtime() - readerStartedAt < 800) return
+        if (SystemClock.elapsedRealtime() - bus.startedAt < 800) return
         if (b[0] == 0x21) { if (b[3] == 1 && wheelLogs++ < 60) AppLog.i("buttons", "wheel button ${parts[2]}"); return }
         if (b[0] in CarFrames.KNOWN_FRAMES) return
         val s = parts.take(8).joinToString(" ")
@@ -1211,20 +1104,20 @@ class JoyMouseService : AccessibilityService() {
         val parts = text.split(' ')
         if (parts.size < 4) return
         val b = CarFrames.bytes(parts)
-        lastLineAt = SystemClock.elapsedRealtime()
+        bus.lastLineAt = SystemClock.elapsedRealtime()
         // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
-        if (tooLate(line) && b[0] != 0x0a) return
+        if (bus.tooLate(line) && b[0] != 0x0a) return
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
         // 21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk
-        if (CarFrames.unknownButton(b) && SystemClock.elapsedRealtime() - readerStartedAt > 800) {
+        if (CarFrames.unknownButton(b) && SystemClock.elapsedRealtime() - bus.startedAt > 800) {
             val k = "${parts[0]} ${parts[2]} ${parts[3]}"
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
         // Legg på på rattet: 21 02 05 01. Svar, 21 02 04: ringer bare den som er markert i telefonmenyen (bilen ringer selv siste
         // nummer når den trykkes 2–3 ganger, så uten noe markert gjør CarLink ingenting).
-        if (CarFrames.hangUp(b) && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelPhone() }
-        if (CarFrames.answer(b) && SystemClock.elapsedRealtime() - readerStartedAt > 800) main.post { wheelAnswer() }
+        if (CarFrames.hangUp(b) && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { wheelPhone() }
+        if (CarFrames.answer(b) && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { wheelAnswer() }
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
         CarFrames.inCall(b)?.let { carCall = it; if (it) lastCallAt = SystemClock.elapsedRealtime() }
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
@@ -1234,7 +1127,7 @@ class JoyMouseService : AccessibilityService() {
             // Trykk-melding (byte 8 = 0): ta fokus før bilens Enter kommer
             CarFrames.STICK_TOUCH -> if (wanted(this)) {
                 val down = CarFrames.stickDown(b)
-                main.post { joyActive(); if (down && SystemClock.elapsedRealtime() - readerStartedAt > 800) onPress(true) }
+                main.post { joyActive(); if (down && SystemClock.elapsedRealtime() - bus.startedAt > 800) onPress(true) }
             }
             // Posisjon: 57 12 … byte 8 = 0x10, x i byte 12, y i byte 13
             // Lesetråden leverer bare tallene; all utregning og læring skjer på skjermtråden (R3, test 1): før delte de to
@@ -1244,9 +1137,9 @@ class JoyMouseService : AccessibilityService() {
                 val x = b[12]; val y = b[13]
                 main.post { joyActive(); onPosition(x, y) }
             }
-            CarFrames.CAR_BUTTON -> if (SystemClock.elapsedRealtime() - readerStartedAt > 800) onCarButton(b[2], b[3])
+            CarFrames.CAR_BUTTON -> if (SystemClock.elapsedRealtime() - bus.startedAt > 800) onCarButton(b[2], b[3])
             // Trykk: 22 02 10 01 = ned, 22 02 10 00 = opp
-            CarFrames.STICK_PRESS -> if (wanted(this) && SystemClock.elapsedRealtime() - readerStartedAt > 800) {
+            CarFrames.STICK_PRESS -> if (wanted(this) && SystemClock.elapsedRealtime() - bus.startedAt > 800) {
                 val down = b[3] == 1
                 main.post { onPress(down) }
             }
