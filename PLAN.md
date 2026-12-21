@@ -37,7 +37,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 |---|---|---|
 | 2.1 | **Raskere oppstart** av hjemmeskjermen (første sekund: 0,23 + 0,25 s + tunge første bilder). Forberedt 21. des. (eier: «start med forberedelsene», bil-økt 22. des.): måling i loggen, `maal-oppstart.sh`, og første rettelse (rutenettet i «All apps» bygges etter starten). Måles i bilen, S1–S3 i MUS-OKT | ◐ prøves i bil |
 | 2.1b | Resten av det første bildet: skjermtråden venter ~180 ms på grafikkbrikken (oppsett 44 ms, ikoner 42 ms, bilder 66 ms) – se på det når S-A har vist delene | ☐ |
-| 2.1c | **Wi-Fi fortere på hotspoten** (eier 21. des.): måling fra hotspoten er klar til tilkoblet, og testversjon med tettere søk. Etterpå: la læringen (`WifiLearn`) måle fra hotspoten er klar, ikke totaltiden – den styres av telefonens 8 s, så alle måtene ser like ut (15,3–17,1 s) | ◐ prøves i bil (W1–W3) |
+| 2.1c | **Wi-Fi fortere på hotspoten** (eier 21. des.): måling fra hotspoten er klar til tilkoblet, og testversjon med tettere søk. Etterpå: la læringen (`WifiLearn`) måle fra hotspoten er klar, ikke totaltiden – den styres av telefonens 8 s, så alle måtene ser like ut (15,3–17,1 s) . 3.4.0: varsel som starter Samsungs hotspot-rutine med en gang (valg, av som standard) – den største delen av ventetiden | ◐ prøves i bil (W1–W3) |
 | 2.2 | **Ferske fartsgrenser**: spør NVDB om endringer hver gang bilen kjører inn i en rute (i dag: 30 dager). Først: bekrefte at NVDB v4 kan svare «endret etter dato» | ☐ |
 | 2.3 | **Resten av «feil som forsvinner uten spor»** (R1, ~300 steder) – litt hver runde, bare logging | ◐ første steg 3.1.1 |
 | 2.4 | **Telefon–skjerm-koblingen delt opp** (R5, `LinkService` ~1400 linjer) – med avspillingstest av meldingene først | ☐ |
