@@ -48,6 +48,28 @@ pid1=$(adb shell pidof no.carlink.launcher | tr -d '\r')
 adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 
+# Reaksjonene på bilens knapper, rattet og dørene, i rekkefølge og uten tider (sammenlignes med fasiten under)
+extract() {
+  grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$1" | grep -v 'start guard' |
+    sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
+    # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
+    sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' > "$2"
+}
+# Ett nytt forsøk fra en ren start (CarLink stoppet og startet, tom logg) – bare når det første ga et avvik
+replay_again() {
+  {
+    adb shell am force-stop no.carlink.launcher; adb logcat -c; sleep 2
+    adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 6
+    adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+    adb shell settings put secure accessibility_enabled 1; sleep 6
+    adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 4
+    adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay replay.txt --es show home
+    for i in $(seq 1 108); do sleep 5; adb logcat -d -s CarLinkReplay:I | grep -qE 'done:|FAILED' && break; done
+    adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling2.txt"
+  } > /dev/null 2>&1
+  extract "$OUT/avspilling2.txt" "$OUT/avspilling-hendelser2.txt"
+}
+
 ok=1
 A="$OUT/avspilling.txt"
 {
@@ -71,15 +93,20 @@ A="$OUT/avspilling.txt"
   echo; echo "  Hendelser:"; grep -E 'CarLinkApp: .*(replay: step|Menu button|Home button|wheel button|doors:|hang-up|joystick:|screen:)' "$A" | grep -v 'start guard' | sed 's/^.*CarLinkApp: /    /' | head -80
   # 3.3.3: hver reaksjon på bilens knapper, rattet og dørene, i rekkefølge og uten tider, sammenlignet med fasiten
   # (tools/simulering/forventet-hendelser.txt, laget fra koden før oppdelingen). Ett avvik = feil.
-  grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$A" | grep -v 'start guard' |
-    sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
-    # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
-    sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' > "$OUT/avspilling-hendelser.txt"
+  extract "$A" "$OUT/avspilling-hendelser.txt"
   n=$(wc -l < "$OUT/avspilling-hendelser.txt")
   F=tools/simulering/forventet-hendelser.txt
   if [ -f "$F" ]; then
     if diff -u "$F" "$OUT/avspilling-hendelser.txt" > "$OUT/avspilling-avvik.txt"; then echo "  OK   alle $n reaksjoner er like som før oppdelingen"
-    else fail "reaksjonene er ikke som før:"; sed 's/^/       /' "$OUT/avspilling-avvik.txt" | head -40; fi
+    else
+      # Emulatoren er treg og ujevn: om et «Tilbake» er ferdig før neste trykk, kan avgjøre én reaksjon (sett 21. desember: samme kode
+      # grønn ved omkjøring). En ekte feil gir samme avvik igjen – derfor ett nytt forsøk fra en ren start før det regnes som feil.
+      echo "  ...  første forsøk ga et avvik:"; sed 's/^/       /' "$OUT/avspilling-avvik.txt" | head -20
+      replay_again
+      if diff -u "$F" "$OUT/avspilling-hendelser2.txt" > "$OUT/avspilling-avvik2.txt"; then
+        echo "  OK   andre forsøk fra en ren start: alle reaksjoner er like som før (første avvik var tilfeldig tid i emulatoren)"
+      else fail "reaksjonene er ikke som før – også i andre forsøk:"; sed 's/^/       /' "$OUT/avspilling-avvik2.txt" | head -40; fi
+    fi
   else echo "  (ingen fasit ennå – $n reaksjoner skrevet til avspilling-hendelser.txt)"; fi
   echo; echo "  Alle reaksjoner (til fasiten):"; sed 's/^/    | /' "$OUT/avspilling-hendelser.txt"
   [ "$ok" = 1 ] || echo "AVSPILLINGEN FEILET" > "$OUT/AVSPILLING-FEIL-$SIM.txt"
