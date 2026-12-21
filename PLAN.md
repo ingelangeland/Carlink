@@ -24,7 +24,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 | 1.4 | Batterilesingen (`-T 1500` ved start) – senere/kortere | ☐ bil |
 | 1.5 | Én felles lesing av bilsignalene for musa og startvakten | ☐ bil |
 | 1.6 | Slå sammen startvakten + lysholderen (~160 MB), ren avslutning (krasj «guard-buttons» 15. des.) | ☐ bil |
-| 1.7 | Resten av musa ut av den store fila: bevegelse/magnet/trykk/dra (R2b-rest), dører/revers/samtale (R2d-rest) – **bare de delene som gir en ny test eller hindrer at en feil sprer seg** (eier 21. des.: planen følges så lenge den er innenfor regelen; ren ryddighet er ikke nok) | ☐ |
+| 1.7 | Resten av musa ut av den store fila: bevegelse/magnet/trykk/dra (R2b-rest), dører/revers/samtale (R2d-rest) – hver del med en skrevet fordel: ny test, en feil som ikke kan spre seg, **eller ryddighet som gjør koden lettere å holde feilfri og å forbedre videre** (eier 21. des.: ryddighet som er en fordel passer med regelen). Alltid samme oppførsel, vist med avspillingen | ☐ |
 | 1.8 | Kappløp: to raske Meny-trykk utenfor hjemmeskjermen gir ulikt resultat (funnet i avspillingen 21. des.) | ☐ bil |
 | 1.9 | Hopp til bilens system etter rulleknapper – les «start guard let … through» (3.3.3) | ☐ bil |
 | 1.10 | Bom i YouTube Music («no buttons known» – magneten ser ikke knappene) | ☐ bil |
