@@ -1006,8 +1006,16 @@ class JoyMouseService : AccessibilityService() {
         usePid = true; quietLimit = 15_000L
         reader = Thread({ readLoop() }, "carlink-joymouse").apply { isDaemon = true; start() }
         Thread({ voltageLoop() }, "carlink-voltage").apply { isDaemon = true; start() }
+        if (!quietDone && !replaying) {
+            quietDone = true
+            // Mindre støy i systemloggen, så bilens meldinger kommer raskere fram når bilen slås på (se LogQuiet, 3.3.2)
+            Thread({ AppLog.i("joystick", "quieter system log: ${Root.run(LogQuiet.script())?.trim()?.replace('\n', ' ') ?: "no root"}") },
+                "carlink-quietlog").apply { isDaemon = true; start() }
+        }
         main.removeCallbacks(readerWatch); main.postDelayed(readerWatch, 5000)
     }
+
+    private var quietDone = false
 
     private fun stop() {
         readerOn = false
@@ -1070,8 +1078,6 @@ class JoyMouseService : AccessibilityService() {
     @Volatile private var usePid = true
     private var late = 0
     private var lastLateRestart = -1_000_000L
-    private var lateRestarts = 0
-    private var lastClear = -1_000_000L
     private var quietLimit = 15_000L
 
     /** Leser bilens meldinger fra systemloggen. Starter på nytt hvis noe stopper. */
@@ -1158,14 +1164,9 @@ class JoyMouseService : AccessibilityService() {
         val lag = System.currentTimeMillis() - (at * 1000).toLong()
         if (lag !in 700..120_000) { late = 0; return false }
         if (++late >= 5 && now - lastLateRestart > 3000) {
-            lateRestarts = if (now - lastLateRestart < 60_000) lateRestarts + 1 else 1
             lastLateRestart = now; late = 0
-            // Hjelper det ikke å hoppe fram, er det selve systemloggen som henger: tøm den (da blir «Send log» kortere)
-            if (lateRestarts >= 3 && now - lastClear > 600_000) {
-                lastClear = now
-                AppLog.w("joystick", "the car screen's log is far behind – emptying it so the joystick works")
-                Thread { Root.run("logcat -b main -c") }.start()
-            }
+            // 3.3.2: loggen tømmes ikke lenger. Det tok 3,8 s, hjalp ikke (21. desember 08:32:29 → fortsatt 8,0 s for sent 08:32:46)
+            // og slettet loggen som sendes til Claude. Mindre støy i loggen (LogQuiet) gjør jobben i stedet.
             restartReader("signals from the car were ${"%.1f".format(java.util.Locale.US, lag / 1000.0)} s late")
         }
         return true

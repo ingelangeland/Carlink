@@ -66,7 +66,8 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
                     "echo CPU; head -1 /proc/stat; " +
                     "echo MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; " +
                     "echo TEMP; for z in /sys/class/thermal/thermal_zone*; do echo \"$(cat \$z/type 2>/dev/null) $(cat \$z/temp 2>/dev/null)\"; done; " +
-                    "if [ \$((i % 3)) -eq 0 ]; then echo PS; ps -A -o RSS,NAME 2>/dev/null; fi; " +
+                    // Prosesslista er tung (~0,4 s prosessor hver gang, tidslinjen 20. desember): lavest prioritet, så skjermen går foran (3.3.2)
+                    "if [ \$((i % 3)) -eq 0 ]; then echo PS; nice -n 19 ps -A -o RSS,NAME 2>/dev/null; fi; " +
                     "echo END; i=\$((i+1)); sleep 1; done\n").toByteArray())
                 p.outputStream.flush()
                 val block = ArrayList<String>()

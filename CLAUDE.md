@@ -39,7 +39,8 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
   In code: `Root.run()` (launcher), `rootSh()` (LinkService), `Sh.run()` (diagnose).
 - adb over Wi-Fi: port **7575** (adbd runs as root). The screen's address on the hotspot has been `10.67.90.252` and `10.45.254.252` (the subnet changes; scan port 7575)
   (check it if adb can't connect). The PC must be on the phone's hotspot.
-- Vendor parts: `com.spd.*` apps, car bus via logcat tag `XCarBusLexusCar` (rxData frames),
+- Vendor parts: `com.spd.*` apps, car bus via logcat tag `XCarBusLexusCar` (rxData frames; the same process also writes every
+  frame as raw bytes under `RaiseGeneralHandle` – CarLink quiets that tag in memory at start, `core/LogQuiet.kt`, 3.3.2),
   `SpdService-HandlerManager voltage=137` (battery in tenths of a volt), screensaver `com.spd.screen.saver`.
 - At ACC off the vendor force-stops apps, pauses music and turns Wi-Fi off; CarLink is restarted ~10 s
   later by the notification-listener rebind.

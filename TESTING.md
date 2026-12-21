@@ -40,7 +40,8 @@ All of these run on GitHub; if one fails, **nothing is published** (the apps kee
    20 Dec 2026 (joystick, Menu/Home, scroll buttons, wheel, doors, sound) go through CarLink's own decoding and handling
    with the recorded timing. Red if not all messages pass, the pointer gets < 900 positions, Menu/Home/wheel/doors/hang-up
    are not seen, an error is caught, or CarLink restarts or crashes (`RAPPORT-bil-avspilling.txt`).
-8. **Pointer tests on real joystick data** (`PointerMotionTest`, `PointerTrailTest`, `CarFramesTest`): the same recording
+8. **Log noise** (`LogQuietTest`, 3.3.2): the vendor log tag CarLink quiets at start must never be one CarLink reads.
+9. **Pointer tests on real joystick data** (`PointerMotionTest`, `PointerTrailTest`, `CarFramesTest`): the same recording
    played at 60 fps; «Fast response» must lag clearly less than the old pointer, **dance less** (owner on 3.1.5:
    «sprettball») and not bounce back or shake more.
 
