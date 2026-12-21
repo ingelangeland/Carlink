@@ -9,6 +9,9 @@ nye punkter her i stedet for å la dem stå bare i en logg. Detaljer og bakgrunn
 tester (enhetstester + avspilling av ekte bilsignaler) · logglinje så virkningen kan ses · én endring per område per runde · måle før og etter.
 **Eier, 21. desember 2026:** hver endring skal være beste praksis og **aldri et skritt tilbake** på noen av punktene i lista (ytelse,
 stabilitet, robusthet, oppførsel). Måles før og etter; blir et tall dårligere, går ikke endringen ut.
+Og hver endring skal ha **en tydelig fordel over det som finnes**, etter beste kjente praksis i app- og programmeringsmiljøet: bedre
+ytelse, bedre stabilitet eller bedre robusthet – og ingen feil i koden. Endringer uten en slik fordel gjøres ikke. Fordelen skrives
+ned (i HANDOVER) og vises med måling eller test.
 
 Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter på eieren
 
