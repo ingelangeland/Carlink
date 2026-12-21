@@ -26,10 +26,14 @@ class BtTrigger : BroadcastReceiver() {
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
                 AppLog.init(ctx)
                 ConnTimeline.start("car Bluetooth connected (${runCatching { dev.name }.getOrNull() ?: dev.address})")
+                if (HotspotSignal.enabled(ctx)) HotspotSignal.send(ctx, true, "car Bluetooth")
                 runCatching { start(ctx, dev.address) }
             }
-            BluetoothDevice.ACTION_ACL_DISCONNECTED ->
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
+                // Bare når ingen av de valgte enhetene er tilkoblet lenger
+                if (HotspotSignal.enabled(ctx) && !anyConnected(ctx, except = dev.address)) { AppLog.init(ctx); HotspotSignal.send(ctx, false, "car Bluetooth gone") }
                 if (LinkService.senderRunning) runCatching { LinkService.triggerLost(ctx, dev.address) }
+            }
         }
     }
 
@@ -48,6 +52,14 @@ class BtTrigger : BroadcastReceiver() {
             val t = triggers(ctx)
             val bonded = runCatching { ctx.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices }.getOrNull() ?: return
             bonded.firstOrNull { it.address in t && isConnected(it) }?.let { runCatching { start(ctx, it.address) } }
+        }
+
+        @SuppressLint("MissingPermission")
+        private fun anyConnected(ctx: Context, except: String): Boolean {
+            val t = triggers(ctx) - except
+            if (t.isEmpty()) return false
+            return runCatching { ctx.getSystemService(BluetoothManager::class.java)?.adapter?.bondedDevices }.getOrNull().orEmpty()
+                .any { it.address in t && isConnected(it) }
         }
 
         private fun isConnected(d: BluetoothDevice): Boolean =
