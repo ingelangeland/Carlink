@@ -22,7 +22,10 @@ Claude reads it before changing code.
 
 ## 2. Automatic checks – on every push, before anything is published
 
-All of these run on GitHub; if one fails, **nothing is published** (the apps keep the version they have).
+All of these run on GitHub. Points 1–5 run in the build job: if one fails, **nothing is published**. The emulator jobs (6–7)
+run *after* the build job has published (found 21 Dec 2026) – a red simulation does not stop that release. So refactors go to a
+branch first (CI builds and simulates there, never publishes) and are merged only when everything is green. (Making publishing
+wait for the simulations would add ~15 min per release – the owner decides.)
 
 1. **Unit tests** (`core`, `diagnose`): road data, speed sign and tunnel (with a replayed drive through a real tunnel),
    Wi-Fi learning, mouse magnet, T9/keyboard words, reverse detection, caller info, car pictures, battery verdicts,
