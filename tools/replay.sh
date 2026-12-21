@@ -53,18 +53,29 @@ extract() {
   grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$1" | grep -v 'start guard' |
     sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
     # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
-    sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' > "$2"
+    sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' |
+    # Kjent kappløp (21. desember 2026, også i bilen – på lista til bil-økta): opptaket har to Meny-trykk 0,08 s etter hverandre i
+    # CarLink. Det første er «Tilbake»; om det andre også blir «Tilbake» eller åpner app-veksleren, avgjøres av om første «Tilbake» er
+    # ferdig. Begge utfall regnes som likt – bare akkurat her (rett etter et «Tilbake» i CarLink), alt annet må være helt likt.
+    awk 'BEGIN { B = "joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back" }
+         drop && $0 == "joystick: Home closed: app switcher" { drop = 0; next }
+         prev == B && $0 == "joystick: Menu button: one press → Open apps (switcher)" { print B; prev = B; drop = 1; next }
+         { print; prev = $0 }' > "$2"
 }
 # Ett nytt forsøk fra en ren start (CarLink stoppet og startet, tom logg) – bare når det første ga et avvik
 replay_again() {
   {
+    # Musetjenesten må slås av og på igjen etter force-stop, ellers kobler Android den ikke til på nytt
+    adb shell settings put secure enabled_accessibility_services '""'; adb shell settings put secure accessibility_enabled 0
     adb shell am force-stop no.carlink.launcher; adb logcat -c; sleep 2
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 6
     adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
-    adb shell settings put secure accessibility_enabled 1; sleep 6
+    adb shell settings put secure accessibility_enabled 1; sleep 8
+    for i in $(seq 1 12); do adb logcat -d | grep -q 'mouse service connected' && break; sleep 2; done
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 4
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay replay.txt --es show home
     for i in $(seq 1 108); do sleep 5; adb logcat -d -s CarLinkReplay:I | grep -qE 'done:|FAILED' && break; done
+    adb logcat -d -s CarLinkReplay:I | grep -q 'start:' || echo "andre forsøk startet ikke" >> "$OUT/avspilling2-merknad.txt"
     adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling2.txt"
   } > /dev/null 2>&1
   extract "$OUT/avspilling2.txt" "$OUT/avspilling-hendelser2.txt"
