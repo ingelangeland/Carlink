@@ -83,6 +83,8 @@ object PhoneShare {
             callKey = sbn.key; callNotif = n; callState(ctx); return
         }
         if (!trusted) return
+        // CarLinks eget signal til telefonens hotspot-rutine skal ikke vises i bilen
+        if (sbn.packageName == ctx.packageName && android.os.Build.VERSION.SDK_INT >= 26 && n.channelId == HotspotSignal.CHANNEL) return
         if (n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) return
         if (sbn.packageName != runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()) { chat(ctx, sbn); return }
         // Kan telefonen lese SMS-ene, hentes de nye derfra (med nummer og dine egne svar)
