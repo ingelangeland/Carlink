@@ -72,7 +72,9 @@ A="$OUT/avspilling.txt"
   # 3.3.3: hver reaksjon på bilens knapper, rattet og dørene, i rekkefølge og uten tider, sammenlignet med fasiten
   # (tools/simulering/forventet-hendelser.txt, laget fra koden før oppdelingen). Ett avvik = feil.
   grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$A" | grep -v 'start guard' |
-    sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' > "$OUT/avspilling-hendelser.txt"
+    sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
+    # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
+    sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' > "$OUT/avspilling-hendelser.txt"
   n=$(wc -l < "$OUT/avspilling-hendelser.txt")
   F=tools/simulering/forventet-hendelser.txt
   if [ -f "$F" ]; then

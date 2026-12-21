@@ -1,5 +1,5 @@
 app: doors: all closed
-joystick: Menu button: one press in com.google.android.deskclock (not the home screen) → Back
+joystick: Menu button: one press in another app (not the home screen) → Back
 joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back
 joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back
 joystick: Home button: one press → Home screen
