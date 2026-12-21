@@ -7,6 +7,8 @@ nye punkter her i stedet for å la dem stå bare i en logg. Detaljer og bakgrunn
 
 **Regler for hvert punkt:** samme oppførsel med mindre eieren har sagt ja til en endring · testgren først, ut bare når alt er grønt ·
 tester (enhetstester + avspilling av ekte bilsignaler) · logglinje så virkningen kan ses · én endring per område per runde · måle før og etter.
+**Eier, 21. desember 2026:** hver endring skal være beste praksis og **aldri et skritt tilbake** på noen av punktene i lista (ytelse,
+stabilitet, robusthet, oppførsel). Måles før og etter; blir et tall dårligere, går ikke endringen ut.
 
 Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter på eieren
 
