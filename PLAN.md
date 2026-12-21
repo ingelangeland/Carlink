@@ -3,7 +3,7 @@
 Eier, 21. desember 2026: «alle disse trinnene må du holde kontroll på, slik at vi ikke misser noe som er verdt å se på – ingen feil».
 Dette er **den ene lista**. Claude leser den ved hver økt (CLAUDE.md), oppdaterer status når noe er gjort eller funnet, og legger til
 nye punkter her i stedet for å la dem stå bare i en logg. Detaljer og bakgrunn står i HANDOVER.md (logg), REVIEW-3.0.md
-(gjennomgangen), TESTING.md (reglene) og `tools/bilokt/MUS-OKT.md` (mus-økta, på grenen `bil-mus` til den slås sammen).
+(gjennomgangen), TESTING.md (reglene) og `tools/bilokt/MUS-OKT.md` (mus-økta og oppstarten).
 
 **Regler for hvert punkt:** samme oppførsel med mindre eieren har sagt ja til en endring · testgren først, ut bare når alt er grønt ·
 tester (enhetstester + avspilling av ekte bilsignaler) · logglinje så virkningen kan ses · én endring per område per runde · måle før og etter.
@@ -35,7 +35,8 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 ## 2. Etter musa – i denne rekkefølgen
 | # | Punkt | Status |
 |---|---|---|
-| 2.1 | **Raskere oppstart** av hjemmeskjermen (første sekund: 0,23 + 0,25 s + tunge første bilder). Forberedelse foreslått: merkelapper i oppstarten, måleskript, første rettelse på testgren | ⏸ eier («lag det»?) |
+| 2.1 | **Raskere oppstart** av hjemmeskjermen (første sekund: 0,23 + 0,25 s + tunge første bilder). Forberedt 21. des. (eier: «start med forberedelsene», bil-økt 22. des.): måling i loggen, `maal-oppstart.sh`, og første rettelse (rutenettet i «All apps» bygges etter starten). Måles i bilen, S1–S3 i MUS-OKT | ◐ prøves i bil |
+| 2.1b | Resten av det første bildet: skjermtråden venter ~180 ms på grafikkbrikken (oppsett 44 ms, ikoner 42 ms, bilder 66 ms) – se på det når S-A har vist delene | ☐ |
 | 2.2 | **Ferske fartsgrenser**: spør NVDB om endringer hver gang bilen kjører inn i en rute (i dag: 30 dager). Først: bekrefte at NVDB v4 kan svare «endret etter dato» | ☐ |
 | 2.3 | **Resten av «feil som forsvinner uten spor»** (R1, ~300 steder) – litt hver runde, bare logging | ◐ første steg 3.1.1 |
 | 2.4 | **Telefon–skjerm-koblingen delt opp** (R5, `LinkService` ~1400 linjer) – med avspillingstest av meldingene først | ☐ |
