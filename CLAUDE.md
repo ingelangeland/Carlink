@@ -78,6 +78,8 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
 - **Version name** (owner, 13 Dec 2026): the file `VERSION` (e.g. `2.0.0`) is the name shown in all apps and version.json.
   Bump it in every commit that publishes: bug fix or small fix → last number (2.0.0 → 2.0.1); new function → middle
   number and last back to 0 (2.0.3 → 2.1.0). Docs-only `[skip ci]` commits don't bump. versionCode stays the run number.
+  Test builds for the car (never published) are named `<version>-beta-<what>`, e.g. `3.4.0-beta-music` (owner, 22 Dec 2026), so the
+  screen shows which build is installed; the file is `CarLink-beta-<what>.apk`.
 - CI: `.github/workflows` builds launcher, sender and diagnose on every push to `main` and publishes them to
   the GitHub release **`siste`** (`CarLink-bilskjerm.apk`, `CarLink-Sender-telefon.apk`,
   `CarLink-Diagnose.apk`, `version.json`). versionCode = GitHub run number. The apps update themselves from there.

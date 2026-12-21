@@ -9,12 +9,12 @@ som er på skjermen, så de kan legges inn og tas ut igjen på sekunder.
 
 | # | Hva | Gren | Status |
 |---|---|---|---|
-| F1 | Lesingen av bilsignalene som egen del (`CarBusReader`, R2e), avspillingen går nå gjennom den. `CarLink-mus1.apk` | `bil-mus` | grønn på GitHub |
+| F1 | Lesingen av bilsignalene som egen del (`CarBusReader`, R2e), avspillingen går nå gjennom den. `CarLink-beta-mouse.apk` | `bil-mus` | grønn på GitHub |
 | S-A | Oppstart, bare måling: hva hver del av hjemmeskjermen koster og hvor jevne de første 5 s er. Ligger nå i 3.4.0: `CarLink-bilskjerm.apk` er A | `main` | grønn, lagt ut |
-| S-B | Som S-A, og rutenettet i «All apps» bygges 3 s etter start, én rad om gangen (med en gang hvis du åpner det). `CarLink-start-b.apk` | `bil-oppstart2` | grønn på GitHub (før 3.4.0 ble flettet inn) |
+| S-B | Som S-A, og rutenettet i «All apps» bygges 3 s etter start, én rad om gangen (med en gang hvis du åpner det). `CarLink-beta-start.apk` | `bil-oppstart2` | grønn på GitHub (før 3.4.0 ble flettet inn) |
 
-Alle testversjonene (`mus1`, `start-b`, `wifi`) er 3.4.0 + én endring, optimaliserte bygg (release) med byggnummer 302, som 3.4.0.
-**Skjermen må derfor ha 3.4.0 først.** `CarLink-bilskjerm.apk` = offisiell 3.4.0 (veien tilbake). Bruk ikke de gamle `start-a`/`test*`. **Sammenlign aldri et debug-bygg med et release-bygg** – debug er tregere i seg selv. Har skjermen en nyere versjon enn 302:
+Alle testversjonene (`beta-mouse`, `beta-start`, `beta-wifi`, `beta-music`) er 3.4.0 + én endring, optimaliserte bygg (release) med byggnummer 302, som 3.4.0.
+**Skjermen må derfor ha 3.4.0 først.** Navnet på skjermen (Settings → Updates → «Installed version») sier hva som er inne: `3.4.0-beta-music` osv., vanlig versjon uten «beta». `CarLink-bilskjerm.apk` = offisiell 3.4.0 (veien tilbake). Bruk ikke de gamle `start-a`/`test*`. **Sammenlign aldri et debug-bygg med et release-bygg** – debug er tregere i seg selv. Har skjermen en nyere versjon enn 302:
 bygg på nytt med det nummeret (`GITHUB_RUN_NUMBER=… gradle :launcher:assembleRelease`).
 
 ## I bilen – i denne rekkefølgen
@@ -44,7 +44,7 @@ Hver måling = tenning av, vent til skjermen er av, tenning på. Musikken må sp
 |---|---|---|---|
 | N0 | Som i dag (3.4.0) | 2 starter. `sh tools/bilokt/nett-advarsler.sh <adresse:7575> status` rett etterpå | Tid fra «Wi-Fi i bruk» til «Android godkjente», og når musikken spilte |
 | N1 | Innstillingen: `… nett-advarsler.sh <adresse> av` på 3.4.0 | 2 starter. Selve advarslene kan fortsatt stå i loggen; det er **tiden** som teller | Kortere tid? Hvis ikke: `… paa` igjen |
-| N2 | Testversjon `CarLink-nett.apk` (grenen `bil-nett`), innstillingen `paa` | 2 starter. Les «internet works after … s (CarLink's own check)» og når det spiller. Riktig sang/kø? | Musikken spiller før «internet ready», og køen er den samme |
+| N2 | Testversjon `CarLink-beta-music.apk` (grenen `bil-nett`), innstillingen `paa` | 2 starter. Les «internet works after … s (CarLink's own check)» og når det spiller. Riktig sang/kø? | Musikken spiller før «internet ready», og køen er den samme |
 | N3 | Begge sammen, hvis hver av dem hjalp | 2 starter | Best av alle, ingenting dårligere |
 
 Trykk også pause rett etter at musikken har startet av seg selv: den skal **ikke** starte igjen.
@@ -73,12 +73,12 @@ første forsøk når hotspoten nettopp er startet (20. des. 17:28:01, kostet 1,2
 | W1 | Hotspoten slås på av en rutine i **Modes and Routines** (eier 21. des.). Hvor ligger de 8 s? | Se på rutinen sammen med eieren: betingelsen (hvilken Bluetooth-tilkobling), rekkefølgen på handlingene, ventetid mellom dem, Wi-Fi av/på før hotspoten. **Skjermbilde sett 22. des.:** If = Bluetooth «LEXUS» tilkoblet; Then = 1) Mobile Hotspot på, 2) Wi-Fi av; ved slutt går begge tilbake. Ingen ventetid, hotspoten er alt først. Prøv derfor: a) som nå, b) uten «Wi-Fi off» (slås Wi-Fi av midt i påslaget?), c) hotspoten slått på for hånd (hvor lang tid tar selve påslaget?) – 3 ganger hver, og sett rutinen tilbake etterpå. Eier 22. des.: for hånd kommer hotspoten «mer eller mindre umiddelbart» → trolig er rutinen treg. Se da i «If»-lista på telefonen etter en betingelse som kan starte tidligere, helst et varsel fra en app (CarLink vet om bilen med en gang). CarLink kan trolig ikke slå på hotspoten selv: Androids funksjon (API 36, `TetheringManager`) krever en rettighet vanlige apper ikke får – dokumentasjonen var ikke entydig, ikke prøvd. Undersøk om rutinen kan starte på noe som skjer tidligere enn at Bluetooth er helt tilkoblet (ikke bekreftet at det finnes). Se «hotspot switching on» i telefonens logg: venter den før den slår på, eller tar selve påslaget tid? | Vi vet hvor de 8 s ligger, og om innstillingen kan endres |
 | W1b | **Rutine på varsel** (3.4.0, eierens skjermbilde 22. des.: «Notification received» med ord finnes) | Telefonappen: Setup → «Hotspot faster (Samsung)» på. To rutiner: ordet «CarLink hotspot on» → hotspot på, Wi-Fi av; «CarLink hotspot off» → hotspot av, Wi-Fi på. Den gamle Bluetooth-rutinen slås av (ikke slettes). **Prøvd hjemme 22. des.: «Try: hotspot on» slår på hotspoten «med en gang»** (stille varsel virker), og eieren melder at det fungerer etter spørsmål om «off». Så 5 ganger med bilen | Telefonens logg: «asked the phone's routine» → «hotspot ready» klart under 8 s, og hotspoten går av når bilen er borte – hver gang. Ellers: gammel rutine på igjen, valget av |
 | W2 | Måle dagens måte | Hotspot og bilens Wi-Fi av og på 5 ganger; les «wifi: connected … s after the hotspot was on» og «how it went» | Median og verste |
-| W3 | Testversjon `CarLink-wifi.apk` (grenen `bil-wifi2`: tre korte søk på rad, stopper i det hotspoten er sett) | Som W2, 5 ganger, annenhver gang med W2 | Går videre bare hvis medianen er bedre og ingen forsøk er dårligere |
+| W3 | Testversjon `CarLink-beta-wifi.apk` (grenen `bil-wifi2`: tre korte søk på rad, stopper i det hotspoten er sett) | Som W2, 5 ganger, annenhver gang med W2 | Går videre bare hvis medianen er bedre og ingen forsøk er dårligere |
 
 ### Oppstarten – kort punkt helt til slutt (~6 min)
 | # | Hva | Hvordan | Ferdig når |
 |---|---|---|---|
-| S1 | Måle før og etter | `sh tools/bilokt/maal-oppstart.sh 3 …bilskjerm.apk …start-b.apk …start-b.apk …bilskjerm.apk` (a b b a = rettferdig; CarLink startes på nytt 12 ganger, ~15 s hver). Eieren rører ikke skjermen | Median for begge: første bilde, trege bilder, verste, tapt tid |
+| S1 | Måle før og etter | `sh tools/bilokt/maal-oppstart.sh 3 …bilskjerm.apk …beta-start.apk …beta-start.apk …bilskjerm.apk` (a b b a = rettferdig; CarLink startes på nytt 12 ganger, ~15 s hver). Eieren rører ikke skjermen | Median for begge: første bilde, trege bilder, verste, tapt tid |
 | S2 | Avgjøre | B går videre bare hvis den er bedre og ingenting er dårligere. «parts»-linja viser hva som er tyngst av resten | Tall skrevet i HANDOVER |
 | S3 | «All apps» åpnet innen 3 s etter start, og senere | Eieren åpner med to Meny-trykk | Alle appene vises med en gang begge ganger |
 

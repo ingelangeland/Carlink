@@ -2,7 +2,7 @@
 # CarLink bil-økt: måler oppstarten av hjemmeskjermen flere ganger på rad, for én eller flere versjoner av CarLink.
 # CarLink startes på nytt hver gang (som «Restart CarLink») – bilskjermen startes ikke på nytt, og ingenting annet endres.
 # Bruk (fra repo-mappa, etter finn-skjerm.ps1), rundt ett minutt per versjon:
-#   sh tools/bilokt/maal-oppstart.sh 4 bilokt-resultat/CarLink-start-a.apk bilokt-resultat/CarLink-start-b.apk
+#   sh tools/bilokt/maal-oppstart.sh 4 bilokt-resultat/CarLink-bilskjerm.apk bilokt-resultat/CarLink-beta-start.apk
 #   sh tools/bilokt/maal-oppstart.sh 4            – bare den som er på skjermen nå
 # For et rettferdig svar: kjør versjonene i rekkefølgen a b b a, og bruk bare optimaliserte bygg (release), aldri debug.
 export MSYS_NO_PATHCONV=1
