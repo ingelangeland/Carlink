@@ -7,7 +7,7 @@ nye punkter her i stedet for å la dem stå bare i en logg. Detaljer og bakgrunn
 
 **Regler for hvert punkt:** samme oppførsel med mindre eieren har sagt ja til en endring · testgren først, ut bare når alt er grønt ·
 tester (enhetstester + avspilling av ekte bilsignaler) · logglinje så virkningen kan ses · én endring per område per runde · måle før og etter.
-**Eier, 21. desember 2026:** hver endring skal være beste praksis og **aldri et skritt tilbake** på noen av punktene i lista (ytelse,
+**Eier, 21. desember 2026:** planen følges så lenge hvert punkt er innenfor reglene under – hvert punkt sjekkes mot dem før det startes. Hver endring skal være beste praksis og **aldri et skritt tilbake** på noen av punktene i lista (ytelse,
 stabilitet, robusthet, oppførsel). Måles før og etter; blir et tall dårligere, går ikke endringen ut.
 Og hver endring skal ha **en tydelig fordel over det som finnes**, etter beste kjente praksis i app- og programmeringsmiljøet: bedre
 ytelse, bedre stabilitet eller bedre robusthet – og ingen feil i koden. Endringer uten en slik fordel gjøres ikke. Fordelen skrives
@@ -24,7 +24,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 | 1.4 | Batterilesingen (`-T 1500` ved start) – senere/kortere | ☐ bil |
 | 1.5 | Én felles lesing av bilsignalene for musa og startvakten | ☐ bil |
 | 1.6 | Slå sammen startvakten + lysholderen (~160 MB), ren avslutning (krasj «guard-buttons» 15. des.) | ☐ bil |
-| 1.7 | Resten av musa ut av den store fila: bevegelse/magnet/trykk/dra (R2b-rest), dører/revers/samtale (R2d-rest) | ☐ |
+| 1.7 | Resten av musa ut av den store fila: bevegelse/magnet/trykk/dra (R2b-rest), dører/revers/samtale (R2d-rest) – **bare de delene som gir en ny test eller hindrer at en feil sprer seg** (eier 21. des.: planen følges så lenge den er innenfor regelen; ren ryddighet er ikke nok) | ☐ |
 | 1.8 | Kappløp: to raske Meny-trykk utenfor hjemmeskjermen gir ulikt resultat (funnet i avspillingen 21. des.) | ☐ bil |
 | 1.9 | Hopp til bilens system etter rulleknapper – les «start guard let … through» (3.3.3) | ☐ bil |
 | 1.10 | Bom i YouTube Music («no buttons known» – magneten ser ikke knappene) | ☐ bil |
