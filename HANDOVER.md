@@ -34,6 +34,8 @@ performance or smoothness on screen.
 - The list now lives in **`OPTIMIZED.md`** (shown in CarLink Diagnose → «Fully optimised»). Nothing yet.
 
 ## Open questions (waiting for the owner's answer)
+- **All open items now live in `PLAN.md`** (owner, 2026-12-21: keep control of every step). The items below are history/detail;
+  when one is done or answered, update PLAN.md first.
 - **2.x discontinued (owner, 2026-12-21: «3.x fungerer så bra»).** CI builds only 3.x; «Version line» is gone from the apps;
   a stored «2» goes back to 3 by itself. Branch `v2` (2.2.6) and release `siste-2` are left untouched – ask before deleting them.
 - **Measuring session done 2026-12-20** (car adb session, see the 3.1.4 log entry): dexopt already `speed-profile` (F done),
@@ -97,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-21 – `PLAN.md`: one list of everything (no app change).** Owner: «hold kontroll på alle trinnene, så vi ikke misser noe – ingen feil». Collected every open item from HANDOVER (open questions, known problems), REVIEW-3.0 (A, C, D, E, R1–R6), the mouse session list and today's decisions into PLAN.md with status; CLAUDE.md now says read and update it every session. Noted there: `OPTIMIZED.md` lists the mouse as «fully optimised» (11 Dec) although the owner reports a slow start – owner to decide (PLAN 1.13).
 - **2026-12-21 – Plan: fresh speed limits (owner: «ja, etter dem» = after the mouse session and faster start-up).** Today an area (~2×2 km, `RoadData`) is kept 30 days, so a changed limit can show the old value for up to a month. Planned: each time the car enters an area, CarLink uses the saved one at once and asks NVDB in the background whether anything changed in that area since it was fetched; re-download only then; offline as before. First verify that NVDB API v4 can answer «changed after date X» for a bounding box. Temporary and variable signs (road works, gantries) are not in NVDB at all. Order in `tools/bilokt/MUS-OKT.md` (branch `bil-mus`).
 - **2026-12-21 – Replay test: a real Menu race found and accepted in the test only ([skip ci]).** The recording has two Menu presses 0.08 s apart inside CarLink (20 Dec, step 6). The first is «Back» (decided at press-down); whether the second is also «Back» or opens the app switcher depends on whether the first Back has finished – a genuine race in CarLink (can happen in the car), hit in 3 of 8 emulator runs. `tools/replay.sh` now treats exactly that case («one press → Open apps» right after a CarLink «Back», plus the «Home closed: app switcher» it causes) as equal; everything else must match exactly. The retry also re-enables the mouse service after force-stop (it never reconnected before). Put on the mouse session list (MUS-OKT #11): fix the race itself.
 - **2026-12-21 – Replay test: one retry from a clean start ([skip ci]).** Branch `bil-mus` run 50777244532 went red once on one reaction (3rd Menu press: «Open apps» instead of «Back» – whether the previous Back had finished in the slow emulator); re-running the same code was green (all 35 equal). `tools/replay.sh` now, only on a mismatch, force-stops CarLink, clears the log, replays again and fails only if the second attempt also differs (a real fault differs both times).
