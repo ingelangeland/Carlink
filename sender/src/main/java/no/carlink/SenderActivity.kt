@@ -419,6 +419,18 @@ class SenderActivity : AppCompatActivity() {
                 prefs().getBoolean("hotspot", false)) { }
         }
         card {
+            heading("Hotspot faster (Samsung)", "CarLink shows a silent notification the moment the car is near, and Samsung's Modes and Routines " +
+                "turns the hotspot on from it – sooner than from «Bluetooth connected». Make two routines:\n" +
+                "1. If: Notification received → CarLink Sender → keyword «${HotspotSignal.ON}». Then: Mobile Hotspot on, Wi-Fi off.\n" +
+                "2. If: Notification received → CarLink Sender → keyword «${HotspotSignal.OFF}». Then: Mobile Hotspot off, Wi-Fi on.\n" +
+                "Turn off the old Bluetooth routine. Try them with the buttons below.")
+            switch("Tell the routine when the car comes and goes", null, HotspotSignal.enabled(this@SenderActivity)) { c ->
+                prefs().edit().putBoolean(HotspotSignal.PREF, c).apply()
+            }
+            addView(second("Try: hotspot on") { HotspotSignal.send(this@SenderActivity, true, "tried from the app") }, full(8))
+            addView(second("Try: hotspot off") { HotspotSignal.send(this@SenderActivity, false, "tried from the app") }, full(8))
+        }
+        card {
             heading("Updates")
             versionTv = label("", 14f, 0xB3FFFFFF.toInt()).apply { setPadding(0, 4.dp, 0, 0) }
             addView(versionTv)
