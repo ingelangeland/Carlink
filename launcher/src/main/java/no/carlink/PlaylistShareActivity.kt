@@ -12,7 +12,7 @@ class PlaylistShareActivity : Activity() {
         val text = intent?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
         val id = PlaylistLink.id(text)
         if (intent?.action == Intent.ACTION_SEND && id != null)
-            Playlists.add(applicationContext, id, PlaylistLink.name(intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_TITLE), text))
+            Playlists.add(applicationContext, id, PlaylistLink.name(intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_TITLE), text), PlaylistLink.video(text))
         else Toast.makeText(this, "This is not a playlist or an album", Toast.LENGTH_LONG).show()
         finish()
     }

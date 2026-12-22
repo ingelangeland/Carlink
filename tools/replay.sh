@@ -32,7 +32,10 @@ adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home 
 DIR=/sdcard/Android/data/no.carlink.launcher/files
 adb shell mkdir -p "$DIR"
 adb push "$REC" "$DIR/replay.txt" > /dev/null
-pid0=$(adb shell pidof no.carlink.launcher | tr -d '\r')
+# Når CarLink starter et hjelpeprogram, heter det et øyeblikk det samme som CarLink, og pidof gir to numre (22. desember 2026: «4576 5141» →
+# «4576» ble feilaktig regnet som omstart). Spør på nytt til det bare er ett.
+carpid() { local p; for i in 1 2 3 4 5 6 7 8; do p=$(adb shell pidof no.carlink.launcher | tr -d '\r'); case "$p" in *" "*) sleep 0.5;; *) break;; esac; done; echo "$p"; }
+pid0=$(carpid)
 want=$(grep -c 'rxData:' "$REC")
 echo "Spiller av $want meldinger fra bilen (CarLink pid $pid0) ..."
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay replay.txt --es show home > /dev/null
@@ -44,7 +47,7 @@ for i in $(seq 1 108); do
   [ "$i" = 12 ] && adb exec-out screencap -p > "$OUT/$SIM-under.png"
 done
 adb exec-out screencap -p > "$OUT/$SIM-etter.png"
-pid1=$(adb shell pidof no.carlink.launcher | tr -d '\r')
+pid1=$(carpid)
 adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 

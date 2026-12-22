@@ -22,7 +22,7 @@ import java.net.URLEncoder
  * på skjermen eller telefonen. Navn og bilde hentes fra YouTube uten innlogging; private lister gir ikke fra seg noe, og kan få navn selv.
  */
 object Playlists {
-    data class P(val id: String, val name: String)
+    data class P(val id: String, val name: String, val video: Boolean = false)
 
     const val PKG = "com.google.android.apps.youtube.music"
     private const val KEY = "playlists"
@@ -31,22 +31,23 @@ object Playlists {
 
     fun list(ctx: Context): List<P> {
         val raw = ctx.prefs().getString(KEY, null) ?: return listOf(P("LM", "Liked music"))
-        return runCatching { JSONArray(raw).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { P(it.getString("id"), it.optString("name")) } } } }.getOrDefault(emptyList())
+        return runCatching { JSONArray(raw).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { P(it.getString("id"), it.optString("name"), it.optBoolean("video")) } } } }.getOrDefault(emptyList())
     }
 
     private fun save(ctx: Context, l: List<P>) {
-        ctx.prefs().edit().putString(KEY, JSONArray().also { a -> l.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name)) } }.toString()).apply()
+        ctx.prefs().edit().putString(KEY, JSONArray().also { a -> l.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("video", it.video)) } }.toString()).apply()
         changed.value++
     }
 
-    fun add(ctx: Context, id: String, name: String) {
+    fun add(ctx: Context, id: String, name: String, video: Boolean) {
         val l = list(ctx)
-        if (l.none { it.id == id }) { save(ctx, l + P(id, name)); AppLog.i("music", "playlist added to Favorites") }
+        if (l.none { it.id == id }) { save(ctx, l + P(id, name, video)); AppLog.i("music", "playlist added to Favorites") }
         Toast.makeText(ctx, "Added to Favorites in the music window", Toast.LENGTH_LONG).show()
         fetch(ctx)
     }
     fun remove(ctx: Context, id: String) { save(ctx, list(ctx).filter { it.id != id }); runCatching { file(ctx, id).delete() } }
     fun rename(ctx: Context, id: String, name: String) = save(ctx, list(ctx).map { if (it.id == id) it.copy(name = name) else it })
+    fun setVideo(ctx: Context, id: String, video: Boolean) = save(ctx, list(ctx).map { if (it.id == id) it.copy(video = video) else it })
     fun first(ctx: Context, id: String) = save(ctx, list(ctx).sortedByDescending { it.id == id })
 
     // ---- Navn og bilde

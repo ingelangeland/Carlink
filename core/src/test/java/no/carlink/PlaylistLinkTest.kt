@@ -19,6 +19,11 @@ class PlaylistLinkTest {
             assertNull(t, PlaylistLink.id(t))
     }
 
+    @Test fun videosComeFromYouTube() {
+        assertEquals(true, PlaylistLink.video("https://www.youtube.com/playlist?list=PLa")); assertEquals(true, PlaylistLink.video("Se: https://youtube.com/playlist?list=PLa&si=x"))
+        assertEquals(false, PlaylistLink.video("https://music.youtube.com/playlist?list=PLa")); assertEquals(false, PlaylistLink.video("geo:59.9,10.7"))
+    }
+
     @Test fun names() {
         assertEquals("Kjøretur", PlaylistLink.name("Kjøretur", "https://music.youtube.com/playlist?list=PLa"))
         assertEquals("Kjøretur", PlaylistLink.name(null, "Kjøretur: https://music.youtube.com/playlist?list=PLa"))

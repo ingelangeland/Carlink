@@ -12,6 +12,9 @@ object PlaylistLink {
         return (LIST.find(link) ?: BROWSE.find(link))?.groupValues?.get(1)
     }
 
+    /** Delt fra YouTube (ikke YouTube Music): hører til på siden for videoer. */
+    fun video(text: String): Boolean = LINK.find(text)?.value?.contains("://music.", ignoreCase = true) == false
+
     /** Navnet appen sendte med: tittelen, ellers teksten uten lenken. Tomt hvis ingen av dem sier noe. */
     fun name(title: String?, text: String): String =
         (title?.trim().takeUnless { it.isNullOrEmpty() || it.contains("://") } ?: text.replace(Regex("""https?://\S+"""), " ").trim().trim(':', '-').trim())

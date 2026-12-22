@@ -36,6 +36,15 @@ class MediaListener : NotificationListenerService() {
         fun control(action: String) { Handler(Looper.getMainLooper()).post { instance?.doControl(action) } }
         /** Styr akkurat denne appen (ikke bare den som er valgt nå). Gir false hvis appen ikke har noen aktiv økt. */
         fun controlPkg(pkg: String, action: String): Boolean = instance?.doControlPkg(pkg, action) ?: false
+        /** Køen i musikkappen som vises nå. YouTube Music deler bare de nærmeste sangene (25 sett 22. desember 2026). */
+        fun songs(): List<Hub.Song> = instance?.current?.let { c ->
+            runCatching {
+                val on = c.playbackState?.activeQueueItemId ?: -1L
+                c.queue.orEmpty().map { q -> Hub.Song(q.queueId, q.description.title?.toString().orEmpty(), q.description.subtitle?.toString().orEmpty(), q.queueId == on) }
+            }.getOrNull()
+        }.orEmpty()
+        /** Hopp rett til en sang i køen. */
+        fun playSong(id: Long) { runCatching { instance?.current?.transportControls?.skipToQueueItem(id) }; AppLog.i("music", "song chosen from the list") }
         /** Be appen spille det som ligger på adressen, uten å åpne den. false = appen har ingen økt, eller sier at den ikke kan det. */
         fun playUri(pkg: String, uri: String): Boolean = instance?.let { l ->
             runCatching {
@@ -60,6 +69,7 @@ class MediaListener : NotificationListenerService() {
 
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
+        override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) { Hub.queueChanged.value++ }
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
         override fun onSessionDestroyed() = select(null)
     }

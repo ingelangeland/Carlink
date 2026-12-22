@@ -1002,7 +1002,7 @@ class LinkService : Service() {
             }
             "mapsurl" -> if (!isSender) main.post {
                 val url = o.optString("url"); val list = PlaylistLink.id(url)
-                if (list != null) Hub.onPlaylist?.invoke(list, o.optString("name")) else Hub.mapsLinks.tryEmit(url)
+                if (list != null) Hub.onPlaylist?.invoke(list, o.optString("name"), PlaylistLink.video(url)) else Hub.mapsLinks.tryEmit(url)
             }
             // Bilder av bilen til dørvarselet (delt fra telefonen). Lagres bare på bilskjermen.
             "carimg" -> if (!isSender) runCatching {
