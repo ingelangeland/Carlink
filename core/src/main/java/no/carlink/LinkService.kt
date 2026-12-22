@@ -639,6 +639,8 @@ class LinkService : Service() {
             var last = ""; var seen = false; var lastKick = -10_000L; var lastLook = -10_000L; var kicks = 0; var wifiOnAsked = false
             val t0 = android.os.SystemClock.elapsedRealtime()
             trace.begin(t0)
+            // Rydd tellingene fra tidligere tilkoblinger før den nye kommer – ved siden av, så Wi-Fi ikke venter på det
+            scope.launch(Dispatchers.IO) { WifiCounters.clean(this@LinkService) }
             val step = { s: String -> trace.add(android.os.SystemClock.elapsedRealtime(), s) }
             // Hver endring i påkoblingen i det den skjer, også avviste forsøk (bare til loggen)
             val supRx = object : android.content.BroadcastReceiver() {
