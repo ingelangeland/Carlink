@@ -289,6 +289,8 @@ class ReceiverActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (settings.isOpen) { if (!settings.back()) settings.close() } else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
+                // En oversikt i musikkvinduet (Favorites, Songs) lukkes først, ett steg om gangen (eier 22. desember)
+                else if (split.visibility == View.VISIBLE && (0 until split.childCount).any { (split.getChildAt(it) as? PaneView)?.back() == true }) AppLog.i("ui", "back → one step in the music window")
                 // Ingenting oppå, og kartet/musikken vises: tilbake til hjemmeskjermen (Meny som Tilbake, eier 20. desember)
                 else if (::home.isInitialized && home.visibility != View.VISIBLE) { showHome(); AppLog.i("ui", "back → home screen") }
             }

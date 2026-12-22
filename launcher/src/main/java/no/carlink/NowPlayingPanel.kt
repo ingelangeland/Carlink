@@ -61,6 +61,55 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
     private var media: Hub.Media? = null
     private var lastArtId = Int.MIN_VALUE
 
+    // ---- Favoritter
+    private var over: ScopedFrame? = null        // oversikten som ligger over musikken nå
+    val listsOpen get() = over is PlaylistsView
+    val songsOpen get() = over is SongsView
+    /** Kalles når en oversikt åpnes eller lukkes. */
+    var onLists: (() -> Unit)? = null
+    private var starting: String? = null
+
+    fun toggleLists() {
+        from = null
+        cover(if (listsOpen) null else PlaylistsView(context) { p -> cover(null); start(p) })
+    }
+
+    fun toggleSongs() {
+        val before = over as? PlaylistsView
+        cover(if (songsOpen) null else SongsView(context) { s -> cover(null); MediaListener.playSong(s.id) })
+        from = before
+    }
+
+    /** Oversikten sangene ble åpnet fra: «tilbake» går dit igjen. */
+    private var from: PlaylistsView? = null
+
+    /** Ett steg tilbake i musikkvinduet. false = ingen oversikt er åpen. */
+    fun back(): Boolean {
+        val v = over ?: return false
+        if (v is PlaylistsView && v.back()) return true
+        val to = from; from = null
+        cover(if (v is SongsView) to else null)
+        return true
+    }
+
+    private fun cover(v: ScopedFrame?) {
+        over?.let { removeView(it) }
+        over = v
+        box.visibility = if (v == null) VISIBLE else INVISIBLE
+        if (v != null) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        onLists?.invoke()
+    }
+
+    private fun start(p: Playlists.P) {
+        val text = "STARTING ${p.name.ifBlank { "PLAYLIST" }.uppercase()} …"
+        starting = text; source.text = text
+        Playlists.play(context, p) { ok ->
+            if (starting != text) return@play
+            starting = null
+            render(media, if (ok) media?.app?.uppercase().orEmpty() else "COULD NOT START THE PLAYLIST")
+        }
+    }
+
     private val seeker = object : SeekBar.OnSeekBarChangeListener {
         override fun onStartTrackingTouch(s: SeekBar) { dragging = media }
         override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
@@ -153,7 +202,7 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
             setArt(null, Int.MIN_VALUE + 1)
             tick(); return
         }
-        source.text = src
+        source.text = starting ?: src
         title.text = m.title.ifBlank { "Unknown title" }
         artist.text = listOf(m.artist, m.album).filter { it.isNotBlank() }.joinToString(" · ")
         playBtn.setImageResource(if (m.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)

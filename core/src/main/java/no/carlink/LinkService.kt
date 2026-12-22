@@ -1000,7 +1000,10 @@ class LinkService : Service() {
             "navinfo" -> if (!isSender) {
                 Hub.remoteNav.value = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
             }
-            "mapsurl" -> if (!isSender) main.post { Hub.mapsLinks.tryEmit(o.optString("url")) }
+            "mapsurl" -> if (!isSender) main.post {
+                val url = o.optString("url"); val list = PlaylistLink.id(url)
+                if (list != null) Hub.onPlaylist?.invoke(list, o.optString("name"), PlaylistLink.video(url)) else Hub.mapsLinks.tryEmit(url)
+            }
             // Bilder av bilen til dørvarselet (delt fra telefonen). Lagres bare på bilskjermen.
             "carimg" -> if (!isSender) runCatching {
                 val ok = CarViews.save(this, o.optString("which"), android.util.Base64.decode(o.optString("data"), android.util.Base64.DEFAULT))

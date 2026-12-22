@@ -274,6 +274,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         bar.addView(txt, LinearLayout.LayoutParams(0, WRAP, 0.42f))
         bar.addView(viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
         if (DebugFlags.noVisualizer) viz.visibility = View.INVISIBLE
+        // Sanglinja viser selv hvor langt sangen er kommet: da trengs ikke linja under sang og artist (eier, 22. desember 2026)
+        viz.onStyle = { progress.visibility = if (it == VisualizerView.Style.HILLS) View.GONE else View.VISIBLE }
         // Linjen er større enn plassen sin med fadingen, så selve flaten står der den sto
         col.addView(bar, lp(MATCH, (88 + 2 * BAR_FEATHER).dp).apply {
             setMargins(-BAR_FEATHER.dp, -BAR_FEATHER.dp, -BAR_FEATHER.dp, -BAR_FEATHER.dp)

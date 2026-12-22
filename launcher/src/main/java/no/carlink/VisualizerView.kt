@@ -35,7 +35,10 @@ class VisualizerView(ctx: Context) : View(ctx) {
     /** Sangen som vises (sanglinja trenger hvor langt den er kommet). */
     var media: Hub.Media? = null
     var style: Style = saved(ctx)
-        private set
+        private set(v) { field = v; onStyle?.invoke(v) }
+    /** Kalles med en gang og hver gang stilen byttes. */
+    var onStyle: ((Style) -> Unit)? = null
+        set(v) { field = v; v?.invoke(style) }
 
     private val n = 36
     private val h = FloatArray(n) { 0.04f }
