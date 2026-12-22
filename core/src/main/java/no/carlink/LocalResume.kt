@@ -203,7 +203,9 @@ object LocalResume {
      *  1) Vent til appen er klar (har en mediesesjon eller bakgrunnstilkobling) – høyst 15 s.
      *  2) Play i bakgrunnen: med en gang den er klar, etter 2 s og etter 4 s.
      *  3) «Neste sang» etter 6 s, så «spill noe» (din vanlige miks) etter 8 s – hvis køen er tom.
-     *  4) Fortsatt stille etter 5 s: åpne appen, skjult bak CarLink – når du ikke holder på med noe på skjermen (da først 3).
+     *  2b) YouTube Music: så lenge den selv sier at den henter køen eller laster sangen, får den være i fred ([PlayerState]).
+     *     Er køen tom, hjelper ingenting: YouTube Music avviser «spill denne sangen» fra CarLink (prøvd 22. desember 2026).
+     *  4) Fortsatt stille etter 5 s (YouTube Music: 12 s, 20 s hvis den jobber): åpne appen, skjult bak CarLink – når du ikke holder på med noe på skjermen (da først 3).
      *     (Å starte den på nytt i bakgrunnen hjalp ikke: den nektes nett der, loggen 11. desember 14:28.)
      * Etter en vanlig standby er appen klar med en gang og spiller på første play.
      */
@@ -211,6 +213,9 @@ object LocalResume {
         var readyAt = 0L; var opened = 0L; var lastSend = 0L; var step = 0
         /** Du bruker skjermen: venter med å åpne appen. */
         var waiting = false
+        /** Hva appen selv sier den gjør, og når det sist ble spurt. */
+        @Volatile var state = PlayerState.Now.UNKNOWN
+        var stateAt = 0L
     }
     /** Bare det nyeste forsøket skal gå (du kan trykke play mens et annet pågår). */
     private var newest: Attempt? = null
@@ -270,6 +275,7 @@ object LocalResume {
             if (now - a.start > 500) AppLog.i("music", "$pkg is ready after ${(now - a.start) / 1000} s")
         }
         if (if (a.opened > 0) now - a.opened > 15_000 else now - a.start > 45_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
+        watch(pkg, a, now)
         when {
             a.opened > 0 -> if (!sound && now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg) }
             a.readyAt == 0L -> {
@@ -278,19 +284,20 @@ object LocalResume {
             }
             else -> {
                 val since = now - a.readyAt
+                val openAfter = PlayerState.openAfterMs(pkg, a.state)
                 when {
                     a.step == 0 -> { a.step = 1; play(ctx, pkg) }
                     sound -> Unit
                     a.step == 1 && since >= 2000 -> { a.step = 2; play(ctx, pkg) }
                     a.step == 2 && since >= 4000 -> { a.step = 3; play(ctx, pkg) }
-                    a.step >= 3 && since >= 5000 && canOpen(ctx) -> openApp(ctx, pkg, a, "ignores play")
-                    a.step == 3 && since >= 6000 -> {
+                    a.step >= 3 && since >= openAfter && canOpen(ctx) -> openApp(ctx, pkg, a, "ignores play")
+                    a.step == 3 && since >= openAfter + 1000 -> {
                         a.step = 4
                         val c = ctl(pkg)
                         if (c != null) { c.transportControls.skipToNext(); AppLog.i("music", "next sent to $pkg (in the background)") }
                         else if (MediaListener.controlPkg(pkg, "next")) AppLog.i("music", "next sent to $pkg (in the background)")
                     }
-                    a.step == 4 && since >= 8000 -> {
+                    a.step == 4 && since >= openAfter + 3000 -> {
                         a.step = 5
                         // Køen er tom (YouTube Music har glemt den): be den spille noe – din vanlige miks
                         ctl(pkg)?.let { c -> c.transportControls.playFromSearch("", android.os.Bundle()); AppLog.i("music", "asked $pkg to play something (queue empty?)") }
@@ -303,6 +310,18 @@ object LocalResume {
             }
         }
         main.postDelayed({ playLoop(ctx, pkg, a) }, 500)
+    }
+
+    private val stateCheck = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-playerstate").apply { isDaemon = true } }
+
+    /** Hvert andre sekund mens et forsøk pågår: hva sier YouTube Music selv? Svaret kommer i en egen tråd. */
+    private fun watch(pkg: String, a: Attempt, now: Long) {
+        if (pkg != PlayerState.YTM || a.step == 0 || now - a.start < 1_500 || now - a.stateAt < 2_000) return
+        a.stateAt = now
+        stateCheck.execute {
+            val s = PlayerState.ask(pkg)
+            main.post { if (newest === a && s != a.state) { AppLog.i("music", "$pkg is ${when (s) { PlayerState.Now.WORKING -> "loading – leaving it alone"; PlayerState.Now.EMPTY -> "out of songs (empty queue)"; else -> "not telling what it does" }}"); a.state = s } }
+        }
     }
 
     private fun canOpen(ctx: Context): Boolean {

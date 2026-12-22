@@ -524,10 +524,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     private fun link() {
         if (sub == "Phone") { phone(); return }
         submenu("Phone", "Calls and text messages from the phone")
-        toggle("Learn the fastest Wi-Fi start", WifiLearn.summary(context), WifiLearn.on(context)) {
+        toggle("Fast Wi-Fi start", WifiLearn.summary(context), WifiLearn.on(context)) {
             context.prefs().edit().putBoolean("wifiLearn", it).apply(); post { refresh() }
         }
-        action("Reset what it has learned about Wi-Fi", null) { WifiLearn.reset(context); refresh() }
+        action("Reset the measured Wi-Fi times", null) { WifiLearn.reset(context); refresh() }
         toggle("Block the car screen maker's server", "The car screen's own software sends your position to its maker (sz-spdtech.com). " + VendorBlock.status(context),
             VendorBlock.on(context)) { VendorBlock.set(context, it) }
         action("Restart the connection", null) { host.restartLink() }
