@@ -176,6 +176,16 @@ object LocalResume {
         AppLog.i("music", "resuming $pkg ($why)")
         if (Hub.localMedia.value?.playing == true) return
         Hub.backgroundNet?.invoke(pkg, false)
+        // Testversjon (PLAN 2.1j): startes YouTube Music før nettet er der, ser det ut til at den ikke får hentet køen og ikke prøver igjen
+        // («player wasn't loaded») – da må den åpnes, og musikken kommer ~10 s senere. Vekk den derfor først når nettet er på plass.
+        if (Hub.localMedia.value?.pkg == pkg) { wakeAndPlay(ctx, pkg); return }
+        waitForInternet(ctx, t, minWaitMs = 0, every = 250) { waited ->
+            AppLog.i("music", "internet after ${waited / 100 / 10.0} s – starting $pkg now")
+            if (Hub.localMedia.value?.playing != true) wakeAndPlay(ctx, pkg)
+        }
+    }
+
+    private fun wakeAndPlay(ctx: Context, pkg: String) {
         // 1) Lever appen ikke (bilskjermen lukker alle apper når bilen slås av): vekk den i bakgrunnen
         //    slik Android Auto gjør (kobler til appens musikktjeneste) – uten å vise den på skjermen.
         //    Å åpne appen teller som «du brukte den», og da gidder ikke YouTube Music å hente køen din.
@@ -414,7 +424,7 @@ object LocalResume {
      */
     private val netCheck = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-netcheck").apply { isDaemon = true } }
 
-    private fun waitForInternet(ctx: Context, started: Long, minWaitMs: Long, then: (Long) -> Unit) {
+    private fun waitForInternet(ctx: Context, started: Long, minWaitMs: Long, every: Long = 1000, then: (Long) -> Unit) {
         netCheck.execute {
             val online = hasInternet(ctx)
             main.post {
@@ -422,7 +432,7 @@ object LocalResume {
                 if ((online && waited >= minWaitMs) || waited > 120_000) {
                     if (waited > 120_000) AppLog.i("music", "no internet after 2 min – trying anyway")
                     then(waited)
-                } else main.postDelayed({ waitForInternet(ctx, started, minWaitMs, then) }, 1000)
+                } else main.postDelayed({ waitForInternet(ctx, started, minWaitMs, every, then) }, every)
             }
         }
     }
