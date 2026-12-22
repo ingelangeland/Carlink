@@ -1,8 +1,9 @@
 // Old Wi-Fi counters in Android 9's traffic maps (CarLink, car screen). Every Wi-Fi off/on gives wlan0 a new interface number;
 // the lines of the old numbers stay until a reboot and make NetworkStatsService slow.
 //   tellinger list                 read only: lines per map and interface number
-//   tellinger delete <n> [<n> ...] delete the lines of these interface numbers. Refused for a number that exists now,
-//                                  or whose stored name is not wlan*/p2p*.
+//   tellinger clean                delete the lines of every Wi-Fi number (stored name wlan*/p2p*) that no longer exists.
+//                                  A number that exists, has another name, or cannot be checked is kept.
+// Numbers are never reused before a reboot, and each one is checked after its lines were read: a new connection is always kept.
 #include <errno.h>
 #include <fcntl.h>
 #include <net/if.h>
@@ -53,39 +54,41 @@ static int keys(int fd, unsigned size, unsigned char *out) {
     while (n < MAXK && next_key(fd, cur, out + n * size) == 0) { memcpy(cur, out + n * size, size); n++; }
     return n;
 }
+// Is this interface gone for certain? Any doubt means no.
+static int gone(uint32_t i) {
+    char now[IFNAMSIZ]; errno = 0;
+    return i && !if_indextoname(i, now) && (errno == ENXIO || errno == ENODEV);
+}
 int main(int argc, char **argv) {
-    int deleting = argc >= 3 && !strcmp(argv[1], "delete");
-    if (!deleting && !(argc == 2 && !strcmp(argv[1], "list"))) { printf("use: list | delete <number> ...\n"); return 1; }
+    int clean = argc == 2 && !strcmp(argv[1], "clean");
+    if (!clean && !(argc == 2 && !strcmp(argv[1], "list"))) { printf("use: list | clean\n"); return 1; }
     names = open_map(DIR_ "iface_index_name_map", 4, IFNAMSIZ);
     struct { const char *path; unsigned key, value, at; } m[3] = {
         { DIR_ "uid_stats_map", 16, 32, 12 }, { DIR_ "tag_stats_map", 16, 32, 12 }, { DIR_ "iface_stats_map", 4, 32, 0 } };
+    // All maps are opened and checked before anything is deleted
     int fd[3]; for (int i = 0; i < 3; i++) fd[i] = open_map(m[i].path, m[i].key, m[i].value);
-    uint32_t want[256]; int nw = 0;
-    if (deleting) {
-        if (argc - 2 > 256) { printf("too many\n"); return 1; }
-        for (int i = 2; i < argc; i++) {
-            char *end, now[IFNAMSIZ], n[IFNAMSIZ + 1]; unsigned long x = strtoul(argv[i], &end, 10);
-            if (*end || !x || x > 1000000) { printf("not a number: %s\n", argv[i]); return 1; }
-            if (if_indextoname((unsigned)x, now)) { printf("REFUSED %lu: in use now (%s)\n", x, now); return 4; }
-            if (errno != ENXIO && errno != ENODEV) { printf("REFUSED %lu: cannot tell if it is in use (%s)\n", x, strerror(errno)); return 4; }
-            if (name_of((uint32_t)x, n) || !is_wifi(n)) { printf("REFUSED %lu: not a known Wi-Fi number\n", x); return 4; }
-            want[nw++] = (uint32_t)x;
-        }
-    }
-    unsigned char *k = malloc(MAXK * 16); if (!k) return 5;
+    unsigned char *k = malloc(MAXK * 16); if (!k) { printf("ERROR memory\n"); return 5; }
+    static uint32_t idx[4096]; static int cnt[4096], old[4096]; int ni = 0, removed = 0, kept = 0, failed = 0;
     for (int i = 0; i < 3; i++) {
-        int n = keys(fd[i], m[i].key, k), done = 0, bad = 0;
-        static uint32_t idx[4096]; static int cnt[4096]; int ni = 0;
+        int n = keys(fd[i], m[i].key, k);
         for (int j = 0; j < n; j++) {
             uint32_t x; memcpy(&x, k + j * m[i].key + m[i].at, 4);
-            if (deleting) { for (int w = 0; w < nw; w++) if (want[w] == x) { if (del(fd[i], k + j * m[i].key)) bad++; else done++; } }
-            else { int q = 0; while (q < ni && idx[q] != x) q++; if (q == ni) { if (ni == 4096) continue; idx[ni] = x; cnt[ni++] = 0; } cnt[q]++; }
+            int q = 0; while (q < ni && idx[q] != x) q++;
+            if (q == ni) {
+                if (ni == 4096) { kept++; continue; }
+                char a[IFNAMSIZ + 1]; idx[ni] = x; cnt[ni] = 0; old[ni++] = name_of(x, a) == 0 && is_wifi(a) && gone(x);
+            }
+            cnt[q]++;
+            if (!clean || !old[q]) kept++;
+            else if (del(fd[i], k + j * m[i].key) == 0) removed++;
+            else if (errno != ENOENT) failed++;
         }
-        printf("%s: %d lines", m[i].path + sizeof(DIR_) - 1, n);
-        if (deleting) printf(", deleted %d, failed %d", done, bad);
-        printf("\n");
-        if (!deleting) for (int q = 0; q < ni; q++) { char a[IFNAMSIZ + 1], b[IFNAMSIZ]; if (name_of(idx[q], a)) strcpy(a, "?");
-            printf("  %u %s %d %s\n", idx[q], a, cnt[q], if_indextoname(idx[q], b) ? "in-use" : is_wifi(a) ? "old" : "other"); }
     }
+    int numbers = 0;
+    for (int q = 0; q < ni; q++) {
+        if (old[q]) numbers++;
+        if (!clean) { char a[IFNAMSIZ + 1]; if (name_of(idx[q], a)) strcpy(a, "?"); printf("%u %s %d %s\n", idx[q], a, cnt[q], old[q] ? "old" : "keep"); }
+    }
+    printf("%s removed=%d numbers=%d kept=%d failed=%d\n", clean ? "CLEANED" : "LISTED", removed, numbers, kept, failed);
     return 0;
 }
