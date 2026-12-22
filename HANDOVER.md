@@ -99,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-22 (evening)** – **Next session (owner):** 1) review the owner's log from the first drive with 3.9.0, 2) Google access to the playlists, on the condition that it gives all YouTube Music playlists – settle what it can and cannot give before building (PLAN 2.1y).
 - **2026-12-22 (17:17)** – **3.9.0 published and checked** (run 327, signature and versions). The owner has updated both the screen and the phone. Next log: check that the playlists survived, music at start-up, moving in the song and quick next in 3.9.0.
 - **2026-12-22 (17:00–17:20)** – **3.8.0 published** (run 326, checked) and **3.9.0 pushed** to main (run 327, code = 193cffc, all five simulations green; owner: covers and the picture on a playlist work). Showing the whole playlist in Songs waits (PLAN 2.1x).
 - **2026-12-22 (16:41–16:55)** – **3.7.0 published** (run 324, checked: signature and versions). The owner is satisfied with Favorites/Songs/Videos and asked for a finished version: **3.8.0** = `bil-380` (7ffa707), publish when run 51098232517 is all green (no new yes needed). Covers in the song list built on top in `bil-390` (`3.9.0-beta-covers` on the screen), needs its own yes.
