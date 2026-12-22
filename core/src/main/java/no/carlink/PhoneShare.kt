@@ -104,7 +104,7 @@ object PhoneShare {
             text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             at = if (n.`when` > 0) n.`when` else sbn.postTime
         }
-        if (text.isBlank()) return
+        if (text.isBlank() || SmsMatch.isReport(from, text, msg != null)) return
         val id = "$from|$at|${text.hashCode()}"
         // Skjermen har selv kontroll på hva den har fått (samme id to ganger teller ikke)
         if (sentSms.add(id) && sentSms.size > 200) sentSms.remove(sentSms.first())
@@ -221,6 +221,8 @@ object PhoneShare {
         } else listOf(In(title, (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(), posted, ""))
         val msgs = all.filter { it.from.isNotBlank() && it.text.isNotBlank() }
         if (msgs.isEmpty()) { AppLog.i("phone", "notification from the SMS app without a message in it"); return }
+        val mine = sentTexts(ctx, posted - 600_000)
+        if (msgs.all { SmsMatch.isReport(title, it.text, style != null, mine) }) { AppLog.i("phone", "delivery report from the SMS app – not shown on the screen"); return }
         val stored = storedSince(ctx, msgs.minOf { it.at } - 600_000)
         val group = style?.conversationTitle?.toString()?.takeIf { style.isGroupConversation && it.isNotBlank() }
         val out = ArrayList<JSONObject>()
@@ -238,8 +240,15 @@ object PhoneShare {
         }
         if (out.isEmpty()) return
         Hub.send(JSONObject().put("t", "msgs").put("live", true).put("m", JSONArray(out)))
-        AppLog.i("phone", "messages sent to the screen from the notification: ${out.size} (not among the phone's SMS – RCS or MMS)")
+        AppLog.i("phone", "messages sent to the screen from the notification: ${out.size} (not among the phone's SMS – RCS or MMS; ${if (style != null) "conversation" else "plain notification"})")
     }
+
+    /** Tekstene i SMS-ene du selv har sendt etter [at]. */
+    private fun sentTexts(ctx: Context, at: Long): List<String> = runCatching {
+        ctx.contentResolver.query(Uri.parse("content://sms"), arrayOf("body"), "type = 2 AND date > ?", arrayOf(at.toString()), "date DESC")?.use { c ->
+            val l = ArrayList<String>(); while (c.moveToNext() && l.size < 50) l += c.getString(0).orEmpty(); l
+        }
+    }.getOrNull().orEmpty()
 
     /** Mottatte SMS lagret på telefonen etter [at]. */
     private fun storedSince(ctx: Context, at: Long): List<SmsMatch.M> {

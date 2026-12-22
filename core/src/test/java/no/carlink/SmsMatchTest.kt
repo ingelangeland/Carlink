@@ -27,4 +27,19 @@ class SmsMatchTest {
         assertTrue(SmsMatch.isNumber("+47 900 00 000")); assertTrue(SmsMatch.isNumber("1985"))
         assertFalse(SmsMatch.isNumber("Kari 2")); assertFalse(SmsMatch.isNumber("Klinikk 90000000")); assertFalse(SmsMatch.isNumber(""))
     }
+
+    @Test fun deliveryReportsAreFound() {
+        for ((ti, tx) in listOf("Levert" to "Kari", "Kari" to "Levert", "Kari" to "Meldingen er levert", "Leveringsrapport" to "Kari", "Kari" to "Mottatt av Kari",
+            "Message delivered" to "Kari", "Kari" to "Delivered", "Delivery report" to "x", "90000000" to "Meldingen din ble levert"))
+            assertTrue("$ti / $tx", SmsMatch.isReport(ti, tx, talk = false))
+        assertTrue(SmsMatch.isReport("Kari", "Kommer snart", talk = false, sent = listOf("Kommer snart ")))       // varselet gjentar det du sendte
+        assertTrue(SmsMatch.isReport("Kari", "Levert.", talk = true))
+    }
+
+    @Test fun realMessagesAreNotReports() {
+        for (tx in listOf("Hei, er du på vei?", "Pakken er levert i postkassen", "Har du levert bilen?", "Ok", ""))
+            { assertFalse(tx, SmsMatch.isReport("Kari", tx, talk = false)); assertFalse(tx, SmsMatch.isReport("Kari", tx, talk = true)) }
+        assertFalse(SmsMatch.isReport("Kari", "Meldingen er levert til sjefen", talk = true))
+        assertFalse(SmsMatch.isReport("Kari", "Ok", talk = true, sent = listOf("Ok")))                             // samme svar som ditt i en samtale
+    }
 }

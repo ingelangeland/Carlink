@@ -19,6 +19,21 @@ object SmsMatch {
         return apart <= SAME_TIME_MS || (apart <= SAME_TEXT_MS && a.text.trim() == b.text.trim())
     }
 
+    private val REPORT = Regex("^(levert|delivered)\\b|\\bmelding(en)?( din)? (er |ble |har blitt |er blitt )?(levert|mottatt|lest)\\b|\\b(leverings|lese|mottaks)(rapport|varsel|status|kvittering|bekreftelse)|" +
+        "\\bmessage (was |has been |is )?(delivered|received|read)\\b|\\b(delivery|read) (report|receipt|status|notification)|\\b(mottatt|lest) av\\b|\\b(received|read) by\\b", RegexOption.IGNORE_CASE)
+    private const val REPORT_MAX = 160
+
+    /**
+     * Leveringsvarsel for en melding du har sendt: skal ikke på skjermen (eier, 22. desember 2026). En ekte melding vises som en samtale
+     * med avsender ([talk]) og slipper gjennom, om ikke hele teksten bare er «Levert». [sent] er tekstene du nettopp har sendt: varselet kan gjenta dem.
+     */
+    fun isReport(title: String, text: String, talk: Boolean, sent: List<String> = emptyList()): Boolean {
+        val t = text.trim()
+        if (talk) return t.trimEnd('.', '!').lowercase() in setOf("levert", "delivered", "meldingen er levert", "melding levert", "message delivered")
+        if (REPORT.containsMatchIn(title.trim())) return true
+        return (t.length <= REPORT_MAX && REPORT.containsMatchIn(t)) || (t.isNotEmpty() && sent.any { it.trim() == t })
+    }
+
     /** Uten landskode og tegn, så samme nummer blir én samtale. */
     fun norm(addr: String): String {
         val d = addr.filter { it.isDigit() }
