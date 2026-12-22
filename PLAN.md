@@ -18,7 +18,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 ## 1. Musa – i neste bil-økt (eier: «bli ferdig med alt som har med mus å gjøre»)
 | # | Punkt | Status |
 |---|---|---|
-| 1.1 | Kald start: musa skal virke innen ~5 s (3.3.2 demper loggstøy, 3.3.3 måler forsinkelsen) – les «first live car signal» / «car signal delay» | ☐ bil |
+| 1.1 | Kald start: musa skal virke innen ~5 s (3.3.2 demper loggstøy, 3.3.3 måler forsinkelsen) – les «first live car signal» / «car signal delay». 22. des. 11:16 etter ~10 t: første signal 1,1 s etter at lesingen startet, 0 av 299 forsinket; eieren: «mus fungerte med en gang» | ◐ én god kaldstart, bekreftes på en til |
 | 1.2 | Opptak av en kald start → ny avspillingstest for starten | ☐ bil |
 | 1.3 | Lesingen av bilsignalene som egen del (`CarBusReader`, R2e) – testversjon `CarLink-beta-mouse.apk` | ◐ grønn på GitHub, prøves i bil |
 | 1.4 | Batterilesingen (`-T 1500` ved start) – senere/kortere | ☐ bil |
