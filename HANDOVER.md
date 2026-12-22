@@ -99,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-22 (22:10)** – log 22:02: SMS never arrive live on the screen (PLAN 2.1z). Likely RCS/MMS, which is not in `content://sms`; the notification path is skipped as soon as READ_SMS is granted, and nothing is logged. Not proven: the owner has not said when the message came or whether it was RCS. No code changed.
 - **2026-12-22 (evening)** – owner: SIM/4G has the lowest priority (reseated several times, still not found); otherwise the plan and its rules as they are, so versions are published only when the simulations are green too.
 - **2026-12-22 (evening)** – release `siste-2` and branch `v2` deleted on GitHub (owner: «gamle 2x kan slettes»). Backup, checked first: `bilokt-resultat/arkiv-2x/` on the PC (APKs + `v2.bundle`); the local branch `v2` is still there.
 - **2026-12-22 (evening)** – **Next session (owner):** 1) review the owner's log from the first drive with 3.9.0, 2) Google access to the playlists, on the condition that it gives all YouTube Music playlists – settle what it can and cannot give before building (PLAN 2.1y).
