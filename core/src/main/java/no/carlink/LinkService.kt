@@ -641,6 +641,8 @@ class LinkService : Service() {
             trace.begin(t0)
             // Rydd tellingene fra tidligere tilkoblinger før den nye kommer – ved siden av, så Wi-Fi ikke venter på det
             scope.launch(Dispatchers.IO) { WifiCounters.clean(this@LinkService) }
+            // Klokka: skjermens eget system stiller den gjerne bakover idet den våkner, så se etter to ganger til
+            scope.launch(Dispatchers.IO) { for (wait in longArrayOf(0, 3_000, 5_000)) { delay(wait); ClockSync.atStart(this@LinkService) } }
             val step = { s: String -> trace.add(android.os.SystemClock.elapsedRealtime(), s) }
             // Hver endring i påkoblingen i det den skjer, også avviste forsøk (bare til loggen)
             val supRx = object : android.content.BroadcastReceiver() {

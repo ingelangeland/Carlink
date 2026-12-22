@@ -36,6 +36,10 @@ class MediaListener : NotificationListenerService() {
         fun control(action: String) { Handler(Looper.getMainLooper()).post { instance?.doControl(action) } }
         /** Styr akkurat denne appen (ikke bare den som er valgt nå). Gir false hvis appen ikke har noen aktiv økt. */
         fun controlPkg(pkg: String, action: String): Boolean = instance?.doControlPkg(pkg, action) ?: false
+        /** Be akkurat denne appen om å finne og spille noe. Gir false hvis den ikke har noen aktiv økt. */
+        fun searchPkg(pkg: String, query: String, extras: android.os.Bundle): Boolean = instance?.let { l ->
+            runCatching { l.msm?.getActiveSessions(l.cn())?.firstOrNull { it.packageName == pkg }?.transportControls?.playFromSearch(query, extras) }.getOrNull()
+        } != null
         /** Har appen en aktiv mediesesjon (er den klar til å ta imot play)? */
         fun hasSession(pkg: String): Boolean = instance?.let { l ->
             runCatching { l.msm?.getActiveSessions(l.cn())?.any { it.packageName == pkg } }.getOrNull()
