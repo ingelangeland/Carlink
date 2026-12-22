@@ -99,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-22 (evening)** – owner: SIM/4G has the lowest priority (reseated several times, still not found); otherwise the plan and its rules as they are, so versions are published only when the simulations are green too.
 - **2026-12-22 (evening)** – release `siste-2` and branch `v2` deleted on GitHub (owner: «gamle 2x kan slettes»). Backup, checked first: `bilokt-resultat/arkiv-2x/` on the PC (APKs + `v2.bundle`); the local branch `v2` is still there.
 - **2026-12-22 (evening)** – **Next session (owner):** 1) review the owner's log from the first drive with 3.9.0, 2) Google access to the playlists, on the condition that it gives all YouTube Music playlists – settle what it can and cannot give before building (PLAN 2.1y).
 - **2026-12-22 (17:17)** – **3.9.0 published and checked** (run 327, signature and versions). The owner has updated both the screen and the phone. Next log: check that the playlists survived, music at start-up, moving in the song and quick next in 3.9.0.

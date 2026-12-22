@@ -81,8 +81,8 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 ## 4. Venter på eieren
 | # | Punkt | Status |
 |---|---|---|
-| 4.1 | Skal nye versjoner vente på simuleringene før de legges ut (+~15 min per versjon)? (I dag: testgren først for større endringer) | ⏸ |
-| 4.2 | SIM/4G: modemet virker, men SIM-kortet blir ikke funnet → sjekk kortet (vei, størrelse, annet kort) – «senere» | ⏸ |
+| 4.1 | Nye versjoner legges ut først når alt er grønt, også simuleringene – som regelen øverst (eier 22. des.: «følger reglene våre») | ☑ |
+| 4.2 | SIM/4G – **lavest prioritet** (eier 22. des.): modemet virker, men SIM-kortet blir ikke funnet, også etter at eieren har tatt det ut og inn flere ganger. Tas til slutt, når alt annet er gjort | ☐ sist |
 | 4.3 | Grenen `v2` og utgivelsen `siste-2` slettet på GitHub 22. des. 2026 (eier: «gamle 2x kan slettes»). Kopi på PC-en i `bilokt-resultat/arkiv-2x/`. Omtale av `siste-2` i `UpdateLine.kt`, `Installer.kt` og CI-fila ryddes ved neste bygg | ☑ |
 
 ## 5. Kjent, utenfor CarLinks kontroll (følges med på)
