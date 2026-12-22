@@ -990,7 +990,9 @@ class LinkService : Service() {
                 if (peerAutoPlay && o.optString("last") == "phone" && Hub.shareMusic.value) main.postDelayed({ AutoPlay.resume(this) }, 1500)
             }
             "media" -> if (!isSender) {
-                Hub.remoteMedia.value = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
+                val m = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
+                Hub.noteStop(Hub.remoteMedia.value, m)
+                Hub.remoteMedia.value = m
             }
             // GPS: alltid til tunneldimmingen; til resten bare når den blandede posisjonen ikke er i bruk
             "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; if (!Hub.fusedActive()) { Hub.loc.value = it; pushMockGps(it) } }

@@ -179,9 +179,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             listOf("0.3 s", "0.6 s", "1 s", "1.5 s", "2.5 s"), buf.indexOf(context.prefs().getInt("audioBufferMs", 600)).coerceAtLeast(0)) {
             context.prefs().edit().putInt("audioBufferMs", buf[it]).apply()
         }
-        choice("Sound wave", null, listOf("Wave", "Capsules"),
-            if (context.prefs().getString("vizStyle", "WAVE") == "CAPSULES") 1 else 0) {
-            context.prefs().edit().putString("vizStyle", if (it == 1) "CAPSULES" else "WAVE").apply()
+        choice("Sound wave", null, listOf("Wave", "Capsules", "Song line"),
+            VisualizerView.saved(context).ordinal) {
+            context.prefs().edit().putString("vizStyle", VisualizerView.Style.entries[it].name).apply()
             VisualizerView.styleChanged(context)
         }
     }

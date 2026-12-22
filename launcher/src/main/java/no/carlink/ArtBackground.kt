@@ -230,7 +230,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             val dominant = p?.getDominantColor(C.ACCENT) ?: C.ACCENT
             val accent = p?.getVibrantColor(p.getLightVibrantColor(p.getLightMutedColor(dominant))) ?: dominant
             val dark = p?.getDarkMutedColor(p.getDarkVibrantColor(dominant)) ?: dominant
-            animateTheme(Ambient.Theme(Ambient.readable(accent), Ambient.deep(dark)))
+            val base = Ambient.Theme(Ambient.readable(accent), Ambient.deep(dark))
+            val more = Ambient.others(base.accent, p?.swatches.orEmpty().sortedByDescending { it.population * (0.3f + it.hsl[1]) }.map { it.rgb })
+            animateTheme(base.copy(second = more.getOrElse(0) { base.second }, third = more.getOrElse(1) { base.third }))
         }
     }
 

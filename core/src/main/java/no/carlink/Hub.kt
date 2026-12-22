@@ -157,11 +157,18 @@ object Hub {
     /** Sist du trykket eller beveget joysticken/knappene (elapsedRealtime). */
     @Volatile var userActiveAt = 0L
 
+    /** Når musikken sist gikk fra å spille til å stå stille (elapsedRealtime), på skjermen eller telefonen. null = ikke siden oppstart. */
+    @Volatile private var stoppedAt: Long? = null
+    /** Kalles før [localMedia] / [remoteMedia] får ny verdi. */
+    fun noteStop(before: Media?, after: Media?) { if (before?.playing == true && after?.playing != true) stoppedAt = SystemClock.elapsedRealtime() }
+    /** Skal «neste» starte musikken nå, i stedet for å hoppe? */
+    fun nextStarts(): Boolean = MediaCommand.nextStarts(localMedia.value?.playing == true || remoteMedia.value?.playing == true, stoppedAt, SystemClock.elapsedRealtime())
+
     fun mediaCommand(action0: String) {
         demoHandler?.let { it(action0); return }
         // «Neste» når ingenting spiller: start musikken i stedet for å hoppe over en sang
         val silent = localMedia.value?.playing != true && remoteMedia.value?.playing != true
-        val action = if (action0 == "next" && silent) "play" else action0
+        val action = if (action0 == "next" && nextStarts()) "play" else action0
         if (action != action0) AppLog.i("music", "next pressed while nothing plays – starting the music")
         if (action == "play" && silent && startLocalMusic?.invoke() == true) return
         if (useRemote(connected.value, remoteMedia.value, localMedia.value)) {

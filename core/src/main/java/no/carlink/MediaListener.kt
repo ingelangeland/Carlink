@@ -179,12 +179,14 @@ class MediaListener : NotificationListenerService() {
         if (title.isNotBlank() && song != lastSong) { if (lastSong.isNotEmpty()) AppLog.i("music", "new song"); lastSong = song }
         val state = "${c.packageName}:" + if (playing) "playing" else "paused"
         if (state != lastState) { lastState = state; AppLog.i("music", "on this device: $appName ${if (playing) "playing" else "paused"}") }
-        Hub.localMedia.value = Hub.Media(
+        val m = Hub.Media(
             title = title, artist = artist, album = album, playing = playing,
             durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
             positionMs = pos.coerceAtLeast(0), updatedAt = SystemClock.elapsedRealtime(),
             art = art, artId = Objects.hash(title, artist, album, art?.width, art?.height), app = appName, pkg = c.packageName,
         )
+        Hub.noteStop(Hub.localMedia.value, m)
+        Hub.localMedia.value = m
     }
 
     // ---------------- Cover når musikkappen ikke legger det ved (kommer ofte først ved neste sang)
@@ -243,6 +245,10 @@ class MediaListener : NotificationListenerService() {
             "toggle" -> if (c.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
             "next" -> t.skipToNext()
             "prev" -> t.skipToPrevious()
+            else -> MediaCommand.seekMs(action)?.let { ms ->
+                if ((c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L) { t.seekTo(ms); AppLog.i("music", "moved to ${ms / 1000} s in the song") }
+                else AppLog.i("music", "${c.packageName} does not allow moving in this song")
+            }
         }
     }
 }

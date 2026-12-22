@@ -9,7 +9,24 @@ import kotlinx.coroutines.flow.combine
 /** Felles «stemning» for launcheren: hvilken musikk som vises, og fargene hentet fra coveret. */
 object Ambient {
     /** accent = lys, mettet farge (streker, fremdrift, lydbølger). dark = mørk tone til glass og toning. */
-    data class Theme(val accent: Int, val dark: Int)
+    /** second/third = to andre farger fra coveret (til bakkene i lydbølgen); uten slike: lysere utgaver av accent. */
+    data class Theme(val accent: Int, val dark: Int, val second: Int = ColorUtils.blendARGB(accent, Color.WHITE, 0.45f),
+        val third: Int = ColorUtils.blendARGB(accent, Color.WHITE, 0.8f))
+
+    /** Inntil to farger fra coveret som skiller seg tydelig fra [accent] og hverandre, de vanligste først. */
+    fun others(accent: Int, found: List<Int>): List<Int> {
+        val out = mutableListOf<Int>()
+        for (c0 in found) {
+            val c = readable(c0)
+            if ((out + accent).all { far(it, c) }) out += c
+            if (out.size == 2) break
+        }
+        return out
+    }
+    private fun far(a: Int, b: Int): Boolean {
+        val r = Color.red(a) - Color.red(b); val g = Color.green(a) - Color.green(b); val bl = Color.blue(a) - Color.blue(b)
+        return r * r + g * g + bl * bl > 60 * 60
+    }
 
     val DEFAULT = Theme(C.ACCENT, 0xFF121722.toInt())
     val theme = MutableStateFlow(DEFAULT)
@@ -57,5 +74,6 @@ object Ambient {
     fun alpha(color: Int, a: Int) = (color and 0x00FFFFFF) or (a shl 24)
 
     fun blend(a: Theme, b: Theme, f: Float) =
-        Theme(ColorUtils.blendARGB(a.accent, b.accent, f), ColorUtils.blendARGB(a.dark, b.dark, f))
+        Theme(ColorUtils.blendARGB(a.accent, b.accent, f), ColorUtils.blendARGB(a.dark, b.dark, f),
+            ColorUtils.blendARGB(a.second, b.second, f), ColorUtils.blendARGB(a.third, b.third, f))
 }
