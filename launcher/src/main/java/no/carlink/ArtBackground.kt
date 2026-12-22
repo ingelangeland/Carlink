@@ -71,7 +71,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     }
 
     override fun onStart(scope: CoroutineScope) {
-        scope.launch { Ambient.media.collect { (m, _) -> setArt(m?.art, m?.artId ?: 0) } }
+        scope.launch { Ambient.media.collect { (m, _) -> setArt(m?.art, m?.artId ?: 0, m != null) } }
         scope.launch { Ambient.theme.collect { applyScrim(it) } }
         // Ingen kontinuerlig bevegelse: bakgrunnen tegnes bare når coveret byttes (sparer strøm)
         for (iv in emptyList<View>()) {
@@ -91,6 +91,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     override fun onStop() {
         drifts.forEach { it.cancel() }; drifts.clear()
         themeAnim?.cancel()
+        // Ventet vi på et cover? Glem sangen, så den vises riktig neste gang
+        if (waiting) { removeCallbacks(noCover); waiting = false; lastId = Int.MIN_VALUE }
     }
 
     /** Skarpt cover: kvadrat i full høyde (maks 62 % av bredden), helt til høyre. */
@@ -119,17 +121,28 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         )
     }
 
-    private fun setArt(bmp: Bitmap?, id: Int) {
+    private fun setArt(bmp: Bitmap?, id: Int, song: Boolean) {
         if (DebugFlags.noArt) return
         if (id == lastId) return
         lastId = id
+        removeCallbacks(noCover); waiting = false
+        // Musikkappen sender ofte den nye tittelen litt før coveret: behold det gamle så lenge, ellers blir det to overganger på rad
+        if (bmp == null && song && blurShown) { waiting = true; postDelayed(noCover, COVER_WAIT_MS); return }
+        change(bmp)
+    }
+
+    private var waiting = false
+    private val noCover = Runnable { waiting = false; change(null) }
+
+    private fun change(bmp: Bitmap?) {
         if (bmp == null) {
             // Ingen musikk: vis et stemningsbilde (fiktiv fjord med nordlys) i stedet for tom skjerm
             val ph = placeholder ?: runCatching {
                 android.graphics.BitmapFactory.decodeResource(resources, no.carlink.launcher.R.drawable.placeholder_cover)
             }.getOrNull().also { placeholder = it }
             if (ph != null) { showArt(ph); return }
-            front.animate().alpha(0f).setDuration(800).start()
+            for (iv in listOf(a, b)) { iv.animate().cancel(); iv.animate().alpha(0f).setDuration(800).start() }
+            blurShown = false; shownThumb = null
             sharpFront.animate().alpha(0f).setDuration(800).start()
             animateTheme(Ambient.DEFAULT)
             Ambient.topRightNeed.value = 0f
@@ -140,22 +153,45 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     private var placeholder: Bitmap? = null
 
+    /** Er det et uskarpt bilde på skjermen nå? */
+    private var blurShown = false
+    private var shownThumb: IntArray? = null
+    private var shownWidth = 0
+
+    /**
+     * Uskarpt lag: det ene bildet står helt synlig under hele overgangen, og det øverste ([b]) tones inn eller ut over det. Før ble begge
+     * tonet samtidig, og midtveis skinte den mørke bunnen gjennom – bakgrunnen dimmet ved hvert sangbytte (eier, 22. desember 2026).
+     */
+    private fun fadeBlur(img: Bitmap) {
+        a.animate().cancel(); b.animate().cancel()      // midt i forrige overgang: den regnes som ferdig
+        val next = if (front === a) b else a
+        next.setImageBitmap(img)
+        when {
+            !blurShown -> { front.alpha = 0f; next.alpha = 0f; next.animate().alpha(1f).setDuration(FADE_MS).start() }
+            next === b -> { a.alpha = 1f; b.alpha = 0f; b.animate().alpha(1f).setDuration(FADE_MS).withEndAction { a.alpha = 0f }.start() }
+            else -> { a.alpha = 1f; b.alpha = 1f; b.animate().alpha(0f).setDuration(FADE_MS).start() }
+        }
+        front = next; blurShown = true
+    }
+
     private fun showArt(bmp: Bitmap) {
         // Uskarpt lag: liten versjon holder (og blir ekstra myk på eldre Android uten RenderEffect)
         val bw = if (Build.VERSION.SDK_INT >= 31) 256 else 32
         val blurSrc = Bitmap.createScaledBitmap(bmp, bw, (bw * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
-        val next = if (front === a) b else a
-        next.setImageBitmap(blurSrc)
-        next.alpha = 0f
-        next.animate().alpha(1f).setDuration(1100).start()
-        front.animate().alpha(0f).setDuration(1100).start()
-        front = next
+        // Samme bilde på nytt (bedre oppløsning, eller neste sang på samme album): bytt det uten overgang
+        val thumb = IntArray(16 * 16).also { Bitmap.createScaledBitmap(blurSrc, 16, 16, true).getPixels(it, 0, 16, 0, 0, 16, 16) }
+        if (blurShown && SamePicture.same(shownThumb, thumb)) {
+            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharpFront.setImageBitmap(bmp) }
+            return
+        }
+        shownThumb = thumb; shownWidth = bmp.width
+        fadeBlur(blurSrc)
         // Skarpt lag: hele coveret
         val sNext = if (sharpFront === sa) sb else sa
         sNext.setImageBitmap(bmp)
         sNext.alpha = 0f
-        sNext.animate().alpha(1f).setDuration(1100).start()
-        sharpFront.animate().alpha(0f).setDuration(1100).start()
+        sNext.animate().alpha(1f).setDuration(FADE_MS).start()
+        sharpFront.animate().alpha(0f).setDuration(FADE_MS).start()
         sharpFront = sNext
 
         val small = Bitmap.createScaledBitmap(bmp, 96, (96 * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
@@ -203,4 +239,10 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     }
 
     private fun Float.px() = this * resources.displayMetrics.density
+
+    private companion object {
+        const val FADE_MS = 1100L
+        /** Så lenge beholdes det gamle coveret når den nye sangen kommer uten (MediaListener prøver igjen etter 2,5 s). */
+        const val COVER_WAIT_MS = 3000L
+    }
 }
