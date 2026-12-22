@@ -162,7 +162,7 @@ object Hub {
     /** Kalles før [localMedia] / [remoteMedia] får ny verdi. */
     fun noteStop(before: Media?, after: Media?) { if (before?.playing == true && after?.playing != true) stoppedAt = SystemClock.elapsedRealtime() }
     /** En sang i musikkappens kø. [now] = den som spilles. */
-    data class Song(val id: Long, val title: String, val artist: String, val now: Boolean)
+    data class Song(val id: Long, val title: String, val artist: String, val now: Boolean, val cover: String? = null)
     /** Teller opp når musikkappen på denne enheten endrer køen. */
     val queueChanged = MutableStateFlow(0)
     /** Bilskjermen: en spilleliste er delt fra telefonen (id, navn, video). Settes av CarLinkApp. */
