@@ -332,6 +332,7 @@ class LinkService : Service() {
     }
 
     private fun shutdown() {
+        HotspotSignal.flushOff(this)   // venter «hotspot av» fortsatt, må den sendes mens appen lever
         job?.cancel(); job = null
         stopAudioCapture(); stopAudioPlayback(); stopMockGps()
         closeAll(); releaseWifi(); stopHotspot()
