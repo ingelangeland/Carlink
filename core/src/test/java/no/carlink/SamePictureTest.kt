@@ -8,7 +8,7 @@ class SamePictureTest {
     private fun picture(f: (Int) -> Int) = IntArray(256) { 0xFF000000.toInt() or f(it) }
 
     @Test fun sameCoverInAnotherResolutionIsTheSame() {
-        val a = picture { it * 0x010101 / 2 }
+        val a = picture { (it / 2) * 0x010101 }
         assertTrue(SamePicture.same(a, a.copyOf()))
         assertTrue(SamePicture.same(a, picture { (it / 2 + 2) * 0x010101 }))
     }
