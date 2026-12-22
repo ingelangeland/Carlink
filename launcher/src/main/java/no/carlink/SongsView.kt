@@ -8,7 +8,9 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.BaseAdapter
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -29,16 +31,26 @@ class SongsView(ctx: Context, private val picked: (Hub.Song) -> Unit) : ScopedFr
         override fun getItemId(i: Int) = songs[i].id
         override fun getView(i: Int, convert: View?, parent: ViewGroup?): View {
             val v = (convert as? LinearLayout) ?: LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
+                orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(20.dp, 0, 20.dp, 0)
-                minimumHeight = 62.dp
-                addView(context.label("", 18f, C.TEXT, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
-                addView(context.label("", 14f, C.SUB).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                setPadding(6.dp, 0, 20.dp, 0)
+                minimumHeight = 66.dp
+                addView(ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = rounded(0x22FFFFFF, 10)
+                    outlineProvider = ViewOutlineProvider.BACKGROUND; clipToOutline = true
+                }, LinearLayout.LayoutParams(54.dp, 54.dp).apply { rightMargin = 16.dp })
+                addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(context.label("", 18f, C.TEXT, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                    addView(context.label("", 14f, C.SUB).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
             val s = songs[i]
-            (v.getChildAt(0) as TextView).apply { text = s.title.ifBlank { "Unknown title" }; setTextColor(if (s.now) Ambient.accent.value else C.TEXT) }
-            (v.getChildAt(1) as TextView).apply { text = s.artist; visibility = if (s.artist.isBlank()) GONE else VISIBLE }
+            SongCovers.show(v.getChildAt(0) as ImageView, s.cover)
+            val texts = v.getChildAt(1) as LinearLayout
+            (texts.getChildAt(0) as TextView).apply { text = s.title.ifBlank { "Unknown title" }; setTextColor(if (s.now) Ambient.accent.value else C.TEXT) }
+            (texts.getChildAt(1) as TextView).apply { text = s.artist; visibility = if (s.artist.isBlank()) GONE else VISIBLE }
             v.background = rounded(if (s.now) Ambient.alpha(Ambient.accent.value, 0x33) else 0x14FFFFFF, 14)
             return v
         }
@@ -59,6 +71,7 @@ class SongsView(ctx: Context, private val picked: (Hub.Song) -> Unit) : ScopedFr
     }
 
     override fun onStart(scope: CoroutineScope) {
+        SongCovers.opened()
         var first = true
         scope.launch {
             // Ny kø, ny sang eller bytte mellom telefonen og skjermen

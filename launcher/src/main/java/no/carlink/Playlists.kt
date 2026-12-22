@@ -79,10 +79,20 @@ object Playlists {
         }.start()
     }
 
-    private fun get(url: String): ByteArray {
+    fun get(url: String): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 8000; c.readTimeout = 8000
         try { if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}"); return c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
+    }
+
+    /** YouTube ga ikke fra seg noe bilde til lista (f.eks. YouTube Musics egne lister): bruk coveret til den første sangen i den. */
+    private fun borrow(ctx: Context, id: String) {
+        if (id == "LM" || list(ctx).none { it.id == id } || file(ctx, id).exists()) return
+        val url = CoverLink.sized(MediaListener.songs().firstOrNull()?.cover, 480) ?: return
+        Thread {
+            runCatching { val b = get(url); if (BitmapFactory.decodeByteArray(b, 0, b.size) != null) file(ctx, id).writeBytes(b) }
+                .onSuccess { AppLog.i("music", "playlist: picture taken from its first song"); main.post { changed.value++ } }
+        }.start()
     }
 
     // ---- Avspilling
@@ -107,7 +117,7 @@ object Playlists {
         fun check() {
             if (my != turn) return                        // en annen liste er valgt imens
             val ms = SystemClock.elapsedRealtime() - t0
-            if (started()) { AppLog.i("music", "playlist: playing after ${ms / 100 / 10.0} s${if (opened) " (opened)" else ""}"); if (opened) back(ctx); done(true); return }
+            if (started()) { AppLog.i("music", "playlist: playing after ${ms / 100 / 10.0} s${if (opened) " (opened)" else ""}"); if (opened) back(ctx); done(true); main.postDelayed({ if (my == turn) borrow(ctx, p.id) }, 4000); return }
             if (!opened && ms >= (if (sent) 5000 else 0)) { opened = true; open(ctx, url) }
             if (ms > 25_000) { AppLog.i("music", "playlist: did not start"); if (opened) back(ctx); done(false); return }
             main.postDelayed({ check() }, 500)

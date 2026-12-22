@@ -40,7 +40,7 @@ class MediaListener : NotificationListenerService() {
         fun songs(): List<Hub.Song> = instance?.current?.let { c ->
             runCatching {
                 val on = c.playbackState?.activeQueueItemId ?: -1L
-                c.queue.orEmpty().map { q -> Hub.Song(q.queueId, q.description.title?.toString().orEmpty(), q.description.subtitle?.toString().orEmpty(), q.queueId == on) }
+                c.queue.orEmpty().map { q -> Hub.Song(q.queueId, q.description.title?.toString().orEmpty(), q.description.subtitle?.toString().orEmpty(), q.queueId == on, q.description.iconUri?.toString()) }
             }.getOrNull()
         }.orEmpty()
         /** Hopp rett til en sang i køen. */
