@@ -83,7 +83,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 |---|---|---|
 | 4.1 | Skal nye versjoner vente på simuleringene før de legges ut (+~15 min per versjon)? (I dag: testgren først for større endringer) | ⏸ |
 | 4.2 | SIM/4G: modemet virker, men SIM-kortet blir ikke funnet → sjekk kortet (vei, størrelse, annet kort) – «senere» | ⏸ |
-| 4.3 | Grenen `v2` (2.2.6) og utgivelsen `siste-2` står urørt etter at 2.x ble lagt ned – slette? | ⏸ |
+| 4.3 | Grenen `v2` og utgivelsen `siste-2` slettet på GitHub 22. des. 2026 (eier: «gamle 2x kan slettes»). Kopi på PC-en i `bilokt-resultat/arkiv-2x/`. Omtale av `siste-2` i `UpdateLine.kt`, `Installer.kt` og CI-fila ryddes ved neste bygg | ☑ |
 
 ## 5. Kjent, utenfor CarLinks kontroll (følges med på)
 - Tilkobling 15–17 s: telefonen bruker ~8 s på å starte hotspoten etter bilens Bluetooth (men se 2.1c: hva slår den på?).

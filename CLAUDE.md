@@ -72,8 +72,8 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
   the repo) and, in CI, with key rotation from the old public `carlink.keystore` – see `signing/README.md`.
 - **One version line: 3.x** = branch `main` → release `siste`. **2.x was discontinued by the owner on 21 Dec 2026**
   («3.x fungerer så bra»): CI no longer builds it, «Version line» is gone from Settings and the phone app, and an app that
-  still had «2» stored comes back to 3 by itself. Branch `v2` and release `siste-2` are left untouched (not deleted) – don't
-  delete or change them without the owner's yes. Saved formats and phone↔screen messages still change only by *adding*
+  still had «2» stored comes back to 3 by itself. Branch `v2` and release `siste-2` were deleted on GitHub
+  on 22 Dec 2026 (owner's yes); a copy is on the PC in `bilokt-resultat/arkiv-2x/`. Saved formats and phone↔screen messages still change only by *adding*
   (TESTING.md §1): phone and screen can run different 3.x versions for a while.
 - **Version name** (owner, 13 Dec 2026): the file `VERSION` (e.g. `2.0.0`) is the name shown in all apps and version.json.
   Bump it in every commit that publishes: bug fix or small fix → last number (2.0.0 → 2.0.1); new function → middle

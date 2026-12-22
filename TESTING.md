@@ -13,7 +13,7 @@ Claude reads it before changing code.
 - **2.x is discontinued** (owner, 21 Dec 2026: «3.x fungerer så bra»). From 20 to 21 Dec 2026 both lines were built with the
   same build number and could be switched in Settings → Updates → «Version line». Now CI builds only 3.x, the switch is
   gone from the car screen and the phone, and `UpdateLine.normalize` turns a stored «2» into «3» (tested in `UpdateLineTest`).
-  Branch `v2` and release `siste-2` are left as they are (not deleted, not built).
+  Branch `v2` and release `siste-2` were deleted 22 December 2026.
 - **Going back** now means installing an older 3.x APK (from a GitHub run, or a local build with the same build number)
   with adb – ask the owner first.
 - **Compatibility rule (still kept):** phone and screen are updated one at a time, so for a while one runs a newer 3.x than
