@@ -79,6 +79,21 @@
             </intent-filter>
         </activity>
 
+        <!-- «Del» fra YouTube Music på skjermen: spillelista legges i favorittene i musikkvinduet -->
+        <activity
+            android:name="no.carlink.PlaylistShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:label="CarLink"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
         <!-- «Joystick: lær opp» -->
         <activity
             android:name="no.carlink.JoystickActivity"

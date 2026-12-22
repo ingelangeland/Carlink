@@ -161,6 +161,8 @@ object Hub {
     @Volatile private var stoppedAt: Long? = null
     /** Kalles før [localMedia] / [remoteMedia] får ny verdi. */
     fun noteStop(before: Media?, after: Media?) { if (before?.playing == true && after?.playing != true) stoppedAt = SystemClock.elapsedRealtime() }
+    /** Bilskjermen: en spilleliste er delt fra telefonen (id, navn). Settes av CarLinkApp. */
+    @Volatile var onPlaylist: ((String, String) -> Unit)? = null
     /** Skal «neste» starte musikken nå, i stedet for å hoppe? */
     fun nextStarts(): Boolean = MediaCommand.nextStarts(localMedia.value?.playing == true || remoteMedia.value?.playing == true, stoppedAt, SystemClock.elapsedRealtime())
 

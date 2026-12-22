@@ -31,12 +31,15 @@ class ShareActivity : Activity() {
             else -> ""
         }
         val url = Regex("""(https?://\S+|geo:\S+)""").find(text)?.value
-        val msg = if (url != null) JSONObject().put("t", "mapsurl").put("url", url)
+        // En spilleliste går samme vei som et sted (skjermen ser forskjellen), med navnet i tillegg
+        val list = url?.let { PlaylistLink.id(it) }
+        val msg = if (list != null) JSONObject().put("t", "mapsurl").put("url", url).put("name", PlaylistLink.name(intent.getStringExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_TITLE), text))
+        else if (url != null) JSONObject().put("t", "mapsurl").put("url", url)
         else JSONObject().put("t", "nav").put("q", text.trim())
         val ok = text.isNotBlank() && Hub.send(msg)
         Toast.makeText(
             this,
-            if (ok) "Sent to the car screen" else "Not connected to the car – open CarLink Sender and tap \"Connect\"",
+            if (ok && list != null) "Added to Favorites on the car screen" else if (ok) "Sent to the car screen" else "Not connected to the car – open CarLink Sender and tap \"Connect\"",
             Toast.LENGTH_LONG
         ).show()
         finish()

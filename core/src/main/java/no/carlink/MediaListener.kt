@@ -36,6 +36,14 @@ class MediaListener : NotificationListenerService() {
         fun control(action: String) { Handler(Looper.getMainLooper()).post { instance?.doControl(action) } }
         /** Styr akkurat denne appen (ikke bare den som er valgt nå). Gir false hvis appen ikke har noen aktiv økt. */
         fun controlPkg(pkg: String, action: String): Boolean = instance?.doControlPkg(pkg, action) ?: false
+        /** Be appen spille det som ligger på adressen, uten å åpne den. false = appen har ingen økt, eller sier at den ikke kan det. */
+        fun playUri(pkg: String, uri: String): Boolean = instance?.let { l ->
+            runCatching {
+                val c = l.msm?.getActiveSessions(l.cn())?.firstOrNull { it.packageName == pkg } ?: return@runCatching false
+                if ((c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_PLAY_FROM_URI == 0L) return@runCatching false
+                c.transportControls.playFromUri(android.net.Uri.parse(uri), null); true
+            }.getOrNull()
+        } ?: false
         /** Har appen en aktiv mediesesjon (er den klar til å ta imot play)? */
         fun hasSession(pkg: String): Boolean = instance?.let { l ->
             runCatching { l.msm?.getActiveSessions(l.cn())?.any { it.packageName == pkg } }.getOrNull()
