@@ -26,12 +26,12 @@ class BtTrigger : BroadcastReceiver() {
             BluetoothDevice.ACTION_ACL_CONNECTED -> {
                 AppLog.init(ctx)
                 ConnTimeline.start("car Bluetooth connected (${runCatching { dev.name }.getOrNull() ?: dev.address})")
-                if (HotspotSignal.enabled(ctx)) HotspotSignal.send(ctx, true, "car Bluetooth")
+                if (HotspotSignal.enabled(ctx)) HotspotSignal.carHere(ctx)
                 runCatching { start(ctx, dev.address) }
             }
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
                 // Bare når ingen av de valgte enhetene er tilkoblet lenger
-                if (HotspotSignal.enabled(ctx) && !anyConnected(ctx, except = dev.address)) { AppLog.init(ctx); HotspotSignal.send(ctx, false, "car Bluetooth gone") }
+                if (HotspotSignal.enabled(ctx) && !anyConnected(ctx, except = dev.address)) { AppLog.init(ctx); HotspotSignal.carGone(ctx, canWait = LinkService.senderRunning) }
                 if (LinkService.senderRunning) runCatching { LinkService.triggerLost(ctx, dev.address) }
             }
         }
