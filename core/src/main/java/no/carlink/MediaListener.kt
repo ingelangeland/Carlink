@@ -199,10 +199,11 @@ class MediaListener : NotificationListenerService() {
         if (artTries.size > 50) artTries.clear()
         // 1) Bildet i appens avspillingsvarsel
         val fromNotif = runCatching {
-            activeNotifications?.filter { it.packageName == c.packageName }
+            // Bare hvis varselet gjelder denne sangen: ved sangbytte står det gamle varselet (og coveret) litt til
+            activeNotifications?.filter { it.packageName == c.packageName && it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() == md?.getString(MediaMetadata.METADATA_KEY_TITLE) }
                 ?.firstNotNullOfOrNull { it.notification.getLargeIcon()?.loadDrawable(this)?.toBitmap(512, 512, Bitmap.Config.ARGB_8888) }
         }.getOrNull()
-        if (fromNotif != null) { gotArt(key, fromNotif); return }
+        if (fromNotif != null) { AppLog.i("music", "cover taken from the notification"); gotArt(key, fromNotif); return }
         // 2) Bildeadressen i sesjonen (fil i appen eller på nett)
         val uris = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
             .mapNotNull { md?.getString(it)?.takeIf { u -> u.isNotBlank() } } + listOfNotNull(md?.description?.iconUri?.toString())
@@ -213,7 +214,7 @@ class MediaListener : NotificationListenerService() {
                         else contentResolver.openInputStream(android.net.Uri.parse(u))
                     input?.use { android.graphics.BitmapFactory.decodeStream(it) }
                 }.getOrNull()
-                if (b != null) { main.post { gotArt(key, b) }; return@Thread }
+                if (b != null) { AppLog.i("music", "cover taken from the address"); main.post { gotArt(key, b) }; return@Thread }
             }
         }.start()
         // 3) Prøv igjen litt senere (appen legger ofte ved bildet etter et par sekunder)

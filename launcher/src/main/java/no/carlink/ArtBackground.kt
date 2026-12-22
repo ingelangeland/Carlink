@@ -28,13 +28,11 @@ import kotlinx.coroutines.launch
 @SuppressLint("ViewConstructor")
 class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
-    // Uskarpe lag (hele skjermen) og skarpe lag (kvadrat til høyre), to av hver for myk overgang
+    // To uskarpe lag (hele skjermen) for myk overgang, og ett skarpt (kvadrat til høyre) som gjør overgangen selv
     private val a = ImageView(ctx)
     private val b = ImageView(ctx)
     private var front = a
-    private val sa = FadeEdgeImageView(ctx)
-    private val sb = FadeEdgeImageView(ctx)
-    private var sharpFront = sa
+    private val sharp = FadeEdgeImageView(ctx)
     private var lastId = Int.MIN_VALUE
     private val drifts = mutableListOf<ObjectAnimator>()
     private var themeAnim: ValueAnimator? = null
@@ -60,11 +58,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         }
         // Mørkner det uskarpe laget litt, så det skarpe coveret skiller seg ut
         addView(View(ctx).apply { setBackgroundColor(0x40000000) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        for (iv in listOf(sa, sb)) {
-            iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            iv.alpha = 0f
-            addView(iv, LayoutParams(0, 0, Gravity.END or Gravity.CENTER_VERTICAL))
-        }
+        sharp.scaleType = ImageView.ScaleType.CENTER_CROP
+        sharp.alpha = 0f
+        addView(sharp, LayoutParams(0, 0, Gravity.END or Gravity.CENTER_VERTICAL))
         addView(View(ctx).apply { background = scrimSide }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(View(ctx).apply { background = scrimVert }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         applyScrim(Ambient.theme.value)
@@ -102,12 +98,10 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         super.onSizeChanged(w, h, oldw, oldh)
         val size = minOf(h, (w * 0.62f).toInt())
         post {
-            for (iv in listOf(sa, sb)) {
-                val lp = iv.layoutParams as LayoutParams
-                // Litt bredere enn høyt, så overgangen fra coveret starter ca. 1 cm nærmere appene
-                lp.width = (size + SHIFT_DP.dp).coerceAtMost(w); lp.height = size
-                iv.layoutParams = lp
-            }
+            val lp = sharp.layoutParams as LayoutParams
+            // Litt bredere enn høyt, så overgangen fra coveret starter ca. 1 cm nærmere appene
+            lp.width = (size + SHIFT_DP.dp).coerceAtMost(w); lp.height = size
+            sharp.layoutParams = lp
         }
     }
 
@@ -146,7 +140,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             pending = null; stopFade()
             for (iv in listOf(a, b)) iv.animate().alpha(0f).setDuration(800).start()
             blurShown = false; shownThumb = null
-            sharpFront.animate().alpha(0f).setDuration(800).start()
+            sharp.animate().alpha(0f).setDuration(800).start()
             animateTheme(Ambient.DEFAULT)
             Ambient.topRightNeed.value = 0f
             return
@@ -165,20 +159,18 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
      * Uskarpt lag: det ene bildet står helt synlig under hele overgangen, og det øverste ([b]) tones inn eller ut over det. Før ble begge
      * tonet samtidig, og midtveis skinte den mørke bunnen gjennom – bakgrunnen dimmet ved hvert sangbytte (eier, 22. desember 2026).
      */
-    private fun startFade(blurred: Bitmap, sharp: Bitmap) {
-        for (iv in listOf(a, b, sa, sb)) iv.animate().cancel()
+    private fun startFade(blurred: Bitmap, cover: Bitmap) {
+        for (iv in listOf(a, b, sharp)) iv.animate().cancel()
         val next = if (front === a) b else a
         next.setImageBitmap(blurred)
         val first = !blurShown
         if (first) front.alpha = 0f else a.alpha = 1f
         front = next; blurShown = true
-        // Skarpt lag: det gamle coveret tones ut mens det nye tones inn
-        val sOld = sharpFront; val sNext = if (sharpFront === sa) sb else sa
-        val sFrom = sOld.alpha
-        sNext.setImageBitmap(sharp); sharpFront = sNext
+        // Skarpt lag: det nye coveret tones inn over det gamle (første gang: laget tones inn)
+        if (first) sharp.replace(cover) else { sharp.alpha = 1f; sharp.next(cover) }
         fadeStep = { p ->
             if (first) next.alpha = p else b.alpha = if (next === b) p else 1f - p
-            sNext.alpha = p; sOld.alpha = sFrom * (1f - p)
+            if (first) sharp.alpha = p else sharp.cross(p)
             if (p >= 1f && next === b) a.alpha = 0f
         }
         fadeStep(0f)
@@ -221,7 +213,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         val thumb = IntArray(16 * 16).also { Bitmap.createScaledBitmap(blurSrc, 16, 16, true).getPixels(it, 0, 16, 0, 0, 16, 16) }
         if (blurShown && SamePicture.same(shownThumb, thumb)) {
             pending = null
-            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharpFront.setImageBitmap(bmp) }
+            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharp.replace(bmp) }
             return
         }
         if (fade != null) {
