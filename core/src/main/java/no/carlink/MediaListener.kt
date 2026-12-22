@@ -179,12 +179,14 @@ class MediaListener : NotificationListenerService() {
         if (title.isNotBlank() && song != lastSong) { if (lastSong.isNotEmpty()) AppLog.i("music", "new song"); lastSong = song }
         val state = "${c.packageName}:" + if (playing) "playing" else "paused"
         if (state != lastState) { lastState = state; AppLog.i("music", "on this device: $appName ${if (playing) "playing" else "paused"}") }
-        Hub.localMedia.value = Hub.Media(
+        val m = Hub.Media(
             title = title, artist = artist, album = album, playing = playing,
             durationMs = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
             positionMs = pos.coerceAtLeast(0), updatedAt = SystemClock.elapsedRealtime(),
             art = art, artId = Objects.hash(title, artist, album, art?.width, art?.height), app = appName, pkg = c.packageName,
         )
+        Hub.noteStop(Hub.localMedia.value, m)
+        Hub.localMedia.value = m
     }
 
     // ---------------- Cover når musikkappen ikke legger det ved (kommer ofte først ved neste sang)
@@ -199,10 +201,11 @@ class MediaListener : NotificationListenerService() {
         if (artTries.size > 50) artTries.clear()
         // 1) Bildet i appens avspillingsvarsel
         val fromNotif = runCatching {
-            activeNotifications?.filter { it.packageName == c.packageName }
+            // Bare hvis varselet gjelder denne sangen: ved sangbytte står det gamle varselet (og coveret) litt til
+            activeNotifications?.filter { it.packageName == c.packageName && it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() == md?.getString(MediaMetadata.METADATA_KEY_TITLE) }
                 ?.firstNotNullOfOrNull { it.notification.getLargeIcon()?.loadDrawable(this)?.toBitmap(512, 512, Bitmap.Config.ARGB_8888) }
         }.getOrNull()
-        if (fromNotif != null) { gotArt(key, fromNotif); return }
+        if (fromNotif != null) { AppLog.i("music", "cover taken from the notification"); gotArt(key, fromNotif); return }
         // 2) Bildeadressen i sesjonen (fil i appen eller på nett)
         val uris = listOf(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, MediaMetadata.METADATA_KEY_ART_URI, MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI)
             .mapNotNull { md?.getString(it)?.takeIf { u -> u.isNotBlank() } } + listOfNotNull(md?.description?.iconUri?.toString())
@@ -213,7 +216,7 @@ class MediaListener : NotificationListenerService() {
                         else contentResolver.openInputStream(android.net.Uri.parse(u))
                     input?.use { android.graphics.BitmapFactory.decodeStream(it) }
                 }.getOrNull()
-                if (b != null) { main.post { gotArt(key, b) }; return@Thread }
+                if (b != null) { AppLog.i("music", "cover taken from the address"); main.post { gotArt(key, b) }; return@Thread }
             }
         }.start()
         // 3) Prøv igjen litt senere (appen legger ofte ved bildet etter et par sekunder)
@@ -242,6 +245,10 @@ class MediaListener : NotificationListenerService() {
             "toggle" -> if (c.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
             "next" -> t.skipToNext()
             "prev" -> t.skipToPrevious()
+            else -> MediaCommand.seekMs(action)?.let { ms ->
+                if ((c.playbackState?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO != 0L) { t.seekTo(ms); AppLog.i("music", "moved to ${ms / 1000} s in the song") }
+                else AppLog.i("music", "${c.packageName} does not allow moving in this song")
+            }
         }
     }
 }

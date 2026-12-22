@@ -250,6 +250,7 @@ object DemoFeeder {
             "pause" -> { posMs = currentPos(); playing = false }
             "next" -> { next(); return }
             "prev" -> { if (currentPos() > 3000) { posMs = 0 } else { idx = (idx + songs.size - 1) % songs.size; posMs = 0 }; posAt = SystemClock.elapsedRealtime() }
+            else -> MediaCommand.seekMs(a)?.let { posMs = it; posAt = SystemClock.elapsedRealtime() }
         }
         publish()
     }

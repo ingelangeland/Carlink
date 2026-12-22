@@ -641,6 +641,8 @@ class LinkService : Service() {
             trace.begin(t0)
             // Rydd tellingene fra tidligere tilkoblinger før den nye kommer – ved siden av, så Wi-Fi ikke venter på det
             scope.launch(Dispatchers.IO) { WifiCounters.clean(this@LinkService) }
+            // Klokka: skjermens eget system stiller den gjerne bakover idet den våkner, så se etter to ganger til
+            scope.launch(Dispatchers.IO) { for (wait in longArrayOf(0, 3_000, 5_000)) { delay(wait); ClockSync.atStart(this@LinkService) } }
             val step = { s: String -> trace.add(android.os.SystemClock.elapsedRealtime(), s) }
             // Hver endring i påkoblingen i det den skjer, også avviste forsøk (bare til loggen)
             val supRx = object : android.content.BroadcastReceiver() {
@@ -657,7 +659,7 @@ class LinkService : Service() {
             var searches = 0
             // Læring: hvilken måte å koble til på som brukes denne gangen. Måles bare når Wi-Fi starter helt fra av.
             val way = WifiLearn.choose(this@LinkService)
-            val firstAsk = way.firstAsk(WifiLearn.usual(this@LinkService))
+            val firstAsk = way.firstAsk
             var cold = false
             try { while (coroutineContext.isActive && !Hub.connected.value && android.os.SystemClock.elapsedRealtime() - t0 < 90_000) {
                 @Suppress("DEPRECATION")
@@ -700,7 +702,7 @@ class LinkService : Service() {
                     lastLook = el
                     val freqs = (listOfNotNull(prefs().getInt("hotspotFreq", 0).takeIf { it > 0 }) + listOf(2412, 2437, 2462)).distinct()
                     val out = withContext(Dispatchers.IO) {
-                        rootSh("wpa_cli -i wlan0 scan freq=${freqs.joinToString(",")} 2>&1 | tail -1\nsleep 0.8\necho RESULTS\nwpa_cli -i wlan0 scan_results 2>&1")
+                        rootSh(WifiSearch.script(freqs, ssid))
                     }
                     ConnTimeline.mark("quick search on the hotspot's channel (${freqs.first()} MHz)")
                     // Kolonnene er adresse, frekvens, styrke, flagg, navn (tabulator mellom)
@@ -988,7 +990,9 @@ class LinkService : Service() {
                 if (peerAutoPlay && o.optString("last") == "phone" && Hub.shareMusic.value) main.postDelayed({ AutoPlay.resume(this) }, 1500)
             }
             "media" -> if (!isSender) {
-                Hub.remoteMedia.value = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
+                val m = if (o.optBoolean("none")) null else Protocol.parseMedia(o, Hub.remoteMedia.value)
+                Hub.noteStop(Hub.remoteMedia.value, m)
+                Hub.remoteMedia.value = m
             }
             // GPS: alltid til tunneldimmingen; til resten bare når den blandede posisjonen ikke er i bruk
             "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; if (!Hub.fusedActive()) { Hub.loc.value = it; pushMockGps(it) } }

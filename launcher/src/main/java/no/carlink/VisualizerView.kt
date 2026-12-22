@@ -15,20 +15,26 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Moderne lydvisning med to stiler (trykk for å bytte):
+ * Moderne lydvisning med tre stiler (trykk for å bytte):
  *  - BØLGE: myke, flytende bølger i tre lag, speilet rundt midtlinjen, med glød.
  *  - KAPSLER: speilvendte avrundede stolper som vokser ut fra midten, med glød.
+ *  - SANGLINJE: linje som viser hvor langt sangen er kommet, med gjennomsiktige bakker foran hverandre i farger fra coveret
+ *    over den spilte delen (eierens opptak fra telefonens musikkspiller, 22. desember 2026).
  * Fargene kommer fra coveret. Kantene fader ut. Når lyden strømmes til skjermen følger
  * visningen den ekte lyden (bass til venstre, diskant til høyre), ellers en rolig animasjon.
  */
 class VisualizerView(ctx: Context) : View(ctx) {
 
-    enum class Style { WAVE, CAPSULES }
+    enum class Style { WAVE, CAPSULES, HILLS }
 
     var accent = C.ACCENT
         set(v) { field = v; shadersDirty = true }
+    var second = C.TEXT
+    var third = C.TEXT
     var playing = false
-    var style: Style = runCatching { Style.valueOf(ctx.prefs().getString("vizStyle", "WAVE")!!) }.getOrDefault(Style.WAVE)
+    /** Sangen som vises (sanglinja trenger hvor langt den er kommet). */
+    var media: Hub.Media? = null
+    var style: Style = saved(ctx)
         private set
 
     private val n = 36
@@ -67,7 +73,7 @@ class VisualizerView(ctx: Context) : View(ctx) {
         // Bølgene tegnes av prosessoren i et eget bilde (se onDraw): det unngår feil i enkelte
         // grafikkdrivere (oppdaget i emulator-simuleringen). Grafikkbrikken viser bare det ferdige bildet.
         setOnClickListener {
-            style = if (style == Style.WAVE) Style.CAPSULES else Style.WAVE
+            style = Style.entries[(style.ordinal + 1) % Style.entries.size]
             context.prefs().edit().putString("vizStyle", style.name).apply()
             invalidate()
         }
@@ -81,9 +87,16 @@ class VisualizerView(ctx: Context) : View(ctx) {
         private val live = mutableSetOf<VisualizerView>()
         /** Stilen er endret i innstillingene: oppdater lydbølgene som vises. */
         fun styleChanged(ctx: Context) {
-            val st = runCatching { Style.valueOf(ctx.prefs().getString("vizStyle", "WAVE")!!) }.getOrDefault(Style.WAVE)
+            val st = saved(ctx)
             live.forEach { it.style = st; it.invalidate() }
         }
+        fun saved(ctx: Context): Style = runCatching { Style.valueOf(ctx.prefs().getString("vizStyle", "WAVE")!!) }.getOrDefault(Style.WAVE)
+        /** Bakkene, bakerst først: hvor fort toppen vandrer, startpunkt, halv bredde og gjennomsiktighet. */
+        private val HILL_SPEED = floatArrayOf(0.62f, 0.47f, 0.81f, 0.55f)
+        private val HILL_PHASE = floatArrayOf(0.4f, 2.3f, 4.1f, 5.6f)
+        private val HILL_WIDTH = floatArrayOf(0.21f, 0.25f, 0.17f, 0.20f)
+        private val HILL_ALPHA = intArrayOf(0x8C, 0xB3, 0xA6, 0xBF)
+        private const val HILL_POINTS = 40
     }
     override fun onSizeChanged(w: Int, hh: Int, ow: Int, oh: Int) { super.onSizeChanged(w, hh, ow, oh); shadersDirty = true }
 
@@ -91,6 +104,7 @@ class VisualizerView(ctx: Context) : View(ctx) {
 
     private fun step(): Boolean {
         val live = SystemClock.elapsedRealtime() - Hub.audioLevelAt < 250
+        if (style == Style.HILLS) return stepHills(live)
         var moving = false
         for (i in 0 until n) {
             val x = i / (n - 1f)
@@ -107,6 +121,31 @@ class VisualizerView(ctx: Context) : View(ctx) {
         }
         t += 0.033f
         return moving || live || playing
+    }
+
+    private val hills = FloatArray(4)
+    private var shown = 0f          // hvor langt linja er tegnet (0–1), glir til riktig sted ved spoling og sangbytte
+
+    private fun stepHills(live: Boolean): Boolean {
+        var moving = false
+        for (i in hills.indices) {
+            val swell = 0.75f + 0.25f * sin(t * (1.1f + i * 0.23f) + i * 1.7f)
+            val target = when {
+                !playing -> 0f
+                live -> ((if (i % 2 == 0) Hub.audioLow else Hub.audioHigh * 0.6f + Hub.audioLow * 0.4f) * 0.8f + 0.2f) * swell
+                else -> 0.6f * swell
+            }.coerceIn(0f, 1f)
+            val nv = hills[i] + (target - hills[i]) * (if (target > hills[i]) 0.35f else 0.12f)
+            if (abs(nv - hills[i]) > 0.002f) moving = true
+            hills[i] = nv
+        }
+        val m = media
+        val to = if (m == null) 0f else if (m.durationMs <= 0) 1f else (m.currentPosition().toFloat() / m.durationMs).coerceIn(0f, 1f)
+        val next = if (abs(to - shown) < 0.002f) to else shown + (to - shown) * 0.25f
+        if (abs(next - shown) > 0.002f) moving = true
+        shown = next
+        t += 0.033f
+        return moving || playing
     }
 
     // ------------------------------------------------------------------ tegning
@@ -146,6 +185,7 @@ class VisualizerView(ctx: Context) : View(ctx) {
         when (style) {
             Style.WAVE -> drawWave(bc)
             Style.CAPSULES -> drawCapsules(bc)
+            Style.HILLS -> drawHills(bc)
         }
         rect.set(0f, 0f, width.toFloat(), height.toFloat())
         c.drawBitmap(b, null, rect, bufPaint)
@@ -202,6 +242,37 @@ class VisualizerView(ctx: Context) : View(ctx) {
         // Tynn midtlinje
         line.alpha = 0x55; line.strokeWidth = 1f * d
         c.drawLine(0f, height / 2f, width.toFloat(), height / 2f, line)
+    }
+
+    private val solid = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private fun drawHills(c: Canvas) {
+        val bar = 2.5f * d
+        val left = bar * 2; val right = width - bar * 2
+        val base = height - bar - 4f * d
+        val x = left + (right - left) * shown
+        // Resten av sangen
+        solid.color = 0x66FFFFFF
+        rect.set(x, base - bar, right, base + bar); c.drawRoundRect(rect, bar, bar, solid)
+        // Bakkene: flate i begge ender, og hver topp vandrer sakte fram og tilbake
+        val w = x - left; val top = base - bar - 1.5f * d
+        for (i in hills.indices) {
+            val peak = hills[i] * top * (0.6f + 0.4f * (w / (60f * d)).coerceAtMost(1f))
+            if (w < 6f * d || peak < 0.5f) continue
+            val centre = 0.5f + 0.27f * sin(t * HILL_SPEED[i] + HILL_PHASE[i])
+            path.reset(); path.moveTo(left, base)
+            for (k in 1 until HILL_POINTS) {
+                val u = k / HILL_POINTS.toFloat()
+                val z = (u - centre) / HILL_WIDTH[i]
+                path.lineTo(left + w * u, base - bar * 0.5f - peak * kotlin.math.exp(-z * z) * sin(Math.PI.toFloat() * u))
+            }
+            path.lineTo(x, base); path.close()
+            solid.color = Ambient.alpha(when (i) { 0 -> third; 1 -> accent; 2 -> 0xFFFFFFFF.toInt(); else -> second }, HILL_ALPHA[i])
+            c.drawPath(path, solid)
+        }
+        // Den spilte delen av linja (uten knapp i enden – eierens valg)
+        solid.color = accent
+        rect.set(left - bar, base - bar, x, base + bar); c.drawRoundRect(rect, bar, bar, solid)
     }
 
     private fun drawCapsules(c: Canvas) {

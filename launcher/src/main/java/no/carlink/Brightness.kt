@@ -26,6 +26,23 @@ object Brightness {
     /** Hvor lang tid overgangen tar: etter solnedgang (ned til natt) og før soloppgang (opp til dag). */
     fun nightAfter(ctx: Context) = ctx.prefs().getInt("brightNightAfter", 30).coerceAtLeast(30)
 
+    /** Så lenge før solnedgang begynner dimmingen, og så lenge etter soloppgang er dagnivået tilbake (minutter, 0 = som før 3.6). */
+    fun beforeSunset(ctx: Context) = ctx.prefs().getInt("brightBeforeSunset", 0).coerceIn(0, 240)
+    fun afterSunrise(ctx: Context) = ctx.prefs().getInt("brightAfterSunrise", 0).coerceIn(0, 240)
+
+    /** Sola er oppe: minutter til (steg 1) eller siden (steg -1) den krysser horisonten, eller null hvis det er mer enn [within]. */
+    private fun minutesToHorizon(ctx: Context, now: Long, step: Int, within: Int): Int? {
+        for (k in 0..within / 2) if (elevation(ctx, now + step * k * 120_000L) < HORIZON) return k * 2
+        return null
+    }
+
+    private fun twilight(ctx: Context, now: Long): Twilight.Now {
+        val b = beforeSunset(ctx); val a = afterSunrise(ctx)
+        val t = Twilight(b, a, nightAfter(ctx))
+        val since = minutesSinceSunset(ctx, now)
+        return if (since < 0) t.sunUp(minutesToHorizon(ctx, now, 1, b), minutesToHorizon(ctx, now, -1, a)) else t.sunDown(since, minutesUntilSunrise(ctx, now))
+    }
+
     private const val HORIZON = -0.833   // offisiell solnedgang (sola helt under horisonten)
 
     private fun elevation(ctx: Context, t: Long): Double {
@@ -59,18 +76,15 @@ object Brightness {
      * Hvor mørkt skjermen skal være: 0 = dagnivå, 1 = nattnivå.
      * - Sola oppe: dag. I tunnel (telefonens posisjon og vegdata, se [knownTunnel]) → natt. Uten telefon: bare
      *   sol og klokke – bilens lysbryter betyr ingenting.
-     * - Etter solnedgang: glir jevnt ned til natt over valgt tid. Før soloppgang: jevnt opp igjen.
+     * - Rundt solnedgang: glir jevnt ned til natt, fra valgt tid før til valgt tid etter. Rundt soloppgang: jevnt opp igjen ([Twilight]).
      *   Regnes ut fra klokka, så det stemmer også når bilen slås på midt i overgangen.
      *   Bilens lys betyr ingenting her (de slår seg på automatisk i skumringen).
      */
     fun darkness(ctx: Context, now: Long = System.currentTimeMillis()): Double {
         // Klokka står på feil dato (kald start uten nett): dagslys til riktig tid er kommet, ikke natt fra en tilfeldig klokke
         if (ClockSync.clockWrong(now)) return 0.0
-        val since = minutesSinceSunset(ctx, now)
-        if (since < 0) return if (knownTunnel(ctx)) 1.0 else 0.0
-        if (knownTunnel(ctx)) return 1.0      // tunnel i skumringen: nattnivå med en gang, ikke bare det klokka sier
-        val until = minutesUntilSunrise(ctx, now)
-        return (minOf(since, until).toDouble() / nightAfter(ctx)).coerceIn(0.0, 1.0)
+        if (knownTunnel(ctx)) return 1.0      // også i skumringen: nattnivå med en gang, ikke bare det klokka sier
+        return twilight(ctx, now).dark
     }
 
     /** Formen på overgangen om kvelden (fra dag til natt), med navn som sier hva som skjer. */
@@ -98,7 +112,7 @@ object Brightness {
     fun levelNow(ctx: Context): Int {
         val x = darkness(ctx)
         val d = if (x <= 0.0 || x >= 1.0) x else {
-            val dawn = minutesSinceSunset(ctx).let { since -> since >= 0 && minutesUntilSunrise(ctx) < since }
+            val dawn = twilight(ctx, System.currentTimeMillis()).dawn
             // Om morgenen går x fra 1 (natt) mot 0 (dag): «samme som kvelden» = samme form regnet fra natt
             if (dawn && dawnSame(ctx)) 1 - shapeOf(curve(ctx), 1 - x) else shapeOf(curve(ctx), x)
         }
@@ -123,10 +137,10 @@ object Brightness {
         val d = darkness(ctx)
         return when {
             knownTunnel(ctx) -> "dark (tunnel)"
-            since < 0 -> "day"
             d >= 1.0 -> "night"
-            minutesUntilSunrise(ctx) < since -> "brightening before sunrise"
-            else -> "dimming after sunset"
+            since < 0 && d <= 0.0 -> "day"
+            twilight(ctx, System.currentTimeMillis()).dawn -> if (since < 0) "brightening after sunrise" else "brightening before sunrise"
+            else -> if (since < 0) "dimming before sunset" else "dimming after sunset"
         }
     }
     private var lastPhase: String? = null

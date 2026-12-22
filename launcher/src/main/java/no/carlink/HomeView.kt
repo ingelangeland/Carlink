@@ -299,7 +299,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         sourceTv.setTextColor(t.accent)
         // Farten i samme hvite farge som batteriet og været (ikke coverets aksentfarge)
         speedTv.setTextColor(0xFFFFFFFF.toInt())
-        viz.accent = t.accent
+        viz.accent = t.accent; viz.second = t.second; viz.third = t.third
         // Spill-knappen er fylt med aksentfargen -> mørkt ikon hvis fargen er lys
         playBtn.setColorFilter(if (androidx.core.graphics.ColorUtils.calculateLuminance(t.accent) > 0.5) t.dark else 0xFFFFFFFF.toInt())
     }
@@ -395,6 +395,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private fun render(m: Hub.Media?, src: String) {
         media = m
         viz.playing = m?.playing == true
+        viz.media = m
         playBtn.setImageResource(if (m?.playing == true) R.drawable.ic_pause else R.drawable.ic_play)
         if (m == null) {
             sourceTv.text = ""

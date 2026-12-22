@@ -1681,6 +1681,7 @@ class JoyMouseService : AccessibilityService() {
         init { isFocusable = true; isFocusableInTouchMode = true }
         override fun dispatchKeyEvent(e: KeyEvent): Boolean = runCatching { eat(e) }.getOrDefault(true)
 
+        private var nextStarts = false
         private fun eat(e: KeyEvent): Boolean {
             log("KEY ${KeyEvent.keyCodeToString(e.keyCode)} ${if (e.action == KeyEvent.ACTION_DOWN) "down" else "up"} meta=${e.metaState}")
             when (e.keyCode) {
@@ -1688,7 +1689,9 @@ class JoyMouseService : AccessibilityService() {
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true
                 KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) { backAfterTap(); sendBack() }; return true }
             }
-            if (e.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && Hub.localMedia.value?.playing != true && Hub.remoteMedia.value?.playing != true) {
+            // Avgjøres når knappen trykkes ned, så ned og opp alltid behandles likt
+            if (e.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) nextStarts = Hub.nextStarts()
+            if (e.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && nextStarts) {
                 // «Neste» når ingenting spiller: start musikken
                 if (e.action == KeyEvent.ACTION_UP) Hub.mediaCommand("next")
                 return true

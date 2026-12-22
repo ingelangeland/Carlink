@@ -28,13 +28,11 @@ import kotlinx.coroutines.launch
 @SuppressLint("ViewConstructor")
 class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
-    // Uskarpe lag (hele skjermen) og skarpe lag (kvadrat til høyre), to av hver for myk overgang
+    // To uskarpe lag (hele skjermen) for myk overgang, og ett skarpt (kvadrat til høyre) som gjør overgangen selv
     private val a = ImageView(ctx)
     private val b = ImageView(ctx)
     private var front = a
-    private val sa = FadeEdgeImageView(ctx)
-    private val sb = FadeEdgeImageView(ctx)
-    private var sharpFront = sa
+    private val sharp = FadeEdgeImageView(ctx)
     private var lastId = Int.MIN_VALUE
     private val drifts = mutableListOf<ObjectAnimator>()
     private var themeAnim: ValueAnimator? = null
@@ -60,11 +58,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         }
         // Mørkner det uskarpe laget litt, så det skarpe coveret skiller seg ut
         addView(View(ctx).apply { setBackgroundColor(0x40000000) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        for (iv in listOf(sa, sb)) {
-            iv.scaleType = ImageView.ScaleType.CENTER_CROP
-            iv.alpha = 0f
-            addView(iv, LayoutParams(0, 0, Gravity.END or Gravity.CENTER_VERTICAL))
-        }
+        sharp.scaleType = ImageView.ScaleType.CENTER_CROP
+        sharp.alpha = 0f
+        addView(sharp, LayoutParams(0, 0, Gravity.END or Gravity.CENTER_VERTICAL))
         addView(View(ctx).apply { background = scrimSide }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(View(ctx).apply { background = scrimVert }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         applyScrim(Ambient.theme.value)
@@ -93,6 +89,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         themeAnim?.cancel()
         // Ventet vi på et cover? Glem sangen, så den vises riktig neste gang
         if (waiting) { removeCallbacks(noCover); waiting = false; lastId = Int.MIN_VALUE }
+        // Midt i en overgang: gjør den ferdig med en gang, og ta med det siste coveret
+        fade?.end(); fade?.end()
     }
 
     /** Skarpt cover: kvadrat i full høyde (maks 62 % av bredden), helt til høyre. */
@@ -100,12 +98,10 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         super.onSizeChanged(w, h, oldw, oldh)
         val size = minOf(h, (w * 0.62f).toInt())
         post {
-            for (iv in listOf(sa, sb)) {
-                val lp = iv.layoutParams as LayoutParams
-                // Litt bredere enn høyt, så overgangen fra coveret starter ca. 1 cm nærmere appene
-                lp.width = (size + SHIFT_DP.dp).coerceAtMost(w); lp.height = size
-                iv.layoutParams = lp
-            }
+            val lp = sharp.layoutParams as LayoutParams
+            // Litt bredere enn høyt, så overgangen fra coveret starter ca. 1 cm nærmere appene
+            lp.width = (size + SHIFT_DP.dp).coerceAtMost(w); lp.height = size
+            sharp.layoutParams = lp
         }
     }
 
@@ -141,9 +137,10 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
                 android.graphics.BitmapFactory.decodeResource(resources, no.carlink.launcher.R.drawable.placeholder_cover)
             }.getOrNull().also { placeholder = it }
             if (ph != null) { showArt(ph); return }
-            for (iv in listOf(a, b)) { iv.animate().cancel(); iv.animate().alpha(0f).setDuration(800).start() }
+            pending = null; stopFade()
+            for (iv in listOf(a, b)) iv.animate().alpha(0f).setDuration(800).start()
             blurShown = false; shownThumb = null
-            sharpFront.animate().alpha(0f).setDuration(800).start()
+            sharp.animate().alpha(0f).setDuration(800).start()
             animateTheme(Ambient.DEFAULT)
             Ambient.topRightNeed.value = 0f
             return
@@ -162,17 +159,51 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
      * Uskarpt lag: det ene bildet står helt synlig under hele overgangen, og det øverste ([b]) tones inn eller ut over det. Før ble begge
      * tonet samtidig, og midtveis skinte den mørke bunnen gjennom – bakgrunnen dimmet ved hvert sangbytte (eier, 22. desember 2026).
      */
-    private fun fadeBlur(img: Bitmap) {
-        a.animate().cancel(); b.animate().cancel()      // midt i forrige overgang: den regnes som ferdig
+    private fun startFade(blurred: Bitmap, cover: Bitmap) {
+        for (iv in listOf(a, b, sharp)) iv.animate().cancel()
         val next = if (front === a) b else a
-        next.setImageBitmap(img)
-        when {
-            !blurShown -> { front.alpha = 0f; next.alpha = 0f; next.animate().alpha(1f).setDuration(FADE_MS).start() }
-            next === b -> { a.alpha = 1f; b.alpha = 0f; b.animate().alpha(1f).setDuration(FADE_MS).withEndAction { a.alpha = 0f }.start() }
-            else -> { a.alpha = 1f; b.alpha = 1f; b.animate().alpha(0f).setDuration(FADE_MS).start() }
-        }
+        next.setImageBitmap(blurred)
+        val first = !blurShown
+        if (first) front.alpha = 0f else a.alpha = 1f
         front = next; blurShown = true
+        // Skarpt lag: det nye coveret tones inn over det gamle (første gang: laget tones inn)
+        if (first) sharp.replace(cover) else { sharp.alpha = 1f; sharp.next(cover) }
+        fadeStep = { p ->
+            if (first) next.alpha = p else b.alpha = if (next === b) p else 1f - p
+            if (first) sharp.alpha = p else sharp.cross(p)
+            if (p >= 1f && next === b) a.alpha = 0f
+        }
+        fadeStep(0f)
+        runFade(0f, FADE_MS)
     }
+
+    /**
+     * Pågående overgang, og et cover som kom mens den gikk. Det nye venter til overgangen er ferdig: før overtok det laget der det forrige
+     * coveret fortsatt var på vei ut, og det forsvant brått (eier, 22. desember 2026). Resten av overgangen går da fort, så ventetiden blir
+     * kort; kommer det flere, gjelder bare det siste.
+     */
+    private var fade: ValueAnimator? = null
+    private var fadeAt = 0f
+    private var fadeStep: (Float) -> Unit = {}
+    private var pending: Bitmap? = null
+    private var hurried = false
+
+    private fun runFade(from: Float, ms: Long) {
+        hurried = from > 0f
+        val anim = ValueAnimator.ofFloat(from, 1f).setDuration(ms)
+        fade = anim
+        anim.addUpdateListener { if (fade === anim) { fadeAt = it.animatedValue as Float; fadeStep(fadeAt) } }
+        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (fade !== anim) return          // avbrutt: en ny har overtatt
+                fade = null; fadeStep(1f)
+                pending?.let { pending = null; showArt(it) }
+            }
+        })
+        anim.start()
+    }
+
+    private fun stopFade() { val f = fade; fade = null; f?.cancel() }
 
     private fun showArt(bmp: Bitmap) {
         // Uskarpt lag: liten versjon holder (og blir ekstra myk på eldre Android uten RenderEffect)
@@ -181,18 +212,17 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         // Samme bilde på nytt (bedre oppløsning, eller neste sang på samme album): bytt det uten overgang
         val thumb = IntArray(16 * 16).also { Bitmap.createScaledBitmap(blurSrc, 16, 16, true).getPixels(it, 0, 16, 0, 0, 16, 16) }
         if (blurShown && SamePicture.same(shownThumb, thumb)) {
-            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharpFront.setImageBitmap(bmp) }
+            pending = null
+            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharp.replace(bmp) }
+            return
+        }
+        if (fade != null) {
+            pending = bmp
+            if (!hurried) { val at = fadeAt; stopFade(); runFade(at.coerceAtLeast(0.01f), HURRY_MS) }
             return
         }
         shownThumb = thumb; shownWidth = bmp.width
-        fadeBlur(blurSrc)
-        // Skarpt lag: hele coveret
-        val sNext = if (sharpFront === sa) sb else sa
-        sNext.setImageBitmap(bmp)
-        sNext.alpha = 0f
-        sNext.animate().alpha(1f).setDuration(FADE_MS).start()
-        sharpFront.animate().alpha(0f).setDuration(FADE_MS).start()
-        sharpFront = sNext
+        startFade(blurSrc, bmp)
 
         val small = Bitmap.createScaledBitmap(bmp, 96, (96 * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
         Ambient.topRightNeed.value = measureTopRight(small)
@@ -200,7 +230,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             val dominant = p?.getDominantColor(C.ACCENT) ?: C.ACCENT
             val accent = p?.getVibrantColor(p.getLightVibrantColor(p.getLightMutedColor(dominant))) ?: dominant
             val dark = p?.getDarkMutedColor(p.getDarkVibrantColor(dominant)) ?: dominant
-            animateTheme(Ambient.Theme(Ambient.readable(accent), Ambient.deep(dark)))
+            val base = Ambient.Theme(Ambient.readable(accent), Ambient.deep(dark))
+            val more = Ambient.others(base.accent, p?.swatches.orEmpty().sortedByDescending { it.population * (0.3f + it.hsl[1]) }.map { it.rgb })
+            animateTheme(base.copy(second = more.getOrElse(0) { base.second }, third = more.getOrElse(1) { base.third }))
         }
     }
 
@@ -242,6 +274,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     private companion object {
         const val FADE_MS = 1100L
+        /** Så fort gjøres en overgang ferdig når neste cover alt venter. */
+        const val HURRY_MS = 350L
         /** Så lenge beholdes det gamle coveret når den nye sangen kommer uten (MediaListener prøver igjen etter 2,5 s). */
         const val COVER_WAIT_MS = 3000L
     }
