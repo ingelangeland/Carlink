@@ -69,6 +69,12 @@ object LocalResume {
 
     /** Kjører så lenge tjenesten går: noterer når musikken spilte og når skjermen var i bruk. */
     suspend fun track(ctx: Context) {
+        // BARE TESTVERSJON (bil-okt2): be om den siste sangen fra PC-en, uten å måtte tømme køen. Kan bare sendes av root eller CarLink selv.
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(ctx.applicationContext, object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: Intent) { ctx.prefs().getString("resumePkg", null)?.let { AppLog.i("music", "test: last song asked: ${playLastSong(ctx, it)}") } }
+            }, android.content.IntentFilter("no.carlink.TEST_LAST_SONG"), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         if (!startedOnce) { startedOnce = true; val snap = snapshot(ctx); main.postDelayed({ wake(ctx, "start", snap) }, 2500) }
         // Skjermen kan sove uten å si fra (bilen av en kort stund): da står «oppetiden» stille
         // mens klokka går. Et hopp i forskjellen betyr at den nettopp våknet.
