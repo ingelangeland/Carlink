@@ -55,7 +55,7 @@ object PhoneShare {
     /** Skjermen har presentert seg. */
     fun hello(ctx: Context, key: String) { peerKey = key; check(ctx) }
 
-    fun ended() { peerKey = ""; trusted = false; book.clear(); smsSent = 0L; AppIcons.ended() }
+    fun ended() { peerKey = ""; trusted = false; book.clear(); smsSent = 0L; ui.post { smsNotifs.clear() }; AppIcons.ended() }
 
     /** Nøkkelen skjermen krypterer det den lagrer med (bare telefonen har den fast). */
     private fun cacheKey(ctx: Context): String = ctx.prefs().getString("phoneCacheKey", null)
@@ -85,10 +85,13 @@ object PhoneShare {
         if (!trusted) return
         // CarLinks eget signal til telefonens hotspot-rutine skal ikke vises i bilen
         if (sbn.packageName == ctx.packageName && android.os.Build.VERSION.SDK_INT >= 26 && n.channelId == HotspotSignal.CHANNEL) return
-        if (n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0) return
-        if (sbn.packageName != runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()) { chat(ctx, sbn); return }
+        val smsApp = sbn.packageName == runCatching { Telephony.Sms.getDefaultSmsPackage(ctx) }.getOrNull()
+        val skip = n.flags and (Notification.FLAG_GROUP_SUMMARY or Notification.FLAG_ONGOING_EVENT) != 0
+        if (smsApp) kindOnce(sbn.packageName, n.category, if (skip) "skipped (group or ongoing)" else "SMS app")   // uten kanalen: den kan ha et nummer i seg
+        if (skip) return
+        if (!smsApp) { chat(ctx, sbn); return }
         // Kan telefonen lese SMS-ene, hentes de nye derfra (med nummer og dine egne svar)
-        if (Perms.has(ctx, Manifest.permission.READ_SMS)) { smsSoon(ctx); return }
+        if (Perms.has(ctx, Manifest.permission.READ_SMS)) { smsSoon(ctx, sbn); return }
         val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
         val msg = style?.messages?.lastOrNull()
         val from: String; val text: String; val at: Long
@@ -182,17 +185,85 @@ object PhoneShare {
     private val names = HashMap<String, String>()
     private var smsPending: Runnable? = null
 
-    /** En ny SMS: hent den fra telefonen litt etter varselet (da er den lagret). */
-    private fun smsSoon(ctx: Context) {
+    /** Varslene fra SMS-appen som venter på å bli sjekket mot de lagrede SMS-ene. Bare på hovedtråden. */
+    private val smsNotifs = LinkedHashMap<String, StatusBarNotification>()
+
+    /** En ny SMS: hent den fra telefonen litt etter varselet (da er den lagret). Er den ikke der (RCS, MMS), brukes varselet. */
+    private fun smsSoon(ctx: Context, sbn: StatusBarNotification) = ui.post {
+        smsNotifs[sbn.key] = sbn
         smsPending?.let { ui.removeCallbacks(it) }
-        val r = Runnable { Thread { runCatching { sendSms(ctx, smsSent, live = true) }.onFailure { AppLog.w("phone", "messages: ${it.javaClass.simpleName}") } }.start() }
+        val r = Runnable {
+            val waiting = smsNotifs.values.toList(); smsNotifs.clear(); smsPending = null
+            Thread {
+                runCatching { sendSms(ctx, smsSent, live = true) }.onFailure { AppLog.w("phone", "messages: ${it.javaClass.simpleName}") }
+                waiting.forEach { w -> runCatching { fromNotif(ctx, w) }.onFailure { AppLog.w("phone", "message from the notification: ${it.javaClass.simpleName}") } }
+            }.start()
+        }
         smsPending = r; ui.postDelayed(r, 1500)
     }
 
-    /** Uten landskode og tegn, så samme nummer blir én samtale. */
-    private fun norm(addr: String): String {
-        val d = addr.filter { it.isDigit() }
-        return when { d.startsWith("0047") && d.length > 8 -> d.drop(4); addr.trim().startsWith("+47") && d.length > 8 -> d.drop(2); d.isEmpty() -> addr; else -> d }
+    private fun norm(addr: String): String = SmsMatch.norm(addr)
+
+    /** Det som er sendt fra varsler, så en SMS som lagres senere enn varselet, ikke kommer to ganger. */
+    private val fromNotifs = ArrayDeque<SmsMatch.M>()
+
+    /** Meldingene i et varsel fra SMS-appen som ikke finnes blant de lagrede SMS-ene. */
+    private fun fromNotif(ctx: Context, sbn: StatusBarNotification) {
+        if (!trusted) return
+        val n = sbn.notification
+        val style = runCatching { NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n) }.getOrNull()
+        val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val posted = if (n.`when` > 0) n.`when` else sbn.postTime
+        class In(val from: String, val text: String, val at: Long, val tel: String)
+        val all = if (style != null) style.messages.takeLast(10).filter { it.person != null }.map { m ->     // uten avsender = ditt eget svar
+            In(m.person?.name?.toString().orEmpty().ifBlank { title }, m.text?.toString().orEmpty(), m.timestamp.takeIf { it > 0 } ?: posted,
+                m.person?.uri?.takeIf { it.startsWith("tel:") }?.let { Uri.decode(it.removePrefix("tel:")) }.orEmpty())
+        } else listOf(In(title, (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty(), posted, ""))
+        val msgs = all.filter { it.from.isNotBlank() && it.text.isNotBlank() }
+        if (msgs.isEmpty()) { AppLog.i("phone", "notification from the SMS app without a message in it"); return }
+        val stored = storedSince(ctx, msgs.minOf { it.at } - 600_000)
+        val group = style?.conversationTitle?.toString()?.takeIf { style.isGroupConversation && it.isNotBlank() }
+        val out = ArrayList<JSONObject>()
+        for (m in msgs) {
+            val addr = m.tel.ifBlank { if (SmsMatch.isNumber(m.from)) m.from else numberFor(ctx, m.from) }
+            val me = SmsMatch.M(if (addr.isBlank()) "" else norm(addr), m.text, m.at)
+            if (stored.any { SmsMatch.same(me, it) }) continue
+            val id = "n${norm(m.from)}|${m.at}|${m.text.hashCode()}"
+            if (!sentSms.add(id)) continue
+            if (sentSms.size > 300) sentSms.remove(sentSms.first())
+            synchronized(fromNotifs) { fromNotifs.addLast(me); if (fromNotifs.size > 50) fromNotifs.removeFirst() }
+            val conv = "sms:" + (group ?: if (addr.isBlank()) m.from else norm(addr))
+            out += JSONObject().put("id", id).put("c", conv).put("ti", (group ?: m.from).take(80)).put("f", m.from.take(80)).put("x", m.text.take(2000))
+                .put("at", m.at).put("me", false).put("a", "SMS").put("p", if (group == null) addr else "")
+        }
+        if (out.isEmpty()) return
+        Hub.send(JSONObject().put("t", "msgs").put("live", true).put("m", JSONArray(out)))
+        AppLog.i("phone", "messages sent to the screen from the notification: ${out.size} (not among the phone's SMS – RCS or MMS)")
+    }
+
+    /** Mottatte SMS lagret på telefonen etter [at]. */
+    private fun storedSince(ctx: Context, at: Long): List<SmsMatch.M> {
+        val out = ArrayList<SmsMatch.M>()
+        ctx.contentResolver.query(Uri.parse("content://sms"), arrayOf("address", "body", "date"), "type = 1 AND date > ?", arrayOf(at.toString()), "date DESC")?.use { c ->
+            while (c.moveToNext() && out.size < 200) out += SmsMatch.M(norm(c.getString(0).orEmpty()), c.getString(1).orEmpty(), c.getLong(2))
+        }
+        return out
+    }
+
+    /** Nummeret til en kontakt med akkurat dette navnet (mobilnummeret først), så meldingen havner i samme samtale som SMS-ene. */
+    private fun numberFor(ctx: Context, name: String): String {
+        if (!Perms.has(ctx, Manifest.permission.READ_CONTACTS)) return ""
+        val phone = ContactsContract.CommonDataKinds.Phone.CONTENT_URI
+        return runCatching {
+            ctx.contentResolver.query(phone, arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER, ContactsContract.CommonDataKinds.Phone.TYPE, ContactsContract.CommonDataKinds.Phone.CONTACT_ID),
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " = ?", arrayOf(name), null)?.use { c ->
+                val l = ArrayList<Triple<String, Int, Long>>()
+                while (c.moveToNext()) c.getString(0)?.let { l += Triple(it, c.getInt(1), c.getLong(2)) }
+                // To ulike personer med samme navn: gjett ikke
+                if (l.map { it.third }.distinct().size > 1 && l.map { norm(it.first) }.distinct().size > 1) null
+                else (l.firstOrNull { it.second == ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE } ?: l.firstOrNull())?.first
+            }
+        }.getOrNull().orEmpty()
     }
 
     private fun nameFor(ctx: Context, addr: String): String = names.getOrPut(addr) {
@@ -222,6 +293,8 @@ object PhoneShare {
                 val type = c.getInt(4); if (type != 1 && type != 2) continue      // 1 = mottatt, 2 = sendt
                 max = maxOf(max, id)
                 val name = nameFor(ctx, addr); val mine = type == 2
+                // Alt vist fra varselet, og lagret først etterpå
+                if (!mine) { val it2 = SmsMatch.M(norm(addr), c.getString(2).orEmpty(), c.getLong(3)); if (synchronized(fromNotifs) { fromNotifs.any { SmsMatch.same(it, it2) } }) continue }
                 out += JSONObject().put("id", "s$id").put("c", "sms:" + norm(addr)).put("ti", name.take(80)).put("f", if (mine) "" else name.take(80))
                     .put("x", c.getString(2).orEmpty().take(2000)).put("at", c.getLong(3)).put("me", mine).put("a", "SMS").put("p", addr)
                 book += addr
@@ -232,7 +305,7 @@ object PhoneShare {
         smsSent = maxOf(max, from)
         if (out.isEmpty()) return
         out.chunked(200).forEach { ch -> Hub.send(JSONObject().put("t", "msgs").put("live", live).put("smsMax", max).put("m", JSONArray(ch))) }
-        if (!live) AppLog.i("phone", "messages sent to the screen: ${out.size}")
+        AppLog.i("phone", "messages sent to the screen: ${out.size}${if (live) " (just arrived)" else ""}")
     }
 
     fun removed(ctx: Context, sbn: StatusBarNotification) {
