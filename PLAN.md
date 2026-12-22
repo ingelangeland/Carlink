@@ -82,7 +82,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 | # | Punkt | Status |
 |---|---|---|
 | 4.1 | Nye versjoner legges ut først når alt er grønt, også simuleringene – som regelen øverst (eier 22. des.: «følger reglene våre») | ☑ |
-| 4.2 | SIM/4G – **lavest prioritet** (eier 22. des.): modemet virker, men SIM-kortet blir ikke funnet, også etter at eieren har tatt det ut og inn flere ganger. Tas til slutt, når alt annet er gjort. Mulig årsak: kortet står i et **minnekortspor** (sporet er umerket, eieren bruker nano-SIM i ramme og har bare sett ett spor). Eieren ser etter flere spor en gang; prøv et minnekort i sporet – finner skjermen det, er det ikke SIM-sporet | ☐ sist |
+| 4.2 | SIM/4G – **lavest prioritet** (eier 22. des.): modemet virker, men SIM-kortet blir ikke funnet, også etter at eieren har tatt det ut og inn flere ganger. Tas til slutt, når alt annet er gjort. Sporet er trolig riktig: det sto et SIM-kort fra fabrikken der (eieren ganske sikker). Første prøve når det blir tur: **sett fabrikkortet tilbake** og les om skjermen finner det (`sim-sjekk.sh`). Ja → eierens kort eller rammen rundt nano-SIM gir ikke kontakt (prøv et ekte micro-SIM); nei → holderen eller innstillingene i skjermen | ☐ sist |
 | 4.3 | Grenen `v2` og utgivelsen `siste-2` slettet på GitHub 22. des. 2026 (eier: «gamle 2x kan slettes»). Kopi på PC-en i `bilokt-resultat/arkiv-2x/`. Omtale av `siste-2` i `UpdateLine.kt`, `Installer.kt` og CI-fila ryddes ved neste bygg | ☑ |
 
 ## 5. Kjent, utenfor CarLinks kontroll (følges med på)
