@@ -350,9 +350,18 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                         context.prefs().edit().putInt("brightNight", night[it]).apply(); Brightness.preview(context, night[it])
                     }
                     val after = intArrayOf(30, 45, 60, 75, 90, 120)
-                    choice("Dusk and dawn", "After sunset the light glides down to the night level over this time, and up again the same time before sunrise",
+                    choice("Dusk and dawn", "The night level is reached this long after sunset, and the light starts to come back this long before sunrise",
                         after.map { "$it min" }, after.indexOf(Brightness.nightAfter(context)).let { if (it < 0) 0 else it }) {
                         context.prefs().edit().putInt("brightNightAfter", after[it]).apply(); Brightness.tick(context)
+                    }
+                    val shift = intArrayOf(0, 15, 30, 45, 60, 90, 120)
+                    choice("Start to dim before sunset", "How long before sunset the light starts to go down",
+                        shift.map { if (it == 0) "At sunset" else "$it min" }, shift.indexOf(Brightness.beforeSunset(context)).coerceAtLeast(0)) {
+                        context.prefs().edit().putInt("brightBeforeSunset", shift[it]).apply(); Brightness.tick(context)
+                    }
+                    choice("Full light after sunrise", "How long after sunrise the day level is back",
+                        shift.map { if (it == 0) "At sunrise" else "$it min" }, shift.indexOf(Brightness.afterSunrise(context)).coerceAtLeast(0)) {
+                        context.prefs().edit().putInt("brightAfterSunrise", shift[it]).apply(); Brightness.tick(context)
                     }
                     // Kvelden: lyset fra dag (oppe) til natt (nede) i løpet av tiden over
                     choice("Evening (day to night)", "How the light goes down during that time",
@@ -364,7 +373,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     val c = Brightness.curve(context)
                     if (c == 1 || c == 2) {
                         val opts = listOf(false, true)   // false = som før (kvelden baklengs), true = samme som kvelden
-                        choice("Morning (night to day)", "How the light comes back before sunrise",
+                        choice("Morning (night to day)", "How the light comes back around sunrise",
                             opts.map { Brightness.curves[Brightness.dawnCurve(c, it)] },
                             if (Brightness.dawnSame(context)) 1 else 0,
                             curve = { i -> { t -> Brightness.shapeOf(Brightness.dawnCurve(c, opts[i]), t) } }) {

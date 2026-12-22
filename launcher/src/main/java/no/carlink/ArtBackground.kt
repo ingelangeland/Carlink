@@ -93,6 +93,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         themeAnim?.cancel()
         // Ventet vi på et cover? Glem sangen, så den vises riktig neste gang
         if (waiting) { removeCallbacks(noCover); waiting = false; lastId = Int.MIN_VALUE }
+        // Midt i en overgang: gjør den ferdig med en gang, og ta med det siste coveret
+        fade?.end(); fade?.end()
     }
 
     /** Skarpt cover: kvadrat i full høyde (maks 62 % av bredden), helt til høyre. */
@@ -141,7 +143,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
                 android.graphics.BitmapFactory.decodeResource(resources, no.carlink.launcher.R.drawable.placeholder_cover)
             }.getOrNull().also { placeholder = it }
             if (ph != null) { showArt(ph); return }
-            for (iv in listOf(a, b)) { iv.animate().cancel(); iv.animate().alpha(0f).setDuration(800).start() }
+            pending = null; stopFade()
+            for (iv in listOf(a, b)) iv.animate().alpha(0f).setDuration(800).start()
             blurShown = false; shownThumb = null
             sharpFront.animate().alpha(0f).setDuration(800).start()
             animateTheme(Ambient.DEFAULT)
@@ -162,17 +165,53 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
      * Uskarpt lag: det ene bildet står helt synlig under hele overgangen, og det øverste ([b]) tones inn eller ut over det. Før ble begge
      * tonet samtidig, og midtveis skinte den mørke bunnen gjennom – bakgrunnen dimmet ved hvert sangbytte (eier, 22. desember 2026).
      */
-    private fun fadeBlur(img: Bitmap) {
-        a.animate().cancel(); b.animate().cancel()      // midt i forrige overgang: den regnes som ferdig
+    private fun startFade(blurred: Bitmap, sharp: Bitmap) {
+        for (iv in listOf(a, b, sa, sb)) iv.animate().cancel()
         val next = if (front === a) b else a
-        next.setImageBitmap(img)
-        when {
-            !blurShown -> { front.alpha = 0f; next.alpha = 0f; next.animate().alpha(1f).setDuration(FADE_MS).start() }
-            next === b -> { a.alpha = 1f; b.alpha = 0f; b.animate().alpha(1f).setDuration(FADE_MS).withEndAction { a.alpha = 0f }.start() }
-            else -> { a.alpha = 1f; b.alpha = 1f; b.animate().alpha(0f).setDuration(FADE_MS).start() }
-        }
+        next.setImageBitmap(blurred)
+        val first = !blurShown
+        if (first) front.alpha = 0f else a.alpha = 1f
         front = next; blurShown = true
+        // Skarpt lag: det gamle coveret tones ut mens det nye tones inn
+        val sOld = sharpFront; val sNext = if (sharpFront === sa) sb else sa
+        val sFrom = sOld.alpha
+        sNext.setImageBitmap(sharp); sharpFront = sNext
+        fadeStep = { p ->
+            if (first) next.alpha = p else b.alpha = if (next === b) p else 1f - p
+            sNext.alpha = p; sOld.alpha = sFrom * (1f - p)
+            if (p >= 1f && next === b) a.alpha = 0f
+        }
+        fadeStep(0f)
+        runFade(0f, FADE_MS)
     }
+
+    /**
+     * Pågående overgang, og et cover som kom mens den gikk. Det nye venter til overgangen er ferdig: før overtok det laget der det forrige
+     * coveret fortsatt var på vei ut, og det forsvant brått (eier, 22. desember 2026). Resten av overgangen går da fort, så ventetiden blir
+     * kort; kommer det flere, gjelder bare det siste.
+     */
+    private var fade: ValueAnimator? = null
+    private var fadeAt = 0f
+    private var fadeStep: (Float) -> Unit = {}
+    private var pending: Bitmap? = null
+    private var hurried = false
+
+    private fun runFade(from: Float, ms: Long) {
+        hurried = from > 0f
+        val anim = ValueAnimator.ofFloat(from, 1f).setDuration(ms)
+        fade = anim
+        anim.addUpdateListener { if (fade === anim) { fadeAt = it.animatedValue as Float; fadeStep(fadeAt) } }
+        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (fade !== anim) return          // avbrutt: en ny har overtatt
+                fade = null; fadeStep(1f)
+                pending?.let { pending = null; showArt(it) }
+            }
+        })
+        anim.start()
+    }
+
+    private fun stopFade() { val f = fade; fade = null; f?.cancel() }
 
     private fun showArt(bmp: Bitmap) {
         // Uskarpt lag: liten versjon holder (og blir ekstra myk på eldre Android uten RenderEffect)
@@ -181,18 +220,17 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         // Samme bilde på nytt (bedre oppløsning, eller neste sang på samme album): bytt det uten overgang
         val thumb = IntArray(16 * 16).also { Bitmap.createScaledBitmap(blurSrc, 16, 16, true).getPixels(it, 0, 16, 0, 0, 16, 16) }
         if (blurShown && SamePicture.same(shownThumb, thumb)) {
+            pending = null
             if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharpFront.setImageBitmap(bmp) }
             return
         }
+        if (fade != null) {
+            pending = bmp
+            if (!hurried) { val at = fadeAt; stopFade(); runFade(at.coerceAtLeast(0.01f), HURRY_MS) }
+            return
+        }
         shownThumb = thumb; shownWidth = bmp.width
-        fadeBlur(blurSrc)
-        // Skarpt lag: hele coveret
-        val sNext = if (sharpFront === sa) sb else sa
-        sNext.setImageBitmap(bmp)
-        sNext.alpha = 0f
-        sNext.animate().alpha(1f).setDuration(FADE_MS).start()
-        sharpFront.animate().alpha(0f).setDuration(FADE_MS).start()
-        sharpFront = sNext
+        startFade(blurSrc, bmp)
 
         val small = Bitmap.createScaledBitmap(bmp, 96, (96 * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
         Ambient.topRightNeed.value = measureTopRight(small)
@@ -242,6 +280,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     private companion object {
         const val FADE_MS = 1100L
+        /** Så fort gjøres en overgang ferdig når neste cover alt venter. */
+        const val HURRY_MS = 350L
         /** Så lenge beholdes det gamle coveret når den nye sangen kommer uten (MediaListener prøver igjen etter 2,5 s). */
         const val COVER_WAIT_MS = 3000L
     }
