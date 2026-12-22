@@ -99,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-22 (22:50)** – log 22:02 reviewed: 3.9.0 fine (music by itself 3/3, clock right, 5/5 next, no crash). Slow connections are not the search for the hotspot but what follows (handshake, address, first answer): the screen's own Bluetooth keeps paging one paired phone (~7 s of every 17 s, never succeeds) and Wi-Fi packets are lost meanwhile (PLAN 2.1å, 23 starts compared). No code: first try with Bluetooth off on the screen.
 - **2026-12-22 (22:30)** – the owner confirmed the lost message (21:40) was in an RCS chat. Phone app `3.9.1-beta-sms` (branch `bil-391`): `SmsMatch` + `PhoneShare.fromNotif` use the notification when the message is not in `content://sms`; joined to the contact's number, never shown twice. Old RCS messages cannot be read. Publish as 3.9.1 after the owner's test, yes and green simulations.
 - **2026-12-22 (22:10)** – log 22:02: SMS never arrive live on the screen (PLAN 2.1z). Likely RCS/MMS, which is not in `content://sms`; the notification path is skipped as soon as READ_SMS is granted, and nothing is logged. Not proven: the owner has not said when the message came or whether it was RCS. No code changed.
 - **2026-12-22 (evening)** – owner: SIM/4G has the lowest priority (reseated several times, still not found); otherwise the plan and its rules as they are, so versions are published only when the simulations are green too.
