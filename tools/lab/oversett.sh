@@ -11,7 +11,42 @@ starts() { for i in 1 2 3 4 5 6; do sh_ "am force-stop $P; sleep 2; am start -W 
 C="cmd package compile -m speed-profile -f $P"
 adb root; sleep 3; adb wait-for-device; adb logcat -G 8M
 sh_ "settings put global hide_error_dialogs 1; settings put global window_animation_scale 0; input keyevent 82"
+# «su -c sh» finnes ikke på emulatoren: en liten stedfortreder sender skriptet til et skall som er root (bare i laben)
+relay() {
+  adb root; sleep 3; adb wait-for-device; adb remount
+  cat > /tmp/su <<'X'
+#!/system/bin/sh
+d=/data/local/tmp/relay; n=$$; cat > $d/$n.tmp; mv $d/$n.tmp $d/$n.in
+while [ ! -f $d/$n.done ]; do sleep 0.1; done; cat $d/$n.out
+X
+  cat > /tmp/relay.sh <<'X'
+d=/data/local/tmp/relay; rm -rf $d; mkdir -p $d; chmod 777 $d; setenforce 0
+while true; do for f in $d/*.in; do [ -f "$f" ] || continue; b=${f%.in}; mv $f $b.run; (sh $b.run > $b.out 2>&1; chmod 666 $b.out; touch $b.done; chmod 666 $b.done) & done; sleep 0.1; done
+X
+  adb push /tmp/su /system/bin/su; adb push /tmp/relay.sh /data/local/tmp/relay.sh; adb shell "chmod 755 /system/bin/su; ls -l /system/bin/su"
+  adb shell "nohup sh /data/local/tmp/relay.sh >/dev/null 2>&1 &" & sleep 3
+}
+logg() { sh_ "cat /data/data/$P/files/logs/* | grep -a ' compile'" | sed 's/^/    logg: /'; }
+venter() { sh_ "n=0; while [ -z \"\$(pidof dex2oat)\" ] && [ \$n -lt 1500 ]; do sleep 0.05; n=\$((n+1)); done; echo \"  dex2oat=\$(pidof dex2oat)\""; }
+aapne() { sh_ "am start -W -n $L --ez demo true --es show home >/dev/null"; }
 case "$1" in
+app)
+  relay; inst ny; run; sleep 25; st "etter at appen gjorde det selv"; logg
+  say "startes på nytt: ikke en gang til"; sh_ "am force-stop $P"; aapne; sleep 40; st "etter ny start"; logg
+  say "samme versjon legges inn på nytt: én ny gang"; inst ny; st "rett etter"; run; sleep 25; st "etterpå"; logg ;;
+appstopp)
+  relay; inst ny; sh_ "settings put secure enabled_accessibility_services $M; settings put secure accessibility_enabled 1"; aapne; venter; sleep 0.3; sh_ "am force-stop $P"; sleep 8; st "CarLink stoppet midt i"; logg
+  aapne; sleep 40; st "startet igjen"; logg ;;
+appdrept)
+  relay; inst ny; sh_ "settings put secure enabled_accessibility_services $M; settings put secure accessibility_enabled 1"; aapne
+  sh_ "n=0; while [ -z \"\$(pidof dex2oat)\" ] && [ \$n -lt 1500 ]; do sleep 0.05; n=\$((n+1)); done; sleep 0.3; kill -9 \$(pidof dex2oat); echo drept"; sleep 20; st "oversetteren drept"; logg
+  sh_ "am force-stop $P"; aapne; sleep 40; st "startet igjen"; logg ;;
+appstrom)
+  relay; inst ny; sh_ "settings put secure enabled_accessibility_services $M; settings put secure accessibility_enabled 1"; aapne
+  timeout 100 adb shell "n=0; while [ -z \"\$(pidof dex2oat)\" ] && [ \$n -lt 1500 ]; do sleep 0.05; n=\$((n+1)); done; sleep 0.3; echo oversetter: \$(pidof dex2oat); echo 1 > /proc/sys/kernel/sysrq; echo b > /proc/sysrq-trigger"
+  sleep 5; timeout 200 adb wait-for-device; n=0; while [ "$(timeout 10 adb shell getprop sys.boot_completed | tr -d '\r')" != 1 ] && [ $n -lt 90 ]; do sleep 2; n=$((n+1)); done
+  adb root; sleep 4; adb wait-for-device; st "etter strømkuttet"; relay; sh_ "am force-stop $P"; aapne; sleep 45; st "startet igjen"; logg
+  sh_ "am force-stop $P"; aapne; sleep 40; st "og en gang til"; logg; adb logcat -d -b crash | grep -c $P ;;
 gaar)
   inst ny; st "rett etter installasjon"; run; st "etter første start"
   say "starttider før"; starts; run; st "før kommandoen"
