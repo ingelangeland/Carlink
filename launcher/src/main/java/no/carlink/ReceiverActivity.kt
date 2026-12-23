@@ -561,7 +561,7 @@ class ReceiverActivity : AppCompatActivity() {
             "apps" -> setLayout(listOf(PaneType.APPS))
             "drawer" -> { showHome(); drawer.open() }
             "recents" -> { showHome(); recents.open() }
-            "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES) }
+            "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES, i.getStringExtra("conv")?.ifBlank { null }) }
             "calls" -> { showHome(); phonePanel.show(PhoneCard.Mode.CALLS) }
             "notifs" -> { showHome(); phonePanel.show(PhoneCard.Mode.NOTIFS) }
             "contacts" -> { showHome(); phonePanel.contacts(i.getStringExtra("t9").orEmpty()) }

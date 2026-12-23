@@ -37,6 +37,7 @@ object DemoFeeder {
     @Volatile var longNav = false
 
     private var job: Job? = null
+    private var app: Context? = null
     private var idx = 0
     private var playing = true
     private var posMs = 0L
@@ -113,7 +114,7 @@ object DemoFeeder {
     fun start(ctx: Context) {
         if (active) return
         active = true
-        val app = ctx.applicationContext
+        val app = ctx.applicationContext; this.app = app
         covers = listOf(
             runCatching { BitmapFactory.decodeResource(app.resources, R.drawable.placeholder_cover) }.getOrNull(),
             gradientCover(0xFF06283D.toInt(), 0xFF1363DF.toInt(), 0xFF47B5FF.toInt()),
@@ -244,6 +245,15 @@ object DemoFeeder {
             listOf(CarPhone.Person("Verkstedet", "23 00 00 00", "missed", now - 3_600_000), CarPhone.Person("Kari Nordmann", "900 00 000", "out", now - 7_200_000),
                 CarPhone.Person("Mamma", "410 00 000", "in", now - 90_000_000), CarPhone.Person("Jobben", "22 00 00 01", "missed", now - 95_000_000)),
             contacts, true)
+        // Meldingskortet: samme vei som fra telefonen – to nye meldinger, og en gammel som ikke skal telles med
+        if (what == "message") {
+            AppLog.mirror = true      // CarLinks egen logg også til systemloggen, så simuleringen kan sjekke at kortet kom
+            CarPhone.received(app ?: return, org.json.JSONObject().put("t", "phone").put("on", true))
+            fun j(id: String, at: Long, text: String) = org.json.JSONObject().put("id", id).put("c", "sms:90000000").put("ti", "Kari Nordmann").put("f", "Kari Nordmann")
+                .put("x", text).put("at", at).put("me", false).put("a", "SMS").put("p", "900 00 000")
+            CarPhone.received(app ?: return, org.json.JSONObject().put("t", "msgs").put("live", true).put("m", org.json.JSONArray()
+                .put(j("d1", now - 3_600_000, "Gammel")).put(j("d2-$now", now + 1000, "Hei!")).put(j("d3-$now", now + 2000, "Er du framme snart?"))))
+        }
         CarPhone.call.value = if (what == "ring") CarPhone.Call("ring", "Kari Nordmann", "900 00 000", "Mobile", last = "Last call yesterday 18:40") else null
     }
 

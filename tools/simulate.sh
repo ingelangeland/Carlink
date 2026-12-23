@@ -245,6 +245,12 @@ adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez phonewindo
           shot 20j-telefonkort 5
 adb shell input tap 20 700; sleep 1
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
+# Meldingskortet (tre meldinger, én av dem gammel): kortet, og samtalen slik «Open» viser den
+adb shell am start -W -n "$L" --ez demo true --es phonedemo message --es show home $EXTRA > /dev/null
+          shot 20m-meldingskort 3
+adb shell am start -W -n "$L" --ez demo true --es conv sms:90000000 --es show messages $EXTRA > /dev/null
+          shot 20n-melding-aapnet 3
+adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home $EXTRA > /dev/null; sleep 3
 for d in 128:20f-dor-forer 80:20g-dor-hoyre 8:20h-bagasje; do   # førerdør, begge på høyre side, bagasjeluka
   adb shell am start -W -n "$L" --ez demo true --ei doordemo 0 --es show home $EXTRA > /dev/null
@@ -304,6 +310,7 @@ adb logcat -d > "$OUT/logcat.txt"
   echo -n "  bilskjerm: "; grep -m1 "TOTAL PSS" "$OUT/minne-bilskjerm.txt" || true
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
+  echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null
