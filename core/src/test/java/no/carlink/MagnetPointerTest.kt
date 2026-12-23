@@ -132,7 +132,7 @@ class MagnetPointerTest {
             r.p.place(r.t, 300f, 60f); r.push(300f, 60f, 1200f, 500f)
             var n = 0; while (r.p.moving(r.t) && n < 500) { r.until(r.t + 16); n++ }
             assertTrue("way $w: $n pictures after the hand stopped", n < 90)
-            val c = r.p.cost(); assertTrue(c, Regex("\\d+ frames, avg \\d+ µs, most \\d+ µs").matches(c)); assertEquals("", r.p.cost())
+            val c = r.p.cost(); assertTrue(c, Regex("\\d+ frames, avg \\d+ µs, most \\d+ µs \\(frame \\d+\\), \\d+ over 1 ms").matches(c)); assertEquals("", r.p.cost())
         }
     }
 

@@ -50,7 +50,7 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
         m.setTargets(if (dragging) NONE else list, now)
         m.frame(now, follow)
         val ns = pending + System.nanoTime() - t0
-        pending = 0L; frames++; sum += ns; if (ns > worst) worst = ns
+        pending = 0L; frames++; sum += ns; if (ns > SLOW_NS) slow++; if (ns > worst) { worst = ns; worstAt = frames }
     }
 
     /** Er det mer å tegne? Når stikka er i ro og prikken er framme, stopper bildene, og magneten bruker ingen prosessor. */
@@ -81,13 +81,18 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
     private var pending = 0L
     private var sum = 0L
     private var worst = 0L
+    private var worstAt = 0
+    private var slow = 0
     var frames = 0; private set
 
-    /** «N frames, avg 3 µs, most 40 µs», og begynner på nytt. Tom når ingenting er tegnet. */
+    /**
+     * «N frames, avg 3 µs, most 40 µs (frame 1), 0 over 1 ms», og begynner på nytt. Tom når ingenting er tegnet. Tiden er på klokka: et enkelt
+     * høyt tall er oftest at skjermtråden ble satt på vent, eller at koden lastes i første bilde. Mange over 1 ms er magneten selv.
+     */
     fun cost(): String {
         if (frames == 0) return ""
-        val s = "$frames frames, avg ${sum / frames / 1000} µs, most ${worst / 1000} µs"
-        frames = 0; sum = 0L; worst = 0L
+        val s = "$frames frames, avg ${sum / frames / 1000} µs, most ${worst / 1000} µs (frame $worstAt), $slow over 1 ms"
+        frames = 0; sum = 0L; worst = 0L; worstAt = 0; slow = 0
         return s
     }
 
@@ -99,6 +104,7 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
         const val STRENGTH_STEP = 5
         /** Kommer det ikke en ny knappeliste innen dette, er den gamle ikke til å stole på: da er ingen knapper kjent. */
         const val STALE_MS = 1500L
+        private const val SLOW_NS = 1_000_000L
         private val NONE = emptyList<SnapLogic.Box>()
 
         /** Lagrede verdier → valg. Noe ukjent er av, og styrken holdes innenfor 0–50 i steg på 5. */

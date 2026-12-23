@@ -170,15 +170,16 @@ for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-navigasjon SCREEN:12f-meny
   adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ${pg%%:*} $EXTRA > /dev/null
   shot ${pg#*:} 3
 done
-# Den smarte magneten: av, på, og styrken ett trykk opp (25 → 30 %). Slås av igjen etterpå.
+# Den smarte magneten: av, på, og styrken ett trykk på + (25 → 30 %; bilene er alltid 1920x720). Slås av igjen etterpå.
 pointer() { adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage JOYSTICK --es menusub Pointer --ei smartmagnet "$1" --ei smartstrength 25 $EXTRA > /dev/null; }
 pointer 0; shot 12l-meny-magnet-av 3
 adb shell input keyevent 4; sleep 1
 pointer 1; shot 12m-meny-magnet-glide 3
-adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-xy=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep 'content-desc="More"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
-[ -n "$xy" ] && { set -- $xy; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+adb shell input tap 1545 525
           shot 12n-meny-magnet-styrke-opp 2
+# … og dratt helt til høyre med fingeren (50 %)
+adb shell input swipe 1160 525 1500 525 700
+          shot 12p-meny-magnet-styrke-dratt 2
 adb shell input swipe $((W * 6 / 10)) $((H * 8 / 10)) $((W * 6 / 10)) $((H * 2 / 10)) 600
           shot 12o-meny-magnet-rullet 2
 adb shell input keyevent 4; sleep 1
