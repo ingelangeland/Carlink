@@ -14,10 +14,10 @@ ytelse, bedre stabilitet eller bedre robusthet – og ingen feil i koden. Endrin
 ned (i HANDOVER) og vises med måling eller test.
 
 **Neste ferdige versjon: 3.10.0 – innholdet er fryst 23. des. 2026** (eier: «vi må sikte oss inn på en ferdig versjon for oppdatering nå»). Ingen nye ønsker inn i den; de føres i planen til neste.
-- ☐ Musa: `mouse3` (1.8, 1.9, 1.10, prøvd i bil) · komme tilbake av seg selv (1.14) · rask rulling (1.16)
+- Musa: ☑ `mouse3` (1.8, 1.9, 1.10, prøvd i bil) · ☐ komme tilbake av seg selv (1.14: lest, én svakhet rettes, prøven på emulatoren mangler) · ☑ rask rulling (1.16: `bil-rull` a9b797a lest og godkjent, 20 raske trykk ruller 3553 punkter mot 312 før)
 - ☐ Oppstarten: riktig måling, forhåndsoversetting, appnettet senere (2.1)
 - ☑ Systemlinjene ved hver start (2.14): `bil-systemlinjer` ea1329e, lest av koordinatoren, grønn. Lesingen på skjermen er ikke prøvd
-- ☑ Varselet som blinker (2.18): `bil-varsel` fffed62, lest av koordinatoren, grønn · ☐ pilboksen (2.16)
+- ☑ Varselet som blinker (2.18): `bil-varsel` fffed62, lest av koordinatoren, grønn · ☑ pilboksen (2.16): `bil-pilboks` 4d3db94 lest og godkjent
 - ☐ Ferske fartsgrenser (2.2, ligger i `mouse3`)
 - ☑ Telefonen: meldingene (2.1z), bekreftet i bilen
 - ☐ Lagt til av eieren 23. des. kl. 16.20: tilbake etter rygging (2.19) · kort for nye meldinger (2.20) · pilen bort når navigeringen slutter (2.21)
