@@ -34,6 +34,12 @@ something works. If you were wrong, say so at once and correct PLAN/HANDOVER (22
 message, and a file size was misread – both from concluding too early).
 **Nothing gets lost:** every finding, idea and open question goes into PLAN.md the same day, with its real status.
 
+**Who does what (owner, 23 Dec 2026):** the owner talks only with the coordinating chat («App rebuild fra scratch»). It keeps PLAN.md, HANDOVER.md
+and this file, decides the order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes. Each optimisation has its
+own chat, which works on its own `bil-…` branch, never edits the plan or publishes, and reports back (proven / likely / not tested). Two chats never
+change the same files, only one builds at a time, and only one uses adb. At the end a separate chat searches for bugs and only lists them.
+If you were started by the owner directly and not by the coordinator: ask the owner before changing anything.
+
 ## What CarLink is
 Android Auto–like system for a Lexus with an aftermarket Android head unit.
 
