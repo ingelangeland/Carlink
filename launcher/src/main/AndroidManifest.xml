@@ -116,6 +116,7 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name="no.carlink.LabReceiver" android:exported="true" />
         <service
             android:name="no.carlink.JoyMouseService"
             android:exported="true"
@@ -129,7 +130,8 @@
                 android:resource="@xml/joymouse" />
         </service>
         <service
-            android:name="no.carlink.JoyMouseService2"
+            android:name="no.carlink.BackupMouse"
+            android:enabled="false"
             android:exported="true"
             android:label="CarLink second"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
