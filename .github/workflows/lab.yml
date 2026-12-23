@@ -19,7 +19,7 @@ jobs:
           git worktree add -q ../gammel 237500b
           # Bare i laben: kort ventetid og «telefonen er tilkoblet»
           f=launcher/src/main/java/no/carlink/CodeCompile.kt
-          sed -i 's/CHECK_MS = 60_000L/CHECK_MS = 5_000L/; s/CompileRule()/CompileRule(10_000L, 0L)/; s/Hub.connected.value/true/' $f; git diff --stat; grep -c '10_000L, 0L' $f
+          sed -i 's/CHECK_MS = 60_000L/CHECK_MS = 5_000L/; s/CompileRule()/CompileRule(10_000L)/; s/Hub.connected.value/true/; s/15 \* 60_000L/15_000L/' $f; sed -i 's/QUIET_MS = 60_000L/QUIET_MS = 8_000L/' core/src/main/java/no/carlink/CompileRule.kt; git diff | grep '^[+]'
           mkdir ut; BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           (export GITHUB_RUN_NUMBER=901; gradle -q :launcher:assembleRelease); (cd ../gammel; export GITHUB_RUN_NUMBER=900; gradle -q :launcher:assembleRelease)
           "$BT/apksigner" sign --ks carlink.keystore --ks-pass pass:carlink123 --ks-key-alias carlink --out ut/ny.apk launcher/build/outputs/apk/release/launcher-release*.apk
@@ -37,7 +37,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { del: [app, appstopp, appdrept, appstrom] }
+      matrix: { del: [vanlig, trykk, stoppet, drept, strom] }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
