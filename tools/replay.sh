@@ -25,7 +25,7 @@ adb shell cmd role add-role-holder android.app.role.HOME no.carlink.launcher 2>/
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 6
 # MUS=reserve: samme avspilling med reservemusa (BackupMouse, se MouseRules) – skal gi nøyaktig de samme reaksjonene
 SVC=no.carlink.launcher/no.carlink.JoyMouseService
-if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; adb shell pm enable "$SVC"; fi
+if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; fi
 adb shell settings put secure enabled_accessibility_services "$SVC"
 adb shell settings put secure accessibility_enabled 1
 sleep 6
@@ -96,6 +96,11 @@ A="$OUT/avspilling.txt"
   for what in "Menu button:" "Home button:" "wheel button" "doors:" "hang-up button"; do
     n=$(grep -c "$what" "$A")
     [ "$n" -gt 0 ] && echo "  OK   «$what» $n gang(er)" || fail "ingen «$what» – bilens knapp ble ikke forstått"
+  done
+  # Girspaken og bilens reverssignal i den innspilte ryggingen (20. desember 19:40:35–19:40:40)
+  for what in "gear P → R" "gear R → P" "the car's reverse signal on" "the car's reverse signal off"; do
+    n=$(grep -c "$what" "$A")
+    [ "$n" = 1 ] && echo "  OK   «$what» 1 gang" || fail "«$what» $n ganger (ventet 1)"
   done
   c=$(grep -c 'caught WARN' "$A")
   [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -A3 'caught WARN' "$A" | head -20 | sed 's/^/       /'; }

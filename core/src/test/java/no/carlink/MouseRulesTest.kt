@@ -8,7 +8,6 @@ import no.carlink.MouseRules.Step.PUT_BACK
 import no.carlink.MouseRules.Step.SWITCH
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,7 +30,11 @@ class MouseRulesTest {
     }
     @Test fun aNameThatOnlyLooksLikeOursIsLeftAlone() =
         assertEquals("${MAIN}2:other.app/no.carlink.BackupMouse:$MAIN", MouseRules.list("${MAIN}2:other.app/no.carlink.BackupMouse", MAIN))
-    @Test fun aStrangeListIsNotTouched() { assertNull(MouseRules.list("$x:a'; rm -rf", MAIN)); assertNull(MouseRules.list("bare-tull", null)) }
+    /** En rar linje må aldri hindre musa, og aldri bli kjørt som en kommando. (Laboratoriet: lista var to anførselstegn.) */
+    @Test fun aStrangeListIsKeptAndTheMouseStillComes() {
+        assertEquals("\"\":$MAIN", MouseRules.list("\"\"", MAIN)); assertEquals("$x:a'; rm -rf:$MAIN", MouseRules.list("$x:a'; rm -rf", MAIN))
+        assertEquals("'a'\\''; rm -rf'", MouseRules.quoted("a'; rm -rf")); assertEquals("''", MouseRules.quoted("")); assertEquals("'$y'", MouseRules.quoted(y))
+    }
 
     @Test fun normalStartEscalatesOnlyAfterTheSlowestNormalConnection() {
         val s = MouseRules.stages(false)
@@ -52,5 +55,20 @@ class MouseRulesTest {
         assertTrue(MouseRules.carOff(false, null)); assertTrue(MouseRules.carOff(true, "com.spd.screen.saver/.MainActivity"))
         assertFalse(MouseRules.carOff(true, "no.carlink.launcher/no.carlink.ReceiverActivity")); assertFalse(MouseRules.carOff(true, null))
         assertEquals(listOf(10_000L, 10_000L, 30_000L, 30_000L, 60_000L), (0..4).map { MouseRules.waitMs(it) })
+    }
+
+    @Test fun afterGivingUpNothingIsTriedUntilTheCarComesOn() {
+        val r = MouseRun(); assertTrue(r.begin()); assertFalse(r.begin()); r.end(gaveUp = true)
+        assertFalse(r.begin()); assertFalse(r.begin())                          // CarLink vises igjen: fortsatt stille
+        assertEquals(MouseRun.CarOn.NEW_RUN, r.carOn()); assertTrue(r.begin())   // bilen slås på: ett nytt løp
+        r.end(gaveUp = true); assertFalse(r.begin())                            // ikke flere før neste gang
+        assertEquals(MouseRun.CarOn.NEW_RUN, r.carOn())
+    }
+    @Test fun aRunThatWaitsForTheCarIsWokenButACountingOneIsLeftAlone() {
+        val r = MouseRun(); r.begin(); assertEquals(MouseRun.CarOn.NOTHING, r.carOn())
+        r.waiting = true; assertEquals(MouseRun.CarOn.SOONER, r.carOn()); assertTrue(MouseRules.CAR_ON_MS <= 5_000)
+    }
+    @Test fun carOnWithAWorkingMouseDoesNothing() {
+        val r = MouseRun(); assertEquals(MouseRun.CarOn.NOTHING, r.carOn()); r.begin(); r.end(gaveUp = false); r.connected(); assertEquals(MouseRun.CarOn.NOTHING, r.carOn())
     }
 }

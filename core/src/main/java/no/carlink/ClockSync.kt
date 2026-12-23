@@ -13,9 +13,14 @@ object ClockSync {
     /** Er klokka åpenbart feil (før denne versjonen av CarLink fantes)? */
     fun clockWrong(now: Long = System.currentTimeMillis()) = Calendar.getInstance().apply { timeInMillis = now }.get(Calendar.YEAR) < 2026
 
+    @Volatile private var phoneMinusUp: Long? = null
+    /** Telefonens klokke nå, uansett hva skjermens klokke viser. null = telefonen har ikke sagt hva klokka er. */
+    fun phoneNow(): Long? = phoneMinusUp?.let { it + SystemClock.elapsedRealtime() }
+
     fun fromPhone(ctx: Context, phoneMs: Long) {
         if (phoneMs <= 0) return
         val up = SystemClock.elapsedRealtime(); val boot = bootCount(ctx)
+        phoneMinusUp = phoneMs - up
         // Stemmer telleren? (til loggen: grunnlaget for å stille klokka ved start)
         expected(load(ctx), up, boot)?.let { AppLog.i("time", "the screen's own count is ${(it - phoneMs) / 1000.0} s from the phone's clock") }
         ctx.prefs().edit().putLong("clockWall", phoneMs).putLong("clockUp", up).putInt("clockBoot", boot).apply()

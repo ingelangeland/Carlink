@@ -1,5 +1,5 @@
 # Car messages (XCarBusLexusCar rxData) recorded in the owner's car, 20 Dec 2026, with time (s) and step marks (CarLinkStep).
-# Only joystick, buttons, wheel, doors, sound/call and 0x11 frames. Played back by tools/simulate.sh (replay test).
+# Only joystick, buttons, wheel, doors, sound/call, 0x11 and (since 23 Dec 2026) 0x51 gear lever frames. Played back by tools/simulate.sh (replay test).
 1797791618.118014 XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10
 1797791618.611465 XCarBusLexusCar: rxData:11 8 4 b 0 0 0 0 0 0 ,length:10
 1797791619.105038 XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10
@@ -18,6 +18,7 @@
 1797791624.215493 CarLinkStep: 1 stikka i ro 5 s
 1797791624.710618 XCarBusLexusCar: rxData:11 8 4 b 0 0 0 0 0 0 ,length:10
 1797791624.816517 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
+1797791625.167829 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791625.209183 XCarBusLexusCar: rxData:11 8 4 9 0 0 0 0 0 0 ,length:10
 1797791625.702739 XCarBusLexusCar: rxData:11 8 4 c 0 0 0 0 0 0 ,length:10
 1797791626.215973 XCarBusLexusCar: rxData:11 8 4 d 0 0 0 0 0 0 ,length:10
@@ -58,6 +59,7 @@
 1797791641.122188 XCarBusLexusCar: rxData:11 8 4 c 0 0 0 0 0 0 ,length:10
 1797791641.617386 XCarBusLexusCar: rxData:11 8 4 5 0 0 0 0 0 0 ,length:10
 1797791642.114211 XCarBusLexusCar: rxData:11 8 4 c 0 0 0 0 0 0 ,length:10
+1797791642.176495 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791642.610186 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
 1797791643.102227 XCarBusLexusCar: rxData:11 8 4 c 0 0 0 0 0 0 ,length:10
 1797791643.618220 XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10
@@ -99,6 +101,7 @@
 1797791658.599910 CarLinkStep: 2-5 joystick: sirkel, raskt, sikt+trykk x5, hold og dra x3
 1797791658.604268 XCarBusLexusCar: rxData:11 8 4 5 0 0 0 0 0 0 ,length:10
 1797791659.122041 XCarBusLexusCar: rxData:11 8 4 a 0 0 0 0 0 0 ,length:10
+1797791659.163984 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791659.615550 XCarBusLexusCar: rxData:11 8 4 a 0 0 0 0 0 0 ,length:10
 1797791659.822175 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791660.109080 XCarBusLexusCar: rxData:11 8 4 e 0 0 0 0 0 0 ,length:10
@@ -248,6 +251,7 @@
 1797791676.139394 XCarBusLexusCar: rxData:57 12 1 20 35 0 0 f 10 2d 30 4 91 5c 74 80 0 0 0 0 ,length:20
 1797791676.160098 XCarBusLexusCar: rxData:57 12 1 20 67 0 0 f 10 2d 30 4 98 61 91 80 0 0 0 0 ,length:20
 1797791676.181036 XCarBusLexusCar: rxData:22 2 81 1 ,length:4
+1797791676.208437 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791676.229061 XCarBusLexusCar: rxData:57 12 1 20 99 0 0 f 10 2d 30 4 a2 66 91 80 0 0 0 0 ,length:20
 1797791676.270500 XCarBusLexusCar: rxData:57 12 1 20 cb 0 0 f 10 2d 30 4 ad 69 91 80 0 0 0 0 ,length:20
 1797791676.311819 XCarBusLexusCar: rxData:57 12 1 20 fd 0 0 f 10 2d 30 4 af 6c aa 80 0 0 0 0 ,length:20
@@ -647,6 +651,7 @@
 1797791693.105722 XCarBusLexusCar: rxData:57 12 1 62 98 0 0 f 10 2d 30 4 e2 84 f2 80 0 0 0 0 ,length:20
 1797791693.126814 XCarBusLexusCar: rxData:11 8 4 3 0 0 0 0 0 0 ,length:10
 1797791693.168681 XCarBusLexusCar: rxData:57 12 1 62 cf 0 0 f 10 2d 30 4 8a 80 f2 80 0 0 0 0 ,length:20
+1797791693.189869 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791693.211462 XCarBusLexusCar: rxData:57 12 1 62 fc 0 0 f 10 2d 30 4 22 7e c3 80 0 0 0 0 ,length:20
 1797791693.232356 XCarBusLexusCar: rxData:22 2 82 1 ,length:4
 1797791693.258569 XCarBusLexusCar: rxData:57 12 1 63 33 0 0 f 10 2d 30 4 0 79 5f 80 0 0 0 0 ,length:20
@@ -1084,6 +1089,7 @@
 1797791710.091471 XCarBusLexusCar: rxData:22 2 81 1 ,length:4
 1797791710.116110 XCarBusLexusCar: rxData:57 12 1 a5 0 0 0 f 10 2d 30 4 78 df 74 80 0 0 0 0 ,length:20
 1797791710.136775 XCarBusLexusCar: rxData:22 2 81 1 ,length:4
+1797791710.184301 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791710.205011 XCarBusLexusCar: rxData:57 12 1 a5 64 0 0 f 10 2d 30 4 78 e0 74 80 0 0 0 0 ,length:20
 1797791710.226719 XCarBusLexusCar: rxData:11 8 4 3 0 0 0 0 0 0 ,length:10
 1797791710.268424 XCarBusLexusCar: rxData:57 12 1 a5 96 0 0 f 10 2d 30 4 7a e2 74 80 0 0 0 0 ,length:20
@@ -1353,6 +1359,7 @@
 1797791726.753907 XCarBusLexusCar: rxData:57 12 1 e6 0 0 0 f 0 2d 30 6 0 0 0 0 0 0 0 0 ,length:20
 1797791726.774876 XCarBusLexusCar: rxData:22 2 10 0 ,length:4
 1797791727.125250 XCarBusLexusCar: rxData:11 8 3 fc 0 0 0 0 0 0 ,length:10
+1797791727.166522 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791727.187491 XCarBusLexusCar: rxData:57 12 1 e7 b8 0 0 f 10 2d 30 4 5d de 5f 80 0 0 0 0 ,length:20
 1797791727.249242 XCarBusLexusCar: rxData:57 12 1 e7 ea 0 0 f 10 2d 30 4 5d d7 5f 80 0 0 0 0 ,length:20
 1797791727.292161 XCarBusLexusCar: rxData:57 12 1 e8 1c 0 0 f 10 2d 30 4 5f c7 5f 80 0 0 0 0 ,length:20
@@ -1626,6 +1633,7 @@
 1797791743.398730 XCarBusLexusCar: rxData:57 12 1 27 5 0 0 f 10 2d 30 4 75 8a 74 80 0 0 0 0 ,length:20
 1797791743.441276 XCarBusLexusCar: rxData:57 12 1 27 37 0 0 f 10 2d 30 4 75 81 74 80 0 0 0 0 ,length:20
 1797791743.709140 XCarBusLexusCar: rxData:11 8 3 ff 0 0 0 0 0 0 ,length:10
+1797791744.186654 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791744.207301 XCarBusLexusCar: rxData:11 8 4 3 0 0 0 0 0 0 ,length:10
 1797791744.719068 XCarBusLexusCar: rxData:11 8 3 ff 0 0 0 0 0 0 ,length:10
 1797791744.883035 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
@@ -1667,6 +1675,7 @@
 1797791759.894477 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791760.223627 XCarBusLexusCar: rxData:11 8 3 fe 0 0 0 0 0 0 ,length:10
 1797791760.714605 XCarBusLexusCar: rxData:11 8 4 2 0 0 0 0 0 0 ,length:10
+1797791761.186065 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791761.228035 XCarBusLexusCar: rxData:11 8 4 1 0 0 0 0 0 0 ,length:10
 1797791761.721946 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
 1797791762.211616 XCarBusLexusCar: rxData:11 8 3 ff 0 0 0 0 0 0 ,length:10
@@ -1711,6 +1720,7 @@
 1797791777.930280 XCarBusLexusCar: rxData:57 12 1 ad e2 0 0 f 8 2d 30 1 0 0 0 0 0 0 0 0 ,length:20
 1797791777.950871 XCarBusLexusCar: rxData:22 2 2a 0 ,length:4
 1797791778.114343 XCarBusLexusCar: rxData:11 8 4 d 0 0 0 0 0 0 ,length:10
+1797791778.180830 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791778.617252 XCarBusLexusCar: rxData:11 8 4 1 0 0 0 0 0 0 ,length:10
 1797791779.108628 XCarBusLexusCar: rxData:11 8 4 1 0 0 0 0 0 0 ,length:10
 1797791779.619993 XCarBusLexusCar: rxData:11 8 4 1 0 0 0 0 0 0 ,length:10
@@ -1778,6 +1788,7 @@
 1797791794.612174 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
 1797791794.900614 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791795.126635 XCarBusLexusCar: rxData:11 8 4 d 0 0 0 0 0 0 ,length:10
+1797791795.188123 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791795.619483 XCarBusLexusCar: rxData:11 8 4 c 0 0 0 0 0 0 ,length:10
 1797791796.111898 XCarBusLexusCar: rxData:57 12 1 f4 f0 0 0 f 8 2d 30 1 1 0 0 0 0 0 0 0 ,length:20
 1797791796.133024 XCarBusLexusCar: rxData:22 2 34 1 ,length:4
@@ -1980,6 +1991,7 @@
 1797791811.560309 XCarBusLexusCar: rxData:57 12 1 31 40 0 0 f 10 2d 30 4 92 81 91 80 0 0 0 0 ,length:20
 1797791811.621616 XCarBusLexusCar: rxData:11 8 4 0 0 0 0 0 0 0 ,length:10
 1797791812.112348 XCarBusLexusCar: rxData:11 8 3 fd 0 0 0 0 0 0 ,length:10
+1797791812.175276 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791812.628929 XCarBusLexusCar: rxData:11 8 3 fc 0 0 0 0 0 0 ,length:10
 1797791813.126094 XCarBusLexusCar: rxData:11 8 3 f6 0 0 0 0 0 0 ,length:10
 1797791813.621622 XCarBusLexusCar: rxData:11 8 3 f7 0 0 0 0 0 0 ,length:10
@@ -2064,6 +2076,7 @@
 1797791828.126483 XCarBusLexusCar: rxData:11 8 3 fa 0 0 0 0 0 0 ,length:10
 1797791828.617648 XCarBusLexusCar: rxData:11 8 3 ff 0 0 0 0 0 0 ,length:10
 1797791829.110318 XCarBusLexusCar: rxData:11 8 3 f0 0 0 0 0 0 0 ,length:10
+1797791829.172293 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791829.620474 XCarBusLexusCar: rxData:11 8 3 fb 0 0 0 0 0 0 ,length:10
 1797791829.928517 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791830.112847 XCarBusLexusCar: rxData:11 8 4 1 0 0 0 0 0 0 ,length:10
@@ -2106,6 +2119,7 @@
 1797791845.131250 XCarBusLexusCar: rxData:11 8 4 2b 0 0 0 0 0 0 ,length:10
 1797791845.626422 XCarBusLexusCar: rxData:11 8 4 2b 0 0 0 0 0 0 ,length:10
 1797791846.119499 XCarBusLexusCar: rxData:11 8 4 2b 0 0 0 0 0 0 ,length:10
+1797791846.180989 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791846.631859 XCarBusLexusCar: rxData:11 8 4 26 0 0 0 0 0 0 ,length:10
 1797791847.128731 XCarBusLexusCar: rxData:11 8 4 2b 0 0 0 0 0 0 ,length:10
 1797791847.622607 XCarBusLexusCar: rxData:11 8 4 29 0 0 0 0 0 0 ,length:10
@@ -2148,6 +2162,7 @@
 1797791862.249507 XCarBusLexusCar: rxData:21 2 10 1 ,length:4
 1797791862.463979 XCarBusLexusCar: rxData:21 2 10 0 ,length:4
 1797791862.713196 XCarBusLexusCar: rxData:11 8 4 27 0 0 0 0 0 0 ,length:10
+1797791863.187495 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791863.228734 XCarBusLexusCar: rxData:11 8 4 24 0 0 0 0 0 0 ,length:10
 1797791863.736692 XCarBusLexusCar: rxData:11 8 4 24 0 0 0 0 0 0 ,length:10
 1797791864.230453 XCarBusLexusCar: rxData:11 8 4 20 0 0 0 0 0 0 ,length:10
@@ -2194,6 +2209,7 @@
 1797791878.447563 XCarBusLexusCar: rxData:2a a 7 0 d 0 0 0 0 0 0 0 ,length:12
 1797791878.596055 XCarBusLexusCar: rxData:21 2 2 0 ,length:4
 1797791879.960461 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
+1797791880.191748 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791882.563416 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
 1797791882.817867 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
 1797791884.513167 XCarBusLexusCar: rxData:57 12 1 4e 40 0 0 f 10 2d 30 4 76 a9 74 80 0 0 0 0 ,length:20
@@ -2254,6 +2270,7 @@
 1797791965.179294 XCarBusLexusCar: rxData:57 12 5 88 aa 0 0 f 20 2d 31 8 2 e0 50 a 0 1 0 0 ,length:20
 1797791965.200556 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791965.221404 XCarBusLexusCar: rxData:11 8 4 26 0 0 0 0 0 0 ,length:10
+1797791965.242021 XCarBusLexusCar: rxData:51 8 0 10 1 0 81 0 0 0 ,length:10
 1797791980.029062 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791980.131473 XCarBusLexusCar: rxData:11 8 4 3f 0 0 0 0 0 0 ,length:10
 1797791980.193018 XCarBusLexusCar: rxData:2a a 7 0 d 0 0 0 0 0 0 0 ,length:12
@@ -2261,6 +2278,7 @@
 1797791981.122957 XCarBusLexusCar: rxData:11 8 4 3f 0 0 0 0 0 0 ,length:10
 1797791981.622122 XCarBusLexusCar: rxData:11 8 4 40 0 0 0 0 0 0 ,length:10
 1797791982.137159 XCarBusLexusCar: rxData:11 8 4 3c 0 0 0 0 0 0 ,length:10
+1797791982.178274 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791982.632379 XCarBusLexusCar: rxData:11 8 4 3e 0 0 0 0 0 0 ,length:10
 1797791982.752136 CarLinkStep: 10-12 pa nytt: dorer, revers, lyd av/pa
 1797791983.124853 XCarBusLexusCar: rxData:11 8 4 3d 0 0 0 0 0 0 ,length:10
@@ -2301,6 +2319,7 @@
 1797791997.736547 XCarBusLexusCar: rxData:11 8 4 3c 0 0 0 0 0 0 ,length:10
 1797791998.232094 XCarBusLexusCar: rxData:11 8 4 3b 0 0 0 0 0 0 ,length:10
 1797791998.725435 XCarBusLexusCar: rxData:11 8 4 39 0 0 0 0 0 0 ,length:10
+1797791999.197733 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797791999.218891 XCarBusLexusCar: rxData:11 8 4 36 0 0 0 0 0 0 ,length:10
 1797791999.548023 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797791999.735048 XCarBusLexusCar: rxData:11 8 4 3b 0 0 0 0 0 0 ,length:10
@@ -2348,6 +2367,7 @@
 1797792015.133070 XCarBusLexusCar: rxData:11 8 4 38 0 0 0 0 0 0 ,length:10
 1797792015.626754 XCarBusLexusCar: rxData:11 8 4 2e 0 0 0 0 0 0 ,length:10
 1797792016.119650 XCarBusLexusCar: rxData:11 8 4 34 0 0 0 0 0 0 ,length:10
+1797792016.181958 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797792016.635484 XCarBusLexusCar: rxData:11 8 4 32 0 0 0 0 0 0 ,length:10
 1797792017.129208 XCarBusLexusCar: rxData:11 8 4 2d 0 0 0 0 0 0 ,length:10
 1797792017.150171 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
@@ -2392,13 +2412,16 @@
 1797792031.629058 XCarBusLexusCar: rxData:11 8 4 18 0 0 0 0 0 0 ,length:10
 1797792032.121033 XCarBusLexusCar: rxData:11 8 4 12 0 0 0 0 0 0 ,length:10
 1797792032.634789 XCarBusLexusCar: rxData:11 8 4 16 0 0 0 0 0 0 ,length:10
+1797792032.944827 XCarBusLexusCar: rxData:51 8 0 10 1 0 81 0 0 0 ,length:10
 1797792033.130968 XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10
+1797792033.192927 XCarBusLexusCar: rxData:51 8 0 10 1 0 81 0 0 0 ,length:10
 1797792033.624247 XCarBusLexusCar: rxData:11 8 4 15 0 0 0 0 0 0 ,length:10
 1797792034.137902 XCarBusLexusCar: rxData:11 8 4 10 0 0 0 0 0 0 ,length:10
 1797792034.632491 XCarBusLexusCar: rxData:11 8 4 13 0 0 0 0 0 0 ,length:10
 1797792035.088299 XCarBusLexusCar: rxData:a 4 e0 0 0 0 ,length:6
 1797792035.131092 XCarBusLexusCar: rxData:11 8 4 29 0 0 0 0 0 0 ,length:10
 1797792035.151971 XCarBusLexusCar: rxData:a 4 e0 0 0 0 ,length:6
+1797792035.254928 XCarBusLexusCar: rxData:51 8 0 20 1 0 81 0 0 0 ,length:10
 1797792035.420434 XCarBusLexusCar: rxData:57 12 11 9b af 0 0 1f 24 0 13 8 7c 90 2d 0 27 1 e0 50 ,length:20
 1797792035.441583 XCarBusLexusCar: rxData:57 12 5 9b af 0 0 0 c0 1 31 1 aa 0 0 0 0 0 0 0 ,length:20
 1797792035.462629 XCarBusLexusCar: rxData:57 12 11 9b b4 0 0 1f 24 1 13 8 6 0 4 0 0 0 8 5 ,length:20
@@ -2433,6 +2456,7 @@
 1797792039.134133 XCarBusLexusCar: rxData:11 8 4 f 0 0 0 0 0 0 ,length:10
 1797792039.197273 XCarBusLexusCar: rxData:11 8 4 a 0 0 0 0 0 0 ,length:10
 1797792039.628092 XCarBusLexusCar: rxData:11 8 4 11 0 0 0 0 0 0 ,length:10
+1797792039.751806 XCarBusLexusCar: rxData:51 8 0 10 1 0 81 0 0 0 ,length:10
 1797792040.081286 XCarBusLexusCar: rxData:a 4 e0 0 0 0 ,length:6
 1797792040.122384 XCarBusLexusCar: rxData:11 8 4 3c 0 0 0 0 0 0 ,length:10
 1797792040.225784 XCarBusLexusCar: rxData:57 12 4 ae 6f 0 1 1f 24 0 13 8 7c 90 2d 0 27 1 e0 50 ,length:20
@@ -2447,6 +2471,7 @@
 1797792040.417589 XCarBusLexusCar: rxData:57 12 5 ae 7e 0 1 f 24 2d 13 7 2 e0 50 8 0 1 0 0 ,length:20
 1797792040.449705 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
 1797792040.636866 XCarBusLexusCar: rxData:11 8 4 28 0 0 0 0 0 0 ,length:10
+1797792040.849482 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797792041.136500 XCarBusLexusCar: rxData:11 8 4 10 0 0 0 0 0 0 ,length:10
 1797792041.588327 XCarBusLexusCar: rxData:57 12 11 b3 c4 0 0 1f 24 0 13 8 7c 90 2d 0 3b 1 e0 50 ,length:20
 1797792041.609038 XCarBusLexusCar: rxData:57 12 5 b3 c4 0 0 0 c0 1 31 1 aa 0 0 0 0 0 0 0 ,length:20
@@ -2519,6 +2544,7 @@
 1797792049.129116 XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10
 1797792049.727641 XCarBusLexusCar: rxData:11 8 4 17 0 0 0 0 0 0 ,length:10
 1797792050.077022 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
+1797792050.200189 XCarBusLexusCar: rxData:51 8 0 10 1 0 80 0 0 0 ,length:10
 1797792050.221387 XCarBusLexusCar: rxData:11 8 4 18 0 0 0 0 0 0 ,length:10
 1797792050.736448 XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10
 1797792051.229170 XCarBusLexusCar: rxData:11 8 4 15 0 0 0 0 0 0 ,length:10

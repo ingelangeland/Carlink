@@ -10,7 +10,9 @@ import org.json.JSONObject
  * Meldingene (SMS og chat) ligger i [CarPhone]. Bare i minnet; innholdet skrives aldri i loggen.
  */
 object CarNotifs {
-    data class Notif(val id: String, val pkg: String, val app: String, val title: String, val text: String, val at: Long)
+    /** [conv] = samtalen når kortet gjelder en melding (tom = vanlig notifikasjon), [more] = andre meldinger som kom samtidig (se [MsgCard]). */
+    data class Notif(val id: String, val pkg: String, val app: String, val title: String, val text: String, val at: Long,
+                     val conv: String = "", val more: Int = 0)
 
     val list = MutableStateFlow<List<Notif>>(emptyList())
     /** Uleste (merket på klokkeknappen). */

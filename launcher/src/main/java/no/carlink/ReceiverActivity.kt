@@ -32,7 +32,7 @@ import no.carlink.launcher.R
 
 /**
  * Skjermsiden – hjemmeskjermen i bilen.
- * Venstre: meny-skinne. Høyre: 1–3 paneler (kart / musikk / apper) med justerbar fordeling.
+ * Venstre: meny-skinne. Høyre: 1–2 paneler (musikk / apper) med justerbar fordeling.
  */
 class ReceiverActivity : AppCompatActivity() {
     companion object {
@@ -162,21 +162,25 @@ class ReceiverActivity : AppCompatActivity() {
         // Neste manglende tillatelse (etter at Androids egne spørsmål er besvart)
         if (Perms.missing(this, Perms.forRole(false)).isEmpty()) guide.next()
         if (::settings.isInitialized) settings.refresh()   // status for tilganger oppdateres når du kommer tilbake
+        Perf.step("resume")
     }
 
-    /** Bilenheten bytter dag/natt (ofte med frontlysene): ingen omstart, bare kartet tilpasser seg. */
+    /** Bilenheten bytter dag/natt (ofte med frontlysene): ingen omstart, bare lysstyrken tilpasser seg. */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        DayNight.onSystem(this, newConfig)
+        DayNight.onSystem(newConfig)
         Brightness.tick(this)
     }
 
     override fun attachBaseContext(newBase: Context) {
+        Perf.step("opening")
         super.attachBaseContext(UiScale.wrap(newBase))
+        Perf.step("screen size")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Perf.step("base window")
         AppLog.init(this)
         shown = java.lang.ref.WeakReference(this)
         Perf.startup("home screen opening")
@@ -185,22 +189,23 @@ class ReceiverActivity : AppCompatActivity() {
         // Til loggen: hva som vises når noe hakker, og når første bilde er tegnet
         Perf.where = { uiState() }
         Perf.watchFrames(this)
-        Perf.reportStart()
+        Perf.reportStart(applicationInfo.sourceDir)
         window.decorView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
-                android.view.Choreographer.getInstance().postFrameCallback { Perf.startupFinished("first picture on the screen") }
+                Perf.step("until measured the first time")
+                android.view.Choreographer.getInstance().postFrameCallback { Perf.step("until drawing starts"); Perf.startupFinished("first picture on the screen") }
                 return true
             }
         })
         DebugFlags.noVisualizer = intent?.getBooleanExtra("noviz", false) == true
         DebugFlags.noArt = intent?.getBooleanExtra("noart", false) == true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        DayNight.onSystem(this, resources.configuration)
+        DayNight.onSystem(resources.configuration)
         // Sjekk dag/natt hvert minutt mens skjermen vises (billig: én liten utregning)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) { DayNight.update(this@ReceiverActivity); Brightness.tick(this@ReceiverActivity); kotlinx.coroutines.delay(60_000) }
+                while (true) { Perf.part("light") { DayNight.savePosition(this@ReceiverActivity); Brightness.tick(this@ReceiverActivity) }; kotlinx.coroutines.delay(60_000) }
             }
         }
         // Lydbølger for musikk som spilles på skjermen selv – bare mens CarLink vises
@@ -209,7 +214,7 @@ class ReceiverActivity : AppCompatActivity() {
                 try {
                     kotlinx.coroutines.flow.combine(Hub.connected, Hub.remoteMedia, Hub.localMedia) { c, r, l ->
                         l?.playing == true && !Hub.useRemote(c, r, l)
-                    }.collect { LocalViz.update(this@ReceiverActivity, it) }
+                    }.collect { Perf.part("sound waves") { LocalViz.update(this@ReceiverActivity, it) } }
                 } finally { LocalViz.stop(this@ReceiverActivity) }
             }
         }
@@ -233,6 +238,7 @@ class ReceiverActivity : AppCompatActivity() {
             }
         }
 
+        Perf.step("preparations")
         // Lag 1: albumcoveret over hele skjermen. Lag 2: meny + innhold (hjem eller delt skjerm).
         val frame = PointerRoot(this).apply { setBackgroundColor(C.BG); refresh() }
         pointerRoot = frame
@@ -240,7 +246,10 @@ class ReceiverActivity : AppCompatActivity() {
         val content = CoverableFrame(this)
         frame.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         content.addView(Perf.part("background") { ArtBackground(this) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Oppstartsmålingen: hva det koster å måle det som vises (til forskjell fra de skjulte menyene)
+        val root = object : LinearLayout(this) {
+            override fun onMeasure(w: Int, h: Int) = Perf.part("home measure") { super.onMeasure(w, h) }
+        }.apply { orientation = LinearLayout.HORIZONTAL }
         rail = Perf.part("rail") { buildRail() }
         root.addView(rail, LinearLayout.LayoutParams(88.dp, LinearLayout.LayoutParams.MATCH_PARENT))
         val stack = FrameLayout(this)
@@ -250,11 +259,11 @@ class ReceiverActivity : AppCompatActivity() {
             setMargins(10.dp, 10.dp, 10.dp, 10.dp)
         })
         val homeActions = object : HomeView.Actions {
-            override fun openMap() = setLayout(listOf(PaneType.MAP))
+            override fun openMaps(from: String) = Launch.maps(this@ReceiverActivity, from)
             override fun openMusic() = setLayout(listOf(PaneType.MUSIC))
             override fun openApps() { drawer.open(); AppLog.i("ui", "app drawer opened") }
             override fun openSplit() {
-                if (panes.size < 2) setLayout(listOf(PaneType.MAP, PaneType.MUSIC, PaneType.APPS)) else showSplit()
+                if (panes.size < 2) setLayout(listOf(PaneType.MUSIC, PaneType.APPS)) else showSplit()
             }
             override fun openSettings() = showSettings()
             override fun openRecents() { recents.open(); AppLog.i("ui", "app switcher opened") }
@@ -283,6 +292,7 @@ class ReceiverActivity : AppCompatActivity() {
         settings = Perf.part("settings") { SettingsPanel(this, content, settingsHost) }
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
+        Perf.step("views")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -331,6 +341,12 @@ class ReceiverActivity : AppCompatActivity() {
                 action = { SetupGuide.openNotificationAccess(this) }))
         }
         handleIntent(intent)
+        Perf.step("connection and first page")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Perf.step("start (light, sound waves, listeners)")
     }
 
     // ------------------------------------------------------------- meny-skinne
@@ -354,13 +370,13 @@ class ReceiverActivity : AppCompatActivity() {
 
         rail.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
         rail.addView(railItem(R.drawable.ic_home, "Home") { showHome() })
-        rail.addView(railItem(R.drawable.ic_map, "Map") { setLayout(listOf(PaneType.MAP)) })
+        rail.addView(railItem(R.drawable.ic_map, "Maps") { Launch.maps(this, "menu") })
         rail.addView(railItem(R.drawable.ic_music, "Music") { setLayout(listOf(PaneType.MUSIC)) })
         rail.addView(railItem(R.drawable.ic_grid, "Apps") { drawer.open() })
         rail.addView(Space(this), LinearLayout.LayoutParams(1, 0, 1f))
 
         rail.addView(label("SPLIT", 10f, C.SUB, true).apply { gravity = Gravity.CENTER })
-        for (n in 1..3) {
+        for (n in 1..PaneType.entries.size) {
             val b = label("$n", 15f, C.TEXT, true).apply {
                 gravity = Gravity.CENTER
                 setOnClickListener { setCount(n) }
@@ -396,17 +412,14 @@ class ReceiverActivity : AppCompatActivity() {
 
     private fun defaultWeights(n: Int) = when (n) {
         1 -> floatArrayOf(1f)
-        2 -> floatArrayOf(0.6f, 0.4f)
-        else -> floatArrayOf(0.45f, 0.3f, 0.25f)
+        else -> floatArrayOf(0.6f, 0.4f)
     }
 
     private fun loadState() {
         val p = prefs()
-        val list = (p.getString("panes", null) ?: "MAP,MUSIC,APPS").split(",")
-            .mapNotNull { runCatching { PaneType.valueOf(it) }.getOrNull() }.take(3)
-        panes.clear(); panes.addAll(list.ifEmpty { listOf(PaneType.MAP) })
+        panes.clear(); panes.addAll(PaneRule.read(p.getString("panes", null), PaneType.entries.map { it.name }).map { PaneType.valueOf(it) })
         val w = p.getString("weights", null)?.split(",")?.mapNotNull { it.toFloatOrNull() }?.toFloatArray()
-        // Panelene (med kart) lages først når delt visning faktisk vises → lettere oppstart
+        // Panelene lages først når delt visning faktisk vises → lettere oppstart
         lastWeights = if (w != null && w.size == panes.size) w else null
     }
 
@@ -474,7 +487,7 @@ class ReceiverActivity : AppCompatActivity() {
 
     private fun showHome() {
         home.visibility = View.VISIBLE
-        // Panelene (kart m.m.) fjernes helt mens hjemmeskjermen vises → ingen kart/GPS i bakgrunnen
+        // Panelene fjernes helt mens hjemmeskjermen vises
         if (split.childCount > 0) { lastWeights = split.weights.copyOf(); split.removeAllViews() }
         split.visibility = View.GONE
         rail.visibility = View.GONE
@@ -506,7 +519,7 @@ class ReceiverActivity : AppCompatActivity() {
     }
 
     /**
-     * Styring utenfra (brukes av simuleringen): --ez demo true, --es show home|nav|split|map|music|apps
+     * Styring utenfra (brukes av simuleringen): --ez demo true, --es show home|nav|split|music|apps
      */
     private fun handleIntent(i: Intent?) {
         if (i == null) return
@@ -515,12 +528,16 @@ class ReceiverActivity : AppCompatActivity() {
         if (i.getBooleanExtra("carlink_update", false) && ::settings.isInitialized) {
             settings.showPage("UPDATES"); settings.open(); lifecycleScope.launch { Updater.install(this@ReceiverActivity) }
         }
-        i.getStringExtra("mapmode")?.let { m -> runCatching { DayNight.setMode(this, DayNight.Mode.valueOf(m)) } }
         // Simuleringen: prøv skiltets plasseringer og størrelser (bare i demomodus)
         if (DemoFeeder.active && i.hasExtra("signpos")) prefs().edit().putInt("speedSignPos", i.getIntExtra("signpos", 0))
             .putInt("speedSignSize", i.getIntExtra("signsize", 2)).apply()
         if (DemoFeeder.active && i.hasExtra("topstatus")) prefs().edit().putInt("topStatusSize", i.getIntExtra("topstatus", 1))
             .putInt("topStatusStyle", i.getIntExtra("topstyle", 0)).apply()
+        // Tekststørrelsen fra Settings (eieren bruker 1.15 = Large). Skjermen bygges på nytt og leser det samme ønsket igjen
+        if (DemoFeeder.active && i.hasExtra("uiscale") && i.getFloatExtra("uiscale", 1f) != UiScale.factor(this)) {
+            prefs().edit().putFloat("uiScale", i.getFloatExtra("uiscale", 1f)).apply()
+            setIntent(i); recreate(); return
+        }
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         if (DemoFeeder.active && i.hasExtra("dotx")) {
@@ -541,6 +558,7 @@ class ReceiverActivity : AppCompatActivity() {
         }, 3000)
         val show = i.getStringExtra("show") ?: return
         DemoFeeder.showNav = show == "nav"
+        DemoFeeder.longNav = i.getBooleanExtra("navlong", false)
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
         if (show != "recents" && ::recents.isInitialized) recents.close(immediate = true)
         if (show != "messages" && show != "calls" && show != "contacts" && show != "notifs" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
@@ -548,14 +566,12 @@ class ReceiverActivity : AppCompatActivity() {
         if (show != "menu" && ::settings.isInitialized) settings.close(immediate = true)
         when (show) {
             "home", "nav" -> showHome()
-            "split" -> setLayout(listOf(PaneType.MAP, PaneType.MUSIC, PaneType.APPS))
-            "split2" -> setLayout(listOf(PaneType.MUSIC, PaneType.APPS))   // (måling uten kart)
-            "map" -> setLayout(listOf(PaneType.MAP))
+            "split" -> setLayout(listOf(PaneType.MUSIC, PaneType.APPS))
             "music" -> setLayout(listOf(PaneType.MUSIC))
             "apps" -> setLayout(listOf(PaneType.APPS))
             "drawer" -> { showHome(); drawer.open() }
             "recents" -> { showHome(); recents.open() }
-            "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES) }
+            "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES, i.getStringExtra("conv")?.ifBlank { null }) }
             "calls" -> { showHome(); phonePanel.show(PhoneCard.Mode.CALLS) }
             "notifs" -> { showHome(); phonePanel.show(PhoneCard.Mode.NOTIFS) }
             "contacts" -> { showHome(); phonePanel.contacts(i.getStringExtra("t9").orEmpty()) }

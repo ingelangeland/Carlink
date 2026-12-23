@@ -21,7 +21,17 @@ CODE=$(curl -sfL -m 30 "https://github.com/$REPO/releases/download/siste/version
 [ -n "$CODE" ] || { echo "fikk ikke lest den utgitte versjonskoden (nett?) – stopper"; exit 1; }
 export GITHUB_RUN_NUMBER="$CODE"
 
-LOG=$(mktemp); trap 'git checkout -q -- VERSION; rm -f "$LOG"' EXIT
+# Ett bygg om gangen, også når flere chatter jobber: vent på det som går (høyst 15 min). En lås uten levende program ryddes.
+LOCK="${LOCALAPPDATA:-/tmp}/Temp/carlink-bygg.lock"; w=0
+until mkdir "$LOCK" 2>/dev/null; do
+  P=$(cat "$LOCK/pid" 2>/dev/null)
+  if [ -n "$P" ] && ! kill -0 "$P" 2>/dev/null; then echo "rydder låsen etter et bygg som er borte"; rm -rf "$LOCK"; continue; fi
+  [ $w = 0 ] && echo "et annet bygg går – venter"
+  [ $w -ge 900 ] && { echo "ventet 15 min – stopper"; exit 1; }
+  sleep 5; w=$((w+5))
+done
+echo $$ > "$LOCK/pid"
+LOG=$(mktemp); trap 'git checkout -q -- VERSION; rm -f "$LOG"; rm -rf "$LOCK"' EXIT
 echo "$BASE-beta-$WHAT" > VERSION
 gradle -q --parallel :core:testDebugUnitTest ":$MOD:lintDebug" ":$MOD:assembleRelease" > "$LOG" 2>&1; R=$?
 [ -f "$MOD/build/lint.txt" ] && echo "lint: $(tail -1 "$MOD/build/lint.txt")"

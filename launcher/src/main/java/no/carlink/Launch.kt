@@ -84,6 +84,9 @@ object Launch {
         ctx.packageManager.getPackageInfo(pkg, 0); true
     } catch (_: PackageManager.NameNotFoundException) { false }
 
+    /** Google Maps i full skjerm. Navigerer den alt, kommer den samme turen fram. [from] = hvor du trykket (til loggen). */
+    fun maps(ctx: Context, from: String) { AppLog.i("ui", "opening Google Maps ($from)"); openMaps(ctx, null, Mode.FULL) }
+
     fun openMaps(ctx: Context, query: String?, mode: Mode) {
         val i = if (query.isNullOrBlank()) {
             ctx.packageManager.getLaunchIntentForPackage(MAPS) ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))

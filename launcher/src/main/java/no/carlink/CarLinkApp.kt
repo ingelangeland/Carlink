@@ -1,7 +1,6 @@
 package no.carlink
 
 import android.app.Application
-import org.osmdroid.config.Configuration
 
 class CarLinkApp : Application() {
     override fun onCreate() {
@@ -11,8 +10,6 @@ class CarLinkApp : Application() {
         Perf.startup("app process ready")
         Perf.startWatchdog()
         Perf.watchSlowTasks()
-        Configuration.getInstance().load(this, prefs())
-        Configuration.getInstance().userAgentValue = packageName
         // Bilskjermen tvangsavslutter CarLink når bilen slås av; Android starter den igjen kort etter
         // (musikk-lytteren). Få musestyringen og oppstartsvakten i gang med en gang, før bilen slås på.
         MouseRescue.atStart(this)
@@ -31,7 +28,10 @@ class CarLinkApp : Application() {
         AppCatalog.start(this)
         // Oppstartsanimasjonen kan ikke byttes (dm-verity, 13. desember): rydd bort sikkerhetskopien fra forsøket
         java.io.File(filesDir, "bootanim").deleteRecursively()
+        OldMap.clean(this)
         RoadWatch.start(this)   // fartsgrense og tunnel (står stille når bilen er av)
+        StartLines.start(this)  // systemlinjene som forklarer tilkoblingen, 20 s etter at telefonen er tilkoblet
+        CodeCompile.start(this)   // én gang per installert versjon, tidligst etter fem minutters kjøring
         Updater.apkName = "CarLink-bilskjerm.apk"
         Perf.startup("app setup done")
     }

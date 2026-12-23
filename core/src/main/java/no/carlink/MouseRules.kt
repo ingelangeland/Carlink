@@ -13,14 +13,14 @@ object MouseRules {
 
     /**
      * Androids liste over tjenester som er på, der CarLinks egne linjer er byttet ut med [want] (null = ingen). Andres linjer beholdes
-     * i samme rekkefølge. Gir null hvis lista har tegn som ikke hører hjemme der – da røres den ikke.
+     * nøyaktig som de står og i samme rekkefølge, også om de ser rare ut.
      */
-    fun list(current: String?, want: String?): String? {
+    fun list(current: String?, want: String?): String {
         val others = current.orEmpty().takeIf { it != "null" }.orEmpty().split(':').map { it.trim() }.filter { it.isNotEmpty() && it != MAIN && it != BACKUP }
-        if (others.any { !NAME.matches(it) }) return null
         return (others + listOfNotNull(want)).joinToString(":")
     }
-    private val NAME = Regex("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+")
+    /** Trygt som ett ord i skallet, uansett innhold. */
+    fun quoted(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     enum class Step { PUT_BACK, OFF_ON, SWITCH, GIVE_UP }
 
@@ -41,5 +41,29 @@ object MouseRules {
 
     /** Er bilen av (skjermen mørk, eller skjermspareren fremme)? Da prøves ingenting; det sjekkes sjeldnere og sjeldnere. */
     fun carOff(interactive: Boolean, front: String?): Boolean = !interactive || front?.contains("com.spd.screen.saver") == true
+    /** Bilen er slått på igjen (skjermen lyser): så lenge til neste steg. Hvileskjermen er borte ~3 s etter (bilen 22. desember 12:50:27–30). */
+    const val CAR_ON_MS = 5_000L
     fun waitMs(postponed: Int): Long = when { postponed <= 1 -> 10_000L; postponed <= 3 -> 30_000L; else -> 60_000L }
+}
+
+/**
+ * Går det et løp for å få musa tilbake, og kan det startes et nytt? CarLink lever ofte videre når bilen slås av (natt til 23. desember:
+ * 14 t 27 min), så «ga opp» må ikke vare til neste start av appen: hver gang bilen slås på, gis ett nytt løp – ikke flere.
+ */
+class MouseRun {
+    var busy = false; private set
+    var gaveUp = false; private set
+    /** Venter løpet fordi bilen er av (eller root ikke svarte)? */
+    var waiting = false
+
+    fun begin(): Boolean { if (busy || gaveUp) return false; busy = true; waiting = false; return true }
+    fun end(gaveUp: Boolean) { busy = false; waiting = false; this.gaveUp = gaveUp }
+    fun connected() { gaveUp = false }
+
+    enum class CarOn { NOTHING, SOONER, NEW_RUN }
+    fun carOn(): CarOn = when {
+        busy -> if (waiting) CarOn.SOONER else CarOn.NOTHING     // teller den alt ned, fortsetter den bare
+        gaveUp -> { gaveUp = false; CarOn.NEW_RUN }
+        else -> CarOn.NOTHING
+    }
 }
