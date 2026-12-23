@@ -70,7 +70,7 @@ class SmartMagnetDampingTest {
     @Test fun calmerThanFastResponse() {
         val today = measure({ MagnetBench.Today(it, false) }); val fast = measure({ MagnetBench.Today(it, true) })
         println("CALM today        $today"); println("CALM fast         $fast")
-        for (way in Way.entries) for (s in listOf(0f, 0.5f, 1f)) {
+        for (way in Way.entries) for (s in listOf(0f, 0.25f, 0.5f, 1f)) {
             val r = measure({ MagnetBench.Smart(it, way, 0.5f, Tune(s)) }); println("CALM " + "$way $s".padEnd(12) + " $r")
             // Tydelig roligere enn Fast response, på hver styrke. Grensene ligger litt over det som er målt
             assertTrue("$way $s: longest step in one picture ${r.jump}, Fast response ${fast.jump}", r.jump < fast.jump * 0.85f)

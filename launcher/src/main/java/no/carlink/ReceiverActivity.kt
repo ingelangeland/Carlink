@@ -543,6 +543,9 @@ class ReceiverActivity : AppCompatActivity() {
         }
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
+        // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
+            .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
         if (DemoFeeder.active && i.hasExtra("dotx")) {
             prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)

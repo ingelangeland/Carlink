@@ -82,6 +82,9 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
 
     fun reset() { sampleAt = -1L; frameAt = -1L; target = -1; left = -1; from = -1; refused = -1; previous = -1; held = false; x = -1f; y = -1f }
 
+    /** Begynn med prikken på [atX], [atY] mens stikka står på [nx], [ny]. */
+    fun startAt(t: Long, nx: Float, ny: Float, atX: Float, atY: Float) { reset(); sample(t, nx, ny); x = atX; y = atY; drag() }
+
     // ------------------------------------------------------------------ knappene
 
     /** Ny knappeliste (ca. tre ganger i sekundet). En liste kan være tom, gammel eller ha flyttet på seg: prikken blir stående. */

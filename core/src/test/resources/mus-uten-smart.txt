@@ -1,0 +1,169 @@
+        val now = SystemClock.uptimeMillis()
+        motion.sample(now, tx, ty)
+        speed = speed * 0.4f + hypot(tx - lastPx, ty - lastPy) / (now - posAt).coerceIn(20, 200) * 0.6f
+        lastPx = tx; lastPy = ty; posAt = now
+        kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140)
+    }
+
+    // Farten på joysticken (skjermpunkter per ms): magneten slipper når du beveger deg raskt, og tar tak når du bremser
+    @Volatile private var speed = 0f
+    @Volatile private var posAt = 0L
+    private var lastPx = 0f
+    private var lastPy = 0f
+    private val settled = Runnable { kick() }
+    /** «Fast response» (Settings → Joystick → Pointer, 3.1.5): forutsigelse og fartstilpasset utglatting – se PointerMotion. */
+    private val motion = PointerMotion()
+    private fun fastResponse() = prefs().getBoolean(FAST, false)
+    private fun fast() = speed > 1.2f && SystemClock.uptimeMillis() - posAt < 120
+
+
+----
+    private val frame = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (tx < 0) { animating = false; return }
+            val now = SystemClock.uptimeMillis()
+            val refresh = refreshOnly; refreshOnly = false
+            if (!refresh && now - lastHoverCheck > 300) { lastHoverCheck = now; requestTargets() }
+            // Trykk: stikka flytter seg litt når den trykkes ned. Prikken holdes i ro der den var
+            // like før trykket, helt til du tydelig drar (da blir det rulling).
+            val fastMode = fastResponse()
+            val dragAt = (learn?.dragThreshold() ?: 70f).let { if (fastMode) PointerMotion.dragThreshold(it) else it }
+            if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > dragAt && Build.VERSION.SDK_INT >= 26) {
+                dragging = true; strokeX = downX; strokeY = downY; stroke = null
+                dragHeldMs = SystemClock.uptimeMillis() - downAt
+                log("DRAG start from %.0f,%.0f".format(downX, downY))
+            }
+            // «Fast response»: målet er der stikka trolig er nå (forutsagt mellom bilens meldinger), ellers siste melding som før
+            val (px, py) = if (fastMode) motion.predict(now) else tx to ty
+            when {
+                pressed && !dragging -> { sx = downX; sy = downY }
+                now < holdUntil -> { sx = holdX; sy = holdY }
+                pressed -> { sx = px; sy = py; snapTarget = null }
+                else -> snap(px, py)   // magnet mot nærmeste knapp
+            }
+            glow?.show(snapTarget)
+            if (cx < 0) { cx = sx; cy = sy }
+            val dx = sx - cx; val dy = sy - cy
+            val base = learn?.follow() ?: 0.45f
+            val f = if (fastMode) PointerMotion.follow(base, if (now - posAt < 250) speed else 0f) else base
+            cx += dx * f; cy += dy * f
+            placeDot()
+            record(now)
+            if (logging()) log("FRAME raw=%.0f,%.0f target=%.0f,%.0f dot=%.0f,%.0f pressed=%s drag=%s snap=%s".format(
+                tx, ty, sx, sy, cx, cy, pressed, dragging, snapTarget?.flattenToString() ?: "-"))
+            if (pressed && dragging) dragUpdate()
+            hoverUpdate()
+            if (abs(dx) > 0.5f || abs(dy) > 0.5f || fastMode && motion.moving(now)) {
+                lastMoveAt = now
+                Choreographer.getInstance().postFrameCallback(this)
+            } else {
+                animating = false
+                main.removeCallbacks(fade); main.postDelayed(fade, 10_000)
+            }
+        }
+    }
+
+
+----
+    private fun kick() {
+        dot?.let { if (it.alpha < 1f) it.animate().alpha(1f).setDuration(120).start() }
+        main.removeCallbacks(fade)
+        if (!animating) { animating = true; Choreographer.getInstance().postFrameCallback(frame) }
+    }
+
+
+----
+    /** Trykket treffer knappen som er valgt (lyser), selv om pekeren er litt utenfor. */
+    private fun landOnButton(x: Float, y: Float): Pair<Float, Float> {
+        if (trail.aim < 0 || prefs().getInt("joySnap", 1) == 0) return x to y
+        val t = trail.aimTarget() ?: choose(trail.aimRawX(), trail.aimRawY(), null) ?: return x to y
+        snapTarget = t
+        return SnapLogic.land(box(t), x, y)
+    }
+
+    private fun record(now: Long) = trail.record(now, tx, ty, cx, cy, snapTarget)
+
+    private fun onPress(down: Boolean) {
+        Hub.userActiveAt = SystemClock.elapsedRealtime()
+        if (black != null) {   // trykk vekker bare skjermen, klikker ikke (men ikke rett etter at den ble slått av)
+            if (down && SystemClock.uptimeMillis() - blackAt > 1500) hideBlack()
+            return
+        }
+        log("PRESS ${if (down) "down" else "up"} dot=%.0f,%.0f raw=%.0f,%.0f".format(cx, cy, tx, ty))
+        if (cx < 0) return
+        if (down) {
+            if (pressed) return
+            pressed = true; dragging = false; releasePending = false
+            val now = SystemClock.uptimeMillis()
+            val (ax, ay, slipNow) = trail.aimBefore(now, tx, ty, cx, cy)
+            val (px, py) = landOnButton(ax, ay)
+            downX = px; downY = py; downAt = now
+            rawPressX = tx; rawPressY = ty
+            cx = px; cy = py; placeDot()
+            log("PRESS aims at %.0f,%.0f (slip so far %.0f)".format(px, py, slipNow))
+            kick()
+            dot?.setPressed(true)
+        } else {
+            if (!pressed) return
+            pressed = false
+            // Stikka spretter tilbake når den slippes: hold prikken der den var (etter rulling: der rullingen sluttet)
+            holdX = cx; holdY = cy
+            holdUntil = SystemClock.uptimeMillis() + (if (dragging) 450 else 250)
+            log("RELEASE at %.0f,%.0f dragging=%s held=%dms".format(cx, cy, dragging, SystemClock.uptimeMillis() - downAt))
+            dot?.setPressed(false)
+            if (dragging) {
+                main.post { noteTouch("drag to", cx, cy) }
+                releasePending = true
+                if (!strokeBusy) dragStep(end = true)
+            } else {
+                learn?.pressSlip(hypot(tx - rawPressX, ty - rawPressY) + 0f)
+                val held = SystemClock.uptimeMillis() - downAt
+                tap(downX, downY, if (held > 650) 900L else 60L)
+            }
+        }
+    }
+
+
+----
+    private fun choose(x: Float, y: Float, current: Rect?): Rect? {
+        val strong = prefs().getInt("joySnap", 1) == 2
+        val b = learn?.boost(currentPkg) ?: 0f   // lært: sterkere magnet i apper der du bommer
+        val range = (if (strong) 80f else 36f) * (1f + b)
+        val side = if (prefs().getBoolean("joyClicks", true)) (if (strong) 130f else 95f) * (1f + b * 0.3f) else range
+        val t = tg   // samme liste for valget og svaret
+        val i = SnapLogic.pick(t.boxes, x, y, range, (range / side).coerceAtMost(1f), if (current == null) -1 else t.rects.indexOf(current))
+        return t.rects.getOrNull(i)
+    }
+
+    private fun snap(x: Float, y: Float) {
+        val level = prefs().getInt("joySnap", 1)
+        sx = x; sy = y
+        if (level == 0 || fast()) { snapTarget = null; return }
+        val t = choose(x, y, snapTarget)
+        snapTarget = t
+        if (t == null) return
+        // Trekk mot nærmeste punkt på knappen (inne på den: ingenting, så du kan sikte fritt)
+        val (lx, ly) = SnapLogic.land(box(t), x, y)
+        if (t.contains(x.toInt(), y.toInt())) return
+        val pull = if (level == 2) 0.95f else 0.7f
+        sx = x + (lx - x) * pull; sy = y + (ly - y) * pull
+    }
+
+    private fun dist(r: Rect, x: Float, y: Float): Float {
+        val dx = maxOf(r.left - x, 0f, x - r.right)
+        val dy = maxOf(r.top - y, 0f, y - r.bottom)
+        return hypot(dx, dy)
+    }
+
+    /** Større prikk og en myk lyd når prikken kommer inn på en knapp. */
+    private fun hoverUpdate() {
+        val x = cx.toInt(); val y = cy.toInt()
+        var found: Rect? = null
+        for (t in targets) if (t.contains(x, y) && (found == null || t.width() * t.height() < found.width() * found.height())) found = t
+        if (!pressed) snapTarget?.let { found = it }
+        val key = found?.flattenToString()
+        if (key != null && key != hoverKey) HoverSound.play(this)
+        hoverKey = key
+        dot?.setHot(found != null)
+    }
+

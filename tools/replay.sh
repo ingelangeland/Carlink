@@ -22,7 +22,7 @@ adb shell input keyevent 82
 
 adb install -r -g ut/CarLink-bilskjerm.apk
 adb shell cmd role add-role-holder android.app.role.HOME no.carlink.launcher 2>/dev/null || true
-adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 6
+adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home ${EXTRA:-} > /dev/null; sleep 6
 # MUS=reserve: samme avspilling med reservemusa (BackupMouse, se MouseRules) – skal gi nøyaktig de samme reaksjonene
 SVC=no.carlink.launcher/no.carlink.JoyMouseService
 if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; fi
@@ -55,6 +55,8 @@ adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 
 # «Noe er feil» (PLAN 2.13): to raske trykk på Legg på, som et eget lite opptak etterpå, så fasiten under er urørt
+# Med den smarte magneten: bytt måte og styrke mens musa er i gang
+[ -n "${EXTRA:-}" ] && { adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --ei smartmagnet 2 --ei smartstrength 50 --es show home > /dev/null; sleep 2; }
 adb push tools/simulering/to-raske-legg-paa.txt "$DIR/par.txt" > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay par.txt --es show home > /dev/null
 for i in $(seq 1 24); do sleep 5; [ "$(adb logcat -d -s CarLinkReplay:I | grep -cE 'done:|FAILED')" -ge 2 ] && break; done
@@ -119,7 +121,14 @@ A="$OUT/avspilling.txt"
   extract "$A" "$OUT/avspilling-hendelser.txt"
   n=$(wc -l < "$OUT/avspilling-hendelser.txt")
   F=tools/simulering/forventet-hendelser.txt
-  if [ -f "$F" ]; then
+  if [ -n "${EXTRA:-}" ]; then
+    # Med magneten på treffer trykkene andre steder enn i fasiten: her prøves det at magneten er i gang, og at alt over fortsatt stemmer
+    adb logcat -d -s CarLinkApp:I | grep 'smart magnet' > "$OUT/avspilling-magnet.txt"
+    for what in 'smart magnet Glide 25 %$' 'smart magnet Glide 25 % cost: ' 'smart magnet Nearest 50 %$'; do
+      tr -d '\r' < "$OUT/avspilling-magnet.txt" | grep -q "$what" && echo "  OK   «$what»" || fail "ingen «$what» i loggen"
+    done
+    sed 's/^/    /' "$OUT/avspilling-magnet.txt" | head -40
+  elif [ -f "$F" ]; then
     if diff -u "$F" "$OUT/avspilling-hendelser.txt" > "$OUT/avspilling-avvik.txt"; then echo "  OK   alle $n reaksjoner er like som før oppdelingen"
     else
       # Emulatoren er treg og ujevn: om et «Tilbake» er ferdig før neste trykk, kan avgjøre én reaksjon (sett 21. desember: samme kode

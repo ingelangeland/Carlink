@@ -106,6 +106,7 @@ open class JoyMouseService : AccessibilityService() {
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "phoneUiStay" || key == "showBars" || key == "doorCard" || key == "replaceFactoryHome" ||
             MenuButton.Press.entries.any { it.key == key }) main.post { apply() }
+        else if (key == MagnetPointer.WAY || key == MagnetPointer.STRENGTH) { main.removeCallbacks(smartSetup); main.postDelayed(smartSetup, 200) }
     }
 
     override fun onServiceConnected() {
@@ -1152,6 +1153,7 @@ open class JoyMouseService : AccessibilityService() {
         runCatching { voltProc?.destroy() }
         voltProc = null
         removeOverlay()
+        smartCost()   // bilen slås av: appen kan bli stoppet når som helst
     }
 
     // ---- Batterispenningen: egen lesing med lav prioritet, så den aldri forsinker joysticken
@@ -1349,6 +1351,7 @@ open class JoyMouseService : AccessibilityService() {
         motion.sample(now, tx, ty)
         speed = speed * 0.4f + hypot(tx - lastPx, ty - lastPy) / (now - posAt).coerceIn(20, 200) * 0.6f
         lastPx = tx; lastPy = ty; posAt = now
+        smart?.stick(now, tx, ty)
         kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140)
     }
 
@@ -1364,7 +1367,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun fast() = speed > 1.2f && SystemClock.uptimeMillis() - posAt < 120
 
     /** Simuleringen: sett pekeren her. */
-    fun demoPoint(x: Float, y: Float) = main.post { if (overlay == null) addOverlay(); tx = x; ty = y; lastHoverCheck = 0; kick(); main.postDelayed(settled, 500) }
+    fun demoPoint(x: Float, y: Float) = main.post { if (overlay == null) addOverlay(); tx = x; ty = y; smart?.place(SystemClock.uptimeMillis(), x, y); lastHoverCheck = 0; kick(); main.postDelayed(settled, 500) }
 
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -1374,13 +1377,16 @@ open class JoyMouseService : AccessibilityService() {
             if (!refresh && now - lastHoverCheck > 300) { lastHoverCheck = now; requestTargets() }
             // Trykk: stikka flytter seg litt når den trykkes ned. Prikken holdes i ro der den var
             // like før trykket, helt til du tydelig drar (da blir det rulling).
-            val fastMode = fastResponse()
+            val s = smart
+            val fastMode = s == null && fastResponse()
             val dragAt = (learn?.dragThreshold() ?: 70f).let { if (fastMode) PointerMotion.dragThreshold(it) else it }
             if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > dragAt && Build.VERSION.SDK_INT >= 26) {
                 dragging = true; strokeX = downX; strokeY = downY; stroke = null
                 dragHeldMs = SystemClock.uptimeMillis() - downAt
                 log("DRAG start from %.0f,%.0f".format(downX, downY))
+                s?.drag(now, rawPressX, rawPressY)
             }
+            if (s != null) { smartFrame(s, now); return }
             // «Fast response»: målet er der stikka trolig er nå (forutsagt mellom bilens meldinger), ellers siste melding som før
             val (px, py) = if (fastMode) motion.predict(now) else tx to ty
             when {
@@ -1411,13 +1417,87 @@ open class JoyMouseService : AccessibilityService() {
         }
     }
 
+    // ---- «Smart magnet» (Settings → Joystick → Pointer): bestemmer selv hvilken knapp du er på vei mot – se SmartMagnet og MagnetPointer.
+    // null = av: da går musa nøyaktig som før. Alt her skjer på skjermtråden.
+    private var smart: MagnetPointer? = null
+    private var smartTold: String? = null
+    /** Knappelista magneten har nå: nummeret på knappen gjelder bare den. */
+    private var smartTg = Targets(emptyList(), emptyList())
+    private var smartStops = FloatArray(0)
+    private val noTargets = Targets(emptyList(), emptyList())
+    private var askedAt = 0L
+
+    private fun smartChoice() = MagnetPointer.choice(prefs().getInt(MagnetPointer.WAY, 0), prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
+
+    /** Slå på, av eller bytt, uten at prikken flytter seg. Aldri midt i et trykk. */
+    private val smartSetup: Runnable = object : Runnable {
+        override fun run() {
+            if (!started || screenW <= 0f) return
+            val now = SystemClock.uptimeMillis()
+            main.removeCallbacks(this)
+            val want = smartChoice(); val old = smart
+            if (if (old == null) !want.on else old.choice == want && old.w == screenW - 1 && old.h == screenH - 1) { smartSay(want); return }
+            if (pressed || now < holdUntil) { main.postDelayed(this, 300); return }
+            smartCost()
+            smartTg = noTargets
+            smart = if (!want.on) null else MagnetPointer(screenW - 1, screenH - 1, want).also { if (cx >= 0 && tx >= 0) it.startAt(now, tx, ty, cx, cy) }
+            smartSay(want)
+        }
+    }
+
+    /** Ved start og når valget er endret. */
+    private fun smartSay(c: MagnetPointer.Choice) {
+        if (c.label == smartTold) return
+        smartTold = c.label
+        AppLog.i("joystick", "smart magnet ${c.label}")
+    }
+
+    private fun smartCost() {
+        val s = smart ?: return
+        val c = s.cost()
+        if (c.isNotEmpty()) AppLog.i("joystick", "smart magnet ${s.choice.label} cost: $c · ${smartTg.rects.size} buttons now")
+    }
+
+    private fun smartFrame(s: MagnetPointer, now: Long) {
+        val t = if (collecting && now - askedAt > MagnetPointer.STALE_MS) noTargets else tg
+        // Mens knappen er nede, står lista stille: trykket treffer det som lyste
+        if (t !== smartTg && (!pressed || dragging)) { smartTg = t; smartStops = learn?.stops(screenW - 1) ?: smartStops }
+        s.frame(now, learn?.follow() ?: 0.45f, smartTg.boxes, smartStops)
+        if (s.x < 0f) { animating = false; return }     // ikke fått noen stilling ennå
+        cx = s.x; cy = s.y; sx = cx; sy = cy
+        snapTarget = smartTg.rects.getOrNull(s.target)
+        glow?.show(snapTarget)
+        placeDot()
+        record(now)
+        if (logging()) log("FRAME raw=%.0f,%.0f dot=%.0f,%.0f pressed=%s drag=%s smart=%s".format(
+            tx, ty, cx, cy, pressed, dragging, snapTarget?.flattenToString() ?: "-"))
+        if (pressed && dragging) dragUpdate()
+        hoverUpdate()
+        if (s.moving(now)) { lastMoveAt = now; Choreographer.getInstance().postFrameCallback(frame) }
+        else { animating = false; main.removeCallbacks(fade); main.postDelayed(fade, 10_000) }
+    }
+
+    /**
+     * Trykket treffer knappen som lyser. Lyser ingen (ingen knapper kjent, eller du sikter midt på en åpen flate), treffer det der prikken var
+     * like før trykket, som i dag.
+     */
+    private fun smartPress(s: MagnetPointer, now: Long): Pair<Float, Float> {
+        val i = s.press(now)
+        snapTarget = smartTg.rects.getOrNull(i)
+        if (snapTarget != null) return s.landX to s.landY
+        val (ax, ay) = trail.aimBefore(now, tx, ty, cx, cy)
+        s.startAt(now, tx, ty, ax, ay)
+        cx = ax; cy = ay; placeDot()
+        return ax to ay
+    }
+
     private fun kick() {
         dot?.let { if (it.alpha < 1f) it.animate().alpha(1f).setDuration(120).start() }
         main.removeCallbacks(fade)
         if (!animating) { animating = true; Choreographer.getInstance().postFrameCallback(frame) }
     }
 
-    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; glow?.show(null) } }
+    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; glow?.show(null); if ((smart?.frames ?: 0) >= 3000) smartCost() } }
 
     private fun placeDot() {
         val d = dot ?: return
@@ -1440,7 +1520,7 @@ open class JoyMouseService : AccessibilityService() {
     private val recorder = MouseRecorder(this, main)
 
     fun startLog(seconds: Int) = recorder.start(seconds,
-        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)} fast=${fastResponse()}")
+        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)} fast=${fastResponse()} smart magnet=${smartChoice().label}")
 
     private fun logging() = recorder.on()
 
@@ -1468,6 +1548,15 @@ open class JoyMouseService : AccessibilityService() {
             if (pressed) return
             pressed = true; dragging = false; releasePending = false
             val now = SystemClock.uptimeMillis()
+            val s = smart
+            if (s != null) {
+                val (px, py) = smartPress(s, now)
+                downX = px; downY = py; downAt = now
+                rawPressX = tx; rawPressY = ty
+                log("PRESS aims at %.0f,%.0f (smart magnet)".format(px, py))
+                kick(); dot?.setPressed(true)
+                return
+            }
             val (ax, ay, slipNow) = trail.aimBefore(now, tx, ty, cx, cy)
             val (px, py) = landOnButton(ax, ay)
             downX = px; downY = py; downAt = now
@@ -1482,6 +1571,7 @@ open class JoyMouseService : AccessibilityService() {
             // Stikka spretter tilbake når den slippes: hold prikken der den var (etter rulling: der rullingen sluttet)
             holdX = cx; holdY = cy
             holdUntil = SystemClock.uptimeMillis() + (if (dragging) 450 else 250)
+            smart?.release(holdUntil)
             log("RELEASE at %.0f,%.0f dragging=%s held=%dms".format(cx, cy, dragging, SystemClock.uptimeMillis() - downAt))
             dot?.setPressed(false)
             if (dragging) {
@@ -1559,11 +1649,11 @@ open class JoyMouseService : AccessibilityService() {
             else -> "${lastTapNearest.toInt()} px from the nearest button"
         }
         val moved = if (dx != null && dy != null) " · 2nd tap ${dx.toInt().let { if (it >= 0) "+$it" else "$it" }},${dy.toInt().let { if (it >= 0) "+$it" else "$it" }} px" else ""
-        val magnet = listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
+        val magnet = smart?.let { "smart ${it.choice.label}" } ?: listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
         val what = if (lastTapNearest < 0f) "tap with no buttons known, not counted as a miss, in" else "miss in"
         AppLog.i("joystick", "$what $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}" +
-            (if (fastResponse()) " · fast response" else ""))
+            (if (smart == null && fastResponse()) " · fast response" else ""))
     }
 
     // Siste vanlige klikk (for å angre et klikk øverst som trakk ned statuslinja)
@@ -1635,7 +1725,7 @@ open class JoyMouseService : AccessibilityService() {
         } else send()
         // Etter at klikket er sendt, så det aldri venter på dette
         val hit = when { duration >= 300 || CarLinkKeyboard.showing -> ""; lastTapNearest < 0f -> ", no buttons known"; lastTapNearest == 0f -> ", on a button"
-            else -> ", ${lastTapNearest.toInt()} px from a button" } + if (lastTapSnapped && duration < 300) " (magnet)" else ""
+            else -> ", ${lastTapNearest.toInt()} px from a button" } + if (lastTapSnapped && duration < 300) " (${smart?.let { "smart magnet ${it.choice.label}" } ?: "magnet"})" else ""
         main.post { noteTouch(if (duration < 300) "tap" else "long press", x, y, hit) }
     }
     private var tapThread: android.os.HandlerThread? = null
@@ -1718,7 +1808,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun requestTargets() {
         if (collecting || instance == null) return
         val h = magnet ?: android.os.HandlerThread("carlink-magnet").also { it.start(); magnetThread = it }.let { Handler(it.looper) }.also { magnet = it }
-        collecting = true
+        collecting = true; askedAt = SystemClock.uptimeMillis()
         h.post {
             try { tg = collectTargets() } finally { collecting = false }
             main.post {
@@ -1834,6 +1924,7 @@ open class JoyMouseService : AccessibilityService() {
             PixelFormat.TRANSLUCENT)
         @Suppress("DEPRECATION") run { root.systemUiVisibility = barsFlags() }
         runCatching { w.addView(root, lp); overlay = root; dot = d; glow = g; overlayLp = lp; keyFocus = false }
+        smartSetup.run()   // første gang, og hvis skjermen har fått en annen størrelse
     }
 
     // ---- Bilens Tab/Enter går forbi tilgjengelighetsfilteret, rett til vinduet som har fokus.

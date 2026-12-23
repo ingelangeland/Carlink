@@ -3,7 +3,7 @@
 # SIM=21x9 (1920x824) eller SIM=16x9 (1920x1080). Emulatoren starter direkte i riktig størrelse.
 set -u
 # Avspillingstesten (ekte bilmeldinger) har sitt eget skript og sin egen jobb, så de andre simuleringene ikke tar lengre tid
-[ "${SIM:-}" = "bil-avspilling" ] && exec bash tools/replay.sh
+case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; esac
 ADB_BIN="$(command -v adb)"
 adb() { timeout 120 "$ADB_BIN" "$@"; }
 alive() { [ "$(timeout 10 "$ADB_BIN" get-state 2>/dev/null)" = "device" ]; }
@@ -170,6 +170,19 @@ for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-navigasjon SCREEN:12f-meny
   adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ${pg%%:*} $EXTRA > /dev/null
   shot ${pg#*:} 3
 done
+# Den smarte magneten: av, på, og styrken ett trykk opp (25 → 30 %). Slås av igjen etterpå.
+pointer() { adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage JOYSTICK --es menusub Pointer --ei smartmagnet "$1" --ei smartstrength 25 $EXTRA > /dev/null; }
+pointer 0; shot 12l-meny-magnet-av 3
+adb shell input keyevent 4; sleep 1
+pointer 1; shot 12m-meny-magnet-glide 3
+adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+xy=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep 'content-desc="More"' | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
+[ -n "$xy" ] && { set -- $xy; adb shell input tap $((($1 + $3) / 2)) $((($2 + $4) / 2)); }
+          shot 12n-meny-magnet-styrke-opp 2
+adb shell input swipe $((W * 6 / 10)) $((H * 8 / 10)) $((W * 6 / 10)) $((H * 2 / 10)) 600
+          shot 12o-meny-magnet-rullet 2
+adb shell input keyevent 4; sleep 1
+pointer 0
 # Lysstyrke: kurvene for kveld og morgen (automatisk lysstyrke slås på i demoen for bildet)
 adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage SCREEN --es menusub Brightness --ez brightdemo true $EXTRA > /dev/null
           shot 12i-meny-lysstyrke 3
