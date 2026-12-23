@@ -25,15 +25,24 @@ prep() { # versjon apk
   adb shell am force-stop $P; sleep 2
   adb shell am start -S -W -n $L --ez demo true --es show home > /dev/null
   adb shell settings put secure enabled_accessibility_services $SVC; adb shell settings put secure accessibility_enabled 1
-  sleep 20; mem 1 $1 0 for
+  sleep 10; adb shell am start -W -n $L --ez demo true --es phonedemo message --es show home > /dev/null; sleep 20; mem 1 $1 0 for
 }
-menu() { adb shell am start -W -n $L --ez demo true --es phonedemo none --es show calls > /dev/null; sleep 5; adb shell am start -W -n $L --ez demo true --es phonedemo none --es show home > /dev/null; sleep 5; }
-prep main main/CarLink-bilskjerm.apk; menu; mem 1 main 1 telefonmeny; menu; menu; mem 1 main 3 telefonmeny
-prep gren gren/CarLink-bilskjerm.apk; menu; mem 1 gren 1 telefonmeny
-for n in $(seq 1 20); do
-  adb shell am start -W -n $L --ez demo true --es phonedemo none --ez markdemo true --es show home > /dev/null; sleep 12
-  case $n in 1|5|10|20) mem 1 gren $n vindu;; esac
-done
+go() { adb shell am start -W -n $L --ez demo true --es phonedemo none "$@" > /dev/null; }
+rounds() { # versjon sted antall
+  for n in $(seq 1 $3); do
+    case $2 in
+      bare-hjem) go --es show home; sleep 12;;
+      telefonmeny) go --es show calls; sleep 6; go --es show home; sleep 6;;
+      vindu) go --ez markdemo true --es show home; sleep 12;;
+    esac
+    case $n in 1|5|10|20|30|40) mem 1 $1 $n $2;; esac
+  done
+}
+M=main/CarLink-bilskjerm.apk; G=gren/CarLink-bilskjerm.apk
+prep main $M; rounds main bare-hjem 20
+prep main $M; rounds main telefonmeny 40
+prep gren $G; rounds gren telefonmeny 20
+prep gren $G; rounds gren vindu 40
 kill %1; sleep 1
 grep -cE "CarLinkApp.*something is wrong at" sim/logcat-vindu.txt > sim/antall-aapnet.txt; grep -cE "CarLinkApp.*closed by itself" sim/logcat-vindu.txt >> sim/antall-aapnet.txt
 grep -E "CarLinkApp" sim/logcat-vindu.txt > sim/logg-vindu.txt; rm -f sim/logcat-vindu.txt sim/m.txt; cat sim/antall-aapnet.txt
