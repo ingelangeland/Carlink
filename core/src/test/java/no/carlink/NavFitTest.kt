@@ -11,9 +11,12 @@ import kotlin.math.roundToInt
 /** Pilboksen på hjemmeskjermen: ingenting skal kuttes, uansett skriftstørrelse og tekst. */
 class NavFitTest {
     /** Omtrent som Roboto: brede og smale tegn, og linjehøyden Android gir (0,928 opp og 0,244 ned). */
-    private object Font : NavFit.Ruler {
+    private object Font : NavFit.Ruler by Letters(false)
+    /** Som Android 9: hvert tegn får en hel piksel i bredde, så mindre skrift gir ikke alltid like mye smalere tekst. */
+    private object RoundedFont : NavFit.Ruler by Letters(true)
+    private class Letters(private val round: Boolean) : NavFit.Ruler {
         private fun em(c: Char) = when (c) { ' ', '.', ',', ':', '·', 'i', 'l', 'j', 'I' -> 0.27f; 'm', 'w', 'M', 'W' -> 0.88f; else -> if (c.isUpperCase()) 0.65f else 0.56f }
-        override fun width(text: String, px: Float, bold: Boolean) = text.sumOf { em(it).toDouble() }.toFloat() * px * (if (bold) 1.02f else 1f)
+        override fun width(text: String, px: Float, bold: Boolean) = text.sumOf { c -> (em(c) * px * (if (bold) 1.02f else 1f)).let { if (round) ceil(it) else it }.toDouble() }.toFloat()
         override fun line(px: Float, bold: Boolean) = (0.927734f * px).roundToInt() + (0.244141f * px).roundToInt()
     }
 
@@ -35,8 +38,8 @@ class NavFitTest {
         "Keep left at the fork to continue on E6 toward Trondheim/Hamar/Lillehammer, follow signs for Gardermoen and then keep right toward Oslo lufthavn and the long term parking area")
     private val trips = listOf("", "1 min · 40 m · 2:46 PM ETA", "5 hr 34 min · 354 km · 7:33 PM ETA", "12 hr 45 min · 1,204 km · 11:45 PM ETA", "no dots here but a very long sentence that does not end for a while")
 
-    private fun plan(s: Screen, title: String, road: String, trip: String, arrow: Boolean = true, column: Int = s.column, room: Int = s.room) =
-        NavFit.plan(column, room, s.k, s.k, arrow, title, road.isNotBlank(), trip, Font)
+    private fun plan(s: Screen, title: String, road: String, trip: String, arrow: Boolean = true, column: Int = s.column, room: Int = s.room, font: NavFit.Ruler = Font) =
+        NavFit.plan(column, room, s.k, s.k, arrow, title, road.isNotBlank(), trip, font)
 
     /** Høyden veiteksten får: hele linjer, høyst så mange som planen gir (slik en TextView med maxLines gjør). */
     private fun roadHeight(p: NavFit.Plan, road: String): Int {
@@ -66,10 +69,11 @@ class NavFitTest {
 
     @Test fun aDistanceIsAlwaysOnOneLine() {
         // Funnet på Android 9: Extra large med det største fartsskiltet til høyre delte «1.2 km»
-        for (s in screens) for (sign in listOf(0, 87, 142)) for (t in listOf("0 m", "300 m", "1.2 km", "1,204 km")) for (trip in trips) {
-            val p = plan(s, t, roads[3], trip, column = s.column - s.dp(sign)); val name = "${s.dpi} dpi sign $sign «$t»"
+        for (font in listOf(Font, RoundedFont)) for (s in screens) for (sign in 0..142) for (t in listOf("0 m", "300 m", "1.2 km", "1,204 km")) for (trip in trips) {
+            val p = plan(s, t, roads[3], trip, column = s.column - s.dp(sign), font = font); val name = "${s.dpi} dpi sign $sign «$t»"
             assertEquals(name, 1, p.titleLines)
-            assertTrue("$name: ${Font.width(t, p.titlePx, true)} of ${p.inner - p.titleX}", Font.width(t, p.titlePx, true) <= p.inner - p.titleX)
+            assertTrue("$name: ${font.width(t, p.titlePx, true)} of ${p.inner - p.titleX}", font.width(t, p.titlePx, true) <= p.inner - p.titleX)
+            if ("·" in trip) assertTrue("$name: trip ${p.trip}", p.trip.all { font.width(it, p.tripPx, true) <= p.inner })
         }
     }
 
