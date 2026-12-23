@@ -248,6 +248,18 @@ adb shell am start -W -n "$L" --ez demo true --es phonedemo message --es show ho
           shot 20m-meldingskort 3
 adb shell am start -W -n "$L" --ez demo true --es conv sms:90000000 --es show messages $EXTRA > /dev/null
           shot 20n-melding-aapnet 3
+# «Noe er feil» (PLAN 2.13): to raske trykk på Legg på → fartsskiltet → første valg → bekreftelsen, og så musikk uten at noe velges
+if [ "$W" = 1920 ]; then
+  mark() { adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez markdemo true --es show home $EXTRA > /dev/null; }
+  mark; shot 26a-noe-er-feil 4
+  adb shell input tap 260 298; shot 26b-noe-er-feil-skilt 1
+  # Bekreftelsen står i 1,5 s: tre bilder på rad tatt inne i emulatoren, så ett av dem treffer uansett hvor treg den er
+  adb shell 'input tap 213 298; for i in 1 2 3; do sleep 0.3; screencap -p /data/local/tmp/merke$i.png; done'
+  for i in 1 2 3; do adb pull /data/local/tmp/merke$i.png "$OUT/$SIM$TAG-26c-noe-er-feil-lagret-$i.png" > /dev/null; done
+  sleep 2; mark; sleep 4
+  adb shell input tap 726 298; shot 26d-noe-er-feil-musikk 1
+  sleep 14
+fi
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home $EXTRA > /dev/null; sleep 3
 for d in 128:20f-dor-forer 80:20g-dor-hoyre 8:20h-bagasje; do   # førerdør, begge på høyre side, bagasjeluka
@@ -308,6 +320,7 @@ adb logcat -d > "$OUT/logcat.txt"
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
   echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
+  [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$OUT/logcat-stream.txt" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null
