@@ -24,6 +24,8 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         fun pressedIn(pkg: String?)
         /** Gjør det valgte (MenuButton.run). */
         fun run(v: String)
+        /** Ett trykk på Hjem som bilen selv skal utføre (den gjør det ikke mens det rygges). */
+        fun homeLeftToCar()
     }
     private val main get() = host.main
 
@@ -46,7 +48,7 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         host.pressedIn(fromPkg)
         // Hjem med ett trykk = «Home screen» og vakten stopper ikke bilens eget Hjem: bilen har allerede
         // gjort det (som før) – CarLink gjør ingenting ekstra (viktig i bilens eget system)
-        if (p == MenuButton.Press.HOME_SHORT && v == "home" && !MenuButton.homeBlockWanted(svc)) return
+        if (p == MenuButton.Press.HOME_SHORT && v == "home" && !MenuButton.homeBlockWanted(svc)) { host.homeLeftToCar(); return }
         host.run(v)
     }
 

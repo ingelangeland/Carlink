@@ -63,4 +63,16 @@ object CarFrames {
 
     /** 0a 04 ?? XX: dørene, XX = bit per dør (se Doors). -1 = ikke en slik melding. */
     fun doors(b: IntArray): Int = if (b[0] == 0x0a && b[1] == 4 && b[3] >= 0) b[3] else -1
+
+    // Gir og revers, funnet 23. desember 2026 i alle opptakene (8000 meldinger): 51 følger farten (P aldri i fart), og biten i 0a går av
+    // 0,4–1,1 s før kameraprogrammet. Meldingen «12» er IKKE revers: «12 08 XX 40» er fri (N) og er borte mens bilen rygger.
+    const val GEAR_P = 0x10
+    const val GEAR_R = 0x20
+    const val GEAR_N = 0x30
+    const val GEAR_D = 0x40
+    /** 51 08 ?? XX: girspaken. 0 = ikke en slik melding (eller en ukjent stilling). */
+    fun gear(b: IntArray): Int = if (b[0] == 0x51 && b[1] == 8 && (b[3] == GEAR_P || b[3] == GEAR_R || b[3] == GEAR_N || b[3] == GEAR_D)) b[3] else 0
+    fun gearName(g: Int): String = when (g) { GEAR_P -> "P"; GEAR_R -> "R"; GEAR_N -> "N"; GEAR_D -> "D"; else -> "?" }
+    /** 0a 04 XX: bilens eget reverssignal er 0x40 i XX (e0 = revers, a0 = ikke). null = ikke en slik melding. */
+    fun reverseSignal(b: IntArray): Boolean? = if (b[0] == 0x0a && b[1] == 4 && b[2] >= 0) b[2] and 0x40 != 0 else null
 }
