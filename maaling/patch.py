@@ -18,4 +18,4 @@ t=t[:a]+'''        java.net.Socket("127.0.0.1", 5599).use { s ->
 open(p,'w',encoding='utf-8',newline='\n').write(t)
 
 sub(C+'LinkService.kt','runCatching { packageManager.getPackageInfo("no.carlink.sender", 0) }.isSuccess) candidates','true) candidates')
-sub(L+'DemoFeeder.kt','Hub.remoteNav.value = if (!showNav) null else if (longNav)','if (showNav) Hub.remoteNav.value = if (longNav)')
+sub(L+'DemoFeeder.kt','Hub.remoteNav.value = if (!showNav) null else if (carNav)','if (showNav) Hub.remoteNav.value = if (carNav)')
