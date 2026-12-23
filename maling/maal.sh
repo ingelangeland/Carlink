@@ -27,9 +27,11 @@ round() { # navn, type (auto|dismiss|app), sekunder framme før trykk
   sleep 1; adb pull /sdcard/r.mp4 $O/$1.mp4 >/dev/null; sleep 1
 }
 adb exec-out screencap -p > $O/hjem.png
-for i in 1 2 3 4 5 6 7 8; do round auto$i auto; done
-for i in 1 2 3 4 5 6; do round dismiss$i dismiss 0.$((i*3%10)); done
-for i in 1 2 3 4; do round app$i app; done
+case "$K" in
+  auto) for i in 1 2 3 4 5 6; do round auto$i auto; done ;;
+  dismiss) for i in 1 2 3 4 5 6; do round dismiss$i dismiss 0.$((i*3%10)); done ;;
+  app) for i in 1 2 3 4; do round app$i app; done ;;
+esac
 adb logcat -d -s VarselMaling:I > $O/logg.txt
 adb logcat -d | grep -A5 'FATAL EXCEPTION' > $O/krasj.txt
 exit 0

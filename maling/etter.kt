@@ -80,9 +80,13 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         }
     }
 
+    /**
+     * Fjernes med en gang (removeViewImmediate): med vanlig removeView rekker Android å tegne vinduet én gang til etter at grafikklaget er
+     * borte, og da uten gjennomsiktigheten – kortet lyste opp i full styrke i ett bilde etter at det var tonet ut.
+     */
     private fun detach(v: View) {
         val host = v.parent as? ViewGroup
-        runCatching { if (host != null) host.removeView(v) else wm.removeView(v) }
+        runCatching { if (host != null) host.removeView(v) else wm.removeViewImmediate(v) }
     }
 
     private fun remove() {
