@@ -237,10 +237,23 @@ class KartLabActivity : Activity() {
                 if (c == null) { AppLog.w("mapwindow", "${target()} is not installed"); status.text = "Maps is not installed" }
                 else KartLab.send("launch") { putString("component", c.flattenToShortString()) }
             }
+            "resized" -> { main.postDelayed(refreshFocus, 700); main.postDelayed(refreshFocus, 2500) }
+            "field-shows" -> main.postDelayed(refreshFocus, 300)
             "closed" -> goHome()
             "left" -> close("Maps left the field, as with Back")
             "ended" -> if (!closing) status.text = "Helper stopped – press Close"
         }
+    }
+
+    /**
+     * Android 9 regner bare ut fokus på nytt når et vindu på hovedskjermen endrer seg (WindowManagerService.relayoutWindow).
+     * En app som tegner vinduet sitt på nytt i feltet, blir ellers stående uten fokus, og første tastetrykk gir «isn't responding».
+     * Å slå «kan ikke få fokus» på og av i CarLinks eget vindu utløser regningen. Vinduet får ikke fokus selv.
+     */
+    private val refreshFocus = Runnable {
+        if (closing || stopped) return@Runnable
+        window.addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        main.postDelayed({ window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) }, 100)
     }
 
     private fun lookForPicture() {
