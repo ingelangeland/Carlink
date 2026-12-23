@@ -14,8 +14,8 @@ import android.os.SystemClock
  * lavere prioritet; CarLink og musa går videre, og resultatet brukes fra neste gang CarLink startes. Slås bilen av og bare CarLink
  * stoppes, gjør Android jobben ferdig. Forsøket merkes FØR det kjøres, så det aldri gjentas for samme installasjon.
  *
- * Går strømmen, eller dør oversetteren, blir koden stående helt uten oversetting – dårligere enn før (prøvd på Android 9). Da settes den
- * tilbake til slik installasjonen etterlot den, én gang.
+ * Går strømmen, eller dør oversetteren, blir koden stående helt uten oversetting – dårligere enn før (prøvd på Android 9). Da lages
+ * enkel, brukbar kode igjen, én gang.
  */
 object CodeCompile {
     private const val CHECK_MS = 60_000L
@@ -71,19 +71,19 @@ object CodeCompile {
         finish(app, "$r after ${(SystemClock.elapsedRealtime() - t0) / 100 / 10.0} s, base.odex was $before kB")
     }
 
-    /** Hvordan står det til etterpå? Er oversettingen ødelagt, settes den tilbake til slik installasjonen etterlot den. */
+    /** Hvordan står det til etterpå? Er oversettingen ødelagt, lages enkel, brukbar kode igjen. */
     private fun finish(app: Context, how: String) {
         val state = CompileRule.state(Root.run(CompileRule.STATE_SCRIPT), app.packageName)
         if (state == null) { AppLog.w("compile", "$how – could not read the result, looked at again after the next start"); return }
-        app.prefs().edit().putString(STEP, DONE).commit()     // også før tilbakestillingen: den prøves bare én gang
+        app.prefs().edit().putString(STEP, DONE).commit()     // også før reparasjonen: den prøves bare én gang
         val now = kb(app)
         if (!CompileRule.broken(state)) {
             val line = "$how → $now kB ($state), used from the next start"
             if (now >= CompileRule.COMPILED_KB) AppLog.i("compile", line) else AppLog.w("compile", "$line – almost nothing was compiled, not tried again for this version")
             return
         }
-        AppLog.w("compile", "$how – Android has no usable compiled code ($state), putting it back as the install left it")
-        val r = CompileRule.result(Root.run(CompileRule.resetScript(app.packageName), LIMIT_S))
-        AppLog.i("compile", "put back: $r, base.odex ${kb(app)} kB (${CompileRule.state(Root.run(CompileRule.STATE_SCRIPT), app.packageName)}) – not tried again for this version")
+        AppLog.w("compile", "$how – Android has no usable compiled code ($state), making plain usable code again")
+        val r = CompileRule.result(Root.run(CompileRule.repairScript(app.packageName), LIMIT_S))
+        AppLog.i("compile", "repaired: $r, base.odex ${kb(app)} kB (${CompileRule.state(Root.run(CompileRule.STATE_SCRIPT), app.packageName)}) – not tried again for this version")
     }
 }

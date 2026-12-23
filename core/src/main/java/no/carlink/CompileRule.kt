@@ -23,8 +23,8 @@ class CompileRule(private val readyMs: Long = 5 * 60_000L, private val quietMs: 
 
         fun script(pkg: String) = "cmd package compile -m speed-profile -f $pkg"
 
-        /** Tilbake til slik installasjonen etterlot koden. */
-        fun resetScript(pkg: String) = "cmd package compile --reset $pkg"
+        /** Enkel, brukbar kode igjen. ALDRI «--reset»: den tvangsstopper CarLink, og dermed musa (sett på Android 9). */
+        fun repairScript(pkg: String) = "cmd package compile -m quicken -f $pkg"
 
         /** Slik Android selv ser på koden nå (leses med [state]). */
         const val STATE_SCRIPT = "dumpsys package dexopt"
