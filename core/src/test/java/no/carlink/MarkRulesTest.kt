@@ -112,6 +112,12 @@ class MarkRulesTest {
         assertEquals("3.0 s before: e3 | 2.0 s before: e4 | 1.0 s before: e5", r.text(6000))
     }
 
+    @Test fun `et klikk som kommer inn sent, står likevel på riktig tid i listen`() {
+        val r = RecentEvents(5)
+        r.add(1000, "Menu"); r.add(3000, "Home"); r.add(2000, "tap")
+        assertEquals("3.0 s before: Menu | 2.0 s before: tap | 1.0 s before: Home", r.text(4000))
+    }
+
     @Test fun `rett etter en samtale teller ikke trykkene`() {
         val h = HangUpPairs()
         assertEquals(HangUpPairs.Press(null, false), h.press(1_000, justAfterCall = true))

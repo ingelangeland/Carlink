@@ -153,5 +153,6 @@ class RecentEvents(private val size: Int = 20) {
 
     /** Eldst først: «4.2 s before: Menu | 1.0 s before: …», eller null når det ikke har skjedd noe. */
     fun text(now: Long): String? = (0 until size).map { (next + it) % size }.filter { what[it] != null && at[it] <= now }
+        .sortedBy { at[it] }   // et klikk kan komme inn litt etter en knapp som ble trykket senere
         .joinToString(" | ") { "%.1f s before: %s".format(Locale.US, (now - at[it]) / 1000.0, what[it]) }.ifEmpty { null }
 }
