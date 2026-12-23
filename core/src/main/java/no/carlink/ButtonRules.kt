@@ -13,4 +13,20 @@ object ButtonRules {
         front != carlink -> true
         else -> carlinkAtHome == false
     }
+
+    /** Hvor lenge etter et «Tilbake» med Meny et nytt trykk også er Tilbake (samme tid som for to trykk). */
+    const val BACK_AGAIN_MS = 450L
+
+    /**
+     * Et Meny-trykk rett etter et Meny-trykk som var Tilbake, er også Tilbake. Før avgjorde det hvor fort det første ble ferdig:
+     * rakk skjermen å vise hjemmeskjermen, åpnet det andre trykket i stedet det Meny er satt til der (funnet i avspillingen 21. desember).
+     */
+    fun backAgain(lastBackAt: Long, now: Long): Boolean = lastBackAt > 0 && now - lastBackAt in 0 until BACK_AGAIN_MS
+
+    /**
+     * Skal sikkerhetsnettet sende deg tilbake til appen når CarLink kommer frem rett etter en rulleknapp? Ikke når du selv ba om det:
+     * med Hjem, eller med Tilbake (loggen 20. desember 20:12:13: Meny = Tilbake ut av YouTube Music ble gjort om).
+     * Tidene er «hvor lenge siden», i ms.
+     */
+    fun undoJump(sinceArrow: Long, sinceHome: Long, sinceBack: Long): Boolean = sinceArrow <= 3000 && sinceHome >= 2000 && sinceBack >= 2000
 }

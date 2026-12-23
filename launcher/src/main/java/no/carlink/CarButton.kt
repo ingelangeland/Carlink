@@ -30,6 +30,8 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
     private var downAt = 0L
     /** Meny: dette trykket er Tilbake (bestemt da knappen ble trykket ned, ut fra hva som var fremme da). */
     private var asBack = false
+    /** Når Meny sist var Tilbake (slippet). Et nytt trykk like etter er også Tilbake (ButtonRules.backAgain). */
+    private var lastBackAt = 0L
     private var longFired = false
     private var holdSeen = false
     private var upAt = 0L
@@ -53,7 +55,7 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         when (state) {
             1 -> {
                 downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = host.front()
-                asBack = backOutsideHome && upAt == 0L && host.menuIsBack(fromPkg)
+                asBack = backOutsideHome && upAt == 0L && (ButtonRules.backAgain(lastBackAt, now) || host.menuIsBack(fromPkg))
             }
             2 -> { holdSeen = true; heldMs = if (downAt > 0) now - downAt else 0; if (!longFired) { longFired = true; main.post { fire(long, "hold") } } }
             0 -> {
@@ -61,7 +63,7 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
                 if (longFired) return
                 if (downAt > 0 && heldMs > 650) { main.post { fire(long, "hold") }; return }   // holdt inne uten eget signal
                 // Utenfor hjemmeskjermen: Tilbake med en gang – ingen venting på et trykk til (hold virker som før)
-                if (asBack) { asBack = false; val from = fromPkg; main.post { host.menuBackNow(from) }; return }
+                if (asBack) { asBack = false; lastBackAt = now; val from = fromPkg; main.post { host.menuBackNow(from) }; return }
                 if (upAt > 0 && now - upAt < 450) {
                     main.removeCallbacks(shortRun); upAt = 0L
                     main.post { fire(dbl, "two presses") }

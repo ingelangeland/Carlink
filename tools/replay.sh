@@ -57,13 +57,8 @@ extract() {
     sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
     # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
     sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' |
-    # Kjent kappløp (21. desember 2026, også i bilen – på lista til bil-økta): opptaket har to Meny-trykk 0,08 s etter hverandre i
-    # CarLink. Det første er «Tilbake»; om det andre også blir «Tilbake» eller åpner app-veksleren, avgjøres av om første «Tilbake» er
-    # ferdig. Begge utfall regnes som likt – bare akkurat her (rett etter et «Tilbake» i CarLink), alt annet må være helt likt.
-    awk 'BEGIN { B = "joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back" }
-         drop && $0 == "joystick: Home closed: app switcher" { drop = 0; next }
-         prev == B && $0 == "joystick: Menu button: one press → Open apps (switcher)" { print B; prev = B; drop = 1; next }
-         { print; prev = $0 }' > "$2"
+    # Unntaket for to raske Meny-trykk er borte (23. desember 2026): begge er nå alltid «Tilbake» (ButtonRules.backAgain)
+    cat > "$2"
 }
 # Ett nytt forsøk fra en ren start (CarLink stoppet og startet, tom logg) – bare når det første ga et avvik
 replay_again() {

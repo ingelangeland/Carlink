@@ -890,7 +890,9 @@ class JoyMouseService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         val sinceArrow = now - scrollKeyAt
         if (sinceArrow < 5000) AppLog.i("joystick", "CarLink came to front ${sinceArrow} ms after an arrow (from ${currentPkg}, ${cls?.substringAfterLast('.')})")
-        if (sinceArrow > 3000 || now - homeKeyAt < 2000 || now < allowCarUntil) return
+        val sinceBack = SystemClock.uptimeMillis() - backAt
+        if (sinceArrow <= 3000 && sinceBack < 2000) AppLog.i("joystick", "you left with Back ${sinceBack} ms ago – staying in CarLink")
+        if (!ButtonRules.undoJump(sinceArrow, now - homeKeyAt, sinceBack) || now < allowCarUntil) return
         if (lastAppPkg == null || currentPkg != lastAppPkg) return
         backToLastApp("home screen after arrow button")
     }
@@ -1323,6 +1325,7 @@ class JoyMouseService : AccessibilityService() {
     /** Til loggen ved bom: hvor langt det første klikket var fra nærmeste knapp, og om magneten holdt en knapp. */
     private var lastTapNearest = -1f
     private var lastTapSnapped = false
+    private var lastTapWhy = ""
     private var missLogs = 0
     private var missLogDay = ""
     private val judgeHit = Runnable { if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) } }
@@ -1337,7 +1340,8 @@ class JoyMouseService : AccessibilityService() {
         } else if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) }
         main.removeCallbacks(judgeHit)
         lastTapAt = now; lastTapX = x; lastTapY = y; lastTapPkg = currentPkg; lastTapJudged = false
-        lastTapNearest = targets.minOfOrNull { dist(it, x, y) } ?: -1f
+        val t = tg
+        lastTapNearest = t.rects.minOfOrNull { dist(it, x, y) } ?: -1f; lastTapWhy = t.why
         lastTapSnapped = snapTarget != null
         main.postDelayed(judgeHit, 1600)
     }
@@ -1363,7 +1367,7 @@ class JoyMouseService : AccessibilityService() {
         val app = lastTapPkg?.substringAfterLast('.') ?: "?"
         val where = "at ${(lastTapX * 100 / screenW.coerceAtLeast(1f)).toInt()} % across, ${(lastTapY * 100 / screenH.coerceAtLeast(1f)).toInt()} % down"
         val near = when {
-            lastTapNearest < 0f -> "no buttons known"
+            lastTapNearest < 0f -> "no buttons known (windows: ${lastTapWhy.ifEmpty { "not read yet" }})"
             lastTapNearest == 0f -> "on a button"
             else -> "${lastTapNearest.toInt()} px from the nearest button"
         }
@@ -1504,7 +1508,7 @@ class JoyMouseService : AccessibilityService() {
      * 3.0.1: hentes i en egen tråd. Før sto skjermtråden og ventet mens Android gikk gjennom alle knappene (loggen 12. desember 22:07:29:
      * pekeren sto i 1 s). Lista byttes ut i ett stykke når den er ferdig, så pekeren alltid ser en hel liste.
      */
-    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>)
+    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "")
     @Volatile private var tg = Targets(emptyList(), emptyList())
     private val targets: List<Rect> get() = tg.rects
     private var magnetThread: android.os.HandlerThread? = null
@@ -1532,7 +1536,7 @@ class JoyMouseService : AccessibilityService() {
     }
 
     private fun collectTargets(): Targets {
-        val targets = ArrayList<Rect>(256); val covers = ArrayList<Rect>(8)
+        val targets = ArrayList<Rect>(256); val covers = ArrayList<Rect>(8); val seen = ArrayList<String>(8)
         runCatching {
             val ws = windows ?: return@runCatching
             for (w in ws.sortedByDescending { it.layer }) {
@@ -1543,13 +1547,15 @@ class JoyMouseService : AccessibilityService() {
                 if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
                     (root == null || root.contentDescription == PASSIVE)) { root?.recycle(); w.recycle(); continue }
                 val wb = Rect(); w.getBoundsInScreen(wb)
+                // Til loggen når ingen knapper ble funnet («no buttons known»): hvilke vinduer som lå der, øverst først
+                seen.add("${root?.packageName?.toString()?.substringAfterLast('.') ?: "no content"} type ${w.type} ${wb.width()}x${wb.height()}")
                 if (root != null) { collect(root, 0, targets, covers); root.recycle() }
                 covers.add(wb)
                 w.recycle()
                 if (targets.size > 400) break
             }
         }
-        return Targets(targets, targets.map { box(it) })
+        return Targets(targets, targets.map { box(it) }, if (targets.isEmpty()) seen.joinToString(", ").ifEmpty { "no windows" } else "")
     }
 
     private fun collect(n: AccessibilityNodeInfo, depth: Int, targets: ArrayList<Rect>, covers: List<Rect>) {
