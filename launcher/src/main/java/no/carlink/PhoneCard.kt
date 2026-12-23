@@ -54,6 +54,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         private const val LINE = 0x2DFFFFFF
         /** Så mange kontakter tegnes om gangen (resten finner du med tastaturet). */
         private const val MAX_ROWS = 120
+
+        /** Kortet som sist ble vist (i CarLink eller over en annen app). */
+        private var latest = java.lang.ref.WeakReference<PhoneCard>(null)
+        /** Står samtalen [conv] åpen på skjermen nå? (Da trengs ikke noe meldingskort.) */
+        fun showing(conv: String) = latest.get()?.let {
+            it.active && it.mode == Mode.MESSAGES && it.conv == conv && it.isShown && it.windowVisibility == VISIBLE } == true
     }
 
     enum class Mode(val title: String) { MESSAGES("Messages"), CALLS("Phone"), NOTIFS("Notifications") }
@@ -201,12 +207,14 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     /** Simuleringen: kontaktene med [t9] tastet. */
     fun demoContacts(t9: String) { tab = Tab.CONTACTS; typed = t9; build() }
 
-    fun show(m: Mode) {
+    /** [openAt] = samtalen som skal stå åpen i meldingene (null = den nyeste). */
+    fun show(m: Mode, openAt: String? = null) {
+        latest = java.lang.ref.WeakReference(this)
         mode = m; active = true; clearing = false; clearGen++; full = CarPhone.fullOn(context)
         tab = Tab.FAVOURITES
         if (full) setPadding(48.dp, 22.dp, 48.dp, 20.dp) else setPadding(6.dp, 4.dp, 6.dp, 4.dp)
         look(Ambient.theme.value)
-        if (m == Mode.MESSAGES) { CarPhone.readAll(); conv = null } else if (m == Mode.NOTIFS) { CarNotifs.readAll(); openNotif = null }
+        if (m == Mode.MESSAGES) { CarPhone.readAll(); conv = openAt; openAt?.let { messenger = CarPhone.isMessenger(it) } } else if (m == Mode.NOTIFS) { CarNotifs.readAll(); openNotif = null }
         else if (CarPhone.allowed.value) CarPhone.requestBook()
         typed = ""; scrolls.clear()
         build()

@@ -17,7 +17,7 @@ import android.widget.TextView
 /**
  * En ny notifikasjon fra telefonen (eier, 13. desember): samme oppsett og sted som samtalevinduet, men en fjerdedel mindre og uten
  * at resten av skjermen dempes – den er ikke like viktig som en samtale. Bort av seg selv etter noen sekunder.
- * «Open» åpner lista over notifikasjoner, «Dismiss» fjerner den. Innholdet skrives aldri i loggen.
+ * «Open» åpner lista over notifikasjoner (en melding: selve samtalen), «Dismiss» fjerner den. Innholdet skrives aldri i loggen.
  */
 class NotifWindow(service: Context, private val wm: WindowManager) {
     private val ctx = UiScale.wrap(service)
@@ -25,15 +25,16 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
     private var view: LinearLayout? = null
     private var back: Back? = null
     private var lp: WindowManager.LayoutParams? = null
-    private var shownId: String? = null
+    private var shown: CarNotifs.Notif? = null
     private companion object { const val FADE = 350L; const val STAY = 7000L; const val PAD = 70; const val EDGE = 66; const val S = 0.75f }
     private val hideLater = Runnable { remove() }
 
     val showing get() = view != null
 
-    /** Vis [n] (bytter innholdet om et kort alt er framme). Gir true hvis vinduet ble lagt til på nytt. */
-    fun show(n: CarNotifs.Notif): Boolean {
-        shownId = n.id
+    /** Vis [new] (bytter innholdet om et kort alt er framme). Gir true hvis vinduet ble lagt til på nytt. */
+    fun show(new: CarNotifs.Notif): Boolean {
+        val n = MsgCard.join(shown, new)
+        shown = n
         main.removeCallbacks(hideLater); main.postDelayed(hideLater, STAY)
         view?.let { box -> fill(box, n); lp?.let { p -> p.width = measure(box); runCatching { wm.updateViewLayout(box, p) } }; return false }
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp) }
@@ -50,9 +51,9 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
-        if (runCatching { wm.addView(b, bp) }.isFailure) return false
+        if (runCatching { wm.addView(b, bp) }.isFailure) { shown = null; return false }
         box.alpha = 0f
-        if (runCatching { wm.addView(box, p) }.isFailure) { detach(b); return false }
+        if (runCatching { wm.addView(box, p) }.isFailure) { detach(b); shown = null; return false }
         view = box; back = b; lp = p
         for (v in listOf(b, box)) v.animate().alpha(1f).setDuration(FADE).start()
         box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> back?.let { s -> s.post { s.invalidate() } } }
@@ -92,7 +93,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
     private fun remove() {
         main.removeCallbacks(hideLater)
         val v = view; val b = back
-        view = null; back = null; lp = null; shownId = null
+        view = null; back = null; lp = null; shown = null
         for (x in listOfNotNull(b, v)) {
             x.animate().cancel()
             x.animate().alpha(0f).setDuration(FADE).withEndAction { detach(x) }.start()
@@ -121,7 +122,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         val head = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(View(ctx).apply { background = rounded(color, 3) }, LinearLayout.LayoutParams(6.dp, 6.dp).apply { rightMargin = 6.dp })
-        head.addView(ctx.label("${n.app.uppercase()}  ·  NOW", 13f * S, Color.WHITE, true))
+        head.addView(ctx.label(MsgCard.head(n), 13f * S, Color.WHITE, true))
         txt.addView(head)
         txt.addView(line(n.title.ifBlank { n.app }, 29f * S, true))
         if (n.text.isNotBlank()) txt.addView(line(n.text.replace('\n', ' '), 16f * S))
@@ -129,11 +130,11 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         box.addView(button("Open", 0x46FFFFFF) {
             remove()
             runCatching {
-                ctx.startActivity(android.content.Intent(ctx, ReceiverActivity::class.java).putExtra("show", "notifs")
+                ctx.startActivity(android.content.Intent(ctx, ReceiverActivity::class.java).putExtra("show", if (n.conv.isBlank()) "notifs" else "messages").putExtra("conv", n.conv)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
         })
-        box.addView(button("Dismiss", 0x28FFFFFF) { CarNotifs.dismiss(n.id); remove() })
+        box.addView(button("Dismiss", 0x28FFFFFF) { CarNotifs.dismiss(n.id); remove() })   // en melding blir liggende i Messages
         // Ingen kryss (eier, 20. desember 2026): varselet går av seg selv, eller med Hjem / Meny
     }
 

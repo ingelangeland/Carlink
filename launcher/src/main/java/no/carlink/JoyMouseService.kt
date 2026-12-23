@@ -766,7 +766,10 @@ class JoyMouseService : AccessibilityService() {
 
     /** En ny notifikasjon: kortet øverst – ikke under samtale, rygging, eller når kortet er slått av. */
     private fun showNotif(n: CarNotifs.Notif) {
-        if (!CarNotifs.popupOn(this) || !CarNotifs.on(this) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
+        val msg = n.conv.isNotBlank()      // en melding følger valget for meldinger, ikke klokkeknappens
+        if (!CarNotifs.popupOn(this) || !(if (msg) CarPhone.smsOn(this) else CarNotifs.on(this)) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
+        if (msg && PhoneCard.showing(n.conv)) { AppLog.i("phone", "no message card: the conversation is open"); return }
+        if (msg) AppLog.i("phone", "message card shown (${n.app}${if (n.more > 0) ", ${n.more} more" else ""})")
         if (notifWindow?.show(n) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
     }
 
