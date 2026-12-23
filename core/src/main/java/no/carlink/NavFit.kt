@@ -48,10 +48,10 @@ object NavFit {
         var tripPx = 16 * sp
         // Litt for bred: litt mindre skrift i stedet for en linje til
         val whole = r.width(trip.trim(), tripPx, true)
-        if (whole > inner && whole * 0.92f <= inner) tripPx *= inner / whole * 0.99f
+        if (whole > inner && whole * 0.92f <= inner) tripPx = shrink(trip.trim(), tripPx, inner, r)
         var lines = if (trip.isBlank()) emptyList() else split(trip.trim(), inner) { r.width(it, tripPx, true) }
-        val widest = lines.maxOfOrNull { r.width(it, tripPx, true) } ?: 0f
-        if (widest > inner) tripPx = max(tripPx * 0.7f, tripPx * inner / widest * 0.99f)
+        val smallest = tripPx * 0.7f
+        for (l in lines) tripPx = max(smallest, shrink(l, tripPx, inner, r))
         val tripLine = r.line(tripPx, true)
         // Nesten ingen plass: heller færre hele linjer enn en kuttet
         lines = lines.take(max(0, (room - 2 * padV - d(8) - d(30)) / max(1, tripLine)))
@@ -74,9 +74,7 @@ object NavFit {
     /** Én linje så stor som mulig. Er det en setning («Continue to the route»), mindre skrift på flere hele linjer. */
     private fun title(text: String, width: Int, height: Int, big: Float, small: Float, r: Ruler): Pair<Float, Int> {
         fun fits(px: Float) = r.line(px, true) <= height
-        var px = min(big, height * 0.72f)
-        val w = r.width(text, px, true)
-        if (w > width) px = px * width / w * 0.99f
+        var px = shrink(text, min(big, height * 0.72f), width, r)
         // En avstand («1.2 km») står alltid på én linje, også når det er trangt
         if ((px >= small || text.length <= SHORT) && fits(px)) return px to 1
         // Målt ord for ord. Bryter skjermen teksten på en annen måte, slutter den med «…» – fortsatt hele linjer
@@ -88,6 +86,17 @@ object NavFit {
         }
         px = min(small * 0.6f, height * 0.72f)
         return px to max(1, height / max(1, r.line(px, true)))
+    }
+
+    /** Skriften gjort så liten at [text] får plass på én linje. Måles på nytt: Android runder av bredden på hvert tegn. */
+    private fun shrink(text: String, from: Float, width: Int, r: Ruler): Float {
+        var px = from
+        repeat(8) {
+            val w = r.width(text, px, true)
+            if (w <= width || width <= 0) return px
+            px *= width / w * 0.99f
+        }
+        return px
     }
 
     /** Antall linjer når teksten brytes ved mellomrom, eller null når ett ord alene er for bredt. */
