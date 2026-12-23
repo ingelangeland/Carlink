@@ -67,7 +67,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     }
 
     override fun onStart(scope: CoroutineScope) {
-        scope.launch { Ambient.media.collect { (m, _) -> setArt(m?.art, m?.artId ?: 0, m != null) } }
+        scope.launch { Ambient.media.collect { (m, _) -> Perf.part("cover") { setArt(m?.art, m?.artId ?: 0, m != null) } } }
         scope.launch { Ambient.theme.collect { applyScrim(it) } }
         // Ingen kontinuerlig bevegelse: bakgrunnen tegnes bare når coveret byttes (sparer strøm)
         for (iv in emptyList<View>()) {
@@ -134,7 +134,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         if (bmp == null) {
             // Ingen musikk: vis et stemningsbilde (fiktiv fjord med nordlys) i stedet for tom skjerm
             val ph = placeholder ?: runCatching {
-                android.graphics.BitmapFactory.decodeResource(resources, no.carlink.launcher.R.drawable.placeholder_cover)
+                Perf.part("spare picture") { android.graphics.BitmapFactory.decodeResource(resources, no.carlink.launcher.R.drawable.placeholder_cover) }
             }.getOrNull().also { placeholder = it }
             if (ph != null) { showArt(ph); return }
             pending = null; stopFade()

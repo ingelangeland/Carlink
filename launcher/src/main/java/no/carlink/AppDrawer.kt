@@ -21,6 +21,7 @@ import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.ceil
@@ -37,6 +38,7 @@ import kotlin.math.min
  */
 @SuppressLint("ViewConstructor")
 class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) {
+    private companion object { const val PREBUILD_AFTER_MS = 3_000L; const val ROW_EVERY_MS = 60L }
 
 
     private val panel = LinearLayout(ctx)
@@ -46,6 +48,11 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
     private val scroll = android.widget.ScrollView(ctx)
     private val rowsBox = LinearLayout(ctx)
     private var lastCols = -1
+    /** Oppstarten er over: rutenettet kan bygges skjult. */
+    private var prebuild = false
+    private var scopeNow: CoroutineScope? = null
+    /** Den gradvise byggingen, hvis den pågår. Et nytt oppsett avbryter den og bygger alt på nytt. */
+    private var building: kotlinx.coroutines.Job? = null
     private var apps: List<AppCatalog.App> = emptyList()
     private val colW = 112.dp
     private val rowH = 118.dp
@@ -79,8 +86,12 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
 
     override fun onStart(scope: CoroutineScope) {
         super.onStart(scope)
-        // Rutenettet bygges på forhånd (skjult), så det er klart når oversikten åpnes
-        scope.launch { AppCatalog.apps.collect { apps = it; lastCols = -1; layoutGrid() } }
+        scopeNow = scope
+        // Rutenettet bygges på forhånd (skjult), så det er klart når oversikten åpnes – men ikke midt i oppstarten: der tok det
+        // skjermtråden mens de første bildene skulle vises (tidslinjen 20. desember). Nå litt etter, én rad om gangen.
+        // Åpnes oversikten før det, bygges alt med en gang.
+        scope.launch { AppCatalog.apps.collect { apps = it; lastCols = -1; layoutGrid(gradual = true) } }
+        scope.launch { delay(PREBUILD_AFTER_MS); prebuild = true; layoutGrid(gradual = true) }
 
     }
 
@@ -102,8 +113,9 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
      * Appene legges i rader som hver er sentrert (også den siste, ufullstendige raden).
      * Bruker opptil 88 % av bredden og 72 % av høyden; flere apper enn det → rulling.
      */
-    private fun layoutGrid() {
+    private fun layoutGrid(gradual: Boolean = false) {
         if (width == 0 || apps.isEmpty()) return
+        if (!prebuild && !isOpen) return
         val maxW = min((width * 0.88f).toInt(), 1400.dp)
         val cols = max(1, min(apps.size, maxW / colW))
         val panelW = cols * colW
@@ -114,13 +126,19 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
         if (cols != lastCols || rowsBox.childCount != rows) {
             lastCols = cols
             rowsBox.removeAllViews()
-            Perf.part("app grid") { apps.chunked(cols).forEach { chunk ->
-                val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-                chunk.forEach { a -> row.addView(appTile(a), LinearLayout.LayoutParams(colW, rowH)) }
-                rowsBox.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-            } }
+            building?.cancel()
+            val chunks = apps.chunked(cols)
+            if (gradual && !isOpen) building = scopeNow?.launch {
+                for (c in chunks) { addRow(c); delay(ROW_EVERY_MS) }
+            } else chunks.forEach { addRow(it) }
         }
         panel.requestLayout()
+    }
+
+    private fun addRow(chunk: List<AppCatalog.App>) = Perf.part("app grid") {
+        val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        chunk.forEach { a -> row.addView(appTile(a), LinearLayout.LayoutParams(colW, rowH)) }
+        rowsBox.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     }
 
     /**

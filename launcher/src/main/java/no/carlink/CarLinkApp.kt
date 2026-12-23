@@ -33,6 +33,7 @@ class CarLinkApp : Application() {
         java.io.File(filesDir, "bootanim").deleteRecursively()
         RoadWatch.start(this)   // fartsgrense og tunnel (står stille når bilen er av)
         StartLines.start(this)  // systemlinjene som forklarer tilkoblingen, 20 s etter at telefonen er tilkoblet
+        CodeCompile.start(this)   // én gang per installert versjon, tidligst etter fem minutters kjøring
         Updater.apkName = "CarLink-bilskjerm.apk"
         Perf.startup("app setup done")
     }
