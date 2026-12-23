@@ -32,7 +32,7 @@ object MouseRescue {
         val was = ctx.prefs().getInt(LOCKED, -1); if (was < 0) return
         if (locked(ctx)) { AppLog.i("joystick", "using the backup mouse: Android locked the ordinary one earlier, until the screen is restarted (screen start no. $was)"); return }
         ctx.prefs().edit().remove(LOCKED).apply()
-        AppLog.i("joystick", "using the ordinary mouse again: the screen has been restarted since the backup was needed, or its counter is unknown")
+        AppLog.i("joystick", "the screen has been restarted since the backup mouse was needed (or its counter is unknown): the ordinary one is put back next time – if Android starts the backup by itself now, it is used until then")
     }
 
     /** Skriver Androids liste. Bare CarLinks egne linjer endres. [offMs]: ta dem ut først, og vent så lenge. */
