@@ -270,3 +270,36 @@ jobs:
           test -z "$(ls sim/AVSPILLING-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/PILBOKS-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/NOEERFEIL-FEIL-*.txt 2>/dev/null)"
+
+  # Midlertidig: main (kjøring 51420331939, 417cefa) mot grenen på samme emulator
+  maal:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: CarLink-APK, path: gren }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: CarLink-APK, path: main, run-id: 51420331939, github-token: "${{ github.token }}" }
+      - run: |
+          find main gren -name '*.apk' | xargs sha256sum
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 28
+          arch: x86_64
+          target: google_apis
+          ram-size: 4096M
+          cores: 4
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1920x720
+          script: bash tools/maal.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: maaling, path: sim }
