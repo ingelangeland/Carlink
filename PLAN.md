@@ -23,6 +23,8 @@ ned (i HANDOVER) og vises med måling eller test.
 - ☐ Lagt til av eieren 23. des. kl. 16.20: tilbake etter rygging (2.19) · kort for nye meldinger (2.20) · pilen bort når navigeringen slutter (2.21)
 - Til versjonen etter (eier 23. des.: «ja, vent med den»): slå sammen hjelpeprogrammene (1.6) og lese bilsignalene ett sted (1.5)
 
+**Én chat om gangen** (eier 23. des. kl. 16.30: «sekvensvis slik at tokens ikke blir brukt opp med en gang»). Kø: 1) etter rygging (2.19) · 2) musa tilbake (1.14) · 3) pilen bort (2.21) · 4) kort for meldinger (2.20) · 5) oppstarten (2.1) · 6) samle, teste, bil-økt · 7) smart magnet (1.17, etter 3.10.0). Koordinatoren sier fra når det er neste sin tur.
+
 **Veien dit:** hver del lest av koordinatoren og grønn for seg → samlet i `bil-3100`, alle tester og simuleringer på nytt → testversjon `3.10.0-beta-samlet` → én kort bil-økt → eierens ja → ut. Er én del ikke klar eller god nok, tas den ut, og resten går videre.
 
 **Etterpå:** «Noe er feil nå» (2.13), oppsummering per tur (2.15), spillelistene (2.1y, 2.1x).
