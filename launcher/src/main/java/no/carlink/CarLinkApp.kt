@@ -15,6 +15,7 @@ class CarLinkApp : Application() {
         Configuration.getInstance().userAgentValue = packageName
         // Bilskjermen tvangsavslutter CarLink når bilen slås av; Android starter den igjen kort etter
         // (musikk-lytteren). Få musestyringen og oppstartsvakten i gang med en gang, før bilen slås på.
+        MouseRescue.atStart(this)
         android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ SystemFix.healJoystick(this) }, 500)
         // Musikk-lytteren (ser hva som spilles på skjermen) kan mangle etter en full omstart:
         // da tror CarLink at bare telefonen spiller og viser telefonens cover. Koble den til igjen.

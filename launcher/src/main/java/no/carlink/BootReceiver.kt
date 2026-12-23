@@ -121,7 +121,6 @@ object SystemFix {
         }.start()
     }
 
-    /** Musestyringen skal kjøre, men tjenesten er ikke i gang (f.eks. etter en oppdatering): slå den på igjen. */
     fun healMediaListener(ctx: Context) {
         if (MediaListener.connected()) return
         val c = "${ctx.packageName}/no.carlink.MediaListener"
@@ -136,22 +135,6 @@ object SystemFix {
         }.start()
     }
 
-    fun healJoystick(ctx: Context) {
-        val wanted = ctx.prefs().getBoolean("joyMouse", false) || JoyMouseService.homeOnly(ctx)
-        if (!wanted || JoyMouseService.running()) return
-        Thread {
-            Thread.sleep(1500)
-            if (JoyMouseService.running()) return@Thread   // koblet til mens vi ventet
-            val c = JoyMouseService.COMPONENT
-            val d = "$"
-            // Ta den ut og inn igjen, så Android kobler den til på nytt
-            Root.run("""
-                cur=${d}(settings get secure enabled_accessibility_services | sed 's#$c##g; s#::#:#g; s#^:##; s#:${d}##')
-                if [ -z "${d}cur" ] || [ "${d}cur" = "null" ]; then settings put secure enabled_accessibility_services $c
-                else settings put secure enabled_accessibility_services "${d}cur"; sleep 0.3; settings put secure enabled_accessibility_services "${d}cur:$c"; fi
-                settings put secure accessibility_enabled 1
-            """.trimIndent())
-            AppLog.i("joystick", "mouse service was not running – re-enabled")
-        }.start()
-    }
+    /** Musestyringen skal kjøre, men tjenesten er ikke i gang (f.eks. etter en oppdatering). Se MouseRescue. */
+    fun healJoystick(ctx: Context) = MouseRescue.check(ctx)
 }

@@ -18,4 +18,16 @@ class ButtonRulesTest {
     }
     @Test fun backClosesCarLinkPopUpsOverTheHomeScreen() = assertTrue(back(me, popup = true, atHome = true))
     @Test fun normalWhenSwitchedOffOrUnknown() { assertFalse(back("com.google.android.apps.maps", on = false)); assertFalse(back(null)) }
+
+    @Test fun quickSecondPressIsBackToo() {
+        assertTrue(ButtonRules.backAgain(10_000, 10_080)); assertTrue(ButtonRules.backAgain(10_000, 10_449))
+        assertFalse(ButtonRules.backAgain(10_000, 10_450)); assertFalse(ButtonRules.backAgain(10_000, 60_000))
+    }
+    @Test fun noBackYetIsNeverBackAgain() { assertFalse(ButtonRules.backAgain(0, 100)); assertFalse(ButtonRules.backAgain(0, 0)) }
+
+    private val long = 1_000_000L
+    @Test fun aRealJumpAfterAnArrowIsUndone() = assertTrue(ButtonRules.undoJump(1933, long, long))
+    @Test fun leavingWithBackIsNotUndone() = assertFalse(ButtonRules.undoJump(1933, long, 540))     // 20. desember 20:12:13
+    @Test fun leavingWithHomeIsNotUndone() = assertFalse(ButtonRules.undoJump(1353, 337, long))      // 22. desember 21:45:10
+    @Test fun longAfterTheArrowNothingIsUndone() = assertFalse(ButtonRules.undoJump(3001, long, long))
 }

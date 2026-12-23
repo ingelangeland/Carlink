@@ -32,8 +32,10 @@ import kotlin.math.hypot
  * CarInfoService, som skriver hver melding i systemloggen og selv bare lager Tab/Enter.
  * Her leses posisjonen fra loggen (med root), en prikk tegnes over alle apper, trykk blir
  * klikk og hold-og-dra blir rulling. Tab/Enter fra bilen blokkeres mens dette er på.
+ *
+ * Åpen bare for [BackupMouse]: samme mus under et annet tjenestenavn. Bare én av dem er i gang om gangen (se [onServiceConnected]).
  */
-class JoyMouseService : AccessibilityService() {
+open class JoyMouseService : AccessibilityService() {
 
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
@@ -47,7 +49,6 @@ class JoyMouseService : AccessibilityService() {
         const val SCROLL_HOLD = "scrollHold"
         /** Joystick-treningen: får hver melding fra bilen (joystick, knapper) mens opptaket går. */
         @Volatile var frameTap: ((String) -> Unit)? = null
-        const val COMPONENT = "no.carlink.launcher/no.carlink.JoyMouseService"
         @Volatile var instance: JoyMouseService? = null
         @Volatile var lastFrameAt = 0L
         const val CAR_SYSTEM = "com.spd.xhsntg"
@@ -108,9 +109,17 @@ class JoyMouseService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // Aldri to mus: reserven viker for den vanlige, også hvis den vanlige kommer sent (skjermtråden, så de kan ikke krysse hverandre)
+        val other = instance
+        if (other != null && (this is BackupMouse) != (other is BackupMouse)) {
+            AppLog.w("joystick", "both mouse services connected – the backup steps down")
+            if (this is BackupMouse) { disableSelf(); return }
+            other.release(); other.main.removeCallbacksAndMessages(null); other.disableSelf()
+        }
+        started = true
         instance = this
         Hub.onCall = { on -> main.post { callChanged(on) } }
-        AppLog.init(this); AppLog.i("joystick", "mouse service connected"); Perf.startup("mouse service connected")
+        AppLog.init(this); AppLog.i("joystick", "mouse service connected${if (this is BackupMouse) " (backup)" else ""}"); MouseRescue.connected(this); Perf.startup("mouse service connected")
         learn = JoyLearn(this)
         DayNight.onSystem(this, resources.configuration)
         main.postDelayed(brightTick, 3000)
@@ -136,7 +145,7 @@ class JoyMouseService : AccessibilityService() {
         runCatching {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false,
                 object : android.database.ContentObserver(main) {
-                    override fun onChange(selfChange: Boolean) = Brightness.systemChanged(this@JoyMouseService)
+                    override fun onChange(selfChange: Boolean) { if (started) Brightness.systemChanged(this@JoyMouseService) }
                 })
         }
         // Bilens lys-signal (bilskjermens egen innstilling) – reager med en gang det endrer seg
@@ -144,6 +153,7 @@ class JoyMouseService : AccessibilityService() {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor("SETTING_SCREEN_ILL"), false,
                 object : android.database.ContentObserver(main) {
                     override fun onChange(selfChange: Boolean) {
+                        if (!started) return
                         AppLog.i("light", "car lights ${if (Brightness.carLights(this@JoyMouseService)) "on" else "off"}")
                         Brightness.carLightsChanged(this@JoyMouseService)
                     }
@@ -163,7 +173,14 @@ class JoyMouseService : AccessibilityService() {
         apply()
     }
 
-    override fun onDestroy() {
+    private var started = false
+
+    override fun onDestroy() { release(); super.onDestroy() }
+
+    /** Slipp alt. Gjør ingenting for en som aldri kom i gang, eller som alt har sluppet. */
+    private fun release() {
+        if (!started) return
+        started = false
         prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
         learn?.save()
         stop()
@@ -178,8 +195,7 @@ class JoyMouseService : AccessibilityService() {
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
-        instance = null
-        super.onDestroy()
+        if (instance === this) instance = null
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -297,6 +313,7 @@ class JoyMouseService : AccessibilityService() {
     }.getOrNull()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!started) return
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             // CarLinks egne lag (museprikken, dørvarselet) melder seg som «CarLink er fremme». Da husket CarLink feil app,
@@ -890,7 +907,9 @@ class JoyMouseService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         val sinceArrow = now - scrollKeyAt
         if (sinceArrow < 5000) AppLog.i("joystick", "CarLink came to front ${sinceArrow} ms after an arrow (from ${currentPkg}, ${cls?.substringAfterLast('.')})")
-        if (sinceArrow > 3000 || now - homeKeyAt < 2000 || now < allowCarUntil) return
+        val sinceBack = SystemClock.uptimeMillis() - backAt
+        if (sinceArrow <= 3000 && sinceBack < 2000) AppLog.i("joystick", "you left with Back ${sinceBack} ms ago – staying in CarLink")
+        if (!ButtonRules.undoJump(sinceArrow, now - homeKeyAt, sinceBack) || now < allowCarUntil) return
         if (lastAppPkg == null || currentPkg != lastAppPkg) return
         backToLastApp("home screen after arrow button")
     }
@@ -1323,21 +1342,31 @@ class JoyMouseService : AccessibilityService() {
     /** Til loggen ved bom: hvor langt det første klikket var fra nærmeste knapp, og om magneten holdt en knapp. */
     private var lastTapNearest = -1f
     private var lastTapSnapped = false
+    private var lastTapWhy = ""
     private var missLogs = 0
     private var missLogDay = ""
-    private val judgeHit = Runnable { if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) } }
+    private val judgeHit = Runnable { if (!lastTapJudged) judged(corrected = false) }
+
+    /** Siste trykk er avgjort: lær av det – bare når det var knapper å sikte på (TapRules). */
+    private fun judged(corrected: Boolean) {
+        lastTapJudged = true
+        val v = TapRules.verdict(buttonsKnown = lastTapNearest >= 0f, corrected)
+        if (v != TapRules.Verdict.NOT_COUNTED) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
+        if (corrected) log("LEARN $v in $lastTapPkg")
+    }
 
     private fun judgeTap(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         // Samme punkt igjen (under 10 px) er dobbelttrykk eller en app som er treg – ikke en bom
         val moved = hypot(x - lastTapX, y - lastTapY)
-        if (!lastTapJudged && now - lastTapAt < 1500 && moved >= 10f && moved < 140f) {
-            lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = true); log("LEARN miss in $lastTapPkg")
+        if (!lastTapJudged && TapRules.triedAgain(now - lastTapAt, moved)) {
+            judged(corrected = true)
             logMiss("tapped again", now - lastTapAt, x - lastTapX, y - lastTapY)
-        } else if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) }
+        } else if (!lastTapJudged) judged(corrected = false)
         main.removeCallbacks(judgeHit)
         lastTapAt = now; lastTapX = x; lastTapY = y; lastTapPkg = currentPkg; lastTapJudged = false
-        lastTapNearest = targets.minOfOrNull { dist(it, x, y) } ?: -1f
+        val t = tg
+        lastTapNearest = t.rects.minOfOrNull { dist(it, x, y) } ?: -1f; lastTapWhy = t.why
         lastTapSnapped = snapTarget != null
         main.postDelayed(judgeHit, 1600)
     }
@@ -1346,14 +1375,13 @@ class JoyMouseService : AccessibilityService() {
         // Tilbake så raskt etter trykket er ikke et menneske som angrer
         if (SystemClock.uptimeMillis() - lastTapAt < 400) return
         if (!lastTapJudged && SystemClock.uptimeMillis() - lastTapAt < 2000) {
-            lastTapJudged = true; main.removeCallbacks(judgeHit); learn?.tapResult(lastTapPkg, miss = true)
-            log("LEARN miss (back) in $lastTapPkg")
+            main.removeCallbacks(judgeHit); judged(corrected = true)
             logMiss("pressed Back", SystemClock.uptimeMillis() - lastTapAt, null, null)
         }
     }
 
     /**
-     * Én linje i CarLinks logg per bom (høyst 150 per dag), så det kan ses hvor og hvorfor du bommer:
+     * Én linje i CarLinks logg per bom, og per nytt trykk der ingen knapper var kjent (høyst 150 per dag), så det kan ses hvor og hvorfor:
      * appen, hvor på skjermen, hvor langt fra nærmeste knapp, hvor du trykket i stedet, og magneten.
      */
     private fun logMiss(how: String, afterMs: Long, dx: Float?, dy: Float?) {
@@ -1363,13 +1391,14 @@ class JoyMouseService : AccessibilityService() {
         val app = lastTapPkg?.substringAfterLast('.') ?: "?"
         val where = "at ${(lastTapX * 100 / screenW.coerceAtLeast(1f)).toInt()} % across, ${(lastTapY * 100 / screenH.coerceAtLeast(1f)).toInt()} % down"
         val near = when {
-            lastTapNearest < 0f -> "no buttons known"
+            lastTapNearest < 0f -> "windows: ${lastTapWhy.ifEmpty { "not read yet" }}"
             lastTapNearest == 0f -> "on a button"
             else -> "${lastTapNearest.toInt()} px from the nearest button"
         }
         val moved = if (dx != null && dy != null) " · 2nd tap ${dx.toInt().let { if (it >= 0) "+$it" else "$it" }},${dy.toInt().let { if (it >= 0) "+$it" else "$it" }} px" else ""
         val magnet = listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
-        AppLog.i("joystick", "miss in $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
+        val what = if (lastTapNearest < 0f) "tap with no buttons known, not counted as a miss, in" else "miss in"
+        AppLog.i("joystick", "$what $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}" +
             (if (fastResponse()) " · fast response" else ""))
     }
@@ -1504,7 +1533,7 @@ class JoyMouseService : AccessibilityService() {
      * 3.0.1: hentes i en egen tråd. Før sto skjermtråden og ventet mens Android gikk gjennom alle knappene (loggen 12. desember 22:07:29:
      * pekeren sto i 1 s). Lista byttes ut i ett stykke når den er ferdig, så pekeren alltid ser en hel liste.
      */
-    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>)
+    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "")
     @Volatile private var tg = Targets(emptyList(), emptyList())
     private val targets: List<Rect> get() = tg.rects
     private var magnetThread: android.os.HandlerThread? = null
@@ -1532,7 +1561,7 @@ class JoyMouseService : AccessibilityService() {
     }
 
     private fun collectTargets(): Targets {
-        val targets = ArrayList<Rect>(256); val covers = ArrayList<Rect>(8)
+        val targets = ArrayList<Rect>(256); val covers = ArrayList<Rect>(8); val seen = ArrayList<String>(8)
         runCatching {
             val ws = windows ?: return@runCatching
             for (w in ws.sortedByDescending { it.layer }) {
@@ -1543,13 +1572,15 @@ class JoyMouseService : AccessibilityService() {
                 if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
                     (root == null || root.contentDescription == PASSIVE)) { root?.recycle(); w.recycle(); continue }
                 val wb = Rect(); w.getBoundsInScreen(wb)
+                // Til loggen når ingen knapper ble funnet («no buttons known»): hvilke vinduer som lå der, øverst først
+                seen.add("${root?.packageName?.toString()?.substringAfterLast('.') ?: "no content"} type ${w.type} ${wb.width()}x${wb.height()}")
                 if (root != null) { collect(root, 0, targets, covers); root.recycle() }
                 covers.add(wb)
                 w.recycle()
                 if (targets.size > 400) break
             }
         }
-        return Targets(targets, targets.map { box(it) })
+        return Targets(targets, targets.map { box(it) }, if (targets.isEmpty()) seen.joinToString(", ").ifEmpty { "no windows" } else "")
     }
 
     private fun collect(n: AccessibilityNodeInfo, depth: Int, targets: ArrayList<Rect>, covers: List<Rect>) {
