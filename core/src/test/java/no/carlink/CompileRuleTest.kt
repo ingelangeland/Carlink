@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import no.carlink.CompileRule.Next
 import org.junit.Test
 
 class CompileRuleTest {
@@ -58,5 +59,25 @@ class CompileRuleTest {
         assertEquals(null, CompileRule.state(null, "no.carlink.launcher"))
         assertTrue(CompileRule.broken("run-from-apk"))
         assertFalse(CompileRule.broken("speed-profile")); assertFalse(CompileRule.broken(null))
+    }
+
+    @Test fun compilesAtMostTwicePerInstall() {
+        assertEquals(Next.COMPILE, CompileRule.next(68, 0, false))
+        assertEquals(Next.COMPILE, CompileRule.next(68, 1, false))
+        assertEquals(Next.GIVE_UP, CompileRule.next(68, 2, false))
+        assertEquals(Next.COMPILE, CompileRule.next(-1, 1, false))       // fila er borte: oversetteren døde
+        assertEquals(Next.COMPILE, CompileRule.next(0, 1, true))
+        assertEquals(Next.DONE, CompileRule.next(6_000, 1, true))
+        assertEquals(Next.DONE, CompileRule.next(6_000, 0, false))       // oversatt av andre enn CarLink
+        assertEquals(Next.GIVE_UP, CompileRule.next(6_000, 3, false))
+        assertEquals(Next.CHECK_STATE, CompileRule.next(6_000, 1, false)) // stor fil, men aldri sett ferdig
+    }
+
+    @Test fun readsWhenTheScreenWasLastUsed() {
+        assertEquals(8901L, CompileRule.sinceUse("  mLastUserActivityTime=1234567 (8901 ms ago)\n"))
+        assertEquals(0L, CompileRule.sinceUse("  mLastUserActivityTime=1234567 (now)"))
+        assertEquals(null, CompileRule.sinceUse("  mLastUserActivityTimeNoChangeLights=5 (7 ms ago)"))
+        assertEquals(null, CompileRule.sinceUse(null))
+        assertFalse(CompileRule.quiet(59_999)); assertTrue(CompileRule.quiet(60_000))
     }
 }
