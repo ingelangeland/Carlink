@@ -1,6 +1,8 @@
 # CarLink – notes for Claude
 
 Read this first. It is written for Claude Code sessions on the owner's Windows PC.
+Next read **STATUS.md** (one page: where we are now, what comes next). The coordinator reads it after every summary of the chat and before
+every status to the owner, and rewrites it (never appends) in the same turn as anything in it changes (owner, 24 Dec 2026).
 Then read **PLAN.md** (the one list of everything to do or check – keep its status up to date, and add every new item
 there; owner, 21 Dec 2026: «hold kontroll på alle trinnene, så vi ikke misser noe – ingen feil»), **TESTING.md** (the 3.0
 test regime: rules every change follows) and **HANDOVER.md**: what was decided and found in the owner's other Claude
