@@ -117,6 +117,15 @@ object CarPhone {
         return out.sortedByDescending { it.at }.take(KEEP)
     }
 
+    /** Da telefonen koblet til (skjermens teller, som ikke hopper når klokka stilles). -1 = ikke tilkoblet. */
+    @Volatile private var linkedUp = -1L
+    /** Samme tidspunkt på telefonens klokke, som meldingene er stemplet med. 0 = vet ikke. */
+    private fun linkedAt(): Long {
+        if (linkedUp < 0) return 0
+        val now = ClockSync.phoneNow() ?: System.currentTimeMillis().takeIf { !ClockSync.clockWrong(it) } ?: return 0
+        return now - (android.os.SystemClock.elapsedRealtime() - linkedUp)
+    }
+
     private fun arrived(ctx: Context, new: List<Msg>) {
         val before = msgs.value.mapTo(HashSet()) { it.id }
         val fresh = new.filter { it.id !in before && !it.me && kept(it) }
@@ -124,6 +133,8 @@ object CarPhone {
         if (fresh.isNotEmpty() && smsOn(ctx)) {
             unreadConvs.value = unreadConvs.value + fresh.map { it.conv }; unread.value = unreadConvs.value.size
             AppLog.i("phone", "message received (${fresh.size} new, ${fresh.map { it.app }.distinct().joinToString()})")
+            val card = MsgCard.of(fresh, linkedAt())
+            if (card != null) CarNotifs.incoming.tryEmit(card) else AppLog.i("phone", "no message card: older than this connection, or empty")
         }
     }
 
@@ -134,6 +145,7 @@ object CarPhone {
         when (o.optString("t")) {
             "phone" -> {
                 allowed.value = o.optBoolean("on")
+                linkedUp = if (allowed.value) android.os.SystemClock.elapsedRealtime() else -1
                 AppLog.i("phone", if (allowed.value) "calls and messages from the phone: on" else "calls and messages from the phone: not allowed on the phone")
                 val k = o.optString("ck")
                 if (allowed.value && k.isNotBlank() && k != cacheKey) io.post { cacheKey = k; restore(ctx.applicationContext, k); requestBook() }
@@ -179,7 +191,7 @@ object CarPhone {
         Hub.send(JSONObject().put("t", "callcmd").put("do", what).apply { number?.let { put("number", it) }; if (typed) put("typed", true) })
 
     /** Forbindelsen er brutt: samtalen gjelder ikke lenger. Listene beholdes til bilen slås av. */
-    fun disconnected() { allowed.value = false; call.value = null }
+    fun disconnected() { allowed.value = false; linkedUp = -1; call.value = null }
 
     /** Bilen slås av: alt bort fra minnet (det lagrede kan bare leses når telefonen kobler til igjen). */
     fun forget() {

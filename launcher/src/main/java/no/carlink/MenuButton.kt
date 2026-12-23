@@ -25,7 +25,7 @@ object MenuButton {
         "apps" to "All apps",
         "recents" to "Open apps (switcher)",
         "music" to "Music view",
-        "map" to "Map",
+        "map" to "Google Maps",
         "settings" to "CarLink settings",
         "screenoff" to "Screen off",
         "car" to "Car's own system (or back to CarLink from it)",
@@ -59,6 +59,7 @@ object MenuButton {
             v == "back" -> svc?.back()
             v == "screenoff" -> svc?.blackout(true)
             v == "car" -> svc?.toggleCarSystem()
+            v == "map" -> Launch.maps(ctx, "button")
             else -> runCatching {
                 ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)

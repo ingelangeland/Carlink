@@ -23,7 +23,10 @@ adb shell input keyevent 82
 adb install -r -g ut/CarLink-bilskjerm.apk
 adb shell cmd role add-role-holder android.app.role.HOME no.carlink.launcher 2>/dev/null || true
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 6
-adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+# MUS=reserve: samme avspilling med reservemusa (BackupMouse, se MouseRules) – skal gi nøyaktig de samme reaksjonene
+SVC=no.carlink.launcher/no.carlink.JoyMouseService
+if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; fi
+adb shell settings put secure enabled_accessibility_services "$SVC"
 adb shell settings put secure accessibility_enabled 1
 sleep 6
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 4
@@ -57,13 +60,8 @@ extract() {
     sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
     # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
     sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' |
-    # Kjent kappløp (21. desember 2026, også i bilen – på lista til bil-økta): opptaket har to Meny-trykk 0,08 s etter hverandre i
-    # CarLink. Det første er «Tilbake»; om det andre også blir «Tilbake» eller åpner app-veksleren, avgjøres av om første «Tilbake» er
-    # ferdig. Begge utfall regnes som likt – bare akkurat her (rett etter et «Tilbake» i CarLink), alt annet må være helt likt.
-    awk 'BEGIN { B = "joystick: Menu button: one press in no.carlink.launcher (not the home screen) → Back" }
-         drop && $0 == "joystick: Home closed: app switcher" { drop = 0; next }
-         prev == B && $0 == "joystick: Menu button: one press → Open apps (switcher)" { print B; prev = B; drop = 1; next }
-         { print; prev = $0 }' > "$2"
+    # Unntaket for to raske Meny-trykk er borte (23. desember 2026): begge er nå alltid «Tilbake» (ButtonRules.backAgain)
+    cat > "$2"
 }
 # Ett nytt forsøk fra en ren start (CarLink stoppet og startet, tom logg) – bare når det første ga et avvik
 replay_again() {
@@ -72,7 +70,7 @@ replay_again() {
     adb shell settings put secure enabled_accessibility_services '""'; adb shell settings put secure accessibility_enabled 0
     adb shell am force-stop no.carlink.launcher; adb logcat -c; sleep 2
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 6
-    adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+    adb shell settings put secure enabled_accessibility_services "$SVC"
     adb shell settings put secure accessibility_enabled 1; sleep 8
     for i in $(seq 1 12); do adb logcat -d | grep -q 'mouse service connected' && break; sleep 2; done
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 4
@@ -98,6 +96,11 @@ A="$OUT/avspilling.txt"
   for what in "Menu button:" "Home button:" "wheel button" "doors:" "hang-up button"; do
     n=$(grep -c "$what" "$A")
     [ "$n" -gt 0 ] && echo "  OK   «$what» $n gang(er)" || fail "ingen «$what» – bilens knapp ble ikke forstått"
+  done
+  # Girspaken og bilens reverssignal i den innspilte ryggingen (20. desember 19:40:35–19:40:40)
+  for what in "gear P → R" "gear R → P" "the car's reverse signal on" "the car's reverse signal off"; do
+    n=$(grep -c "$what" "$A")
+    [ "$n" = 1 ] && echo "  OK   «$what» 1 gang" || fail "«$what» $n ganger (ventet 1)"
   done
   c=$(grep -c 'caught WARN' "$A")
   [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -A3 'caught WARN' "$A" | head -20 | sed 's/^/       /'; }

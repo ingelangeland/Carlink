@@ -42,6 +42,7 @@ object Perf {
     @Synchronized fun startupFinished(step: String) {
         if (startupDone) return
         startup(step)
+        pictureLineAt = SystemClock.uptimeMillis()
         startupDone = true
         var prev = 0L
         val parts = marks.joinToString(" → ") { (n, t) -> val d = t - prev; prev = t; "$n +${sec(d)}" }
@@ -71,17 +72,52 @@ object Perf {
     }
 
     private val early = StartFrames()
+    private val steps = StartSteps()
+    private val tasks = StartTasks()
+    @Volatile private var openedAt = 0L        // uptimeMillis da hjemmeskjermen åpnet, 0 = ikke åpnet
+    /** Når linja «first picture on the screen» ble skrevet (den kommer før tegningen, se [reportStart]). */
+    @Volatile private var pictureLineAt = 0L
 
-    /** Skriv delene og de første bildene i loggen (kalles når hjemmeskjermen åpnes; én gang per oppstart). */
-    fun reportStart(afterMs: Long = 8_000) {
-        early.begin(SystemClock.uptimeMillis())
+    /** Merk et steg mens hjemmeskjermen åpnes (til linja «opening step by step»). Første gang per navn teller. */
+    fun step(name: String) { if (partsOn) steps.mark(name, SystemClock.uptimeMillis()) }
+
+    /**
+     * Skriv delene og de første bildene i loggen (kalles når hjemmeskjermen åpnes; én gang per oppstart).
+     * «first picture on the screen» i SUMMARY er skrevet FØR det første bildet er tegnet (Android 9 måler bare i første runde), så
+     * den er 0,1–0,5 s for tidlig (målt 23. desember 2026). Den beholdes så gamle logger kan sammenlignes; den riktige tiden står i
+     * «first picture really shown».
+     */
+    fun reportStart(sourceDir: String, afterMs: Long = 8_000) {
+        openedAt = SystemClock.uptimeMillis()
+        early.begin(openedAt)
+        extendTaskWatch(6_000)
         Handler(Looper.getMainLooper()).postDelayed({
             if (!partsOn) return@postDelayed
             partsOn = false
             AppLog.i("startup", "parts on the screen thread: " + parts.entries.joinToString(" · ") { "${it.key} ${it.value / 1_000_000} ms" })
             AppLog.i("startup", early.summary())
+            early.firstShownAt.takeIf { it > 0 }?.let { shown ->
+                AppLog.i("startup", "first picture really shown ${shown - openedAt} ms after the home screen opened" +
+                    if (pictureLineAt > 0) " (${shown - pictureLineAt} ms after the «first picture» line)" else "")
+            }
+            AppLog.i("startup", "opening step by step: " + steps.summary())
+            AppLog.i("startup", "jobs on the screen thread, first 5 s: " + tasks.summary())
+            early.slowest().forEach { AppLog.i("startup", "slow picture $it") }
+            // Filene leses utenfor skjermtråden
+            Thread({ AppLog.i("startup", "compiled code: ${compiledSize(sourceDir)}") }, "carlink-odex").start()
         }, afterMs)
     }
+
+    /** Hvor mye av CarLinks kode Android har oversatt på forhånd: «base.odex 69 kB». Nesten ingenting = koden oversettes mens den kjører. */
+    fun compiledSize(sourceDir: String): String = compiledKb(sourceDir).let { if (it < 0) "none found" else "base.odex $it kB" }
+
+    /**
+     * Størrelsen på den oversatte koden i kB, eller -1 når den ikke finnes. Mappa kan ikke listes av en vanlig app (Android 9), men en fil
+     * med kjent navn kan slås opp – derfor prøves navnene Android bruker.
+     */
+    fun compiledKb(sourceDir: String): Long =
+        listOf("arm64", "arm", "x86_64", "x86").map { File(File(sourceDir).parentFile, "oat/$it/base.odex") }
+            .firstOrNull { it.exists() }?.let { it.length() / 1024 } ?: -1L
 
     /** Kjør [block] og skriv i loggen hvis det tok minst [warnMs]. */
     inline fun <T> timed(tag: String, what: String, warnMs: Long, block: () -> T): T {
@@ -104,20 +140,28 @@ object Perf {
      * Bare til loggen (19. desember: pekeren og skjermen hakket de første minuttene etter start): hvilke oppgaver holder
      * skjermtråden i 150 ms eller mer de første [ms] etter start. Endrer ingenting i hvordan CarLink virker, og slår seg av selv.
      */
-    fun watchSlowTasks(ms: Long = 180_000) {
+    fun watchSlowTasks(ms: Long = 180_000) = extendTaskWatch(ms)
+
+    private var taskUntil = 0L
+
+    /** Følg med på jobbene på skjermtråden i minst [ms] til. Er vakten alt i gang, fortsetter den bare lenger. Kalles på skjermtråden. */
+    private fun extendTaskWatch(ms: Long) {
         val looper = Looper.getMainLooper()
-        val until = SystemClock.uptimeMillis() + ms
+        val running = taskUntil != 0L
+        taskUntil = maxOf(taskUntil, SystemClock.uptimeMillis() + ms)
+        if (running) return
         var t0 = 0L; var what = ""; var found = 0
         looper.setMessageLogging { s ->
             val now = SystemClock.uptimeMillis()
             if (s.startsWith(">")) { t0 = now; what = s }
-            else if (s.startsWith("<")) {
+            else if (s.startsWith("<") && t0 != 0L) {
                 val d = now - t0
+                if (openedAt != 0L && partsOn && now - openedAt < 5_000) tasks.add(what, d)
                 if (d >= 150 && found < 20) {
                     found++
                     AppLog.w("perf", "screen thread busy $d ms: " + what.substringAfter("Dispatching to ").replace(Regex("""\{[0-9a-f]+\}"""), "").take(160))
                 }
-                if (now > until) { looper.setMessageLogging(null); AppLog.i("perf", "busy-task watch over ($found found)") }
+                if (now > taskUntil) { taskUntil = 0L; looper.setMessageLogging(null); AppLog.i("perf", "busy-task watch over ($found found)") }
             }
         }
     }
@@ -196,27 +240,37 @@ object Perf {
         val stats = FrameStats()
         runCatching {
             activity.window.addOnFrameMetricsAvailableListener(Window.OnFrameMetricsAvailableListener { _, m, _ ->
-                if (partsOn) early.add(SystemClock.uptimeMillis(), m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000)
+                if (partsOn) addEarly(m)
                 if (Build.VERSION.SDK_INT >= 26 && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
                 stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, m)
             }, h)
         }
     }
 
+    private fun addEarly(m: FrameMetrics) {
+        val total = m.getMetric(FrameMetrics.TOTAL_DURATION)
+        val now = SystemClock.uptimeMillis()
+        // Bildet var levert ved starten + hele varigheten; meldingen om det kommer litt senere på denne tråden
+        val done = if (Build.VERSION.SDK_INT >= 26) (m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) + total) / 1_000_000 else now
+        early.add(now, total / 1_000_000, done, STAGES.map { (k, id) -> k to m.getMetric(id).coerceAtLeast(0) / 1_000_000 })
+    }
+
+    /** Delene Android deler et bilde opp i. */
+    private val STAGES = linkedMapOf(
+        "waiting for the app" to FrameMetrics.UNKNOWN_DELAY_DURATION, "touch" to FrameMetrics.INPUT_HANDLING_DURATION,
+        "animation" to FrameMetrics.ANIMATION_DURATION, "layout" to FrameMetrics.LAYOUT_MEASURE_DURATION,
+        "drawing" to FrameMetrics.DRAW_DURATION, "handing over pictures" to FrameMetrics.SYNC_DURATION,
+        "graphics commands" to FrameMetrics.COMMAND_ISSUE_DURATION, "graphics chip" to FrameMetrics.SWAP_BUFFERS_DURATION)
+
     private class FrameStats {
         var start = SystemClock.uptimeMillis(); var total = 0; var slow = 0; var freeze = 0
         var worst = 0L; var worstWhere = ""
 
         /** Hvor tiden gikk i de trege bildene (nanosekunder), så loggen sier hva som bør gjøres lettere. */
-        private val stages = linkedMapOf(
-            "waiting for the app" to FrameMetrics.UNKNOWN_DELAY_DURATION, "touch" to FrameMetrics.INPUT_HANDLING_DURATION,
-            "animation" to FrameMetrics.ANIMATION_DURATION, "layout" to FrameMetrics.LAYOUT_MEASURE_DURATION,
-            "drawing" to FrameMetrics.DRAW_DURATION, "handing over pictures" to FrameMetrics.SYNC_DURATION,
-            "graphics commands" to FrameMetrics.COMMAND_ISSUE_DURATION, "graphics chip" to FrameMetrics.SWAP_BUFFERS_DURATION)
         private val spent = HashMap<String, Long>()
 
         fun add(ms: Long, m: FrameMetrics) {
-            if (ms > 34) for ((k, id) in stages) spent[k] = (spent[k] ?: 0L) + m.getMetric(id).coerceAtLeast(0)
+            if (ms > 34) for ((k, id) in STAGES) spent[k] = (spent[k] ?: 0L) + m.getMetric(id).coerceAtLeast(0)
             val now = SystemClock.uptimeMillis()
             if (now - start > 60_000) report(now)
             total++
