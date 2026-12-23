@@ -544,6 +544,8 @@ class ReceiverActivity : AppCompatActivity() {
             val pkg = i.getStringExtra("hidedemo").orEmpty()
             JoyMouseService.instance?.openHidden(pkg) { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }, 3000)
+        if (i.getBooleanExtra("navcheck", false)) window.decorView.postDelayed({ NavCheck.run(this) }, 1500)
+        DemoFeeder.carNav = i.getBooleanExtra("navcar", false)
         val show = i.getStringExtra("show") ?: return
         DemoFeeder.showNav = show == "nav"
         DemoFeeder.longNav = i.getBooleanExtra("navlong", false)

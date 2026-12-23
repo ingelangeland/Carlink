@@ -35,6 +35,7 @@ object DemoFeeder {
     @Volatile var showNav = false
     /** Lang veitekst og lang rest i navigasjonskortet (simuleringen: ingenting skal kuttes med stor skrift). */
     @Volatile var longNav = false
+    @Volatile var carNav = false
 
     private var job: Job? = null
     private var idx = 0
@@ -185,7 +186,7 @@ object DemoFeeder {
                 var dist = 600
                 var minutes = 14
                 while (isActive) {
-                    Hub.remoteNav.value = if (!showNav) null else if (longNav) Hub.NavInfo("1.2 km",
+                    Hub.remoteNav.value = if (!showNav) null else if (carNav) Hub.NavInfo("0 m", "Head east", "5 hr 34 min · 354 km · 7:33 PM ETA", arrow, 98) else if (longNav) Hub.NavInfo("1.2 km",
                         "At the roundabout, take the 2nd exit onto Ring 3 toward E18/Drammen/Ålgård and keep right at the fork",
                         "12 hr 45 min · 1,204 km · 11:45 PM ETA", arrow, 99) else {
                         val d = if (dist >= 1000) "%.1f km".format(dist / 1000f) else "${(dist / 10) * 10} m"
