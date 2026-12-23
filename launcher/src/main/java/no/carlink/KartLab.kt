@@ -222,8 +222,7 @@ class KartLabActivity : Activity() {
 
     private fun fullMaps() {
         AppLog.i("mapwindow", "opening normal full-screen Maps")
-        val i = packageManager.getLaunchIntentForPackage(target()) ?: return
-        runCatching { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { AppLog.w("mapwindow", "full-screen Maps failed: $it") }
+        KartLab.send("full")
     }
 
     /** Maps, eller (bare i emulatoren) appen testen ber om. */
@@ -270,18 +269,19 @@ class KartLabActivity : Activity() {
 
     private fun close(why: String) {
         if (closing) return
-        closing = true
+        closing = true; showHome = !stopped
         AppLog.i("mapwindow", "closing ($why)")
         KartLab.send("close")
         main.postDelayed({ goHome() }, 2500)      // svarer ikke hjelperen, skal du ut likevel
     }
 
     private var home = false
+    private var showHome = false      // avgjøres når du lukker: når Maps flyttes tilbake, er prøven et øyeblikk skjult
     private fun goHome() {
         if (home) return
         home = true; closing = true
         AppLog.i("mapwindow", "trial closed after ${(SystemClock.elapsedRealtime() - openedAt) / 1000} s · ${Perf.memSummary()}")
-        if (!stopped) startActivity(Intent(this, ReceiverActivity::class.java)
+        if (showHome) startActivity(Intent(this, ReceiverActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra("show", "home"))
         finish()
     }
@@ -290,9 +290,9 @@ class KartLabActivity : Activity() {
     private val tooLong = Runnable { close("not shown for two minutes") }
     override fun onStart() { super.onStart(); stopped = false; main.removeCallbacks(tooLong); AppLog.i("mapwindow", "trial visible") }
     override fun onStop() { stopped = true; AppLog.i("mapwindow", "trial hidden"); if (!closing) main.postDelayed(tooLong, 120_000); super.onStop() }
-    override fun onResume() { super.onResume(); AppLog.i("mapwindow", "focus: CarLink") }
+    override fun onResume() { super.onResume(); AppLog.i("mapwindow", "focus: CarLink"); if (!closing) KartLab.send("focus") }
     override fun onPause() { AppLog.i("mapwindow", "focus: away from CarLink"); super.onPause() }
-    override fun onDestroy() { main.removeCallbacksAndMessages(null); 
+    override fun onDestroy() { main.removeCallbacksAndMessages(null)
         if (KartLab.owner === this) { if (!closing) KartLab.send("close"); KartLab.listener = null; KartLab.owner = null }
         AppLog.i("mapwindow", "trial ended"); super.onDestroy()
     }

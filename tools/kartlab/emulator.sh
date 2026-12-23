@@ -53,6 +53,7 @@ trykk() {
 utinn() {
   P0=$(pid); press "Full Maps"; sleep 4; shot 2-full; state fullskjerm
   apne igjen; shot 3-tilbake; state "tilbake i feltet"
+  adb shell am start -n $ACT --es app "$APP" > /dev/null; sleep 4; state "åpnet mens den alt vises (Maps skal ha fokus)"
   adb shell input keyevent 3; sleep 3; shot 4-hjem; state Hjem
   apne igjen; shot 5-inn-igjen; state "inn igjen"
   say "minne: $(adb shell dumpsys meminfo $PKG | grep -m1 TOTAL | tr -d '\r') | app: $(adb shell dumpsys meminfo "$APP" | grep -m1 TOTAL | tr -d '\r')"

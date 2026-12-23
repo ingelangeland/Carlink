@@ -87,6 +87,9 @@ object MapHelper {
             "surface" -> surface(c)
             "nosurface" -> { shown = false; display?.surface = null }
             "launch" -> { c.getString("component")?.let { component = it }; launch() }
+            "full" -> full()
+            // CarLink fikk fokus mens feltet vises (prøven ble åpnet på nytt): uten fokus står Maps på pause
+            "focus" -> if (shown && mapsHere() && !focusedHere()) launch()
             "touch" -> {
                 @Suppress("DEPRECATION") val e = c.getParcelable<android.os.Parcelable>("event") as InputEvent
                 val f = forwarder ?: return
@@ -126,6 +129,16 @@ object MapHelper {
         Class.forName("android.view.IWindowSession").getMethod("updateTapExcludeRegion", Class.forName("android.view.IWindow"), int, int, int, int, int)
             .invoke(session, win, 1, 0, 0, 1920, 720)
     }.onFailure { event("error", "tap region: ${cause(it)}") }
+
+    /** Android 9 flytter ikke en app som alt har fokus. Derfor får CarLink fokus først, og så åpnes Maps på hovedskjermen. */
+    private fun full() {
+        val c = component ?: return
+        val front = stacks().firstOrNull { it.display == 0 && it.tasks.isNotEmpty() }?.tasks?.last()
+        shown = false
+        if (front != null) am.javaClass.getMethod("setFocusedTask", int).invoke(am, front)
+        val out = exec("cmd", "activity", "start-activity", "--display", "0", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", c)
+        event("full-screen", "${out.replace('\n', ' ').take(200)} · still in the field: ${mapsHere()}")
+    }
 
     private fun launch() {
         val c = component ?: return
