@@ -96,7 +96,7 @@ class MediaListener : NotificationListenerService() {
     /** Én linje per rute: hvor stort pilbildet fra Google Maps egentlig er (PLAN 2.16). Ingen tekst fra ruten – stedsnavn er private. */
     private fun logNavPicture(n: Notification, d: android.graphics.drawable.Drawable) = runCatching {
         val type = if (android.os.Build.VERSION.SDK_INT >= 28) n.getLargeIcon()?.type else null
-        val kind = when (type) { null -> "unknown"; 1 -> "bitmap"; 2 -> "resource"; 5 -> "adaptive bitmap"; else -> "type $type" }
+        val kind = mapOf(1 to "bitmap", 2 to "resource", 5 to "adaptive bitmap")[type] ?: "type $type"
         val b = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
         AppLog.i("nav", "arrow picture: $kind, ${d.javaClass.simpleName}, ${if (b != null) "${b.width}x${b.height} at ${b.density} dpi" else "${d.intrinsicWidth}x${d.intrinsicHeight}"}, " +
             "screen ${resources.displayMetrics.densityDpi} dpi, read as 96x96")
