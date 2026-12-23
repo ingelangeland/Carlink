@@ -109,10 +109,12 @@ object Perf {
     }
 
     /** Hvor mye av CarLinks kode Android har oversatt på forhånd: «base.odex 69 kB». Nesten ingenting = koden oversettes mens den kjører. */
-    fun compiledSize(sourceDir: String): String = runCatching {
-        val f = File(File(sourceDir).parentFile, "oat").walkTopDown().maxDepth(2).firstOrNull { it.name == "base.odex" }
-        if (f == null) "none found" else "base.odex ${f.length() / 1024} kB"
-    }.getOrElse { "could not read (${it.javaClass.simpleName})" }
+    fun compiledSize(sourceDir: String): String = compiledKb(sourceDir).let { if (it < 0) "none found" else "base.odex $it kB" }
+
+    /** Størrelsen på den oversatte koden i kB, eller -1 når den ikke finnes eller ikke kan leses. */
+    fun compiledKb(sourceDir: String): Long = runCatching {
+        File(File(sourceDir).parentFile, "oat").walkTopDown().maxDepth(2).firstOrNull { it.name == "base.odex" }?.let { it.length() / 1024 }
+    }.getOrNull() ?: -1L
 
     /** Kjør [block] og skriv i loggen hvis det tok minst [warnMs]. */
     inline fun <T> timed(tag: String, what: String, warnMs: Long, block: () -> T): T {
