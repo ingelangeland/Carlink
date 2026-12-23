@@ -769,8 +769,8 @@ class JoyMouseService : AccessibilityService() {
         val msg = n.conv.isNotBlank()      // en melding følger valget for meldinger, ikke klokkeknappens
         if (!CarNotifs.popupOn(this) || !(if (msg) CarPhone.smsOn(this) else CarNotifs.on(this)) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
         if (msg && PhoneCard.showing(n.conv)) { AppLog.i("phone", "no message card: the conversation is open"); return }
-        if (msg) AppLog.i("phone", "message card shown (${n.app}${if (n.more > 0) ", ${n.more} more" else ""})")
         if (notifWindow?.show(n) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+        if (msg) AppLog.i("phone", if (notifWindow?.showing == true) "message card shown (${n.app}${if (n.more > 0) ", ${n.more} more" else ""})" else "message card could not be shown")
     }
 
     private fun showCall(c: CarPhone.Call?) {

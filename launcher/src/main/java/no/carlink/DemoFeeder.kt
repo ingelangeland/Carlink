@@ -243,6 +243,7 @@ object DemoFeeder {
             contacts, true)
         // Meldingskortet: samme vei som fra telefonen – to nye meldinger, og en gammel som ikke skal telles med
         if (what == "message") {
+            AppLog.mirror = true      // CarLinks egen logg også til systemloggen, så simuleringen kan sjekke at kortet kom
             CarPhone.received(app ?: return, org.json.JSONObject().put("t", "phone").put("on", true))
             fun j(id: String, at: Long, text: String) = org.json.JSONObject().put("id", id).put("c", "sms:90000000").put("ti", "Kari Nordmann").put("f", "Kari Nordmann")
                 .put("x", text).put("at", at).put("me", false).put("a", "SMS").put("p", "900 00 000")

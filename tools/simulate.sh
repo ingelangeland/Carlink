@@ -307,7 +307,7 @@ adb logcat -d > "$OUT/logcat.txt"
   echo -n "  bilskjerm: "; grep -m1 "TOTAL PSS" "$OUT/minne-bilskjerm.txt" || true
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
-  echo; echo "Meldingskort (skal være ett, med «1 more»):"; grep "message card" "$OUT/logcat.txt" | sed 's/^.*message card/  message card/'; grep -q "message card shown" "$OUT/logcat.txt" || echo "  INGEN"
+  echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null
