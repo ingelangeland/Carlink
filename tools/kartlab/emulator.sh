@@ -36,6 +36,7 @@ apne() {
 }
 bredde() { local n; n=$(antall ' resized'); press Width; vent "$n" 10 ' resized'; sleep 2; shot "$1"; state "$1"; }
 trykk() {
+  local n
   adb logcat -b events -c; P0=$(pid)
   adb shell input tap 1212 68; sleep 6      # «Skip» på Maps' velkomstside
   adb shell input tap 600 60; sleep 3; shot 2-trykk; state "etter trykk"
@@ -46,6 +47,8 @@ trykk() {
   say "hendelser under breddebytte:"; hendelser
   adb shell input keyevent 4; sleep 3; shot 7-tilbake; state "Tilbake én gang"
   adb shell input keyevent 4; sleep 4; shot 8-tilbake; state "Tilbake to ganger"
+  # Settings-søket med tastatur mister fokus ved breddebytte (Android 9). Close skal virke likevel.
+  if applog | tail -1 | grep -q 'trial ended'; then say "Tilbake førte ut"; else n=$(antall 'trial closed'); press Close; vent "$n" 8 'trial closed'; sleep 2; shot 9-close; state "Close etter Tilbake"; fi
   say "hjelper igjen: $(adb shell ps -A -o PID,USER,ARGS | grep -c '[M]apHelper')"
   say "prosess før $P0, etter $(pid)"
   adb shell dumpsys gfxinfo "$APP" | grep -E 'Total frames|Janky|percentile' | tr -d '\r' | tee -a "$R"

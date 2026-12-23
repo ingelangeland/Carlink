@@ -27,6 +27,8 @@ object MapHelper {
     private var forwarder: Any? = null
     private var component: String? = null
     private var shown = false
+    private var carlinkFocused = false
+    private var hadMaps = false
     private var lastState = ""
     private val displayId get() = display?.display?.displayId ?: -1
 
@@ -88,8 +90,8 @@ object MapHelper {
             "nosurface" -> { shown = false; display?.surface = null }
             "launch" -> { c.getString("component")?.let { component = it }; launch() }
             "full" -> full()
-            // CarLink fikk fokus mens feltet vises (prøven ble åpnet på nytt): uten fokus står Maps på pause
-            "focus" -> if (shown && mapsHere() && !focusedHere()) launch()
+            "focus" -> carlinkFocused = true
+            "nofocus" -> carlinkFocused = false
             "touch" -> {
                 @Suppress("DEPRECATION") val e = c.getParcelable<android.os.Parcelable>("event") as InputEvent
                 val f = forwarder ?: return
@@ -168,6 +170,11 @@ object MapHelper {
         val here = stacks().filter { it.display == displayId && it.tasks.isNotEmpty() }
         val now = if (here.isEmpty()) "empty – Maps has left the field" else "${here.first().top}, ${if (focusedHere()) "in focus" else "not in focus"}"
         if (now != lastState) { lastState = now; event("field-shows", now) }
+        if (here.isNotEmpty()) hadMaps = true
+        else if (hadMaps) { hadMaps = false; event("left"); return }      // Tilbake i Maps: ut av prøven, ikke et tomt felt
+        // Prøven ble åpnet på nytt mens den alt vises, og fikk fokus: uten fokus står Maps på pause.
+        // Bare når CarLink selv har fokus – aldri når noe annet (anrop, kamera) ligger foran.
+        if (here.isNotEmpty() && carlinkFocused && !focusedHere()) launch()
     }
 
     /**

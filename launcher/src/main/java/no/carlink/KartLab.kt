@@ -238,6 +238,7 @@ class KartLabActivity : Activity() {
                 else KartLab.send("launch") { putString("component", c.flattenToShortString()) }
             }
             "closed" -> goHome()
+            "left" -> close("Maps left the field, as with Back")
             "ended" -> if (!closing) status.text = "Helper stopped – press Close"
         }
     }
@@ -291,7 +292,7 @@ class KartLabActivity : Activity() {
     override fun onStart() { super.onStart(); stopped = false; main.removeCallbacks(tooLong); AppLog.i("mapwindow", "trial visible") }
     override fun onStop() { stopped = true; AppLog.i("mapwindow", "trial hidden"); if (!closing) main.postDelayed(tooLong, 120_000); super.onStop() }
     override fun onResume() { super.onResume(); AppLog.i("mapwindow", "focus: CarLink"); if (!closing) KartLab.send("focus") }
-    override fun onPause() { AppLog.i("mapwindow", "focus: away from CarLink"); super.onPause() }
+    override fun onPause() { AppLog.i("mapwindow", "focus: away from CarLink"); if (!closing) KartLab.send("nofocus"); super.onPause() }
     override fun onDestroy() { main.removeCallbacksAndMessages(null)
         if (KartLab.owner === this) { if (!closing) KartLab.send("close"); KartLab.listener = null; KartLab.owner = null }
         AppLog.i("mapwindow", "trial ended"); super.onDestroy()

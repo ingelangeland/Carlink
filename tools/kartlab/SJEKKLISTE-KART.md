@@ -28,10 +28,11 @@ Måling = `adb -s <skjerm> shell sh < tools/kartlab/bil-maal.sh >> bilokt-result
 - [ ] Trykk **Full Maps**, start en kort rute der, og hør at stemmen virker.
 - [ ] Åpne «Map window trial» igjen: ruten skal fortsatt gå, nå i feltet. Bytt bredde én gang: ruten går videre.
 - [ ] Trykk Maps' søkefelt i vinduet: hvor kommer tastaturet, og havner bokstavene i søket? (Går det ikke, er det greit – da åpner søk vanlig Maps.)
+      Bytt så bredde én gang mens tastaturet er oppe. I emulatoren sluttet et annet søk (Settings) å svare da. Noter om Maps gjør det samme.
 
 ## 4. Ut igjen (2 min)
 - [ ] **Hjem** fra hjemknappen/musen: CarLinks hjemskjerm. Åpne prøven igjen: kartet er tilbake.
-- [ ] **Tilbake**: noter hva som skjer (Maps får trykket først; det kan ta flere trykk å komme ut).
+- [ ] **Tilbake**: Maps får trykket først. Når Maps er på kartet, skal ett trykk føre til hjemskjermen etter ca. 1 s. Åpne prøven igjen.
 - [ ] **Close**: hjemskjermen kommer, Maps ligger ikke igjen øverst. Ruten skal fortsatt snakke.
 - [ ] Ta måling **etter**: bare én skjerm, ingen `MapHelper`, 0 wake locks.
 
