@@ -99,7 +99,8 @@ class MediaListener : NotificationListenerService() {
         select(null)
         try {
             val all = activeNotifications
-            all?.forEach { onNotificationPosted(it) }
+            // Merkede ruter først: ellers kunne en kartnedlasting vises som pil et øyeblikk rett etter oppstart
+            all?.sortedByDescending { it.notification.category == Notification.CATEGORY_NAVIGATION }?.forEach { onNotificationPosted(it) }
             // En pil fra før lytteren falt ut, der ruten tok slutt i mellomtiden: ingen andre ville fjernet den.
             // Fikk vi ikke lest varslene, vet vi ikke: vent litt på en oppdatering fra Maps
             if (navKey == null) { if (all != null) clearNav("the route ended while CarLink could not see it") else clearNavLater() }
