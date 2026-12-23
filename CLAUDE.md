@@ -52,6 +52,14 @@ change the same files, only one builds at a time, and only one uses adb. At the 
 after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, all simulations green; (5) the way
 back; (6) proven / likely / not tested, kept apart. The coordinator reads the diff and sends it back if anything is missing or unclear. An
 unexplained result counts as an error until it is explained. When in doubt: stop and ask, never fill in with a guess.
+**Tighter rounds (owner, 24 Dec 2026: «vi må stramme opp chattene, de bruker for mye tid og gjør for mye enkle feil»):**
+- Try it on the PC first. A new check or script is run there against a log that must pass and one that must fail before anything is pushed.
+- One push with everything gathered, then at most one correction round on GitHub. If that fails too: stop and ask the coordinator.
+- A measurement is planned before it starts (what, how, compared with what) and run once. No clear answer → report «not proven» with the numbers.
+- Only what the assignment says. Other ideas go in the report, not in the code.
+- The report is at most one page and comes as soon as the work is done.
+- The coordinator gives the whole assignment at the start, and does not add to it on the way unless the owner asks for it.
+
 If you were started by the owner directly and not by the coordinator: ask the owner before changing anything.
 
 ## What CarLink is
