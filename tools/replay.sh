@@ -97,6 +97,11 @@ A="$OUT/avspilling.txt"
     n=$(grep -c "$what" "$A")
     [ "$n" -gt 0 ] && echo "  OK   «$what» $n gang(er)" || fail "ingen «$what» – bilens knapp ble ikke forstått"
   done
+  # Girspaken og bilens reverssignal i den innspilte ryggingen (20. desember 19:40:35–19:40:40)
+  for what in "gear P → R" "gear R → P" "the car's reverse signal on" "the car's reverse signal off"; do
+    n=$(grep -c "$what" "$A")
+    [ "$n" = 1 ] && echo "  OK   «$what» 1 gang" || fail "«$what» $n ganger (ventet 1)"
+  done
   c=$(grep -c 'caught WARN' "$A")
   [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -A3 'caught WARN' "$A" | head -20 | sed 's/^/       /'; }
   grep -q 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" && grep -A3 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" | grep -q carlink && fail "CarLink krasjet"

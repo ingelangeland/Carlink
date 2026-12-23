@@ -39,7 +39,7 @@ wait for the simulations would add ~15 min per release – the owner decides.)
 6. **Emulator simulation** (Android 9, 1920×720 and others): CarLink must not crash, the tunnel drive must dim and
    un-dim at the right places. Screenshots, frame times and memory go to the release `simulering` as a report
    (emulator timing is too uneven to block on – real numbers come from the car log, section 4).
-7. **Replay of real car messages** (job `bil-avspilling`, since 3.1.6): 2532 messages recorded in the owner's car on
+7. **Replay of real car messages** (job `bil-avspilling`, since 3.1.6): 2558 messages recorded in the owner's car on
    20 Dec 2026 (joystick, Menu/Home, scroll buttons, wheel, doors, sound) go through CarLink's own decoding and handling
    with the recorded timing. Red if not all messages pass, the pointer gets < 900 positions, Menu/Home/wheel/doors/hang-up
    are not seen, an error is caught, or CarLink restarts or crashes (`RAPPORT-bil-avspilling.txt`). Since 3.3.3 every reaction
