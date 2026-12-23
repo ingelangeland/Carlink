@@ -198,12 +198,14 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
     /** Lukk appene slik Androids egen app-veksler gjør: fjern vinduene deres. Går ikke det, stoppes appen med makt (som før). */
     private fun remove(list: List<Task>) {
         val apk = context.applicationInfo.sourceDir
+        // Google Maps navigerer videre i bakgrunnen når bare vinduet lukkes: for eieren er ruten slutt, så da stoppes den helt
+        val navigating = Hub.localNav.value != null
         Thread {
             val ids = list.flatMap { it.ids }
             val out = if (ids.isEmpty()) "" else
                 Root.run("CLASSPATH=$apk app_process /system/bin no.carlink.TaskCloser ${ids.joinToString(" ")}").orEmpty()
             val done = Regex("""(?m)^REMOVED (\d+)""").findAll(out).map { it.groupValues[1].toInt() }.toSet()
-            val left = list.filter { t -> t.ids.isEmpty() || t.ids.none { it in done } }
+            val left = list.filter { t -> t.ids.isEmpty() || t.ids.none { it in done } || NavRule.stopWhenClosed(t.pkg, MediaListener.MAPS_PKG, navigating) }
             if (left.isNotEmpty()) Root.run(left.joinToString("\n") { "am force-stop ${it.pkg}" })
             (list - left.toSet()).forEach { closed.remove(it.pkg) }     // borte fra Androids liste: ikke noe å skjule lenger
             AppLog.i("app", "app switcher closed: " + list.joinToString(", ") { it.label + if (it in left) " (force-stopped)" else "" })

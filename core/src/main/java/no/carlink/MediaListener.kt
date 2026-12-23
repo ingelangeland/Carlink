@@ -60,6 +60,7 @@ class MediaListener : NotificationListenerService() {
         /** Varslene som ligger på enheten nå. */
         fun active(): List<StatusBarNotification> = runCatching { instance?.activeNotifications?.toList() }.getOrNull().orEmpty()
         const val MAPS_PKG = "com.google.android.apps.maps"
+        private const val NAV_CHECK_MS = 30_000L
         fun isEnabled(ctx: Context) = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
     }
 
@@ -85,13 +86,37 @@ class MediaListener : NotificationListenerService() {
         try { msm?.addOnActiveSessionsChangedListener(sessionsListener, cn(), main) }
         catch (e: SecurityException) { AppLog.w("music", "could not follow the music: ${e.message}") }
         select(null)
-        try { activeNotifications?.forEach { onNotificationPosted(it) } } catch (e: Exception) { AppLog.caught("music: reading notifications", e) }
+        try {
+            activeNotifications?.forEach { onNotificationPosted(it) }
+            // En pil fra en tidligere utgave av lytteren, der ruten tok slutt i mellomtiden: ingen andre ville fjernet den
+            if (navShown == null && Hub.localNav.value != null) { Hub.localNav.value = null; AppLog.i("nav", "arrow gone: the route ended while CarLink could not see it") }
+        } catch (e: Exception) { AppLog.caught("music: reading notifications", e) }
     }
 
     // ---------------- Navigasjon: les Google Maps sitt navigasjonsvarsel (neste sving, avstand, ankomst)
 
-    private var navKey: String? = null
+    private var navShown: NavRule.Shown? = null
+    private var navSince = 0L
     private var navPictureLogged = false
+
+    /** Sikkerhetsnett, bare mens pila vises: står varselet der fortsatt? Henter bare det ene varselet. */
+    private val navCheck = object : Runnable {
+        override fun run() {
+            val key = navShown?.key ?: return
+            val there = runCatching { getActiveNotifications(arrayOf(key)) }.getOrNull()   // null = fikk ikke svar: prøv igjen senere
+            if (there != null && there.none { it.key == key }) endNav("the notification was gone (safety check)")
+            else main.postDelayed(this, NAV_CHECK_MS)
+        }
+    }
+
+    /** Pila bort, med grunnen i loggen. */
+    private fun endNav(why: String) {
+        if (navShown == null) return
+        navShown = null
+        main.removeCallbacks(navCheck)
+        Hub.localNav.value = null
+        AppLog.i("nav", "arrow gone after ${(SystemClock.elapsedRealtime() - navSince) / 1000} s: $why")
+    }
 
     /** Én linje per rute: hvor stort pilbildet fra Google Maps egentlig er (PLAN 2.16). Ingen tekst fra ruten – stedsnavn er private. */
     private fun logNavPicture(n: Notification, d: android.graphics.drawable.Drawable) = runCatching {
@@ -106,38 +131,51 @@ class MediaListener : NotificationListenerService() {
         runCatching { Hub.onNotif?.invoke(sbn, true) }
         if (sbn.packageName != MAPS_PKG) return
         val n = sbn.notification
-        val isNav = n.category == Notification.CATEGORY_NAVIGATION ||
-            (n.flags and Notification.FLAG_ONGOING_EVENT) != 0
-        if (!isNav) return
+        val marked = n.category == Notification.CATEGORY_NAVIGATION
         val e = n.extras
         val title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val sub = e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
-        if (title.isBlank() && text.isBlank()) return
+        when (NavRule.posted(navShown, sbn.key, marked, (n.flags and Notification.FLAG_ONGOING_EVENT) != 0, title.isNotBlank() || text.isNotBlank())) {
+            NavRule.Do.IGNORE -> return
+            NavRule.Do.END_NOT_NAVIGATION -> { endNav("Google Maps no longer navigates (the notification changed)"); return }
+            NavRule.Do.END_EMPTY -> { endNav("the notification became empty"); return }
+            NavRule.Do.SHOW -> {}
+        }
         val picture = try { n.getLargeIcon()?.loadDrawable(this) } catch (_: Exception) { null }
         val icon = try { picture?.toBitmap(96, 96) } catch (_: Exception) { null }
         val iconId = icon?.let { b ->
             val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); px.contentHashCode()
         } ?: 0
-        if (navKey != sbn.key) navPictureLogged = false
-        navKey = sbn.key
+        val before = navShown
+        if (before?.key != sbn.key) navPictureLogged = false
+        navShown = NavRule.Shown(sbn.key, marked || before?.key == sbn.key && before.marked)
+        if (before == null) {
+            navSince = SystemClock.elapsedRealtime()
+            main.removeCallbacks(navCheck); main.postDelayed(navCheck, NAV_CHECK_MS)
+            AppLog.i("nav", "arrow shown: Google Maps navigates on this device")
+        }
         if (picture != null && !navPictureLogged) { navPictureLogged = true; logNavPicture(n, picture) }
         Hub.localNav.value = Hub.NavInfo(title, text, sub, icon, iconId)
     }
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         runCatching { Hub.onNotif?.invoke(sbn, false) }
-        if (sbn.key == navKey) { navKey = null; Hub.localNav.value = null }
+        if (sbn.key == navShown?.key) endNav("the notification was removed (the route ended or Maps was closed)")
     }
 
     override fun onListenerDisconnected() {
         try { msm?.removeOnActiveSessionsChangedListener(sessionsListener) } catch (_: Exception) {}
         current?.unregisterCallback(callback)
         current = null
+        main.removeCallbacks(navCheck)
         // En ny utgave av tjenesten kan alt være koblet til (flere oppstarter på rad): ikke ødelegg for den
         if (instance !== this) return
         instance = null
         Hub.localMedia.value = null
+        // Uten varslene kan ingen se når ruten slutter. Pila kommer tilbake når lytteren er koblet til igjen (onListenerConnected)
+        endNav("CarLink lost the notifications")
+        Hub.localNav.value = null
     }
 
     private fun pick(ctrls: List<MediaController>): MediaController? {
