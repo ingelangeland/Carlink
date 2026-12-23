@@ -94,6 +94,10 @@ Android Auto–like system for a Lexus with an aftermarket Android head unit.
   installs only over a version that already came through CI with the rotation), then
   `adb install -r -d launcher/build/outputs/apk/debug/launcher-debug.apk`. A local build has versionCode 1,
   so the app will later offer the GitHub version as an update – that is fine.
+- **Test builds for the car:** `bash tools/bygg-beta.sh skjerm|telefon <version> <what> [--disk]` (Git Bash): core tests, lint, signed release build,
+  copy to `bilokt-resultat/`, with `--disk` also to the owner's Google Drive. It uses the published versionCode: a lower one is refused by
+  Android, a higher one would block the next real update. Work in a separate `git clone` in the scratchpad, one build at a time (little RAM).
+  Then push the branch: CI builds and simulates every branch, but only `main` is published.
 - When something works locally, commit and push to `main` so CI makes the real version.
   End commit messages with a Co-Authored-By line for Claude.
 
