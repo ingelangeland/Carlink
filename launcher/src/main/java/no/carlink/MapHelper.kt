@@ -43,6 +43,7 @@ object MapHelper {
             ctx = sys.createPackageContext("com.android.shell", 0)
             connect()
         }.onFailure { println("MAP-FAIL start ${cause(it)}"); System.exit(1) }
+        call("hello", null)
         println("MAP-OK uid ${Process.myUid()} pid ${Process.myPid()}")
         Thread({ loop() }, "map-helper").start()
         Looper.loop()
@@ -70,14 +71,14 @@ object MapHelper {
                 r.classLoader = MapHelper::class.java.classLoader
                 @Suppress("DEPRECATION") val list = r.getParcelableArrayList<Bundle>("cmds").orEmpty()
                 for (c in list) {
-                    if (c.getString("cmd") == "close") { release(); event("closed"); System.exit(0) }
+                    if (c.getString("cmd") == "close") { release(false); event("closed"); System.exit(0) }
                     runCatching { handle(c) }.onFailure { event("error", "${c.getString("cmd")}: ${cause(it)}") }
                 }
                 if (list.isEmpty() && shown) runCatching { watch() }.onFailure { event("error", "watch: ${cause(it)}") }
             }
         } catch (t: Throwable) { println("MAP-LOST ${cause(t)}") }
         // CarLink er borte: ta skjermen med seg, så ingenting blir liggende
-        runCatching { release() }
+        runCatching { release(shown) }
         System.exit(0)
     }
 
@@ -113,17 +114,17 @@ object MapHelper {
             }.onFailure { event("error", "touch cannot be forwarded: ${cause(it)}") }
         } else { d.resize(w, h, dpi); d.surface = s }
         shown = true
-        excludeTaps(c.getBinder("window"), c.getInt("x"), c.getInt("y"), w, h)
+        excludeTaps(c.getBinder("window"))
         if (d == null) event("display-created", "id $displayId ${w}x$h dpi $dpi")
         else { event("resized", "${w}x$h"); if (!mapsHere() || !focusedHere()) launch() }
     }
 
-    /** Uten dette tar et trykk i feltet først fokus til CarLink og så tilbake til Maps, og Maps settes på pause hver gang. */
-    private fun excludeTaps(window: IBinder?, x: Int, y: Int, w: Int, h: Int) = runCatching {
+    /** Trykk hvor som helst i CarLinks vindu flytter ikke fokus. Uten dette settes Maps på pause hver gang musikkortet eller feltet trykkes. */
+    private fun excludeTaps(window: IBinder?) = runCatching {
         val win = Class.forName("android.view.IWindow\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, window)
         val session = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowSession").invoke(null)!!
         Class.forName("android.view.IWindowSession").getMethod("updateTapExcludeRegion", Class.forName("android.view.IWindow"), int, int, int, int, int)
-            .invoke(session, win, 1, x, y, w, h)
+            .invoke(session, win, 1, 0, 0, 1920, 720)
     }.onFailure { event("error", "tap region: ${cause(it)}") }
 
     private fun launch() {
@@ -159,12 +160,14 @@ object MapHelper {
     /**
      * Når skjermen tas bort, flytter Android Maps til hovedskjermen og legger det øverst (så en rute kan gå videre).
      * Det som lå øverst på hovedskjermen, hentes derfor fram igjen med en gang.
+     * Døde CarLink mens feltet sto framme, åpnes hjemskjermen i stedet, så Maps ikke blir liggende i fullskjerm.
      */
-    private fun release() {
+    private fun release(home: Boolean) {
         val d = display ?: return
         val front = runCatching { stacks().firstOrNull { it.display == 0 && it.tasks.isNotEmpty() }?.tasks?.last() }.getOrNull()
         d.release(); display = null; forwarder = null
-        if (front != null) runCatching { am.javaClass.getMethod("setFocusedTask", int).invoke(am, front) }.onFailure { println("MAP-FAIL front ${cause(it)}") }
-        println("MAP-RELEASED (front task $front)")
+        if (home) exec("cmd", "activity", "start-activity", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.HOME")
+        else if (front != null) runCatching { am.javaClass.getMethod("setFocusedTask", int).invoke(am, front) }.onFailure { println("MAP-FAIL front ${cause(it)}") }
+        println("MAP-RELEASED (${if (home) "home" else "front task $front"})")
     }
 }

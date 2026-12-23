@@ -28,8 +28,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.util.concurrent.LinkedBlockingQueue
-import java.util.concurrent.TimeUnit
 
 /**
  * BARE LABORATORIET (grenen bil-kartvindu-lab, flettes aldri inn): kan ekte Google Maps vises i et avrundet felt i CarLink på Android 9?
@@ -40,25 +38,37 @@ import java.util.concurrent.TimeUnit
  */
 object KartLab {
     const val AUTHORITY = "no.carlink.launcher.kartlab"
-    private val queue = LinkedBlockingQueue<Bundle>()
+    private val lock = Object()
+    private val queue = ArrayList<Bundle>()
+    private var helperPid = -1
     @Volatile var listener: ((String, String) -> Unit)? = null
-    @Volatile var lastAsk = -1_000_000L
+    @Volatile var owner: KartLabActivity? = null
     private var proc: Process? = null
 
-    fun send(cmd: String, fill: Bundle.() -> Unit = {}) { queue.add(Bundle().apply { putString("cmd", cmd); fill() }) }
+    fun send(cmd: String, fill: Bundle.() -> Unit = {}) {
+        val b = Bundle().apply { putString("cmd", cmd); fill() }
+        synchronized(lock) { queue.add(b); lock.notifyAll() }
+    }
 
-    /** Hjelperen henter det som venter (høyst 32 om gangen), eller venter til noe kommer. */
-    fun take(waitMs: Long): ArrayList<Bundle> {
-        lastAsk = SystemClock.elapsedRealtime()
-        val out = ArrayList<Bundle>()
-        queue.poll(waitMs, TimeUnit.MILLISECONDS)?.let { out += it; queue.drainTo(out, 31) }
-        lastAsk = SystemClock.elapsedRealtime()
-        return out
+    /** En ny hjelper overtar. En gammel som fortsatt spør, får beskjed om å lukke seg. */
+    fun hello(pid: Int) = synchronized(lock) { helperPid = pid; lock.notifyAll() }
+    fun isCurrent(pid: Int) = synchronized(lock) { pid == helperPid }
+
+    /** Hjelperen henter det som venter, eller venter til noe kommer. */
+    fun take(pid: Int, waitMs: Long): ArrayList<Bundle> = synchronized(lock) {
+        val end = SystemClock.uptimeMillis() + waitMs
+        while (pid == helperPid && queue.isEmpty()) {
+            val left = end - SystemClock.uptimeMillis()
+            if (left <= 0) break
+            lock.wait(left)
+        }
+        if (pid != helperPid) arrayListOf(Bundle().apply { putString("cmd", "close") })
+        else ArrayList(queue).also { queue.clear() }
     }
 
     /** Hjelperen startes med root, som LightKeeper. Uten su (emulatoren) må testen starte den selv med adb. */
     fun startHelper(ctx: Context) {
-        queue.clear()
+        synchronized(lock) { queue.clear(); helperPid = -1; lock.notifyAll() }
         val apk = ctx.applicationInfo.sourceDir
         Thread({
             runCatching {
@@ -80,9 +90,11 @@ class KartProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         val uid = Binder.getCallingUid()
         if (uid != 0 && uid != 2000) throw SecurityException("not allowed")
+        val pid = Binder.getCallingPid()
         return when (method) {
-            "next" -> Bundle().apply { putParcelableArrayList("cmds", KartLab.take(arg?.toLongOrNull() ?: 1000L)) }
-            "event" -> {
+            "hello" -> { KartLab.hello(pid); null }
+            "next" -> Bundle().apply { putParcelableArrayList("cmds", KartLab.take(pid, arg?.toLongOrNull() ?: 1000L)) }
+            "event" -> if (!KartLab.isCurrent(pid)) { AppLog.i("mapwindow", "old helper: $arg"); null } else {
                 val what = arg.orEmpty(); val text = extras?.getString("text").orEmpty()
                 AppLog.i("mapwindow", "$what $text".trim())
                 KartLab.listener?.invoke(what, text); null
@@ -119,6 +131,7 @@ class KartLabActivity : Activity() {
         @Suppress("DEPRECATION") window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         setContentView(build())
+        KartLab.owner = this
         KartLab.listener = { what, text -> main.post { helperSaid(what, text) } }
         // Uten denne egenskapen legger Android 9 Maps på hovedskjermen i stedet, over CarLink. Da prøves det ikke.
         if (packageManager.hasSystemFeature("android.software.activities_on_secondary_displays")) KartLab.startHelper(this)
@@ -134,7 +147,7 @@ class KartLabActivity : Activity() {
                 val at = IntArray(2); surface.getLocationInWindow(at)
                 KartLab.send("surface") {
                     putParcelable("surface", h.surface); putInt("w", w); putInt("h", hgt); putInt("dpi", resources.configuration.densityDpi)
-                    putBinder("window", surface.windowToken); putInt("x", at[0]); putInt("y", at[1])
+                    putBinder("window", surface.windowToken)
                 }
                 AppLog.i("mapwindow", "field is ${w}x$hgt at ${at[0]},${at[1]}")
                 if (!pictureSeen) lookForPicture()
@@ -279,7 +292,10 @@ class KartLabActivity : Activity() {
     override fun onStop() { stopped = true; AppLog.i("mapwindow", "trial hidden"); if (!closing) main.postDelayed(tooLong, 120_000); super.onStop() }
     override fun onResume() { super.onResume(); AppLog.i("mapwindow", "focus: CarLink") }
     override fun onPause() { AppLog.i("mapwindow", "focus: away from CarLink"); super.onPause() }
-    override fun onDestroy() { main.removeCallbacksAndMessages(null); if (!closing) KartLab.send("close"); KartLab.listener = null; super.onDestroy() }
+    override fun onDestroy() { main.removeCallbacksAndMessages(null); 
+        if (KartLab.owner === this) { if (!closing) KartLab.send("close"); KartLab.listener = null; KartLab.owner = null }
+        AppLog.i("mapwindow", "trial ended"); super.onDestroy()
+    }
 
     /** Svarte hjørner over kartet (bakgrunnen er svart): billigere enn å klippe selve bildet for hver tegning. */
     private class Corners(ctx: Context) : View(ctx) {

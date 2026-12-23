@@ -30,7 +30,7 @@ vent() { local n=$1 k=$2 i; for i in $(seq 1 $((k*2))); do [ "$(antall "$3")" -g
 pid() { adb shell pidof "$APP" | tr -d '\r'; }
 hendelser() { adb logcat -b events -d | grep -E 'am_(pause|resume|focused|set_resumed|on_paused|on_resume|relaunch|destroy|finish)' | cut -c1-170 | tail -25 | tee -a "$R"; adb logcat -b events -c; }
 apne() {
-  local n; n=$(antall 'maps-launched'); adb shell am start -W -n $ACT --es app "$APP" | grep -E 'Status|Error' | tee -a "$R"
+  local n; n=$(antall 'maps-launched'); timeout 30 adb shell am start -W -n $ACT --es app "$APP" | grep -E 'Status|Error' | tee -a "$R"
   [ "${1:-}" = igjen ] || { sleep 1; helper "$DEL"; }
   vent "$n" 40 'maps-launched'; sleep 4
 }
@@ -39,11 +39,14 @@ trykk() {
   adb logcat -b events -c; P0=$(pid)
   adb shell input tap 1212 68; sleep 6      # «Skip» på Maps' velkomstside
   adb shell input tap 600 60; sleep 3; shot 2-trykk; state "etter trykk"
-  adb shell input keyevent 4; sleep 2
-  adb shell input swipe 900 500 400 300 600; sleep 2; shot 3-dra
-  say "hendelser under trykk, Tilbake og dra:"; hendelser
+  adb shell input swipe 900 500 700 250 800; sleep 3; shot 3-dra; state "etter dra"
+  adb shell input tap 1700 150; sleep 2; state "etter trykk på musikkortet"
+  say "hendelser under trykk, dra og trykk på kortet:"; hendelser
   bredde 4-936; bredde 5-1888; bredde 6-1240
   say "hendelser under breddebytte:"; hendelser
+  adb shell input keyevent 4; sleep 3; shot 7-tilbake; state "Tilbake én gang"
+  adb shell input keyevent 4; sleep 4; shot 8-tilbake; state "Tilbake to ganger"
+  say "hjelper igjen: $(adb shell ps -A -o PID,USER,ARGS | grep -c '[M]apHelper')"
   say "prosess før $P0, etter $(pid)"
   adb shell dumpsys gfxinfo "$APP" | grep -E 'Total frames|Janky|percentile' | tr -d '\r' | tee -a "$R"
 }

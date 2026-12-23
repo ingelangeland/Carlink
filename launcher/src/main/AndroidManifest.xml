@@ -107,7 +107,6 @@
             android:label="Map window trial"
             android:launchMode="singleTask"
             android:taskAffinity="no.carlink.kartlab"
-            android:excludeFromRecents="true"
             android:resizeableActivity="true"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode">
