@@ -33,7 +33,7 @@ minne() { sh_ "echo \"  minne $1: \$(dumpsys meminfo $P | grep -E 'TOTAL:|^ +(Ja
 mus() { sh_ "settings put secure enabled_accessibility_services $M; settings put secure accessibility_enabled 1"; }
 omstart() { sh_ "am force-stop $P; sleep 1"; aapne; }
 topp() { sh_ "m=0; n=0; while [ \$n -lt 700 ]; do d=\$(pidof dex2oat); if [ -n \"\$d\" ]; then sett=1; r=\$(grep VmHWM /proc/\$d/status 2>/dev/null | tr -dc 0-9); [ -n \"\$r\" ] && [ \$r -gt \$m ] && m=\$r; elif [ -n \"\$sett\" ]; then break; fi; sleep 0.05; n=\$((n+1)); done; echo \"  oversetteren brukte på det meste \$m kB\""; }
-drep() { sh_ "n=0; while [ -z \"\$(pgrep -f 'compilation-reason=unknown' | head -1)\" ] && [ \$n -lt 1000 ]; do sleep 0.05; n=\$((n+1)); done; sleep 0.2; kill -9 \$(pgrep -f 'dex2oat.*compilation-reason=unknown') && echo '  oversetteren drept'"; }
+drep() { sh_ "n=0; while [ -z \"\$(pgrep -f 'compilation-reaso[n]=unknown' | head -1)\" ] && [ \$n -lt 1000 ]; do sleep 0.05; n=\$((n+1)); done; sleep 0.2; kill -9 \$(pgrep -f 'dex2oat.*compilation-reaso[n]=unknown') && echo '  oversetteren drept'"; }
 drap() { echo "  stopp av CarLink i loggen (fra «$1»):"; adb logcat -d -b events | grep -E 'am_kill|am_proc_died|am_crash' | grep "$P" | cut -c1-150 | sed 's/^/    /'; }
 relay
 case "$1" in
@@ -42,15 +42,16 @@ vanlig)
   say "ny start: skal ikke gjøres igjen"; omstart; sleep 30; st "ny start"; minne "ny start (oversatt)"; logg
   say "samme versjon på nytt, uoversatt, samme ventetid"; inst ny; aapne; sleep 9; minne "ny installasjon (ikke oversatt)"; sleep 25; st "oversatt på nytt"; logg ;;
 trykk)
-  inst ny; mus; aapne; sleep 5; say "en annen app fremme, ingen trykk, 45 s"; sh_ "am start -W -a android.settings.SETTINGS >/dev/null"; sleep 45; st "annen app"; logg
-  say "CarLink med navigasjon, 45 s"; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 45; st "navigasjon"; logg
-  say "CarLink med kartet, 30 s"; sh_ "am start -W -n $L --ez demo true --es show map >/dev/null"; sleep 30; st "kart"; logg
-  say "hjemmeskjermen, trykk hvert 1,5 s"; aapne; sh_ "i=0; while [ \$i -lt 20 ]; do input tap 1000 340 & input keyevent 0; sleep 1.5; i=\$((i+1)); done"; st "trykk"; logg
-  say "hjemmeskjermen i ro"; aapne; sleep 45; st "ro"; logg ;;
-tid)
-  inst ny; mus; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 10
-  T_() { for i in 1 2 3 4 5 6 7 8; do sh_ "am force-stop $P; sleep 2; am start -W -n $L --ez demo true --es show nav | grep TotalTime | tr -dc '0-9'"; echo -n ' '; sleep 4; done; echo; }
-  say "starttid før (ms)"; T_; st "før"; aapne; sleep 45; st "CarLink oversatte seg selv"; say "starttid etter (ms)"; T_; logg; sh_ "du -sk /data/app/$P-*; ls -l /data/app/$P-*/oat/*" ;;
+  inst ny; mus; sh_ "am start -W -n $L --ez demo true --es show map >/dev/null"; say "CarLink med kartet fra start, 40 s uten trykk"; sleep 40; st "kart"; logg
+  say "CarLink med navigasjon, 30 s uten trykk"; sh_ "input keyevent 0; am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 30; st "navigasjon"; logg
+  say "hjemmeskjermen, trykk hvert 1,5 s"; (sh_ "i=0; while [ \$i -lt 24 ]; do input keyevent 0; sleep 1.2; i=\$((i+1)); done") & aapne; sleep 20; st "trykk"
+  sh_ "am start -W -a android.settings.SETTINGS >/dev/null"; wait $!; say "en annen app fremme over hjemmeskjermen, 45 s uten trykk"; sleep 45; sh_ "dumpsys activity activities | grep mResumedActivity"; st "annen app"; logg
+  say "hjemmeskjermen i ro"; aapne; sleep 30; st "ro"; logg ;;
+tid1|tid2)
+  T_() { for i in 1 2 3 4 5 6 7; do sh_ "am force-stop $P; sleep 1; am start -W -n $L --ez demo true --es show nav >/dev/null; sleep 9; echo \"$1 cpu=\$(cat /proc/\$(pidof $P | cut -d' ' -f1)/stat | awk '{print (\$14+\$15)*10}')\""; done; }
+  L_() { sh_ "cat /data/data/$P/files/logs/*" | grep -aE 'startup: (first picture really|opening step|parts on|first 5 s)|compiled code' ; }
+  inst ny; mus; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 12
+  T_ A1; st "A1 uoversatt"; sh_ "$C"; T_ B1; st "B1 oversatt"; inst ny; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 12; T_ A2; st "A2 uoversatt"; sh_ "$C"; T_ B2; st "B2 oversatt"; L_ ;;
 stoppet)
   inst ny; mus; aapne; sleep 8; st "før"; venter; sleep 0.3; sh_ "am force-stop $P"; sleep 9; st "CarLink stoppet midt i"; mus; aapne; sleep 35; st "startet igjen"; logg; say "en start til"; omstart; sleep 30; st "en start til"; logg ;;
 drept)
