@@ -86,10 +86,15 @@ OUT_X=$(dp 30); OUT_Y=$((H - $(dp 20)))
 go nav;   shot 03-hjem-navigasjon 5
 # Trykk på pilboksen skal åpne Google Maps (CarLinks eget kart er fjernet, eier 23. desember 2026)
 if [ "$W" = 1920 ]; then
+  # Beviset er Androids egen melding om at noen starter Google Maps (CarLinks egen logg kopieres ikke til systemloggen her)
+  maps_startet() { adb logcat -d | grep -c 'START u0 .*com\.google\.android\.apps\.maps/' || true; }
+  FOR=$(maps_startet)
   adb shell input tap $((W * 80 / 100)) $((H * 50 / 100))
           shot 03b-pilboks-trykket 5
-  if adb logcat -d | grep -q "opening Google Maps (navigation box)"; then echo "OK   pilboksen åpner Google Maps" > "$OUT/pilboks.txt"
-  else echo "FEIL pilboksen åpnet ikke Google Maps" > "$OUT/pilboks.txt"; cp "$OUT/pilboks.txt" "$OUT/PILBOKS-FEIL-$SIM$TAG.txt"; fi
+  ETTER=$(maps_startet); echo "Google Maps startet: $FOR ganger før trykket, $ETTER etter"
+  if [ "${ETTER:-0}" -gt "${FOR:-0}" ]; then echo "OK   pilboksen åpner Google Maps" > "$OUT/pilboks.txt"
+  else echo "FEIL pilboksen åpnet ikke Google Maps" > "$OUT/pilboks.txt"; cp "$OUT/pilboks.txt" "$OUT/PILBOKS-FEIL-$SIM$TAG.txt"
+    adb logcat -d | grep 'START u0' | tail -5; adb shell dumpsys activity activities | grep -m2 ResumedActivity; fi
 fi
 go split; shot 04-delt-skjerm 15
 adb shell input swipe $DIV_X $DIV_Y $((DIV_X-280)) $DIV_Y 900
