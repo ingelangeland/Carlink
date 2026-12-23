@@ -23,7 +23,7 @@ Før start: PC-en på telefonens hotspot, bilen i P. Omtrent 55 min. Ett steg om
 | 5 | **Ut av YouTube Music med Meny rett etter rulling** (1.9) | Rull med knappene, trykk Meny innen 2 s, 5 ganger | «you left with Back … – staying in CarLink», ingen «→ back to …» | Blir i CarLink |
 | 5b | **Fremprovosert hopp**, 3 ganger (viser sikkerhetsnettet, ikke bilens egen årsak) | I YouTube Music: ett trykk på en rulleknapp | CarLink åpnes fra PC-en innen 3 s; «came to front N ms after an arrow» og tilbake til YouTube Music. Bruk `grep -m1 … < <(adb logcat …)`, ikke et rør: røret venter på neste logglinje (målt 6,2 s mot 0,1 s) | 3 av 3, ellers «ikke testet» |
 | 6 | **Rulleknappene** (1.9) | Ruller 30–40 ganger i YouTube Music, også raskt | «let the car's own system through», «car system shown … recent arrow=true», «came to front» uten Hjem/Tilbake | Ingen hopp |
-| 7 | **Bom øverst til venstre** (1.10) | Pilen/krysset øverst til venstre i YouTube Music og Android-innstillinger, 5 ganger hver | «no buttons known (windows: …)» sier hvilket vindu som lå over; så `uiautomator dump` med samme bilde fremme | Årsaken kjent |
+| 7 | ~~Bom øverst til venstre (1.10)~~ | – | – | Droppet av eieren 23. des. |
 | 8 | **Samtale og revers** (1.7) | En samtale med svar/legg på fra rattet, og revers | Samtalevindu, ryggekamera, musa etterpå | Som før |
 | 9 | **Følelsen** (1.11) | Fast response av og på, dra, holde-rulling | Bom med og uten | Eierens ord |
 
