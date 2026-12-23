@@ -24,7 +24,8 @@ object UiScale {
         val dm = DisplayMetrics()
         runCatching {
             @Suppress("DEPRECATION")
-            ctx.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(dm)
+            // Vinduet er ikke koblet til ennå når dette leses (attachBaseContext), og Android 9 spør vinduet: bruk appen i stedet
+            (ctx.applicationContext ?: ctx).getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(dm)
         }.onFailure { android.util.Log.w("CarLinkUi", "getRealMetrics feilet", it) }
         if (dm.widthPixels <= 0) {
             val m = ctx.resources.displayMetrics

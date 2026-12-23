@@ -22,7 +22,34 @@ object LocalResume {
     const val USER_PAUSED = "resumeUserPaused3"
     @Volatile private var wasPlaying = false
     @Volatile private var pausedAt = 0L
-    private var carOffAt = 0L
+    @Volatile private var carOffAt = 0L
+    /** CarLink startet på nytt mens du hadde musikken på pause: den skal ikke starte av seg selv ([PauseMemory]). */
+    @Volatile private var keptPause = false
+    private var markSaved = true   // kan ligge et merke fra før: fjernes første gang det ikke gjelder
+
+    /** Skal musikken la være å starte av seg selv fordi du hadde satt den på pause før CarLink startet på nytt? */
+    fun pauseKept() = keptPause && Hub.localMedia.value?.playing != true
+
+    private fun bootCount(ctx: Context) = runCatching { android.provider.Settings.Global.getInt(ctx.contentResolver, android.provider.Settings.Global.BOOT_COUNT) }.getOrDefault(-1)
+
+    private fun restorePause(ctx: Context) {
+        val p = ctx.prefs()
+        val at = p.getLong("resumeMarkPausedAt", 0)
+        if (at <= 0) return
+        val now = SystemClock.elapsedRealtime()
+        val m = PauseMemory.Mark(at, p.getLong("resumeMarkSeenAt", 0), p.getInt("resumeMarkBoot", -1))
+        if (!PauseMemory.stillPaused(m, p.getBoolean("carIsOff", false), now, bootCount(ctx))) return
+        // Som om CarLink aldri hadde startet på nytt: også regelen når bilen slås av, ser pausen
+        wasPlaying = true; pausedAt = at; keptPause = true
+        AppLog.i("music", "CarLink restarted – you had paused the music ${(now - at) / 1000} s ago, it stays paused")
+    }
+
+    private fun saveMark(ctx: Context, p: android.content.SharedPreferences.Editor) {
+        val m = PauseMemory.mark(Hub.localMedia.value?.playing == true, pausedAt, carPaused || PauseMemory.atCarOff(pausedAt, carOffAt),
+            Hub.parked.value || ctx.prefs().getBoolean("carIsOff", false), SystemClock.elapsedRealtime(), bootCount(ctx))
+        if (m != null) { markSaved = true; p.putLong("resumeMarkPausedAt", m.pausedAt).putLong("resumeMarkSeenAt", m.seenAt).putInt("resumeMarkBoot", m.boot) }
+        else if (markSaved) { markSaved = false; p.remove("resumeMarkPausedAt").remove("resumeMarkSeenAt").remove("resumeMarkBoot") }
+    }
 
     /**
      * Bilen slås av (hvileskjermen kommer / forbindelsen faller). Bilskjermen pauser selv musikken
@@ -35,7 +62,8 @@ object LocalResume {
         carOffAt = t
         val lm = Hub.localMedia.value
         val mine = lm != null && lm.playing != true && pausedAt > 0 && t - pausedAt > 5_000 && !carPaused
-        ctx.prefs().edit().putBoolean(USER_PAUSED, mine).apply()
+        ctx.prefs().edit().putBoolean(USER_PAUSED, mine).remove("resumeMarkPausedAt").apply()   // herfra gjelder USER_PAUSED
+        keptPause = false
         AppLog.i("music", if (mine) "car off – you had paused ${lm?.app} ${(t - pausedAt) / 1000} s before, it won't start by itself"
                           else "car off – music will start by itself next time")
     }
@@ -69,7 +97,7 @@ object LocalResume {
 
     /** Kjører så lenge tjenesten går: noterer når musikken spilte og når skjermen var i bruk. */
     suspend fun track(ctx: Context) {
-        if (!startedOnce) { startedOnce = true; val snap = snapshot(ctx); main.postDelayed({ wake(ctx, "start", snap) }, 2500) }
+        if (!startedOnce) { startedOnce = true; restorePause(ctx); val snap = snapshot(ctx); main.postDelayed({ wake(ctx, "start", snap) }, 2500) }
         // Skjermen kan sove uten å si fra (bilen av en kort stund): da står «oppetiden» stille
         // mens klokka går. Et hopp i forskjellen betyr at den nettopp våknet.
         var slept = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
@@ -79,7 +107,7 @@ object LocalResume {
             // Pauset du musikken selv (pause i mer enn 10 s mens bilen er på)? Da skal den ikke startes
             // av seg selv neste gang. (Bilskjermens egen pause når bilen slås av varer bare et øyeblikk.)
             val lm = Hub.localMedia.value
-            if (lm?.playing == true) { wasPlaying = true; pausedAt = 0; carPaused = false }
+            if (lm?.playing == true) { wasPlaying = true; pausedAt = 0; carPaused = false; keptPause = false }
             else if (lm != null && wasPlaying && pausedAt == 0L) {
                 pausedAt = SystemClock.elapsedRealtime()
                 carPaused = pausedAt - carSystemAt < 8_000
@@ -107,6 +135,7 @@ object LocalResume {
             if (now - lastWrite >= 15_000) {
                 lastWrite = now
                 val p = ctx.prefs().edit().putLong("resumeAliveAt", now)
+                saveMark(ctx, p)
                 // Pauset av bilens system: regnes som om den spilte, så den starter av seg selv neste gang
                 Hub.localMedia.value?.takeIf { (it.playing || carPaused) && it.pkg.isNotBlank() && it.pkg != ctx.packageName }?.let {
                     p.putLong("resumePlayingAt", now).putString("resumePkg", it.pkg)
@@ -145,6 +174,7 @@ object LocalResume {
         val aliveAt = snap.third
         if (pr.getString("lastSource", "phone") != "car") { AppLog.i("music", "no resume ($why): phone was the last source"); return }
         if (pr.getBoolean(USER_PAUSED, false)) { AppLog.i("music", "no resume ($why): you had paused the music"); return }
+        if (pauseKept()) { AppLog.i("music", "no resume ($why): you had paused the music before CarLink restarted"); return }
         // Bilskjermen pauser musikken når bilen slås av, men CarLink lever en stund til før den
         // avsluttes – derfor godtas det at musikken stoppet inntil 2 minutter før slutten
         if (playingAt == 0L || playingAt < aliveAt - 120_000) { AppLog.i("music", "no resume ($why): music was paused before the car was switched off"); return }

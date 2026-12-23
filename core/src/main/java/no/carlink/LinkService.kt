@@ -909,6 +909,7 @@ class LinkService : Service() {
                 val pkg = prefs().getString("resumePkg", null)
                 if (Hub.localMedia.value?.playing == true) Unit
                 else if (prefs().getBoolean(LocalResume.USER_PAUSED, false)) AppLog.i("music", "no resume (phone connected): you had paused the music")
+                else if (LocalResume.pauseKept()) AppLog.i("music", "no resume (phone connected): you had paused the music before CarLink restarted")
                 else if (pkg != null) LocalResume.resumeNow(this@LinkService, pkg, "phone connected") else AutoPlay.resume(this@LinkService)
             }, 1500)
         }
