@@ -33,7 +33,7 @@ import kotlin.math.hypot
  * Her leses posisjonen fra loggen (med root), en prikk tegnes over alle apper, trykk blir
  * klikk og hold-og-dra blir rulling. Tab/Enter fra bilen blokkeres mens dette er på.
  */
-class JoyMouseService : AccessibilityService() {
+open class JoyMouseService : AccessibilityService() {
 
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
