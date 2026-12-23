@@ -76,6 +76,7 @@ object CodeCompile {
         val n = tries + 1
         if (!p.edit().putInt(TRIES, n).putBoolean(OK, false).commit()) { AppLog.w("compile", "could not save the count – not compiling"); return }
         AppLog.i("compile", "compiling CarLink's code in the background, try $n of ${CompileRule.MAX_TRIES} (base.odex $before kB now, screen last used ${sinceUse?.let { "${it / 1000} s ago" } ?: "unknown"})")
+        if (n > 1) AppLog.i("compile", "list of code to compile put back: ${Root.run(CompileRule.profileScript(app.packageName))?.trim()} (1 = done)")
         val t0 = SystemClock.elapsedRealtime()
         val r = CompileRule.result(Root.run(CompileRule.script(app.packageName), LIMIT_S))
         val took = (SystemClock.elapsedRealtime() - t0) / 100 / 10.0
