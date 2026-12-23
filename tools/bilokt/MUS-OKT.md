@@ -11,6 +11,9 @@ som er på skjermen, så de kan legges inn og tas ut igjen på sekunder.
 **Veien tilbake:** `CarLink-beta-tilbake.apk` = `3.9.0-beta-tilbake`, samme kode som 3.9.0. Begge har byggnummer 327 som 3.9.0. Er det lagt ut noe nyere
 før økta: bygg begge på nytt. `CarLink-bilskjerm.apk` er 3.5.1 – ikke bruk den.
 
+**23. des.:** `CarLink-beta-mouse3.apk` (= `mouse2` + læringen teller ikke trykk uten kjente knapper) og `CarLink-beta-mouseonly2.apk` (uten `bil-veg`) brukes i stedet for `mouse2` og
+`mouseonly` hvis simuleringene av 1210cd1 er grønne før økta. Ikke bytt underveis.
+
 Før start: PC-en på telefonens hotspot, bilen i P. Omtrent 55 min. Ett steg om gangen, eieren sier «ok».
 
 | # | Hva | Eieren gjør | Claude leser | Ferdig når |
