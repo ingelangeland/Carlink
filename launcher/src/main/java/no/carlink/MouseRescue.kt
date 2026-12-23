@@ -92,12 +92,15 @@ object MouseRescue {
             }
         }
         Step.OFF_ON -> {
-            backup(ctx, true)      // Android trenger tid på å se den, og den er klar hvis neste steg trengs
-            write(ctx, component(ctx), 1000).also { AppLog.w("joystick", "mouse service still not connected after ${since()} s – switched off and on") }
+            write(ctx, component(ctx), 1000).also {
+                if (!it) return@also
+                backup(ctx, true)      // Android trenger tid på å se den, og den er klar hvis neste steg trengs
+                AppLog.w("joystick", "mouse service still not connected after ${since()} s – switched off and on")
+            }
         }
         Step.SWITCH -> {
             ctx.prefs().edit().putInt(LOCKED, boot(ctx)).commit()
-            write(ctx, MouseRules.BACKUP, 500).also { AppLog.w("joystick", "Android does not connect the mouse service (${since()} s) – changing to the backup mouse until the screen is restarted") }
+            write(ctx, MouseRules.BACKUP, 500).also { if (!it) ctx.prefs().edit().remove(LOCKED).apply() else AppLog.w("joystick", "Android does not connect the mouse service (${since()} s) – changing to the backup mouse until the screen is restarted") }
         }
         Step.GIVE_UP -> { AppLog.w("joystick", "mouse STILL MISSING after ${since()} s – no more tries until CarLink starts again. Restarting the screen brings it back"); true }
     }
