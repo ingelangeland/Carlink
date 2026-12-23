@@ -5,11 +5,16 @@ mkdir -p sim; R=sim/rapport.txt; : > "$R"
 say() { echo "$*" | tee -a "$R"; }
 PKG=no.carlink.launcher; ACT=$PKG/no.carlink.KartLabActivity
 adb root > /dev/null; sleep 4; adb wait-for-device
+if [ "${LABDEL:-}" != uten ]; then
+  # Emulatoren mangler egenskapen vanlige enheter har i handheld_core_hardware.xml. Slås på bare i denne engangs-emulatoren.
+  adb shell 'D=/data/local/tmp/perm; cp -a /system/etc/permissions $D && echo "<permissions><feature name=\"android.software.activities_on_secondary_displays\" /></permissions>" > $D/lab.xml && chmod 644 $D/lab.xml && chcon -R u:object_r:system_file:s0 $D && mount -o bind $D /system/etc/permissions; setprop sys.boot_completed 0; stop; sleep 2; start'
+  for i in $(seq 1 90); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && break; sleep 1; done; sleep 8
+fi
 adb shell wm density 160
 say "== skjermen"
 adb shell 'getprop ro.build.fingerprint; getenforce; pm list features | grep -iE "secondary|freeform|multi"; wm size; wm density; dumpsys package com.google.android.apps.maps | grep -m2 -E "versionName|targetSdk"; ls -l /system/xbin/su' | tee -a "$R"
 adb install -r -g ut/CarLink-bilskjerm.apk | tee -a "$R"
-adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; adb shell settings put system screen_off_timeout 1800000
+adb shell cmd package set-home-activity $PKG/no.carlink.ReceiverActivity | tee -a "$R"; adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard; adb shell settings put system screen_off_timeout 1800000
 applog() { adb shell "cat /data/data/$PKG/files/logs/* 2>/dev/null" | tr -d '\r' | grep -a 'mapwindow'; }
 shot() { adb exec-out screencap -p > "sim/$1.png"; }
 btn() { applog | grep 'buttons:' | tail -1 | grep -oE "$1=[0-9]+,[0-9]+" | cut -d= -f2 | tr ',' ' '; }
@@ -32,6 +37,7 @@ apne() {
 bredde() { local n; n=$(antall ' resized'); press Width; vent "$n" 10 ' resized'; sleep 2; shot "$1"; state "$1"; }
 trykk() {
   adb logcat -b events -c; P0=$(pid)
+  adb shell input tap 1212 68; sleep 6      # «Skip» på Maps' velkomstside
   adb shell input tap 600 60; sleep 3; shot 2-trykk; state "etter trykk"
   adb shell input keyevent 4; sleep 2
   adb shell input swipe 900 500 400 300 600; sleep 2; shot 3-dra
@@ -54,15 +60,17 @@ stopp() {
   adb shell am force-stop $PKG; sleep 3; shot 2-stoppet; state "CarLink tvangsstoppet"
   say "hjelper igjen: $(adb shell ps -A -o PID,USER,ARGS | grep -c '[M]apHelper')"
 }
+uten() { say "egenskapen mangler: hjelperen skal ikke ha noe å gjøre"; }
 APP=${LABAPP:?}; DEL=${LABDEL:?}
 say "######## $DEL med $APP"
 if adb shell pm path "$APP" | grep -q package; then
   adb logcat -c; adb logcat -b events -c
-  apne; shot 1-1240; state åpnet
+  if [ "$DEL" = uten ]; then adb shell am start -W -n $ACT --es app "$APP" > /dev/null; sleep 5; else apne; fi
+  shot 1-1240; state åpnet
   $DEL
 else say "$APP finnes ikke i emulatoren"; fi
 adb logcat -d > sim/system.txt
 say ""; say "######## CarLinks logg"; sleep 3; applog >> "$R"
-say "######## feil i systemloggen"; grep -hE 'FATAL|AndroidRuntime|avc: .*(su|shell)|MapHelper|not allowed|SecurityException' sim/system.txt | cut -c1-220 | sort | uniq -c | sort -rn | head -40 >> "$R"
+say "######## feil i systemloggen"; grep -hE 'FATAL|avc: .*(su|shell|carlink)|MapHelper|ANR in|Permission Denial' sim/system.txt | cut -c1-220 | sort -k6 | uniq -c -f5 | head -30 >> "$R"
 cat sim/hjelper-*.txt >> "$R"
 exit 0

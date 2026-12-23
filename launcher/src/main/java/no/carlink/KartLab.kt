@@ -120,7 +120,9 @@ class KartLabActivity : Activity() {
             View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         setContentView(build())
         KartLab.listener = { what, text -> main.post { helperSaid(what, text) } }
-        KartLab.startHelper(this)
+        // Uten denne egenskapen legger Android 9 Maps på hovedskjermen i stedet, over CarLink. Da prøves det ikke.
+        if (packageManager.hasSystemFeature("android.software.activities_on_secondary_displays")) KartLab.startHelper(this)
+        else { AppLog.w("mapwindow", "this screen does not support apps on a second display – way 2 is not possible here"); status.text = "Not supported on this screen" }
     }
 
     private fun build(): View {
