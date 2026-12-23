@@ -838,6 +838,8 @@ open class JoyMouseService : AccessibilityService() {
         val s = MarkSession(if (f.showing == null) f.copy(showing = frontPackage()) else f, gapMs)
         AppLog.i("mark", s.first())
         recent.text(f.at)?.let { AppLog.i("mark", "${f.clock} last mouse and button events: $it") }
+        if (kbChecks > 0) AppLog.i("mark", "keyboard check after a click, in the background: %d times, %.1f ms on average, %.1f ms at most"
+            .format(java.util.Locale.US, kbChecks, kbSumUs / 1000.0 / kbChecks, kbMaxUs / 1000.0))
         val w = markWindow ?: wm?.let { m -> MarkWindow(this, m) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } } }?.also { markWindow = it }
         if (w == null) { s.end(MarkSession.End.FAILED)?.let { AppLog.i("mark", it) }; return }
         w.saveLog()
@@ -848,14 +850,32 @@ open class JoyMouseService : AccessibilityService() {
 
     /**
      * Et trykk til listen over de siste hendelsene. Stedet utelates når det kunne røpet hva du skriver: med et tastatur framme, i
-     * telefonmenyen og i telefonappen (numrene).
+     * telefonmenyen og i telefonappen (numrene). Om et tastatur er framme, må Android spørres om; det gjøres i klikktråden, så
+     * pekeren aldri venter på svaret.
      */
     private fun noteTouch(what: String, x: Float, y: Float, hit: String = "") {
-        val private = CarLinkKeyboard.showing || currentPkg == PHONE_APP || phoneWindow?.isOpen == true ||
-            ReceiverActivity.front?.phoneMenuOpen == true || keyboardShown()
-        val where = if (private) "(place not kept)" else "${(x * 100 / screenW.coerceAtLeast(1f)).toInt()} % across, ${(y * 100 / screenH.coerceAtLeast(1f)).toInt()} % down"
-        recent.add(SystemClock.elapsedRealtime(), "$what $where in ${currentPkg?.substringAfterLast('.') ?: "?"}$hit")
+        if (instance !== this) return   // tjenesten er stoppet: ikke start klikktråden på nytt
+        val at = SystemClock.elapsedRealtime()
+        val app = currentPkg?.substringAfterLast('.') ?: "?"
+        val place = if (CarLinkKeyboard.showing || currentPkg == PHONE_APP || phoneWindow?.isOpen == true ||
+            ReceiverActivity.front?.phoneMenuOpen == true) null
+        else "${(x * 100 / screenW.coerceAtLeast(1f)).toInt()} % across, ${(y * 100 / screenH.coerceAtLeast(1f)).toInt()} % down"
+        // Også når stedet allerede er utelatt: da kommer hendelsene i riktig rekkefølge i listen
+        tapHandler().post {
+            var where = place
+            if (where != null) {
+                val t0 = System.nanoTime()
+                if (keyboardShown()) where = null
+                val us = (System.nanoTime() - t0) / 1000
+                main.post { kbChecks++; kbSumUs += us; if (us > kbMaxUs) kbMaxUs = us }
+            }
+            main.post { recent.add(at, "$what ${where ?: "(place not kept)"} in $app$hit") }
+        }
     }
+    // Hva spørsmålet om tastaturet koster (bare på skjermtråden); skrives i loggen sammen med de siste hendelsene
+    private var kbChecks = 0
+    private var kbSumUs = 0L
+    private var kbMaxUs = 0L
 
     /** Simuleringen: to trykk på Legg på med 430 ms mellom, gjennom samme vei som rattknappen. */
     fun demoMark() {
@@ -1602,8 +1622,7 @@ open class JoyMouseService : AccessibilityService() {
         // 3.1.5: sjekken går gjennom vinduets knapper (opptil 0,3 s, bil-økten 20. desember 19:46:18) – nå i en egen tråd, så
         // pekeren og skjermen ikke står stille imens. Klikket sendes når svaret er klart, som før.
         if (keyFocus) {
-            val h = tapCheck ?: android.os.HandlerThread("carlink-tap").also { it.start(); tapThread = it }.let { Handler(it.looper) }.also { tapCheck = it }
-            h.post {
+            tapHandler().post {
                 val edit = editableAt(x, y)
                 main.post {
                     if (edit && keyFocus) {
@@ -1621,6 +1640,9 @@ open class JoyMouseService : AccessibilityService() {
     }
     private var tapThread: android.os.HandlerThread? = null
     private var tapCheck: Handler? = null
+    /** Klikktråden, laget første gang den trengs (bare fra skjermtråden). */
+    private fun tapHandler(): Handler =
+        tapCheck ?: android.os.HandlerThread("carlink-tap").also { it.start(); tapThread = it }.let { Handler(it.looper) }.also { tapCheck = it }
 
     /** Står det et tekstfelt der du klikker? (Ser bare gjennom appvinduene, høyst 600 elementer.) */
     private fun editableAt(x: Float, y: Float): Boolean = runCatching {
