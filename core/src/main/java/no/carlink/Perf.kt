@@ -111,10 +111,13 @@ object Perf {
     /** Hvor mye av CarLinks kode Android har oversatt på forhånd: «base.odex 69 kB». Nesten ingenting = koden oversettes mens den kjører. */
     fun compiledSize(sourceDir: String): String = compiledKb(sourceDir).let { if (it < 0) "none found" else "base.odex $it kB" }
 
-    /** Størrelsen på den oversatte koden i kB, eller -1 når den ikke finnes eller ikke kan leses. */
-    fun compiledKb(sourceDir: String): Long = runCatching {
-        File(File(sourceDir).parentFile, "oat").walkTopDown().maxDepth(2).firstOrNull { it.name == "base.odex" }?.let { it.length() / 1024 }
-    }.getOrNull() ?: -1L
+    /**
+     * Størrelsen på den oversatte koden i kB, eller -1 når den ikke finnes. Mappa kan ikke listes av en vanlig app (Android 9), men en fil
+     * med kjent navn kan slås opp – derfor prøves navnene Android bruker.
+     */
+    fun compiledKb(sourceDir: String): Long =
+        listOf("arm64", "arm", "x86_64", "x86").map { File(File(sourceDir).parentFile, "oat/$it/base.odex") }
+            .firstOrNull { it.exists() }?.let { it.length() / 1024 } ?: -1L
 
     /** Kjør [block] og skriv i loggen hvis det tok minst [warnMs]. */
     inline fun <T> timed(tag: String, what: String, warnMs: Long, block: () -> T): T {
