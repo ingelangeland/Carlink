@@ -11,8 +11,10 @@ p=L+'Root.kt';t=open(p,encoding='utf-8').read().replace('\r\n','\n')
 a=t.index('        val p = ProcessBuilder');b=t.index('    }.logFail("root command")')
 t=t[:a]+'''        java.net.Socket("127.0.0.1", 5599).use { s ->
             s.soTimeout = (timeoutS * 1000).toInt() + 5000
-            s.getOutputStream().write((script + "\\n").toByteArray()); s.shutdownOutput()
+            s.getOutputStream().write((script + "\\n__END__\\n").toByteArray())
             s.getInputStream().bufferedReader().readText()
         }
 '''+t[b:]
 open(p,'w',encoding='utf-8',newline='\n').write(t)
+
+sub(C+'LinkService.kt','runCatching { packageManager.getPackageInfo("no.carlink.sender", 0) }.isSuccess) candidates','true) candidates')

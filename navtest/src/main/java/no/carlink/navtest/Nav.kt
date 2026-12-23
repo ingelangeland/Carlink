@@ -13,6 +13,7 @@ class Main : Activity() {
 }
 
 class Nav : Service() {
+    private val h = android.os.Handler()
     override fun onBind(i: Intent?) = null
     private val nm get() = getSystemService(NotificationManager::class.java)
     private fun n(title: String?, text: String?, nav: Boolean, ongoing: Boolean) = Notification.Builder(this, "x").setSmallIcon(android.R.drawable.ic_menu_directions)
@@ -26,6 +27,10 @@ class Nav : Service() {
             "plain" -> startForeground(1, n("Google Maps", "Running in the background", false, true))
             "empty" -> startForeground(1, n(null, null, true, true))
             "detach" -> { startForeground(1, route); stopForeground(STOP_FOREGROUND_DETACH); nm.notify(1, n("You have arrived", "Rate the route", false, false)) }
+            // vanlig kjøring: 60 oppdateringer på rad
+            "burst" -> for (k in 1..60) h.postDelayed({ startForeground(1, n(if (k == 60) "300 m" else "${k * 10} m", "Head east", true, true)) }, k * 100L)
+            // ny rute regnes ut / GPS borte: varselet uten merke og uten innhold i 3 s, så ruten igjen
+            "blip" -> { startForeground(1, n("Rerouting", null, false, true)); h.postDelayed({ startForeground(1, n(null, null, true, true)) }, 1500); h.postDelayed({ startForeground(1, route) }, 3000) }
             "other" -> nm.notify(2, n("Downloading maps", "20 %", false, true))
             "stop" -> { startForeground(1, route); nm.cancelAll(); stopForeground(STOP_FOREGROUND_REMOVE); stopSelf() }
         }
