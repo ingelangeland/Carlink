@@ -51,7 +51,8 @@ for i in $(seq 1 108); do
 done
 adb exec-out screencap -p > "$OUT/$SIM-etter.png"
 pid1=$(carpid)
-adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
+# Fra første avspilte melding, likt i begge kjøringene: med EXTRA kopieres loggen helt fra start, og da er «su» som ikke finnes i emulatoren med
+adb logcat -d -s CarLinkReplay:I CarLinkApp:I | awk '/CarLinkReplay.*start:/{on=1} on' > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 
 # «Noe er feil» (PLAN 2.13): to raske trykk på Legg på, som et eget lite opptak etterpå, så fasiten under er urørt
