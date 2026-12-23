@@ -1328,16 +1328,24 @@ class JoyMouseService : AccessibilityService() {
     private var lastTapWhy = ""
     private var missLogs = 0
     private var missLogDay = ""
-    private val judgeHit = Runnable { if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) } }
+    private val judgeHit = Runnable { if (!lastTapJudged) judged(corrected = false) }
+
+    /** Siste trykk er avgjort: lær av det – bare når det var knapper å sikte på (TapRules). */
+    private fun judged(corrected: Boolean) {
+        lastTapJudged = true
+        val v = TapRules.verdict(buttonsKnown = lastTapNearest >= 0f, corrected)
+        if (v != TapRules.Verdict.NOT_COUNTED) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
+        if (corrected) log("LEARN $v in $lastTapPkg")
+    }
 
     private fun judgeTap(x: Float, y: Float) {
         val now = SystemClock.uptimeMillis()
         // Samme punkt igjen (under 10 px) er dobbelttrykk eller en app som er treg – ikke en bom
         val moved = hypot(x - lastTapX, y - lastTapY)
-        if (!lastTapJudged && now - lastTapAt < 1500 && moved >= 10f && moved < 140f) {
-            lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = true); log("LEARN miss in $lastTapPkg")
+        if (!lastTapJudged && TapRules.triedAgain(now - lastTapAt, moved)) {
+            judged(corrected = true)
             logMiss("tapped again", now - lastTapAt, x - lastTapX, y - lastTapY)
-        } else if (!lastTapJudged) { lastTapJudged = true; learn?.tapResult(lastTapPkg, miss = false) }
+        } else if (!lastTapJudged) judged(corrected = false)
         main.removeCallbacks(judgeHit)
         lastTapAt = now; lastTapX = x; lastTapY = y; lastTapPkg = currentPkg; lastTapJudged = false
         val t = tg
@@ -1350,14 +1358,13 @@ class JoyMouseService : AccessibilityService() {
         // Tilbake så raskt etter trykket er ikke et menneske som angrer
         if (SystemClock.uptimeMillis() - lastTapAt < 400) return
         if (!lastTapJudged && SystemClock.uptimeMillis() - lastTapAt < 2000) {
-            lastTapJudged = true; main.removeCallbacks(judgeHit); learn?.tapResult(lastTapPkg, miss = true)
-            log("LEARN miss (back) in $lastTapPkg")
+            main.removeCallbacks(judgeHit); judged(corrected = true)
             logMiss("pressed Back", SystemClock.uptimeMillis() - lastTapAt, null, null)
         }
     }
 
     /**
-     * Én linje i CarLinks logg per bom (høyst 150 per dag), så det kan ses hvor og hvorfor du bommer:
+     * Én linje i CarLinks logg per bom, og per nytt trykk der ingen knapper var kjent (høyst 150 per dag), så det kan ses hvor og hvorfor:
      * appen, hvor på skjermen, hvor langt fra nærmeste knapp, hvor du trykket i stedet, og magneten.
      */
     private fun logMiss(how: String, afterMs: Long, dx: Float?, dy: Float?) {
@@ -1367,13 +1374,14 @@ class JoyMouseService : AccessibilityService() {
         val app = lastTapPkg?.substringAfterLast('.') ?: "?"
         val where = "at ${(lastTapX * 100 / screenW.coerceAtLeast(1f)).toInt()} % across, ${(lastTapY * 100 / screenH.coerceAtLeast(1f)).toInt()} % down"
         val near = when {
-            lastTapNearest < 0f -> "no buttons known (windows: ${lastTapWhy.ifEmpty { "not read yet" }})"
+            lastTapNearest < 0f -> "windows: ${lastTapWhy.ifEmpty { "not read yet" }}"
             lastTapNearest == 0f -> "on a button"
             else -> "${lastTapNearest.toInt()} px from the nearest button"
         }
         val moved = if (dx != null && dy != null) " · 2nd tap ${dx.toInt().let { if (it >= 0) "+$it" else "$it" }},${dy.toInt().let { if (it >= 0) "+$it" else "$it" }} px" else ""
         val magnet = listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
-        AppLog.i("joystick", "miss in $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
+        val what = if (lastTapNearest < 0f) "tap with no buttons known, not counted as a miss, in" else "miss in"
+        AppLog.i("joystick", "$what $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}" +
             (if (fastResponse()) " · fast response" else ""))
     }
