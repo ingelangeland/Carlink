@@ -25,7 +25,7 @@ adb shell cmd role add-role-holder android.app.role.HOME no.carlink.launcher 2>/
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 6
 # MUS=reserve: samme avspilling med reservemusa (BackupMouse, se MouseRules) – skal gi nøyaktig de samme reaksjonene
 SVC=no.carlink.launcher/no.carlink.JoyMouseService
-if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; adb root; sleep 3; adb wait-for-device; adb shell pm enable "$SVC"; fi
+if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; adb root; sleep 3; adb wait-for-device; adb shell pm enable "$SVC"; sleep 12; fi   # Android trenger litt tid på å se den
 adb shell settings put secure enabled_accessibility_services "$SVC"
 adb shell settings put secure accessibility_enabled 1
 sleep 6

@@ -1,5 +1,6 @@
 // Bare til emulatoren i laboratoriet: «su» for CarLink. «bro d» = tjener (startes som root), ellers klient: standard inn → sh → standard ut.
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <string.h>
@@ -12,7 +13,7 @@ int main(int c, char **v) {
   if (c > 1 && !strcmp(v[1], "d")) {
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one); if (bind(s, (void *)&a, sizeof a) || listen(s, 32)) return 2;
     if (fork()) return 0;
-    setsid(); signal(SIGCHLD, SIG_IGN);
+    setsid(); signal(SIGCHLD, SIG_IGN); { int n = open("/dev/null", O_RDWR); dup2(n, 0); dup2(n, 1); dup2(n, 2); }   // ellers venter adb på tjeneren
     for (;;) { int k = accept(s, 0, 0); if (k < 0) continue;
       if (!fork()) { signal(SIGCHLD, SIG_DFL); close(s); dup2(k, 0); dup2(k, 1); dup2(k, 2); if (k > 2) close(k); execl("/system/bin/sh", "sh", (char *)0); _exit(3); }
       close(k); }
