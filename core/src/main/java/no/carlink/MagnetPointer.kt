@@ -4,7 +4,10 @@ package no.carlink
  * Den smarte magneten slik musa bruker den: valget fra innstillingene, og trykk, dra og slipp rundt [SmartMagnet]. Uten Android, prøvd i
  * MagnetPointerTest. Finnes bare når magneten er på – er den av, lages den ikke, og musa går som før.
  */
-class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
+class MagnetPointer(val w: Float, val h: Float, val choice: Choice, private val work: Clock = Clock { System.nanoTime() }) {
+    /** Prosessortiden til skjermtråden (ns): bare det magneten selv gjør, ikke ventingen når noe annet får prosessoren. */
+    fun interface Clock { fun ns(): Long }
+
     /** Det som er valgt: måte (null = av) og styrke i prosent. */
     data class Choice(val way: SmartMagnet.Way?, val strength: Int) {
         val on get() = way != null
@@ -34,23 +37,24 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
 
     /** Ny stilling fra bilen. Mens knappen er nede og rett etterpå er det bare trykket som flytter stikka: det teller ikke. */
     fun stick(now: Long, nx: Float, ny: Float) {
-        val t0 = System.nanoTime()
+        val t0 = System.nanoTime(); val w0 = work.ns()
         if (!(down && !dragging) && now >= holdUntil) {
             if (release) { release = false; m.released(rawX, rawY) }
             m.sample(now, nx, ny)
         }
         rawX = nx; rawY = ny
-        pending += System.nanoTime() - t0
+        pending += work.ns() - w0; pendingClock += System.nanoTime() - t0
     }
 
     /** Ett bilde. Mens du drar, finnes det ingen knapper: da skal prikken bare følge hånden. */
     fun frame(now: Long, follow: Float, list: List<SnapLogic.Box>, stops: FloatArray) {
-        val t0 = System.nanoTime()
+        val t0 = System.nanoTime(); val w0 = work.ns()
         m.stops = stops
         m.setTargets(if (dragging) NONE else list, now)
         m.frame(now, follow)
-        val ns = pending + System.nanoTime() - t0
-        pending = 0L; frames++; sum += ns; if (ns > SLOW_NS) slow++; if (ns > worst) { worst = ns; worstAt = frames }
+        val ns = pending + work.ns() - w0
+        worstClock = maxOf(worstClock, pendingClock + System.nanoTime() - t0)
+        pending = 0L; pendingClock = 0L; frames++; sum += ns; if (ns > SLOW_NS) slow++; if (ns > worst) { worst = ns; worstAt = frames }
     }
 
     /** Er det mer å tegne? Når stikka er i ro og prikken er framme, stopper bildene, og magneten bruker ingen prosessor. */
@@ -79,6 +83,8 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
 
     // ---- hva den koster
     private var pending = 0L
+    private var pendingClock = 0L
+    private var worstClock = 0L
     private var sum = 0L
     private var worst = 0L
     private var worstAt = 0
@@ -86,13 +92,13 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice) {
     var frames = 0; private set
 
     /**
-     * «N frames, avg 3 µs, most 40 µs (frame 1), 0 over 1 ms», og begynner på nytt. Tom når ingenting er tegnet. Tiden er på klokka: et enkelt
-     * høyt tall er oftest at skjermtråden ble satt på vent, eller at koden lastes i første bilde. Mange over 1 ms er magneten selv.
+     * «N frames, avg 3 µs, most 40 µs (frame 1), 0 over 1 ms, most with waiting 90 µs», og begynner på nytt. Tom når ingenting er tegnet.
+     * Alt er magnetens eget arbeid, unntatt det siste: det er tiden på klokka, også når noe annet hadde prosessoren.
      */
     fun cost(): String {
         if (frames == 0) return ""
-        val s = "$frames frames, avg ${sum / frames / 1000} µs, most ${worst / 1000} µs (frame $worstAt), $slow over 1 ms"
-        frames = 0; sum = 0L; worst = 0L; worstAt = 0; slow = 0
+        val s = "$frames frames, avg ${sum / frames / 1000} µs, most ${worst / 1000} µs (frame $worstAt), $slow over 1 ms, most with waiting ${worstClock / 1000} µs"
+        frames = 0; sum = 0L; worst = 0L; worstAt = 0; slow = 0; worstClock = 0L
         return s
     }
 

@@ -126,13 +126,21 @@ class MagnetPointerTest {
         }
     }
 
+    /** Kostnaden er magnetens eget arbeid: første bilde bruker 2 ms, de to neste 3 µs. */
+    @Test fun costIsItsOwnWork() {
+        val times = longArrayOf(0, 2_000_000, 5_000_000, 5_003_000, 9_000_000, 9_003_000); var i = 0
+        val p = MagnetPointer(1919f, 719f, MagnetPointer.choice(1, 25)) { times[i++] }
+        for (n in 0 until 3) p.frame(n * 16L, 0.5f, emptyList(), FloatArray(0))
+        assertTrue(p.cost().startsWith("3 frames, avg 668 µs, most 2000 µs (frame 1), 1 over 1 ms, most with waiting "))
+    }
+
     @Test fun stopsWhenStillAndCountsItsCost() {
         for (w in both) {
             val r = Run(pointer(w), rows); assertEquals("", r.p.cost())
             r.p.place(r.t, 300f, 60f); r.push(300f, 60f, 1200f, 500f)
             var n = 0; while (r.p.moving(r.t) && n < 500) { r.until(r.t + 16); n++ }
             assertTrue("way $w: $n pictures after the hand stopped", n < 90)
-            val c = r.p.cost(); assertTrue(c, Regex("\\d+ frames, avg \\d+ µs, most \\d+ µs \\(frame \\d+\\), \\d+ over 1 ms").matches(c)); assertEquals("", r.p.cost())
+            val c = r.p.cost(); assertTrue(c, Regex("\\d+ frames, avg \\d+ µs, most \\d+ µs \\(frame \\d+\\), \\d+ over 1 ms, most with waiting \\d+ µs").matches(c)); assertEquals("", r.p.cost())
         }
     }
 

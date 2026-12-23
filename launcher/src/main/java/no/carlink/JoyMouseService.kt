@@ -1440,7 +1440,7 @@ open class JoyMouseService : AccessibilityService() {
             if (pressed || now < holdUntil) { main.postDelayed(this, 300); return }
             smartCost()
             smartTg = noTargets
-            smart = if (!want.on) null else MagnetPointer(screenW - 1, screenH - 1, want).also { if (cx >= 0 && tx >= 0) it.startAt(now, tx, ty, cx, cy) }
+            smart = if (!want.on) null else MagnetPointer(screenW - 1, screenH - 1, want) { android.os.Debug.threadCpuTimeNanos() }.also { if (cx >= 0 && tx >= 0) it.startAt(now, tx, ty, cx, cy) }
             smartSay(want)
         }
     }

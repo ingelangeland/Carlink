@@ -123,7 +123,7 @@ A="$OUT/avspilling.txt"
   F=tools/simulering/forventet-hendelser.txt
   if [ -n "${EXTRA:-}" ]; then
     # Med magneten på treffer trykkene andre steder enn i fasiten: her prøves det at magneten er i gang, og at alt over fortsatt stemmer
-    # (fra loggen som skrives hele tiden: emulatorens eget lager rekker ikke tilbake til starten)
+    # (fra loggen som tas opp hele tiden: avspilling.txt begynner først ved avspillingen, og magneten slås på før den)
     grep 'CarLinkApp.*joystick: .*magnet' "$OUT/avspilling-logcat.txt" > "$OUT/avspilling-magnet.txt"
     for what in 'smart magnet Glide 25 %$' 'smart magnet Glide 25 % cost: ' 'smart magnet Nearest 50 %$'; do
       tr -d '\r' < "$OUT/avspilling-magnet.txt" | grep -q "$what" && echo "  OK   «$what»" || fail "ingen «$what» i loggen"
