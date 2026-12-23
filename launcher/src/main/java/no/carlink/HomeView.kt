@@ -118,11 +118,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val accentLine = View(ctx)
     private val sourceTv = ctx.label("", 11f, C.ACCENT, true).apply { letterSpacing = 0.08f }
 
-    private val navBox = LinearLayout(ctx)
-    private val navIcon = ImageView(ctx)
-    private val navTitle = ctx.label("", 30f, 0xFFFFFFFF.toInt(), true).shadow()
-    private val navText = ctx.label("", 17f, 0xE6FFFFFF.toInt()).apply { maxLines = 3; gravity = Gravity.CENTER; maxWidth = 380.dp }
-    private val navSub = ctx.label("", 14f, C.OK, true)
+    /** Neste sving under navigasjon (innholdet lages først når det navigeres). */
+    private val navBox = NavBoxView(ctx)
 
     private val favGrid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val leftCol = LinearLayout(ctx)
@@ -222,18 +219,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Høyre side står åpen så coveret synes. Under navigasjon vises neste sving her.
         val right = rightCol
         navBox.apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(28.dp, 22.dp, 28.dp, 22.dp)
             visibility = GONE
-            addView(navIcon, LinearLayout.LayoutParams(84.dp, 84.dp))
-            addView(navTitle, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = 6.dp })
-            addView(navText, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = 4.dp })
-            addView(navSub, LinearLayout.LayoutParams(WRAP, WRAP).apply { topMargin = 6.dp })
             setOnClickListener { actions.openMap() }
         }
         glass += Glass(navBox, 0xD9, 28)
-        right.addView(navBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        right.addView(navBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))
         // Trykk på det åpne coveret = musikkvisning
         right.setOnClickListener { actions.openMusic() }
         mid.addView(right, LinearLayout.LayoutParams(0, MATCH, 0.56f).apply { leftMargin = 28.dp })
@@ -360,18 +350,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
                 }
             }
         }
-        scope.launch {
-            Ambient.nav.collect { n ->
-                navBox.visibility = if (n == null) GONE else VISIBLE
-                if (n != null) {
-                    navIcon.setImageBitmap(n.icon); navIcon.setColorFilter(0xFFFFFFFF.toInt())
-                    navIcon.visibility = if (n.icon == null) GONE else VISIBLE
-                    navTitle.text = n.title
-                    navText.text = n.text; navText.visibility = if (n.text.isBlank()) GONE else VISIBLE
-                    navSub.text = n.sub; navSub.visibility = if (n.sub.isBlank()) GONE else VISIBLE
-                }
-            }
-        }
+        scope.launch { Ambient.nav.collect { navBox.show(it) } }
         scope.launch {
             Hub.voltage.collect { v ->
                 if (v == null) { voltTv.visibility = GONE; return@collect }
@@ -448,6 +427,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             2 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.END).apply { topMargin = signTop; rightMargin = signSide })
             // Over favorittene og helt til venstre: samme høyde som i hjørnet til høyre
             1, 3 -> addView(speedSign, LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START).apply { topMargin = signTop; leftMargin = signSide })
+        }
+        // Skiltet øverst til høyre: pilboksen holder plassen fri hele tiden, så den ikke flytter seg når skiltet kommer og går
+        navBox.keepRight = if (speedSign.parent !== rightCol) 0 else {
+            speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); speedSign.measuredWidth + 6.dp
         }
         placeAppsButton()
         post { arrangeSign() }

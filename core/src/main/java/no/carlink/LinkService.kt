@@ -950,7 +950,7 @@ class LinkService : Service() {
             Hub.sender = null
             Hub.connected.value = false
             Hub.remoteMedia.value = null
-            Hub.remoteNav.value = null
+            remoteNavConnectionEnded()
             if (isSender) { audioJob?.cancel(); audioReminder(false); Hub.onNotif = null; PhoneShare.ended() } else { stopAudioPlayback(); stopMockGps(); CarPhone.disconnected(); Hub.onCall?.invoke(false) }
             val auto = if (isSender) peerAutoPlay else AutoPlay.enabled(this@LinkService)
             if (auto) { main.removeCallbacks(pauseLater); main.postDelayed(pauseLater, 5000) }
@@ -961,6 +961,26 @@ class LinkService : Service() {
             out.close()
             close(sock)
         }
+    }
+
+    private val navLock = Any()
+    private var remoteNavWaits = false
+    private val remoteNavLost = Runnable {
+        synchronized(navLock) { if (remoteNavWaits) { remoteNavWaits = false; showRemoteNav(null, "nothing from the phone for ${NavRule.LOST_MS / 1000} s") } }
+    }
+
+    /** Faller forbindelsen ut et øyeblikk, står pila til telefonen svarer igjen: den sender alltid pila, eller «ingen», når den kobler til. */
+    private fun remoteNavConnectionEnded() = synchronized(navLock) {
+        if (Hub.parked.value) { remoteNavAnswered(); showRemoteNav(null, "the car was switched off") }
+        else if (Hub.remoteNav.value != null && !remoteNavWaits) { remoteNavWaits = true; main.postDelayed(remoteNavLost, NavRule.LOST_MS) }   // nye korte brudd forlenger ikke tiden
+    }
+    private fun remoteNavAnswered() { remoteNavWaits = false; main.removeCallbacks(remoteNavLost) }
+
+    /** Pila fra Google Maps på telefonen. Loggen får med når den kommer og går, aldri hva som står der. */
+    private fun showRemoteNav(n: Hub.NavInfo?, goneBecause: String) {
+        val was = Hub.remoteNav.value != null
+        Hub.remoteNav.value = n
+        if (was != (n != null)) AppLog.i("nav", if (n != null) "arrow shown: Google Maps navigates on the phone" else "arrow gone: $goneBecause")
     }
 
     private fun handle(o: JSONObject, isSender: Boolean) {
@@ -998,7 +1018,8 @@ class LinkService : Service() {
             "loc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.remoteLocAt = SystemClock.elapsedRealtime(); Hub.remoteLoc.value = it; if (!Hub.fusedActive()) { Hub.loc.value = it; pushMockGps(it) } }
             "floc" -> if (!isSender) Protocol.parseLoc(o).let { Hub.fusedLocAt = SystemClock.elapsedRealtime(); Hub.fusedLoc.value = it; if (it.accuracy <= 40f) { Hub.loc.value = it; pushMockGps(it) } }
             "navinfo" -> if (!isSender) {
-                Hub.remoteNav.value = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
+                val nav = if (o.optBoolean("none")) null else Protocol.parseNav(o, Hub.remoteNav.value)
+                synchronized(navLock) { remoteNavAnswered(); showRemoteNav(nav, "the route ended on the phone") }
             }
             "mapsurl" -> if (!isSender) main.post {
                 val url = o.optString("url"); val list = PlaylistLink.id(url)
