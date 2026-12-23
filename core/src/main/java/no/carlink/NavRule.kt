@@ -3,27 +3,30 @@ package no.carlink
 /**
  * Når svingpila skal vises og når den skal bort (eier, 23. desember 2026: «pilene må forsvinne når jeg stopper navigeringen eller
  * stenger maps»). Google Maps bruker ett varsel mens den navigerer, og kan endre det samme varselet til et vanlig når ruten er slutt.
+ * Like viktig: pila skal ikke blinke bort mens ruten går. Er det tvil, ventes det litt før den tas bort.
  */
 object NavRule {
-    enum class Do { SHOW, IGNORE, END_NOT_NAVIGATION, END_EMPTY }
+    /** Varselet pågår fortsatt, men mangler merket eller innholdet: så lenge ventes det på neste oppdatering. */
+    const val DOUBT_MS = 5_000L
+    /** Forbindelsen til telefonen, eller tilgangen til varslene, er borte: så lenge vises den siste pila. */
+    const val LOST_MS = 15_000L
 
-    /** Varselet pila kommer fra nå. [marked] = det har vært merket som navigasjon, ikke bare som «pågår». */
-    data class Shown(val key: String, val marked: Boolean)
+    enum class Do { SHOW, IGNORE, END, WAIT_NOT_NAVIGATION, WAIT_EMPTY }
 
     /**
-     * Et varsel fra Google Maps er lagt ut eller endret.
+     * Et varsel fra Google Maps er lagt ut eller endret. [shownKey] = varselet pila kommer fra nå.
      * [navigation] = merket som navigasjon, [ongoing] = merket som pågående, [content] = har tittel eller tekst.
+     * [marksRoutes] = Google Maps på denne enheten har merket en rute som navigasjon før. Da er det bare den merkingen som teller:
+     * «pågår» alene kan også være noe annet (nedlasting av kart, eller Maps i bakgrunnen etter at ruten er slutt).
      */
-    fun posted(shown: Shown?, key: String, navigation: Boolean, ongoing: Boolean, content: Boolean): Do {
-        val same = shown?.key == key
-        // «Pågår» alene kan også være noe annet enn en rute (f.eks. nedlasting av kart). Er pila først kommet fra et varsel
-        // som var merket som navigasjon, er det bare den merkingen som teller
-        val nav = navigation || ongoing && shown?.marked != true
+    fun posted(shownKey: String?, marksRoutes: Boolean, key: String, navigation: Boolean, ongoing: Boolean, content: Boolean): Do {
+        val nav = navigation || ongoing && !marksRoutes
         return when {
             nav && content -> Do.SHOW
-            !same -> Do.IGNORE
-            nav -> Do.END_EMPTY
-            else -> Do.END_NOT_NAVIGATION
+            shownKey != key -> Do.IGNORE
+            nav -> Do.WAIT_EMPTY
+            ongoing -> Do.WAIT_NOT_NAVIGATION
+            else -> Do.END          // verken navigasjon eller pågående: ruten er slutt
         }
     }
 
