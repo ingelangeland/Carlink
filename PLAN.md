@@ -13,7 +13,7 @@ Og hver endring skal ha **en tydelig fordel over det som finnes**, etter beste k
 ytelse, bedre stabilitet eller bedre robusthet – og ingen feil i koden. Endringer uten en slik fordel gjøres ikke. Fordelen skrives
 ned (i HANDOVER) og vises med måling eller test.
 
-**Rekkefølge nå (eier 23. des. 2026):** 1) ferske fartsgrenser (2.2, bygd) · 2) musa ferdig (del 1) · 3) bedre logg: «Noe er feil nå» og systemlinjene ved start (2.13, 2.14) · 4) minnebruken: startvakten + lysholderen (1.6, 1.5) · 5) raskere oppstart (2.1). Deretter spillelistene hos Google (2.1y, 2.1x). SMS (2.1z) venter på eierens test.
+**Rekkefølge nå (eier 23. des. 2026, ettermiddag):** musa (1.14, 1.16) og pilboksen (2.16) går alt. Nye, bestilt av eieren «nå»: a) systemlinjene ved start (2.14) og b) raskere oppstart (2.1, 2.1b) starter med en gang, de deler ingen filer med musa. c) Slå sammen hjelpeprogrammene (1.6) når 1.14 er godkjent. d) Lese bilsignalene ett sted (1.5) når 1.6 er godkjent, samme filer. Alt samles i én testversjon og prøves i én bil-økt. Deretter «Noe er feil nå» (2.13), oppsummering per tur (2.15) og spillelistene (2.1y, 2.1x). SMS (2.1z) venter på eierens test.
 
 **Én chat per deloppgave** (eier 23. des. 2026; samme chat bare når delene egner seg best sammen). Én om gangen når de endrer samme filer; rettelser går tilbake til chatten som laget delen; delene i et område prøves sammen før bil-økta.
 - Musa: «CarLink – forberede mus-økta i bilen», bare musa
