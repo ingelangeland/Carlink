@@ -16,6 +16,14 @@ HANDOVER.md, update PLAN.md, commit and push, so the other session sees it.
 - The owner tests in the car and sends logs. When a log arrives, read it before you answer, and give
   times (hh:mm:ss) so the owner can relate them to what they did.
 
+## The vision (what every chat works towards)
+CarLink was made because wireless ZLink never worked in this car. The goal is a car screen the owner never has to think about:
+- **Get in and drive.** The screen, phone connection, music, clock and mouse come up by themselves, quickly, the same way every time.
+- **Made for driving.** Big targets, few presses, nothing that jumps, freezes or surprises. Back goes back; a button always does the same.
+- **Our functions win over the vendor's software**, but what the car needs (reversing camera, power, sleep, sound) is never disturbed.
+- **Light and lasting.** Little memory and processor, no battery use when parked, still just as good after weeks without a restart.
+A quick, simple and dependable function is worth more than a new one. If a change does not bring the owner closer to this, leave it out.
+
 ## How we work (the owner's rules – they apply to every change, in every session)
 The owner drives with this. «Ingen feil» comes before speed and before new functions. The owner's own words:
 - «alle endringer ska ha en fordel over eksisterende i hennhold til beste kjendte praksis i app og programerings miljøet: ytelse
@@ -38,6 +46,10 @@ message, and a file size was misread – both from concluding too early).
 and this file, decides the order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes. Each optimisation has its
 own chat, which works on its own `bil-…` branch, never edits the plan or publishes, and reports back (proven / likely / not tested). Two chats never
 change the same files, only one builds at a time, and only one uses adb. At the end a separate chat searches for bugs and only lists them.
+**What a chat must show before its work is accepted:** (1) the cause or need, with evidence and times; (2) the advantage, with numbers before and
+after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, all simulations green; (5) the way
+back; (6) proven / likely / not tested, kept apart. The coordinator reads the diff and sends it back if anything is missing or unclear. An
+unexplained result counts as an error until it is explained. When in doubt: stop and ask, never fill in with a guess.
 If you were started by the owner directly and not by the coordinator: ask the owner before changing anything.
 
 ## What CarLink is
