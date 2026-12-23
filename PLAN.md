@@ -15,6 +15,8 @@ ned (i HANDOVER) og vises med måling eller test.
 
 **Rekkefølge nå (eier 23. des. 2026):** 1) ferske fartsgrenser (2.2, bygd) · 2) musa ferdig (del 1) · 3) bedre logg: «Noe er feil nå» og systemlinjene ved start (2.13, 2.14) · 4) minnebruken: startvakten + lysholderen (1.6, 1.5) · 5) raskere oppstart (2.1). Deretter spillelistene hos Google (2.1y, 2.1x). SMS (2.1z) venter på eierens test.
 
+**Én chat per oppgave** (eier 23. des. 2026; samme chat bare når oppgavene egner seg best sammen): musa = «CarLink – forberede mus-økta i bilen», bare musa · bedre logg (2.13–2.15) = ny chat, de tre hører sammen · minnebruken (1.6 og 1.5) = ny chat, begge gjelder hjelpeprogrammene · raskere oppstart (2.1, 2.1b) = ny chat · spillelistene (2.1y, 2.1x) = ny chat · feilsøking til slutt = ny chat.
+
 Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter på eieren
 
 ## 1. Musa – i neste bil-økt (eier: «bli ferdig med alt som har med mus å gjøre»)

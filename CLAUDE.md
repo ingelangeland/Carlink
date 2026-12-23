@@ -44,7 +44,8 @@ message, and a file size was misread – both from concluding too early).
 
 **Who does what (owner, 23 Dec 2026):** the owner talks only with the coordinating chat («App rebuild fra scratch»). It keeps PLAN.md, HANDOVER.md
 and this file, decides the order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes. Each optimisation has its
-own chat, which works on its own `bil-…` branch, never edits the plan or publishes, and reports back (proven / likely / not tested). Two chats never
+own chat, which works on its own `bil-…` branch, never edits the plan or publishes, and reports back (proven / likely / not tested). One chat has one
+task and gets no other when it is done; two tasks share a chat only when they clearly belong together, and the coordinator says why. Two chats never
 change the same files, only one builds at a time, and only one uses adb. At the end a separate chat searches for bugs and only lists them.
 **What a chat must show before its work is accepted:** (1) the cause or need, with evidence and times; (2) the advantage, with numbers before and
 after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, all simulations green; (5) the way
