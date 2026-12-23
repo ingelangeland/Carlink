@@ -100,6 +100,28 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
 
+        <!-- BARE LABORATORIET: Maps i et avrundet felt (KartLab.kt) -->
+        <activity
+            android:name="no.carlink.KartLabActivity"
+            android:exported="true"
+            android:label="Map window trial"
+            android:launchMode="singleTask"
+            android:taskAffinity="no.carlink.kartlab"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="no.carlink.KartProvider"
+            android:authorities="no.carlink.launcher.kartlab"
+            android:exported="true"
+            android:permission="android.permission.INJECT_EVENTS" />
+
         <receiver android:name="no.carlink.UpdateReceiver" android:exported="false" />
         <receiver android:name="no.carlink.DiagnoseReceiver" android:exported="true"
             android:permission="no.carlink.permission.DIAGNOSE">
