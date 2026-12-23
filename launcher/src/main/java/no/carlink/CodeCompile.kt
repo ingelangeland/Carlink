@@ -32,6 +32,13 @@ object CodeCompile {
     private fun kb(app: Context) = Perf.compiledKb(app.applicationInfo.sourceDir)
     private fun state(app: Context) = CompileRule.state(Root.run(CompileRule.STATE_SCRIPT), app.packageName)
 
+    /**
+     * Aldri mens det kjøres etter kart: bare når CarLinks egen hjemmeskjerm står fremme uten noen meny åpen, og ingen navigasjon er i gang
+     * (verken på skjermen eller telefonen). Heller ikke under rygging, samtale eller oppdatering.
+     */
+    private fun busy() = !CompileRule.homeIdle(ReceiverActivity.front != null, Perf.where(), Hub.localNav.value != null || Hub.remoteNav.value != null) ||
+        Reversing.known || CarPhone.call.value != null || Updater.busy()
+
     private fun check(app: Context) {
         val i = runCatching { app.packageManager.getPackageInfo(app.packageName, 0) }.getOrNull() ?: return
         val stamp = CompileRule.stamp(androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(i), i.lastUpdateTime)
@@ -45,16 +52,15 @@ object CodeCompile {
         object : Runnable {
             override fun run() {
                 val carOn = !Hub.parked.value && !p.getBoolean("carIsOff", false)
-                val busy = Reversing.known || CarPhone.call.value != null || Updater.busy()
                 val again = this
-                if (!rule.ready(SystemClock.uptimeMillis(), carOn, Hub.connected.value, SystemClock.elapsedRealtime() - Hub.userActiveAt, busy)) {
+                if (!rule.ready(SystemClock.uptimeMillis(), carOn, Hub.connected.value, SystemClock.elapsedRealtime() - Hub.userActiveAt, busy())) {
                     main.postDelayed(again, CHECK_MS); return
                 }
                 Thread({
                     // Joysticken og bilknappene kjenner CarLink selv. Trykk på skjermen, i alle apper, vet Android om.
                     val use = CompileRule.sinceUse(Root.run(CompileRule.USE_SCRIPT))
-                    if (use != null && !CompileRule.quiet(use)) {
-                        if (!told && SystemClock.uptimeMillis() - began > 15 * 60_000L) { told = true; AppLog.i("compile", "waiting: the screen was used ${use / 1000} s ago") }
+                    if (busy() || use != null && !CompileRule.quiet(use)) {
+                        if (!told && SystemClock.uptimeMillis() - began > 15 * 60_000L) { told = true; AppLog.i("compile", "waiting: the screen was used ${use?.let { it / 1000 }} s ago") }
                         main.postDelayed(again, CHECK_MS)
                     } else work(app, use)
                 }, "carlink-compile").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
