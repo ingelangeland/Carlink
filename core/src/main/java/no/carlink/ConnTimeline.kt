@@ -16,11 +16,14 @@ object ConnTimeline {
     private var done = true
     /** Siste oppsummering, til visning i appen (f.eks. «14,3 s»). */
     val last = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Teller tilkoblingene som er påbegynt, så skjermen kan ta vare på systemlinjene for hver av dem (StartLines). */
+    val starts = kotlinx.coroutines.flow.MutableStateFlow(0)
 
     @Synchronized fun start(reason: String) {
         if (!done && SystemClock.elapsedRealtime() - t0 < 120_000) return   // allerede i gang
         t0 = SystemClock.elapsedRealtime(); what = reason; steps.clear(); done = false
         AppLog.i("timeline", "start: $reason")
+        starts.value++
     }
 
     @Synchronized fun mark(step: String) {

@@ -16,7 +16,7 @@ object LogQuiet {
 
     /** Taggene CarLink (og root-hjelperne) leser fra loggen – disse dempes aldri. */
     val NEVER = setOf("XCarBusLexusCar", "SpdService-HandlerManager", "SpdService-BKLight", "DVR", "CarLinkStep", "CarLinkPanel",
-        "CarLinkRoad", "CarLinkReplay", "CarLinkApp", "CarLinkUi", "CarLinkDemo", "ActivityManager", "ActivityTaskManager")
+        "CarLinkRoad", "CarLinkReplay", "CarLinkApp", "CarLinkUi", "CarLinkDemo", "ActivityManager", "ActivityTaskManager") + SystemLines.TAGS
 
     private val SAFE = Regex("^[A-Za-z][A-Za-z0-9_-]{1,40}$")
 
