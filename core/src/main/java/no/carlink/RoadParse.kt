@@ -16,7 +16,7 @@ object RoadParse {
     private const val PROP_NAME = 1081
 
     /** Én side fra NVDB: strekningene og «start»-merket for neste side (null = siste side). */
-    data class Page(val lines: List<RoadGeo.Line>, val next: String?)
+    data class Page(val lines: List<RoadGeo.Line>, val next: String?, val count: Int = 0)
 
     fun parsePage(json: String, type: Int): Page {
         val o = JSONObject(json)
@@ -42,7 +42,7 @@ object RoadParse {
         val returned = meta?.optInt("returnert", 0) ?: 0
         val size = meta?.optInt("sidestørrelse", 0) ?: 0
         val next = meta?.optJSONObject("neste")?.optString("start")?.takeIf { it.isNotBlank() && returned > 0 && returned >= size }
-        return Page(out, next)
+        return Page(out, next, arr?.length() ?: 0)
     }
 
     // ---------------------------------------------------------------- lagring

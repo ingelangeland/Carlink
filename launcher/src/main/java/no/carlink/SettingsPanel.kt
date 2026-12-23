@@ -217,7 +217,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                         p.edit().putInt("speedWarnMargin", SpeedSignView.margins[it]).apply()
                     }
                 }
-                action("Road data", RoadData.summary(context) + " · downloaded as you drive and kept for 30 days. Tap to delete it") {
+                action("Road data", RoadData.summary(context) + " · downloaded as you drive and checked for changes. Tap to delete it") {
                     RoadData.clear(context); refresh()
                 }
             }
