@@ -3,9 +3,11 @@ mkdir -p lab-ut sim; adb root; sleep 3; adb wait-for-device; adb shell settings 
 L=no.carlink.launcher/no.carlink.ReceiverActivity; D=/sdcard/Android/data/no.carlink.launcher/files
 python3 - <<'P'
 P=[l.split() for l in open('core/src/test/resources/rulletrykk.txt',encoding='utf-8') if l[0]!='#']; f=lambda t,b,s:'%.3f XCarBusLexusCar: rxData:22 2 %s %s ,length:4\n'%(1000+t,b,s)
-open('ekte.txt','w').write(''.join(f(float(a),b,c) for a,b,c in P))
-open('rolig.txt','w').write(''.join(f(i*1.1,'33',1)+f(i*1.1+.08,'33',0) for i in range(10)))
-open('rask.txt','w').write(''.join(f(i*.17,'33',1)+f(i*.17+.08,'33',0) for i in range(20)))
+# seks nøytrale meldinger først (7 s), så lista er framme før første trykk
+pre=''.join('%.3f XCarBusLexusCar: rxData:11 8 4 14 0 0 0 0 0 0 ,length:10\n'%(990+i*1.2) for i in range(7))
+open('ekte.txt','w').write(pre+''.join(f(float(a),b,c) for a,b,c in P))
+open('rolig.txt','w').write(pre+''.join(f(i*1.1,'33',1)+f(i*1.1+.08,'33',0) for i in range(10)))
+open('rask.txt','w').write(pre+''.join(f(i*.17,'33',1)+f(i*.17+.08,'33',0) for i in range(20)))
 P
 for v in for etter; do
   adb uninstall no.carlink.launcher >/dev/null 2>&1; adb install -r -g $v.apk >/dev/null
