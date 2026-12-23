@@ -45,6 +45,8 @@ class MouseRulesTest {
     }
     @Test fun theLockIsForgottenWhenTheScreenIsRestarted() {
         assertTrue(MouseRules.lockedNow(7, 7)); assertFalse(MouseRules.lockedNow(7, 8)); assertFalse(MouseRules.lockedNow(-1, -1)); assertFalse(MouseRules.lockedNow(-1, 3))
+        assertFalse(MouseRules.lockedNow(7, -1))      // telleren mangler: regnes som startet på nytt
+        assertFalse(MouseRules.lockedNow(7, 0)); assertFalse(MouseRules.lockedNow(7, 1))   // telleren er nullstilt
     }
     @Test fun nothingIsTriedWhenTheCarIsOff() {
         assertTrue(MouseRules.carOff(false, null)); assertTrue(MouseRules.carOff(true, "com.spd.screen.saver/.MainActivity"))
