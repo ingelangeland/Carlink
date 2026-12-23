@@ -1,0 +1,87 @@
+# «Noe er feil» (PLAN 2.13): laget for testen, ikke tatt opp i bilen. Meldingene er de samme som bilen sender, bare med valgte tider.
+1797793001.000000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793002.000000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793003.000000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793003.000000 CarLinkStep: 1 ett trykk, og ett til etter 3 s: telefonmenyen opp og ned, ikke noe vindu
+1797793003.200000 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793003.300000 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793004.300000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793005.300000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793006.300000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793006.500000 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793006.600000 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793007.600000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793008.600000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793009.600000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793009.600000 CarLinkStep: 2 to trykk med 1,2 s mellom: skrives i loggen, ikke noe vindu
+1797793009.800000 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793009.900000 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793011.000000 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793011.100000 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793012.100000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793013.100000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793014.100000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793014.100000 CarLinkStep: 3 to raske: vinduet. Meny lukker det
+1797793014.300000 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793014.400000 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793014.550000 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793014.650000 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793015.650000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793016.650000 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793016.750000 XCarBusLexusCar: rxData:22 2 2a 1 ,length:4
+1797793016.849999 XCarBusLexusCar: rxData:22 2 2a 0 ,length:4
+1797793017.849999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793018.849999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793019.849999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793019.849999 CarLinkStep: 4 to raske: vinduet. En dor lukker det
+1797793020.049999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793020.149999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793020.299999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793020.399999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793021.399999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793022.399999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793022.499999 XCarBusLexusCar: rxData:a 4 a0 80 0 0 ,length:6
+1797793023.499999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793024.499999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793024.599999 XCarBusLexusCar: rxData:a 4 a0 0 0 0 ,length:6
+1797793025.599999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793026.599999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793027.599999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793027.599999 CarLinkStep: 5 to raske under en samtale, og rett etter den: ingenting
+1797793027.699999 XCarBusLexusCar: rxData:2a a b 0 15 0 0 0 0 0 0 0 ,length:12
+1797793028.699999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793028.899999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793028.999999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793029.149999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793029.249999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793030.249999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793030.349999 XCarBusLexusCar: rxData:2a a 7 0 d 0 0 0 0 0 0 0 ,length:12
+1797793030.549999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793030.649999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793030.799999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793030.899999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793031.899999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793032.899999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793033.899999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793034.899999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793034.899999 CarLinkStep: 6 to raske, og sa ingenting: vinduet lukker seg selv
+1797793035.099999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793035.199999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793035.349999 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1797793035.449999 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1797793036.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793037.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793038.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793039.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793040.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793041.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793042.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793043.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793044.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793045.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793046.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793047.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793048.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793049.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793050.449999 XCarBusLexusCar: rxData:11 8 4 8 0 0 0 0 0 0 ,length:10
+1797793050.449999 CarLinkStep: stop

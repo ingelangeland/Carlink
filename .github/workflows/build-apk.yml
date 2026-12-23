@@ -256,6 +256,7 @@ jobs:
             sim/MELDINGSKORT-FEIL-*.txt
             sim/AVSPILLING-FEIL-*.txt
             sim/PILBOKS-FEIL-*.txt
+            sim/NOEERFEIL-FEIL-*.txt
 
       - name: Feil hvis appen krasjet eller tunneltesten feilet
         run: |
@@ -264,3 +265,4 @@ jobs:
           test -z "$(ls sim/MELDINGSKORT-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/AVSPILLING-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/PILBOKS-FEIL-*.txt 2>/dev/null)"
+          test -z "$(ls sim/NOEERFEIL-FEIL-*.txt 2>/dev/null)"

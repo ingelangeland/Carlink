@@ -54,6 +54,12 @@ pid1=$(carpid)
 adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 
+# «Noe er feil» (PLAN 2.13): to raske trykk på Legg på, som et eget lite opptak etterpå, så fasiten under er urørt
+adb push tools/simulering/to-raske-legg-paa.txt "$DIR/par.txt" > /dev/null
+adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay par.txt --es show home > /dev/null
+for i in $(seq 1 24); do sleep 5; [ "$(adb logcat -d -s CarLinkReplay:I | grep -cE 'done:|FAILED')" -ge 2 ] && break; done
+adb logcat -d -s CarLinkReplay:I CarLinkApp:I | awk '/CarLinkReplay.*start:/{n++} n>=2' > "$OUT/avspilling-par.txt"
+
 # Reaksjonene på bilens knapper, rattet og dørene, i rekkefølge og uten tider (sammenlignes med fasiten under)
 extract() {
   grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$1" | grep -v 'start guard' |
@@ -125,6 +131,7 @@ A="$OUT/avspilling.txt"
       else fail "reaksjonene er ikke som før – også i andre forsøk:"; sed 's/^/       /' "$OUT/avspilling-avvik2.txt" | head -40; fi
     fi
   else echo "  (ingen fasit ennå – $n reaksjoner skrevet til avspilling-hendelser.txt)"; fi
+  echo; bash tools/sjekk-noe-er-feil.sh avspilling "$OUT/avspilling-par.txt" "$OUT/NOEERFEIL-FEIL-$SIM.txt"
   echo; echo "  Alle reaksjoner (til fasiten):"; sed 's/^/    | /' "$OUT/avspilling-hendelser.txt"
   [ "$ok" = 1 ] || echo "AVSPILLINGEN FEILET" > "$OUT/AVSPILLING-FEIL-$SIM.txt"
 } > "$OUT/RAPPORT-$SIM.txt"
