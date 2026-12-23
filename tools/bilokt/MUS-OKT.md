@@ -11,15 +11,17 @@ som er på skjermen, så de kan legges inn og tas ut igjen på sekunder.
 **Veien tilbake:** `CarLink-beta-tilbake.apk` = `3.9.0-beta-tilbake`, samme kode som 3.9.0. Begge har byggnummer 327 som 3.9.0. Er det lagt ut noe nyere
 før økta: bygg begge på nytt. `CarLink-bilskjerm.apk` er 3.5.1 – ikke bruk den.
 
-Før start: PC-en på telefonens hotspot, bilen i P. Omtrent 40 min. Ett steg om gangen, eieren sier «ok».
+Før start: PC-en på telefonens hotspot, bilen i P. Omtrent 55 min. Ett steg om gangen, eieren sier «ok».
 
 | # | Hva | Eieren gjør | Claude leser | Ferdig når |
 |---|---|---|---|---|
 | 1 | **Kaldstart** med 3.9.0 (1.1), bilen har stått over natta | Slår på, bruker musa med en gang | «first live car signal», «car signal delay». Start **før** PC-en er med, loggen hentes etterpå | Virker innen ~5 s |
 | 2 | **Opptak av en start** (1.2) | Tenning av, vent til skjermen er av, tenning på | Skjermens Wi-Fi er av ved start, så opptaket kan ikke gå fra PC-en: ta det ut av skjermens egen logg straks PC-en er tilkoblet igjen (`logcat -d -b main -v epoch,usec -s XCarBusLexusCar:D`) | Start-signalene er med; blir avspillingstest |
+| 2b | **Mål 3.9.0 før `mouse2` legges inn**, og det samme på `mouse2` | Samme runde i 3 min begge ganger, musikken på pause, så hendene vekk i 30 s | Forsinkelse (snitt, største, sene per 1000 signaler), første signal, minne (median av 3), «caught», rykk. Etter første omstart: virker musa? Oppstarten (`maal-oppstart.sh`, a b b a) tas **til slutt**; prøv den med én måling først | Ingen tall dårligere. Er noe dårligere: `CarLink-beta-mouseonly.apk` (uten `bil-veg`) viser hvilken del det er |
 | 3 | **Legge inn `mouse2`** | Bruker musa 2–3 min | «caught WARN», forsinkelse | Som før |
 | 4 | **To raske Meny-trykk** (1.8) | I CarLinks innstillinger, i YouTube Music og i All apps, 5 ganger hver. Så ett og to rolige trykk på hjemmeskjermen, og hold | Begge er «→ Back» utenfor hjemmeskjermen | Likt hver gang; hjemmeskjermen som før |
 | 5 | **Ut av YouTube Music med Meny rett etter rulling** (1.9) | Rull med knappene, trykk Meny innen 2 s, 5 ganger | «you left with Back … – staying in CarLink», ingen «→ back to …» | Blir i CarLink |
+| 5b | **Fremprovosert hopp**, 3 ganger (viser sikkerhetsnettet, ikke bilens egen årsak) | I YouTube Music: ett trykk på en rulleknapp | CarLink åpnes fra PC-en innen 3 s; «came to front N ms after an arrow» og tilbake til YouTube Music. Bruk `grep -m1 … < <(adb logcat …)`, ikke et rør: røret venter på neste logglinje (målt 6,2 s mot 0,1 s) | 3 av 3, ellers «ikke testet» |
 | 6 | **Rulleknappene** (1.9) | Ruller 30–40 ganger i YouTube Music, også raskt | «let the car's own system through», «car system shown … recent arrow=true», «came to front» uten Hjem/Tilbake | Ingen hopp |
 | 7 | **Bom øverst til venstre** (1.10) | Pilen/krysset øverst til venstre i YouTube Music og Android-innstillinger, 5 ganger hver | «no buttons known (windows: …)» sier hvilket vindu som lå over; så `uiautomator dump` med samme bilde fremme | Årsaken kjent |
 | 8 | **Samtale og revers** (1.7) | En samtale med svar/legg på fra rattet, og revers | Samtalevindu, ryggekamera, musa etterpå | Som før |
