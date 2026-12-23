@@ -48,10 +48,21 @@ trykk)
   sh_ "am start -W -a android.settings.SETTINGS >/dev/null"; wait $!; say "en annen app fremme over hjemmeskjermen, 45 s uten trykk"; sleep 45; sh_ "dumpsys activity activities | grep mResumedActivity"; st "annen app"; logg
   say "hjemmeskjermen i ro"; aapne; sleep 30; st "ro"; logg ;;
 tid1|tid2)
-  T_() { for i in 1 2 3 4 5 6 7; do sh_ "am force-stop $P; sleep 1; am start -W -n $L --ez demo true --es show nav >/dev/null; sleep 9; echo \"$1 cpu=\$(cat /proc/\$(pidof $P | cut -d' ' -f1)/stat | awk '{print (\$14+\$15)*10}')\""; done; }
-  L_() { sh_ "cat /data/data/$P/files/logs/*" | grep -aE 'startup: (first picture really|opening step|parts on|first 5 s)|compiled code' ; }
+  # 9 s per start; hovedtallene leses fra CarLinks egen logg, merket med størrelsen på den oversatte koden
+  T_() { for i in 1 2 3 4 5 6 7 8; do sh_ "am force-stop $P; sleep 1; am start -W -n $L --ez demo true --es show nav >/dev/null; sleep 9; echo \"$1 cpu=\$(cat /proc/\$(pidof $P | cut -d' ' -f1)/stat | awk '{print (\$14+\$15)*10}') odex=\$(ls -l /data/app/$P-*/oat/*/base.odex | awk '{print \$5}')\""; done; }
+  O_() { sh_ "am force-stop $P; am start -W -n $L --ez demo true --es show nav >/dev/null; sleep 45; $C"; st "oversatt"; }
   inst ny; mus; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 12
-  T_ A1; st "A1 uoversatt"; sh_ "$C"; T_ B1; st "B1 oversatt"; inst ny; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 12; T_ A2; st "A2 uoversatt"; sh_ "$C"; T_ B2; st "B2 oversatt"; L_ ;;
+  T_ A1; O_; T_ B1; inst ny; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 12; T_ A2; O_; T_ B2
+  sh_ "cat /data/data/$P/files/logs/*" | grep -aE 'startup: (first picture really|opening step|compiled code|first 5 s)|perf WARN: screen thread' ;;
+kollisjon)
+  H="CLASSPATH=\$(ls -d /data/app/$P-*/base.apk) app_process /system/bin no.carlink.TaskCloser homes xx"
+  inst ny; mus; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 45
+  for d in 0.1 0.3 0.6 1.0 1.5 2.5; do
+    say "hjelpeprogram $d s etter at oversettingen begynte"; inst ny; sh_ "am start -W -n $L --ez demo true --es show nav >/dev/null"; sleep 45
+    sh_ "($C) & n=0; while [ -z \"\$(pgrep -f 'compilation-reaso[n]=unknown')\" ] && [ \$n -lt 400 ]; do sleep 0.02; n=\$((n+1)); done; sleep $d; $H >/dev/null 2>&1; wait"; sleep 4; st "etter kollisjonen"
+    omstart; sleep 6; st "ny start"; echo "  krasj så langt: $(adb logcat -d -b crash | grep -c $P)"
+  done
+  say "appens egen oversetting, kollisjon, og neste start"; inst ny; aapne; sh_ "n=0; while [ -z \"\$(pgrep -f 'compilation-reaso[n]=unknown')\" ] && [ \$n -lt 1500 ]; do sleep 0.02; n=\$((n+1)); done; sleep 0.1; $H >/dev/null 2>&1"; sleep 6; st "etter"; logg; omstart; sleep 40; st "neste start"; logg ;;
 stoppet)
   inst ny; mus; aapne; sleep 8; st "før"; venter; sleep 0.3; sh_ "am force-stop $P"; sleep 9; st "CarLink stoppet midt i"; mus; aapne; sleep 35; st "startet igjen"; logg; say "en start til"; omstart; sleep 30; st "en start til"; logg ;;
 drept)
