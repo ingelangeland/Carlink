@@ -41,6 +41,13 @@ class CompileRule(private val readyMs: Long = 5 * 60_000L) {
         /** Aldri «--reset»: den tvangsstopper CarLink, og dermed musa, og sletter profilen (sett på Android 9). */
         fun script(pkg: String) = "cmd package compile -m speed-profile -f $pkg"
 
+        /**
+         * Før forsøk nr. 2: legg lista over hva som skal oversettes (profilen i APK-en) på plass igjen. Dør oversetteren, sletter Android den,
+         * og uten den oversettes nesten ingenting (prøvd på Android 9). Biblioteket legger den ellers bare ut én gang per installasjon.
+         */
+        fun profileScript(pkg: String) =
+            "am broadcast -a androidx.profileinstaller.action.INSTALL_PROFILE $pkg/androidx.profileinstaller.ProfileInstallReceiver | grep -o 'result=.*'"
+
         /** Slik Android selv ser på koden nå (leses med [state]). */
         const val STATE_SCRIPT = "dumpsys package dexopt"
 
