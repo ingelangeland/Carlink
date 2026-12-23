@@ -32,6 +32,7 @@ class CarLinkApp : Application() {
         // Oppstartsanimasjonen kan ikke byttes (dm-verity, 13. desember): rydd bort sikkerhetskopien fra forsøket
         java.io.File(filesDir, "bootanim").deleteRecursively()
         RoadWatch.start(this)   // fartsgrense og tunnel (står stille når bilen er av)
+        StartLines.start(this)  // systemlinjene som forklarer tilkoblingen, 20 s etter at telefonen er tilkoblet
         Updater.apkName = "CarLink-bilskjerm.apk"
         Perf.startup("app setup done")
     }
