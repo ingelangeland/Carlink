@@ -50,4 +50,13 @@ class StartFramesTest {
         assertEquals("android.view.Choreographer\$FrameHandler android.view.Choreographer\$FrameDisplayEventReceiver 500 ms (2) · " +
             "android.app.ActivityThread\$H 159 300 ms (1)", t.summary())
     }
+
+    @Test fun findsTheCompiledCodeNextToTheApp() {
+        val dir = java.nio.file.Files.createTempDirectory("carlink").toFile()
+        val apk = java.io.File(dir, "base.apk").path
+        assertEquals("none found", Perf.compiledSize(apk))
+        java.io.File(dir, "oat/arm64").mkdirs(); java.io.File(dir, "oat/arm64/base.odex").writeBytes(ByteArray(70_560))
+        assertEquals("base.odex 68 kB", Perf.compiledSize(apk))
+        dir.deleteRecursively()
+    }
 }
