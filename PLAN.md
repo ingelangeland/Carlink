@@ -20,7 +20,7 @@ ned (i HANDOVER) og vises med måling eller test.
 - ☐ Varselet som blinker (2.18) · pilboksen (2.16)
 - ☐ Ferske fartsgrenser (2.2, ligger i `mouse3`)
 - ☐ Telefonen: meldingene (2.1z), når chat og leveringsvarsel er prøvd
-- Foreslått til versjonen etter: slå sammen hjelpeprogrammene (1.6) og lese bilsignalene ett sted (1.5) – eieren bestemmer
+- Til versjonen etter (eier 23. des.: «ja, vent med den»): slå sammen hjelpeprogrammene (1.6) og lese bilsignalene ett sted (1.5)
 
 **Veien dit:** hver del lest av koordinatoren og grønn for seg → samlet i `bil-3100`, alle tester og simuleringer på nytt → testversjon `3.10.0-beta-samlet` → én kort bil-økt → eierens ja → ut. Er én del ikke klar eller god nok, tas den ut, og resten går videre.
 
