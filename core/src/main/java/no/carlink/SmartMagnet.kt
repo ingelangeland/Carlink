@@ -5,28 +5,34 @@ import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.pow
 
 /**
  * Den smarte magneten: bestemmer hele tiden hvilken knapp hånden er på vei mot, og lar prikken gli dit av seg selv. Uten Android –
- * prøvd i SmartMagnetTest og SmartMagnetBenchTest på ekte joystickbevegelser fra bilen. (Eier, 23. desember 2026: «den må bestemme seg
- * for hvilken knapp jeg vil treffe til enhver tid og suge seg til den uten at jeg må bevege hele veien».)
+ * prøvd i SmartMagnetTest på ekte joystickbevegelser fra bilen. (Eier, 23. desember 2026: «den må bestemme seg for hvilken knapp jeg vil
+ * treffe til enhver tid og suge seg til den uten at jeg må bevege hele veien».)
  *
- * Tre punkter, alle i skjermpunkter:
- *  - **stikka** (raw): der bilen sier at stikka står.
- *  - **siktet** (a): der hånden sikter. Følger stikka, men regnes fra knappen prikken sist la seg på – ikke fra stikkas egen stilling.
- *  - **prikken** ([x], [y]): det du ser. Glir til den valgte knappen, ellers følger den siktet slik som musa i dag.
+ * To måter:
+ *  - [Way.NEAREST]: prikken hører til stikkas stilling som i dag, men nærmeste knapp fanger den på langt hold (bubble cursor).
+ *  - [Way.NEXT]: hver bevegelse regnes fra knappen prikken ligger på. Et lett dytt går til neste knapp den veien, et langt dytt går så langt
+ *    som hånden sier. Forskjellen mot stikkas egen stilling gis tilbake i kanten av skjermen (som når en vanlig mus når kanten).
  *
- * Kjente metoder som er brukt: valg etter retning og avstand (som Android flytter fokus med piltaster), forutsagt endepunkt fra farten
- * (men bare 70 ms fram), knapper som «holder» til du dytter tydelig videre (sticky targets), og nærmeste knapp når du er i ro (bubble cursor,
- * det samme som dagens magnet). Forskjellen mellom stikka og siktet gis tilbake litt etter litt mens hånden beveger seg ([gain]), slik
- * at hele skjermen alltid kan nås og prikken aldri flytter seg uten at hånden gjør det.
- *
- * Alt skjer på én tråd (skjermtråden). Ingenting lages nytt per bilde.
+ * Prikken = det den følger (med dagens utglatting) + et forsprang som glir mykt til null. Et nytt valg flytter aldri prikken med ett rykk,
+ * og mens hånden beveger seg, går prikken aldri motsatt vei. Alt skjer på én tråd, og ingenting lages nytt per bilde.
  */
-class SmartMagnet(private val w: Float, private val h: Float, private val k: Tune = Tune()) {
-    class Tune(val push: Float = 32f, val lead: Float = 70f, val keepSlow: Float = 60f, val keepFast: Float = 18f, val glide: Float = 0.030f, val reach: Float = 5f,
-        val reachFree: Float = 3f, val capFree: Float = 300f, val cap: Float = 700f, val dwell: Long = 60L, val still: Long = 90L, val cone: Float = 0.6f, val across: Float = 2f, val turn: Float = 28f)
+class SmartMagnet(private val w: Float, private val h: Float, private val way: Way, private val k: Tune = Tune()) {
+    enum class Way { NEAREST, NEXT }
+
+    /**
+     * [strength] 0–1 er det eneste eieren stiller på: hvor lite hånden trenger å bevege seg ([amp], [reach]), og hvor langt unna en knapp
+     * fanger prikken ([range]). De andre er målt i prøvebenken; små endringer i dem gjør nesten ingen forskjell.
+     */
+    class Tune(strength: Float = 0.5f,
+        /** Så mye lenger enn hånden prikken går når du flytter deg. Når du sikter rolig, går den like langt som hånden. */
+        val amp: Float = 1f + 0.6f * strength,
+        /** Hvor langt unna en knapp fanger prikken. */
+        val range: Float = 60f + 240f * strength,
+        /** Et dytt på 1 rekker en knapp så mange ganger lenger fram. */
+        val reach: Float = 3f + 5f * strength)
 
     private var boxes: List<SnapLogic.Box> = emptyList()
     /** Stikkas faste hakk sidelengs i skjermpunkter (SnapLogic.DETENTS gjennom læringen). Tom = ukjent. */
@@ -39,116 +45,121 @@ class SmartMagnet(private val w: Float, private val h: Float, private val k: Tun
 
     // Stikka
     private var rawX = 0f; private var rawY = 0f
-    private var sampleAt = -1L
-    private var vx = 0f; private var vy = 0f
-    private var speed = 0f
-    // Siktet, og hvor langt prikkens mål ligger fra det (gis tilbake mens hånden beveger seg)
+    private var sampleAt = -1L; private var frameAt = -1L
+    private var vx = 0f; private var vy = 0f; private var speed = 0f
+    // Siktet, og hvor langt prikken ligger fra det når ingen knapp holder den
     private var ax = 0f; private var ay = 0f
     private var gx = 0f; private var gy = 0f
-    // Hånden siden sist den var i ro. [ox],[oy] = et punkt som slepes etter hånden: gir retning og hvor tydelig dyttet er
+    // Hånden (samlet bevegelse). o = punktet dyttet regnes fra, slepes etter hånden. far = lengst ute, for å se at du snur
     private var hx = 0f; private var hy = 0f
     private var ox = 0f; private var oy = 0f
     private var restX = 0f; private var restY = 0f
     private var farX = 0f; private var farY = 0f
     private var ux = 0f; private var uy = 0f
-    private var side = 0f                       // hvilken vei sidelengs du sist dyttet
-    private var settled = true
+    private var side = 0f
+    private var stepped = 0f
+    private var lastX = 0f; private var lastY = 0f       // hvor hånden gikk i den siste meldingen
+    private var slowed = false                  // strøket er bremset helt ned: nå kan stikka falle i hakket, begge veier
     private var stillX = 0f; private var stillY = 0f; private var stillAt = 0L
+    private var settled = true
     private var from = -1                       // knappen du dyttet deg vekk fra
     private var left = -1                       // knappen som ikke kan velges igjen før du snur
     private var refused = -1; private var refusedAt = 0L
-    private var pulled = false                  // valgt fra åpen flate (ikke fra en annen knapp)
-    // Prikken
-    private var goalX = 0f; private var goalY = 0f
-    private var sx = 0f; private var sy = 0f    // prikkens fart, punkter per ms
-    private var frameAt = -1L
+    private var pulled = false                  // valgt fra åpen flate, ikke fra en annen knapp
+    private var previous = -1; private var changedAt = 0L
+    // Prikken: p følger målet med dagens utglatting, off er forspranget som glir til null
     private var held = false
-    private var previous = -1; private var changedAt = Long.MIN_VALUE / 2
+    private var goalX = 0f; private var goalY = 0f
+    private var px = 0f; private var py = 0f
+    private var offX = 0f; private var offY = 0f; private var offVx = 0f; private var offVy = 0f
+
+    private fun toX() = if (held) goalX else ax + gx
+    private fun toY() = if (held) goalY else ay + gy
 
     /** Er det noe igjen å tegne? (Ellers kan bildene stoppe, som i dag.) */
-    fun moving(now: Long): Boolean = !settled || now - sampleAt <= k.still || hypot(goalNowX() - x, goalNowY() - y) > 0.5f
+    fun moving(now: Long): Boolean = !settled || now - sampleAt <= STILL_MS || hypot(toX() - x, toY() - y) > 0.5f
 
-    fun reset() { sampleAt = -1L; frameAt = -1L; target = -1; settled = true; from = -1; left = -1; refused = -1; previous = -1 }
+    fun reset() { sampleAt = -1L; frameAt = -1L; target = -1; left = -1; from = -1; refused = -1; previous = -1; held = false; x = -1f; y = -1f }
 
     // ------------------------------------------------------------------ knappene
 
-    /** Ny knappeliste (ca. tre ganger i sekundet). En liste kan være tom, gammel eller ha flyttet på seg: prikken hopper aldri av det. */
+    /** Ny knappeliste (ca. tre ganger i sekundet). En liste kan være tom, gammel eller ha flyttet på seg: prikken blir stående. */
     fun setTargets(list: List<SnapLogic.Box>, now: Long) {
         val old = boxes
         if (list === old) return
-        val t = same(old, target, list); val f = same(old, from, list); val l = same(old, left, list)
-        val r = same(old, refused, list); val p = same(old, previous, list)
-        val lost = target >= 0 && t < 0
-        boxes = list; target = t; from = f; left = l; refused = r; previous = p
+        val t = same(old, target, list)
+        from = same(old, from, list); left = same(old, left, list); refused = same(old, refused, list); previous = same(old, previous, list)
+        boxes = list
         if (sampleAt < 0) return
-        if (lost) {
-            // Knappen er borte: prikken blir stående, og hånden sikter derfra
-            letGo(); previous = -1
-            if (settled) { rebase(x, y); goalX = x; goalY = y }
-        }
-        if (settled) {
-            if (target < 0) { target = near(ax + gx, ay + gy); if (target >= 0) { land(target, x, y); from = target; rebase(goalX, goalY); changedAt = now } }
-            else if (inside(target, goalX, goalY)) Unit
-            else land(target, x, y)
-        }
+        if (target >= 0 && t < 0) { letGo(); previous = -1 }
+        target = t; landed = t
+        if (!settled) { if (target >= 0) land(false); return }
+        // I ro: knappen under prikken, uten at prikken flytter seg (en liste som ruller, drar den ikke med seg)
+        val under = SnapLogic.pick(boxes, x, y, 0f, 1f)
+        if (under >= 0 && inside(under, x, y)) { if (under != target) { target = under; changedAt = now; goalHere() } }
+        else if (target >= 0) { target = -1; letGo() }
+        from = target; left = -1
+        if (way == Way.NEXT) rebase(toX(), toY())
     }
+
+    private fun goalHere() { val qx = toX(); val qy = toY(); goalX = qx; goalY = qy; held = true }
 
     /** Den samme knappen i den nye lista: helt likt sted, eller nesten (en liten forskyvning). */
     private fun same(old: List<SnapLogic.Box>, i: Int, list: List<SnapLogic.Box>): Int {
         if (i !in old.indices) return -1
-        val o = old[i]; var best = -1; var bestShare = 0.6f
-        for (k in list.indices) {
-            val b = list[k]
-            if (b.l == o.l && b.t == o.t && b.r == o.r && b.b == o.b) return k
+        val o = old[i]; var best = -1; var most = 0.6f
+        for (n in list.indices) {
+            val b = list[n]
+            if (b.l == o.l && b.t == o.t && b.r == o.r && b.b == o.b) return n
             val iw = min(b.r, o.r) - max(b.l, o.l); val ih = min(b.b, o.b) - max(b.t, o.t)
             if (iw <= 0 || ih <= 0) continue
             val share = iw * ih / (b.area + o.area - iw * ih)
-            if (share > bestShare) { bestShare = share; best = k }
+            if (share > most) { most = share; best = n }
         }
         return best
     }
 
-    private fun inside(i: Int, px: Float, py: Float) = boxes[i].let { px >= it.l && px <= it.r && py >= it.t && py <= it.b }
-
-    /** Som dagens magnet: knappen du står på, eller den nærmeste rett ved. */
-    private fun near(px: Float, py: Float): Int {
-        val i = SnapLogic.pick(boxes, px, py, NEAR, NEAR / NEAR_SIDE, target)
-        return if (i == refused && i >= 0 && !inside(i, px, py)) -1 else i
-    }
+    private fun inside(i: Int, qx: Float, qy: Float) = boxes[i].let { qx >= it.l && qx <= it.r && qy >= it.t && qy <= it.b }
+    private fun contains(o: SnapLogic.Box, i: SnapLogic.Box) = o.l <= i.l && o.t <= i.t && o.r >= i.r && o.b >= i.b && o.area > i.area
 
     // ------------------------------------------------------------------ hånden
 
     /** En ny stilling fra bilen (skjermpunkter), [t] i ms. */
-    fun sample(t: Long, px: Float, py: Float) {
+    fun sample(t: Long, nx: Float, ny: Float) {
         if (sampleAt < 0) {
-            rawX = px; rawY = py; ax = px; ay = py; gx = 0f; gy = 0f; x = px; y = py; goalX = px; goalY = py; sx = 0f; sy = 0f
-            vx = 0f; vy = 0f; speed = 0f
-            rest(); sampleAt = t; settled = false; stillX = hx; stillY = hy; stillAt = t
+            rawX = nx; rawY = ny; ax = nx; ay = ny; gx = 0f; gy = 0f; x = nx; y = ny; px = nx; py = ny
+            offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; vx = 0f; vy = 0f; speed = 0f; held = false; target = -1
+            rest(); settled = false; sampleAt = t; stillX = hx; stillY = hy; stillAt = t
             return
         }
         val dt = (t - sampleAt).coerceIn(20L, 200L).toFloat()
-        val dx = px - rawX; val dy = py - rawY
+        val dx = nx - rawX; val dy = ny - rawY
         vx = vx * 0.4f + dx / dt * 0.6f; vy = vy * 0.4f + dy / dt * 0.6f
         speed = speed * 0.4f + hypot(dx, dy) / dt * 0.6f
-        // Slipper du taket litt, fjærer stikka tilbake i hakket sitt. Det er ikke et dytt tilbake.
-        val ex = dx - recoil(dx)
-        val mx = ex * gain(ex, ax, rawX, w); val my = dy * gain(dy, ay, rawY, h)
-        ax = (ax + mx).coerceIn(0f, w); ay = (ay + my).coerceIn(0f, h)
-        rawX = px; rawY = py
-        // I kanten av stikka er siktet også i kanten; prikken henter det inn mens hånden beveger seg
-        val fx = if (rawX <= 1f) 0f else if (rawX >= w - 1f) w else ax; val fy = if (rawY <= 1f) 0f else if (rawY >= h - 1f) h else ay
-        gx += ax - fx; gy += ay - fy; ax = fx; ay = fy
-        if (!held) giveBack(hypot(ex, dy))
-        hx += ex; hy += dy
+        // Slipper du taket litt, fjærer stikka tilbake i hakket sitt. Det er ikke et dytt tilbake
+        if (hypot(dx, dy) / dt < SLOW || t - sampleAt > PAUSE_MS) slowed = true
+        val back = recoil(dx)
+        if (back == 0f && hypot(dx, dy) / dt > 0.5f) slowed = false
+        val ex = dx - back; lastX = ex; lastY = dy; val amp = amplify(hypot(ex, dy) / dt)
+        if (way == Way.NEAREST) { rawX = nx; rawY = ny; ax = nx; ay = ny }
+        else {
+            val fx = edge(ax + ex * amp * gain(ex, ax, rawX, w), nx, w); val fy = edge(ay + dy * amp * gain(dy, ay, rawY, h), ny, h)
+            // Tvinges siktet ut i kanten, blir prikken der den var og tar det igjen mens hånden beveger seg
+            if (nx <= 1f || nx >= w - 1f) gx += ax + ex * amp - fx
+            if (ny <= 1f || ny >= h - 1f) gy += ay + dy * amp - fy
+            ax = fx; ay = fy; rawX = nx; rawY = ny
+        }
+        if (!held) { val g = hypot(gx, gy); if (g > 0.01f) { val q = 1f - min(g, hypot(ex, dy) * 0.6f) / g; gx *= q; gy *= q } }
+        hx += ex; hy += dy; stepped = hypot(ex, dy) * amp
         if (hypot(hx - stillX, hy - stillY) > STILL_PX) { stillX = hx; stillY = hy; stillAt = t }
-        direction()
         sampleAt = t
+        direction()
         choose(t)
     }
 
-    /** Hvor mye av en bevegelse sidelengs som bare er stikka som faller tilbake i hakket (motsatt vei av dyttet). */
+    /** Hvor mye av en bevegelse sidelengs som bare er stikka som faller i hakket: tilbake etter et dytt, eller begge veier når strøket er over. */
     private fun recoil(dx: Float): Float {
-        if (target < 0 || dx * side >= 0f || stops.isEmpty()) return 0f
+        if (way == Way.NEAREST || target < 0 || stops.isEmpty() || !settled && !slowed && dx * side >= 0f) return 0f
         var n = 0f; var best = Float.MAX_VALUE
         for (s in stops) { val d = abs(s - rawX); if (d < best) { best = d; n = s } }
         val back = n - rawX
@@ -157,236 +168,254 @@ class SmartMagnet(private val w: Float, private val h: Float, private val k: Tun
 
     /**
      * Et dytt på 100 punkter flytter siktet 100 punkter, uansett hvor stikka står – det er slik hånden er vant til. Ligger siktet foran stikka,
-     * stopper det i kanten av skjermen mens stikka tar igjen resten (som en vanlig mus). Ligger det bak, går det litt fortere det siste stykket,
-     * så siktet og stikka kommer til kanten samtidig. Slik gis forskjellen tilbake uten hopp, og hele skjermen kan alltid nås.
+     * stopper det i kanten av skjermen mens stikka tar igjen resten. Ligger det bak, går det litt fortere det siste stykket, så de kommer
+     * til kanten samtidig. Slik kan hele skjermen alltid nås.
      */
     private fun gain(d: Float, a: Float, raw: Float, size: Float): Float {
         val room = if (d > 0) size - raw else raw
-        val way = if (d > 0) size - a else a
-        if (way <= room || room < 1f || room > (way - room) * 2.5f) return 1f
-        return min(way / room, MAX_GAIN)
+        val far = if (d > 0) size - a else a
+        if (far <= room || room < 1f || room > (far - room) * 2.5f) return 1f
+        return min(far / room, MAX_GAIN)
     }
 
-    /** Prikkens forsprang gis tilbake mens hånden beveger seg – aldri mer enn 60 % av bevegelsen, så prikken alltid går samme vei som hånden. */
-    private fun giveBack(moved: Float) {
-        val g = hypot(gx, gy)
-        if (g < 0.01f) return
-        val q = 1f - min(g, moved * 0.6f) / g
-        gx *= q; gy *= q
-    }
+    /** Prikken går lenger enn hånden når du flytter deg, og like langt som hånden når du sikter rolig – eller når ingen knapper er kjent. */
+    private fun amplify(v: Float) = if (boxes.isEmpty() || way == Way.NEAREST) 1f else 1f + (k.amp - 1f) * clamp((v - 0.2f) / 0.6f, 0f, 1f)
+
+    private fun edge(a: Float, raw: Float, size: Float) = if (raw <= 1f) 0f else if (raw >= size - 1f) size else a.coerceIn(0f, size)
 
     /** Hvilken vei hånden dytter, og hvor tydelig. Snur du, regnes det nye dyttet fra der du snudde. */
     private fun direction() {
-        var lx = hx - ox; var ly = hy - oy
-        val back = (hx - farX) * ux + (hy - farY) * uy
-        if (back >= 0f) { farX = hx; farY = hy }
-        else if (hypot(hx - farX, hy - farY) > k.turn) {
-            ox = farX; oy = farY; restX = farX; restY = farY
-            lx = hx - ox; ly = hy - oy
-            farX = hx; farY = hy
-            if (target >= 0) { if (pulled) { refused = target; refusedAt = sampleAt }; left = target; from = target }
-            settled = false; turned = true
+        if ((hx - farX) * ux + (hy - farY) * uy >= 0f) { farX = hx; farY = hy }
+        else if (hypot(hx - farX, hy - farY) > TURN) {
+            ox = farX; oy = farY; restX = farX; restY = farY; farX = hx; farY = hy
+            if (target >= 0 && way == Way.NEXT && !settled) {
+                if (pulled) { refused = target; refusedAt = sampleAt }
+                left = -1; from = target; settled = true
+            }
         }
-        val m = hypot(lx, ly)
+        val lx = hx - ox; val ly = hy - oy; val m = hypot(lx, ly)
         if (m > LEASH) { ox = hx - lx / m * LEASH; oy = hy - ly / m * LEASH }
         if (m > 12f) { ux = lx / m; uy = ly / m }
         if (abs(hx - ox) > 12f) side = hx - ox
     }
-    private var turned = false
 
     private fun rest() {
         ox = hx; oy = hy; restX = hx; restY = hy; farX = hx; farY = hy; ux = 0f; uy = 0f
-        settled = true; left = -1; from = target; turned = false
+        settled = true; left = -1; from = target; pulled = false
     }
 
-    /** Hånden er i ro: prikken ligger på knappen, og neste dytt regnes derfra. */
+    /** Hånden er i ro: prikken legger seg midt på knappen, og neste dytt regnes derfra. */
     private fun settle(now: Long) {
-        if (target < 0) { val t = near(ax + gx, ay + gy); if (t >= 0) { take(t, now); land(t, ax + gx, ay + gy) } }
-        if (target >= 0) rebase(goalX, goalY) else rebase(ax + gx, ay + gy)
+        // Farten er borte: velg etter der hånden faktisk stoppet
+        vx = 0f; vy = 0f; speed = 0f; changedAt -= DWELL_MS
+        choose(now)
+        if (target < 0) near(now)
+        if (target >= 0) { land(true); hold() }
+        if (way == Way.NEXT) rebase(toX(), toY())
         rest()
     }
 
-    /** Flytt siktet til ([px], [py]) – men ikke lenger enn at alt på skjermen fortsatt kan nås med det stikka har igjen å gå på. */
-    private fun rebase(px: Float, py: Float) {
-        ax = px.coerceIn(max(0f, w - MAX_GAIN * (w - rawX)), min(w, MAX_GAIN * rawX))
-        ay = py.coerceIn(max(0f, h - MAX_GAIN * (h - rawY)), min(h, MAX_GAIN * rawY))
-        gx = px - ax; gy = py - ay
+    /** Flytt siktet dit – men ikke lenger enn at alt på skjermen fortsatt kan nås med det stikka har igjen å gå på. */
+    private fun rebase(qx: Float, qy: Float) {
+        ax = clamp(qx, max(0f, w - MAX_GAIN * (w - rawX)), min(w, MAX_GAIN * rawX))
+        ay = clamp(qy, max(0f, h - MAX_GAIN * (h - rawY)), min(h, MAX_GAIN * rawY))
+        gx = qx - ax; gy = qy - ay
     }
 
     // ------------------------------------------------------------------ valget
 
+    /** Som dagens lette magnet: knappen du står på, eller den nærmeste rett ved. */
+    private fun near(now: Long) {
+        val i = SnapLogic.pick(boxes, ax + gx, ay + gy, NEAR, NEAR / NEAR_SIDE)
+        if (i >= 0 && (i != refused || inside(i, ax + gx, ay + gy))) { pulled = true; take(i, now) }
+    }
+
     private fun choose(now: Long) {
         if (refused >= 0 && now - refusedAt > REFUSE_MS) refused = -1
-        val push = hypot(hx - ox, hy - oy)
-        if (push < k.push) {
-            if (target < 0 && !fast(now)) near(ax + gx, ay + gy).let { if (it >= 0) { take(it, now); land(it, ax + gx, ay + gy); pulled = true } }
-            else if (target >= 0) slide()
-            return
+        if (hypot(hx - ox, hy - oy) < PUSH) { if (target < 0) { if (!fast(now)) { near(now); if (target >= 0) land(false) } } else if (!settled) land(false); return }
+        if (settled) {
+            // Dyttet du deg vekk fra knappen, kan den ikke velges igjen før du snur. En lang rad: bare når du går ut av den
+            if (way == Way.NEXT && target >= 0) { val b = boxes[target]; if ((if (abs(ux) > abs(uy)) b.r - b.l else b.b - b.t) <= LONG) left = target }
+            from = target; settled = false
         }
-        // Dyttet du deg vekk fra knappen du lå på, kan den ikke velges igjen før du snur (en lang rad: bare når du går ut av den)
-        if (settled && target >= 0) { val b = boxes[target]; if ((if (abs(ux) > abs(uy)) b.r - b.l else b.b - b.t) <= LONG) left = target; from = target; settled = false }
         val travel = hypot(hx - restX, hy - restY)
-        val ex = (ax + vx * k.lead).coerceIn(0f, w); val ey = (ay + vy * k.lead).coerceIn(0f, h)
-        val px = ax - (hx - ox); val py = ay - (hy - oy)
-        val reach = if (from >= 0) min(k.reach * travel, k.cap) else min(k.reachFree * travel, k.capFree)
-        var best = -1; var bc = Float.MAX_VALUE; var second = Float.MAX_VALUE; var now1 = Float.MAX_VALUE
+        val ex = (ax + vx * LEAD_MS).coerceIn(0f, w); val ey = (ay + vy * LEAD_MS).coerceIn(0f, h)
+        val sx = ax - (hx - ox); val sy = ay - (hy - oy)
+        var best = -1; var bc = Float.MAX_VALUE; var second = Float.MAX_VALUE; var mine = Float.MAX_VALUE
         for (i in boxes.indices) {
-            if (i == left) continue
-            val c = cost(i, ex, ey, px, py, reach)
+            if (i == left || i == refused && !inside(i, ax, ay)) continue
+            val c = cost(i, ex, ey, sx, sy, travel)
             if (c == Float.MAX_VALUE) continue
-            if (i == target) now1 = c
+            if (i == target) mine = c
             if (c < bc || c == bc && best >= 0 && boxes[i].area < boxes[best].area) { second = bc; bc = c; best = i } else if (c < second) second = c
         }
         when {
-            best < 0 -> {
-                // Ingenting den veien: hold litt, og slipp så hånden fri
-                if (target >= 0 && (target == left && (turned && pulled || travel > FREE && near(ax, ay) != target) || target != left && near(ax, ay) != target)) drop()
-                else slide()
-            }
-            best == target -> slide()
-            target >= 0 && target != left && best != target && now1 != Float.MAX_VALUE && bc + (if (speed < 0.5f) k.keepSlow else k.keepFast) > now1 -> slide()
-            second - bc < DOUBT && !inside(best, ex, ey) && push < k.push * 1.6f -> slide()       // i tvil: vent litt til
-            now - changedAt < k.dwell && !inside(best, ex, ey) -> slide()
-            else -> { pulled = from < 0; take(best, now); land(best, ax, ay) }
+            // Ingenting den veien: hold litt, og slipp så hånden fri
+            best < 0 -> if (target >= 0 && (target != left || travel > FREE)) { target = -1; from = -1; previous = -1; letGo() }
+            best == target -> Unit
+            mine != Float.MAX_VALUE && bc + KEEP > mine -> Unit
+            now - changedAt < DWELL_MS -> Unit
+            second - bc < DOUBT && travel < PUSH * 1.6f && !inside(best, ex, ey) -> Unit     // i tvil: vent litt til
+            else -> { pulled = target < 0; take(best, now) }
         }
-        turned = false
+        if (target >= 0 && target != left) land(false)
     }
 
-    /** Hvor godt knapp [i] passer med det hånden gjør (lavest er best). [ex],[ey] = dit hånden er på vei, [px],[py] = der dyttet begynte. */
-    private fun cost(i: Int, ex: Float, ey: Float, px: Float, py: Float, reach: Float): Float {
+    /** Hvor godt knapp [i] passer med det hånden gjør (lavest er best). [ex],[ey] = dit hånden er på vei, [sx],[sy] = der dyttet begynte. */
+    private fun cost(i: Int, ex: Float, ey: Float, sx: Float, sy: Float, travel: Float): Float {
         val b = boxes[i]
         val dx = if (ex < b.l) b.l - ex else if (ex > b.r) b.r - ex else 0f
         val dy = if (ey < b.t) b.t - ey else if (ey > b.b) b.b - ey else 0f
         if (dx == 0f && dy == 0f) return when {
-            i == refused && !inside(i, ax, ay) -> Float.MAX_VALUE
-            from >= 0 && from != i && contains(b, boxes[from]) -> 140f     // flata rundt knappen du kom fra: naboen går foran
-            b.r - b.l > LONG || b.b - b.t > LONG -> 70f                     // stor flate: en knapp rett foran går foran
+            from >= 0 && from != i && way == Way.NEXT && contains(b, boxes[from]) -> 140f   // flata rundt knappen du kom fra: naboen går foran
+            b.r - b.l > LONG || b.b - b.t > LONG -> LONG_COST       // stor flate: en knapp rett ved siden av hånden går foran
             else -> 0f
         }
-        if (i == refused) return Float.MAX_VALUE
+        val d = hypot(dx, dy); val big = if (b.r - b.l > LONG || b.b - b.t > LONG) LONG_COST else 0f
+        if (way == Way.NEAREST) return if (d <= k.range) d + big else Float.MAX_VALUE
         // Retningen fra der dyttet begynte til knappens midtre del
         val kx = min((b.r - b.l) * 0.3f, 48f); val ky = min((b.b - b.t) * 0.3f, 48f)
-        val qx = px.coerceIn(b.l + kx, b.r - kx) - px; val qy = py.coerceIn(b.t + ky, b.b - ky) - py
-        val q = hypot(qx, qy)
-        if (q < 1f) return Float.MAX_VALUE
-        val c = (qx * ux + qy * uy) / q
-        if (c < k.cone) return Float.MAX_VALUE
-        // Hvor langt det er å gli: fra kanten av knappen du kom fra, ellers fra siktet
-        val gap = if (from >= 0) boxes[from].let { f -> hypot(max(0f, max(b.l - f.r, f.l - b.r)), max(0f, max(b.t - f.b, f.t - b.b))) } else Float.MAX_VALUE
-        if (min(gap, b.distance(ax, ay)) > reach) return Float.MAX_VALUE
-        val along = dx * ux + dy * uy; val across = abs(dx * uy - dy * ux)
-        return (if (along < 0) -along * 1.3f else along) + k.across * across + (1f - c) * 150f
+        val qx = clamp(sx, b.l + kx, b.r - kx) - sx; val qy = clamp(sy, b.t + ky, b.b - ky) - sy
+        val q = hypot(qx, qy); val c = if (q < 1f) 0f else (qx * ux + qy * uy) / q
+        val short = from >= 0 && travel < SHORT
+        // Ikke rett fram, men rett ved: knappen du nettopp passerte, eller den siste før kanten av skjermen
+        if (c < CONE) return if (d > PAST || short && ax > 0f && ax < w && ay > 0f && ay < h) Float.MAX_VALUE else d + 20f + big
+        val gap = if (from < 0) Float.MAX_VALUE else boxes[from].let { f -> hypot(max(0f, max(b.l - f.r, f.l - b.r)), max(0f, max(b.t - f.b, f.t - b.b))) }
+        if (min(gap, b.distance(ax, ay)) > max(if (from >= 0 || !short) min(k.range, travel * k.reach) else 0f, min(k.reach * travel, if (from >= 0) FAR else k.range))) return Float.MAX_VALUE
+        return if (short) abs(dx * ux + dy * uy) + ACROSS * abs(dx * uy - dy * ux) + (1f - c) * 150f + big else d + big
     }
 
-    private fun contains(o: SnapLogic.Box, i: SnapLogic.Box) = o.l <= i.l && o.t <= i.t && o.r >= i.r && o.b >= i.b && o.area > i.area
+    private fun take(i: Int, now: Long) { if (i == target) return; previous = target; changedAt = now; target = i }
+    /** Knappen holder prikken: den glir dit fra der den er. */
+    private fun hold() { if (held) return; val qx = toX(); val qy = toY(); held = true; offX += qx - goalX; offY += qy - goalY; px += goalX - qx; py += goalY - qy }
+    /** Prikken følger hånden igjen, fra der den er på vei nå. */
+    private fun letGo() { if (!held) return; held = false; gx = goalX - ax; gy = goalY - ay }
 
-    private fun take(i: Int, now: Long) { if (i == target) return; previous = target; changedAt = now; target = i; settled = false }
-    private fun drop() { previous = -1; target = -1; from = -1; letGo() }
-    /** Prikken følger hånden igjen, fra der den er nå. */
-    private fun letGo() { if (held) { held = false; gx = x - ax; gy = y - ay } }
+    /**
+     * Stedet på knappen. Mens hånden beveger seg: så nær hånden som mulig, så prikken går med den. [calm] = i ro: midt på små knapper, og på store
+     * og lange der hånden er, litt innenfor kanten.
+     */
+    private fun land(calm: Boolean) {
+        val b = boxes[target]; val wx = if (way == Way.NEAREST && !calm) ax else ax + gx; val wy = if (way == Way.NEAREST && !calm) ay else ay + gy
+        val qx = spot(b.l, b.r, wx, calm); val qy = spot(b.t, b.b, wy, calm)
+        spotX = qx; spotY = qy
+        if (covered(target, qx, qy)) aside(qx, qy)
+        // Ny knapp, midt på den når hånden er i ro, eller et sted som flytter seg mer enn hånden: prikken glir dit. Ellers går den med hånden, uten forsinkelse
+        if (held && (calm || target != landed || hypot(spotX - goalX, spotY - goalY) > stepped + 12f)) { offX += goalX - spotX; offY += goalY - spotY; px += spotX - goalX; py += spotY - goalY }
+        goalX = spotX; goalY = spotY; landed = target
+    }
+    private var landed = -1
+    private var spotX = 0f; private var spotY = 0f
 
-    /** Stedet prikken legger seg: midt på små knapper; på store og lange så nær hånden som mulig, litt innenfor kanten. */
-    private fun land(i: Int, px: Float, py: Float) {
-        val b = boxes[i]
-        goalX = spot(b.l, b.r, px); goalY = spot(b.t, b.b, py)
-        if (!covered(i, goalX, goalY)) return
-        // En mindre knapp ligger der: legg prikken rett ved siden av den, på den siden som er nærmest
-        val cx = goalX; val cy = goalY; var bd = Float.MAX_VALUE
+    private fun spot(lo: Float, hi: Float, p: Float, calm: Boolean): Float {
+        val size = hi - lo; val m = if (!calm) min(size / 3, 24f) else if (size <= 160f) size / 2 else if (size <= LONG) size / 3 else 48f
+        return clamp(p, lo + m, hi - m)
+    }
+
+    /** Som coerceIn, men tåler at grensene krysser hverandre med en avrunding (da ville coerceIn stoppet hele musa). */
+    private fun clamp(v: Float, lo: Float, hi: Float) = min(max(v, lo), max(lo, hi))
+
+    /** En mindre knapp ligger der: legg prikken rett ved siden av den, på den siden som er nærmest. */
+    private fun aside(cx: Float, cy: Float) {
+        var bd = Float.MAX_VALUE
         for (n in boxes.indices) {
-            if (n == i || boxes[n].area >= boxes[i].area || !inside(n, cx, cy)) continue
-            val c = boxes[n]
-            for (side in 0..3) {
-                val qx = when (side) { 0 -> c.l - 24f; 1 -> c.r + 24f; else -> cx }; val qy = when (side) { 2 -> c.t - 16f; 3 -> c.b + 16f; else -> cy }
+            if (n == target || boxes[n].area >= boxes[target].area || !inside(n, cx, cy)) continue
+            val c = boxes[n]; val b = boxes[target]
+            for (s in 0..3) {
+                val qx = when (s) { 0 -> c.l - min(24f, (c.l - b.l) / 2); 1 -> c.r + min(24f, (b.r - c.r) / 2); else -> cx }; val qy = when (s) { 2 -> c.t - min(16f, (c.t - b.t) / 2); 3 -> c.b + min(16f, (b.b - c.b) / 2); else -> cy }
                 val d = abs(qx - cx) + abs(qy - cy)
-                if (d < bd && inside(i, qx, qy) && !covered(i, qx, qy)) { bd = d; goalX = qx; goalY = qy }
+                if (d < bd && inside(target, qx, qy) && !covered(target, qx, qy)) { bd = d; spotX = qx; spotY = qy }
             }
         }
     }
 
-    private fun spot(lo: Float, hi: Float, p: Float): Float {
-        val size = hi - lo; val mid = (lo + hi) / 2
-        return when {
-            size <= 160f -> mid
-            size <= LONG -> p.coerceIn(mid - size / 6, mid + size / 6)
-            else -> p.coerceIn(lo + 48f, hi - 48f)
-        }
-    }
-
-    private fun covered(i: Int, px: Float, py: Float): Boolean {
-        for (k in boxes.indices) if (k != i && boxes[k].area < boxes[i].area && inside(k, px, py)) return true
+    private fun covered(i: Int, qx: Float, qy: Float): Boolean {
+        for (n in boxes.indices) if (n != i && boxes[n].area < boxes[i].area && inside(n, qx, qy)) return true
         return false
-    }
-
-    /** På en lang rad følger prikken hånden bortover, som i dag. */
-    private fun slide() {
-        if (target < 0) return
-        val b = boxes[target]
-        val wide = b.r - b.l > LONG; val high = b.b - b.t > LONG
-        if (!wide && !high) return
-        val ox = goalX; val oy = goalY
-        land(target, if (wide) ax + gx else ox, if (high) ay + gy else oy)
     }
 
     // ------------------------------------------------------------------ prikken
 
     private fun fast(now: Long) = speed > FAST && now - sampleAt < 120
-    private fun goalNowX() = if (held) goalX else ax + gx
-    private fun goalNowY() = if (held) goalY else ay + gy
 
     /** Ett bilde. [follow] = dagens utglatting (JoyLearn.follow). Resultatet står i [x], [y] og [target]. */
     fun frame(now: Long, follow: Float) {
         if (sampleAt < 0) return
         val dt = if (frameAt < 0) 16f else (now - frameAt).coerceIn(1L, 50L).toFloat()
         frameAt = now
-        if (now - sampleAt > k.still) { speed = 0f; vx = 0f; vy = 0f }
-        if (!settled && now - stillAt > k.still) settle(now)
+        if (now - sampleAt > STILL_MS) { speed = 0f; vx = 0f; vy = 0f }
+        if (!settled && now - stillAt > STILL_MS) settle(now)
         else if (settled) { val q = min(1f, dt / DRIFT_MS); ox += (hx - ox) * q; oy += (hy - oy) * q; restX = ox; restY = oy }
-        // Flytter du fort, følger prikken hånden som i dag (knappen den er på vei mot, lyser alt); når du bremser, glir den på plass
-        if (target >= 0 && !fast(now)) held = true else letGo()
-        val px = x; val py = y
-        val f = 1f - (1f - follow).pow(dt / 16.7f)
-        if (held) {
-            val b = boxes[target]
-            if (b.r - b.l > LONG && abs(goalX - x) < 60f) { x += (goalX - x) * f; sx = (x - px) / dt } else glideX(dt)
-            if (b.b - b.t > LONG && abs(goalY - y) < 60f) { y += (goalY - y) * f; sy = (y - py) / dt } else glideY(dt)
-        } else {
-            x += (ax + gx - x) * f; y += (ay + gy - y) * f
-            sx = (x - px) / dt; sy = (y - py) / dt
+        // Flytter du fort, følger prikken hånden som i dag (knappen den er på vei mot, lyser alt). Når du bremser, glir den på plass
+        val want = target >= 0 && !fast(now)
+        if (want) hold()
+        else letGo()
+        px += (toX() - px) * follow; py += (toY() - py) * follow      // som i dag, bilde for bilde
+        // Forspranget glir til null: myk start og stopp uten å gå forbi (kritisk dempet, regnet nøyaktig, lik ved 30 og 60 bilder i sekundet)
+        val wasX = offX; val wasY = offY; val e = exp(-GLIDE * dt); val cx = offVx + GLIDE * offX; val cy = offVy + GLIDE * offY
+        offX = (offX + cx * dt) * e; offY = (offY + cy * dt) * e; offVx = (offVx - GLIDE * cx * dt) * e; offVy = (offVy - GLIDE * cy * dt) * e
+        // Selve glidningen er aldri et stort steg på ett bilde
+        val glide = hypot(offX - wasX, offY - wasY); val most = MAX_GLIDE * dt / 16f
+        if (glide > most) { val q = most / glide; offX = wasX + (offX - wasX) * q; offY = wasY + (offY - wasY) * q; offVx *= q; offVy *= q }
+        var nx = (px + offX).coerceIn(0f, w); var ny = (py + offY).coerceIn(0f, h)
+        // Aldri mot hånden: det som går motsatt vei av den siste meldingen, venter til hånden er i ro
+        val v = hypot(lastX, lastY)
+        if (v > 6f && now - sampleAt <= STILL_MS && boxes.isNotEmpty()) {
+            val back = ((nx - x) * lastX + (ny - y) * lastY) / v
+            if (back < 0f) { nx -= back * lastX / v; ny -= back * lastY / v; offX = nx - px; offY = ny - py; offVx = 0f; offVy = 0f }
         }
-        x = x.coerceIn(0f, w); y = y.coerceIn(0f, h)
+        // Ingen fartsgrense på selve følgingen: det ble prøvd, og da hang prikken etter og gikk mot hånden når den snudde
+        x = nx.coerceIn(0f, w); y = ny.coerceIn(0f, h)
     }
-
-    // Myk start og myk stopp uten å gå forbi (kritisk dempet fjær, regnet nøyaktig, så den er lik ved 30 og 60 bilder i sekundet)
-    private fun glideX(dt: Float) { val e = exp(-k.glide * dt); val d = x - goalX; sx = cap(sx, d); val c = sx + k.glide * d; x = goalX + (d + c * dt) * e; sx = (sx - k.glide * c * dt) * e }
-    private fun glideY(dt: Float) { val e = exp(-k.glide * dt); val d = y - goalY; sy = cap(sy, d); val c = sy + k.glide * d; y = goalY + (d + c * dt) * e; sy = (sy - k.glide * c * dt) * e }
-    /** Farten inn mot knappen holdes så lav at prikken ikke går forbi den. */
-    private fun cap(v: Float, d: Float) = if (d > 0) max(v, -k.glide * d) else min(v, -k.glide * d)
 
     // ------------------------------------------------------------------ trykket
 
     /**
-     * Knappen et trykk nå skal treffe. Byttet valget like før trykket (raskere enn noen rekker å se det), var det trykket som flyttet stikka:
-     * da gjelder knappen som lyste før. -1 = ingen; da brukes dagens regler.
+     * Knappen et trykk nå skal treffe; stedet er [landX], [landY]. Byttet valget like før trykket (raskere enn noen rekker å se det), var det
+     * trykket som flyttet stikka: da gjelder knappen som lyste før. -1 = ingen; da brukes dagens regler.
      */
     fun press(now: Long): Int {
-        if (now - changedAt < SEEN_MS && previous in boxes.indices) { take(previous, now); left = -1 }
-        if (target >= 0) { land(target, ax + gx, ay + gy); held = true; rebase(goalX, goalY); rest(); changedAt = now - SEEN_MS }
+        if (now - changedAt < SEEN_MS && previous in boxes.indices) { target = previous; left = -1 }
+        previous = -1
+        if (target >= 0) { land(true); hold(); if (way == Way.NEXT) rebase(goalX, goalY) }
+        rest()
         return target
     }
     val landX get() = goalX
     val landY get() = goalY
 
     /** Trykket ble til å dra: magneten slipper, og prikken følger hånden derfra. */
-    fun drag() { target = -1; previous = -1; held = false; rebase(x, y); goalX = x; goalY = y; rest() }
+    fun drag() { target = -1; previous = -1; held = false; gx = x - ax; gy = y - ay; if (way == Way.NEXT) rebase(x, y); px = x; py = y; offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; rest() }
 
-    /** Stikka fjærer når den slippes etter et trykk: alt som skjedde imens, teller ikke. */
-    fun released(px: Float, py: Float) { rawX = px; rawY = py; vx = 0f; vy = 0f; speed = 0f; rebase(if (target >= 0) goalX else x, if (target >= 0) goalY else y); rest() }
+    /** Stikka fjærer når den slippes etter et trykk: det som skjedde imens, teller ikke. */
+    fun released(nx: Float, ny: Float) {
+        rawX = nx; rawY = ny; vx = 0f; vy = 0f; speed = 0f
+        if (way == Way.NEXT) rebase(toX(), toY()) else { val qx = toX(); val qy = toY(); ax = nx; ay = ny; if (!held) { gx = qx - ax; gy = qy - ay } }
+        rest()
+    }
 
     companion object {
-        /** Så langt må hånden dytte før valget kan gå videre. Et trykk flytter stikka 8–24 punkter (opptakene fra bilen). */
-        const val STILL_PX = 14f
+        /** Så langt må hånden dytte før valget går videre. Et trykk flytter stikka 8–24 punkter (opptakene fra bilen). */
+        const val PUSH = 36f
+        const val MAX_GLIDE = 60f
+        const val LEAD_MS = 30f
+        const val KEEP = 14f
+        const val CONE = 0.6f
+        const val SHORT = 110f
+        const val ACROSS = 2f
+        const val PAST = 95f
+        const val STILL_PX = 16f
+        /** Hvor fort prikken glir på plass: det meste er unnagjort på ~0,12 s. */
+        const val GLIDE = 0.034f
+        const val TURN = 28f
+        const val SLOW = 0.15f
+        /** Bilen sender hvert 42.–63. ms mens stikka beveger seg. Lenger mellom to meldinger = den sto stille imens. */
+        const val PAUSE_MS = 70L
+        const val STILL_MS = 90L
         const val LEASH = 60f
         const val FREE = 90f
+        const val FAR = 700f
+        const val DWELL_MS = 50L
         const val SEEN_MS = 110L
         const val REFUSE_MS = 1500L
         const val DRIFT_MS = 1500f
@@ -395,6 +424,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val k: Tun
         const val MAX_GAIN = 6f
         const val RECOIL = 95f
         const val LONG = 420f
+        const val LONG_COST = 60f
         /** Som dagens lette magnet (JoyMouseService.choose). */
         const val NEAR = 36f
         const val NEAR_SIDE = 95f

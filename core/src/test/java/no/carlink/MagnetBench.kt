@@ -1,14 +1,12 @@
 package no.carlink
 
 import no.carlink.SnapLogic.Box
-import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.sqrt
 
 /** Prøvebenken for magneten: skjermbilder med knapper, musa slik den er i dag, og en sjåfør som bruker stikka. */
 object MagnetBench {
@@ -99,8 +97,8 @@ object MagnetBench {
         override fun released(t: Long, x: Float, y: Float) { pressed = false; holdUntil = t + 250 }
     }
 
-    class Smart(private val boxes: List<Box>, private val base: Float = 0.5f, tune: SmartMagnet.Tune = SmartMagnet.Tune()) : Mouse {
-        val m = SmartMagnet(W, H, tune).also { it.stops = stops; it.setTargets(boxes, 0) }
+    class Smart(private val boxes: List<Box>, way: SmartMagnet.Way, private val base: Float = 0.5f, tune: SmartMagnet.Tune = SmartMagnet.Tune()) : Mouse {
+        val m = SmartMagnet(W, H, way, tune).also { it.stops = stops; it.setTargets(boxes, 0) }
         override val x get() = m.x; override val y get() = m.y; override val lit get() = m.target
         private var pressed = false; private var lx = 0f; private var ly = 0f
         override fun sample(t: Long, x: Float, y: Float) { lx = x; ly = y; if (!pressed) m.sample(t, x, y) }
@@ -111,16 +109,16 @@ object MagnetBench {
 
     // ------------------------------------------------------------------ sjåføren
 
-    /** FULL = hele veien, slik man gjør i dag. STOP = det samme, men stopper når riktig knapp lyser. NUDGE = korte, lette dytt. */
+    /** FULL = hele veien, slik man gjør i dag. STOP = det samme, men stopper når riktig knapp lyser. NUDGE = ett hakk sidelengs eller 90 punkter opp/ned om gangen. */
     enum class How { FULL, STOP, NUDGE }
 
     /**
      * En sjåfør som skal treffe en bestemt knapp: ser prikken og knappen som lyser med 0,2 s forsinkelse, beveger stikka i ett eller flere
      * strekk (myk start og stopp, unøyaktig lengde og retning, skjelving fra vei og hånd), og trykker når riktig knapp lyser og alt er i ro.
      * Stikka har de faste hakkene fra bilen, sender hele tall hvert 42./62. ms, og bare når noe er endret.
-     * [how] = hvordan stikka brukes, se [How].
+     * [how] = hvordan stikka brukes, se [How]. [amp] = han har vent seg til at prikken går så mange ganger lenger enn hånden.
      */
-    class Driver(seed: Long, private val how: How, private val shake: Float) {
+    class Driver(seed: Long, private val how: How, private val shake: Float, private val amp: Float = 1f) {
         private val rnd = java.util.Random(seed)
         var sx = 117.0; var sy = 120.0        // stikka, bilens enheter
         var t = 1000L
@@ -173,10 +171,10 @@ object MagnetBench {
                 }
                 // Hvor langt er det igjen, slik det så ut for 0,2 s siden
                 val cx = if (b.r - b.l > 420) xSeen().coerceIn(b.l + 40, b.r - 40) else (b.l + b.r) / 2; val cy = if (b.b - b.t > 420) ySeen().coerceIn(b.t + 40, b.b - 40) else (b.t + b.b) / 2
-                var dx = (cx - xSeen()).toDouble(); var dy = (cy - ySeen()).toDouble()
+                var dx = (cx - xSeen()).toDouble() / amp; var dy = (cy - ySeen()).toDouble() / amp
                 val full = hypot(dx, dy)
                 if (full < 4) { dx = rnd.nextGaussian() * 20; dy = rnd.nextGaussian() * 20 }
-                val want = if (how == How.NUDGE) min(full, 90.0) else full
+                val want = if (how == How.NUDGE) min(full, if (abs(dx) > abs(dy)) 190.0 else 90.0) else full
                 val k = if (full < 4) 1.0 else want / full * (1 + rnd.nextGaussian() * 0.09)
                 val turn = rnd.nextGaussian() * 0.07; val ax = (dx * cos(turn) - dy * kotlin.math.sin(turn)) * k; val ay = (dx * kotlin.math.sin(turn) + dy * cos(turn)) * k
                 // Bevegelsestid etter Fitts' lov, omtrent som i opptakene (0,25 s for korte, 0,7 s for lange)
@@ -190,8 +188,8 @@ object MagnetBench {
                     if (how != How.FULL && litSeen() == goal && m.lit == goal) { stop = true; break }
                 }
                 moves++; trace?.add("  -- moved %.0f,%.0f toward $goal".format(ax, ay))
-                // Slapt grep: stikka faller i nærmeste hakk (som oftest, slik den ligger i opptakene)
-                if (rnd.nextFloat() < 0.6f) { val d = SnapLogic.DETENTS.minByOrNull { abs(it - sx) }!!.toDouble(); val f = sx; if (abs(d - f) < 13) for (i in 1..6) tick(m, f + (d - f) * i / 6, sy) }
+                // Slapt grep: stikka faller i nærmeste hakk (i opptakene sto den i et hakk etter 132 av 149 stopp)
+                if (rnd.nextFloat() < 0.89f) { hold(m, rnd.nextInt(120)); val d = SnapLogic.DETENTS.minByOrNull { abs(it - sx) }!!.toDouble(); val f = sx; if (abs(d - f) < 13) for (i in 1..6) tick(m, f + (d - f) * i / 6, sy) }
                 hold(m, 208)
                 if (first) { firstRight = m.lit == goal; first = false }
             }
@@ -207,13 +205,13 @@ object MagnetBench {
         val changes = trips.sumOf { it.changes }.toDouble() / trips.size; val step = trips.maxOf { it.step }; val step90 = p90 { it.step.toDouble() }
         val against = trips.sumOf { it.against } * 100.0 / trips.sumOf { it.frames }; val gaveUp = trips.count { it.gaveUp } * 100.0 / trips.size
         val moves = trips.sumOf { it.moves }.toDouble() / trips.size
-        override fun toString() = "%-34s time %4.0f ms (slow ones %5.0f) | hand %4.0f px | first try %3.0f %% | moves %.2f | wrong tap %.1f %% | changes %.1f | step max %3.0f, 90%% %3.0f | against %.2f %% | gave up %.1f %%"
+        override fun toString() = "%-14s %5.0f %5.0f |%5.0f |%4.0f %5.2f |%5.1f |%5.1f |%4.0f %4.0f |%5.2f |%5.1f"
             .format(java.util.Locale.US, name, ms, ms90, hand, first, moves, wrong, changes, step, step90, against, gaveUp)
     }
 
     /** [trips] turer til tilfeldige knapper på [l], samme knapper for alle musene. */
-    fun run(name: String, l: Layout, how: How, shake: Float, trips: Int, make: () -> Mouse): Sum {
-        val pick = java.util.Random(7); val d = Driver(42, how, shake); val m = make(); val out = ArrayList<Driver.Trip>()
+    fun run(name: String, l: Layout, how: How, shake: Float, trips: Int, amp: Float = 1f, make: () -> Mouse): Sum {
+        val pick = java.util.Random(7); val d = Driver(42, how, shake, amp); val m = make(); val out = ArrayList<Driver.Trip>()
         var last = -1
         // Knapper som er helt dekket av andre, kan ikke være mål
         val ok = l.boxes.indices.filter { i -> l.boxes[i].let { b -> hit(l.boxes, (b.l + b.r) / 2, (b.t + b.b) / 2) == i || (1..9).any { k -> hit(l.boxes, b.l + (b.r - b.l) * k / 10, (b.t + b.b) / 2) == i } } }
@@ -221,5 +219,64 @@ object MagnetBench {
         return Sum(name, out)
     }
 
-    @Suppress("unused") private val keep = PI + sqrt(1.0)
+    // ------------------------------------------------------------------ ekte bevegelser fra bilen
+
+    class S(val t: Long, val x: Float, val y: Float)
+    /** Én ekte bevegelse som endte i et trykk: fra hånden sist var i ro til trykket. */
+    class Real(s: List<S>, val press: Long) { val s = s.toMutableList().also { it[0] = S(it[1].t - 60, it[0].x, it[0].y) } }
+
+    class Recording(val moves: List<S>, val presses: List<Long>)
+    val recording: Recording by lazy {
+        val m = ArrayList<S>(); val p = ArrayList<Long>()
+        javaClass.classLoader!!.getResource("joystick-trykk-202612.txt")!!.readText().lines().filter { it.isNotBlank() }.forEach { l ->
+            val a = l.trim().split(' '); if (a.size == 3) m.add(S(a[0].toLong(), toX(a[1].toInt()), toY(a[2].toInt()))) else if (a[1] == "D") p.add(a[0].toLong())
+        }
+        Recording(m, p)
+    }
+
+    /** Strøkene i opptakene: fra hånden har vært i ro (0,25 s) til den stopper igjen (0,15 s), minst 60 punkter. */
+    val real: List<Real> by lazy {
+        val m = recording.moves; val out = ArrayList<Real>(); var a = 0
+        while (a < m.size - 1) {
+            if (m[a + 1].t - m[a].t < 250) { a++; continue }
+            var b = a + 1; while (b < m.size - 1 && m[b + 1].t - m[b].t < 150) b++
+            if (hypot(m[b].x - m[a].x, m[b].y - m[a].y) >= 60 && b < m.size - 1 && m[b].t - m[a].t < 6000) out.add(Real(m.subList(a, b + 1), m[b].t + 150))
+            a = b
+        }
+        out
+    }
+
+    /** Rutenett av knapper ([w]×[h], 10 punkter mellom), forskjøvet [ox],[oy]. */
+    fun grid(w: Float, h: Float, ox: Float, oy: Float): List<Box> {
+        val out = ArrayList<Box>(); var y = -oy
+        while (y < H) { var x = -ox; while (x < W) { if (x + w > 20 && y + h > 20 && x < W - 20 && y < H - 20) out.add(Box(max(0f, x), max(0f, y), min(W, x + w), min(H, y + h))); x += w + 10 }; y += h + 10 }
+        return out
+    }
+
+    /**
+     * De ekte bevegelsene over [n] tilfeldige plasseringer av et rutenett. Riktig knapp = der hånden førte prikken om den fulgte hånden helt.
+     * Gir: andel riktig ved trykket, hvor mye av bevegelsen som gjensto da riktig knapp lyste for godt (%), hvor lenge før trykket (ms), og bytter.
+     */
+    fun realTrips(w: Float, h: Float, n: Int, relative: Boolean, min: Float, make: (List<Box>) -> Mouse): DoubleArray {
+        val r = java.util.Random(3); var right = 0; var all = 0; val saved = ArrayList<Double>(); val early = ArrayList<Double>(); var changes = 0
+        for (tr in real) if (hypot(tr.s.last().x - tr.s[0].x, tr.s.last().y - tr.s[0].y) >= min) repeat(n) {
+            val boxes = grid(w, h, r.nextFloat() * w, r.nextFloat() * h); val m = make(boxes); val s = tr.s; val t0 = s[0].t - 600
+            m.sample(t0, s[0].x, s[0].y); var t = t0
+            while (t < s[0].t) { m.frame(t); t += 16 }
+            val ex = if (relative) m.x + s.last().x - s[0].x else s.last().x; val ey = if (relative) m.y + s.last().y - s[0].y else s.last().y
+            val goal = boxes.indices.minByOrNull { boxes[it].distance(ex, ey) }!!
+            val total = hypot(s.last().x - s[0].x, s.last().y - s[0].y).toDouble()
+            var i = 1; var since = -1L; var left = 0.0; var lit = m.lit; var cur = s[0]
+            while (t < tr.press) {
+                while (i < s.size && s[i].t <= t) { cur = s[i]; m.sample(cur.t, cur.x, cur.y); i++ }
+                m.frame(t)
+                if (m.lit != lit) { changes++; lit = m.lit }
+                if (lit != goal) since = -1 else if (since < 0) { since = t; left = hypot(s.last().x - cur.x, s.last().y - cur.y) / total }
+                t += 16
+            }
+            all++; if (m.press(tr.press) == goal) { right++; if (since >= 0) { saved.add(left * 100); early.add((tr.press - since).toDouble()) } }
+        }
+        return doubleArrayOf(right * 100.0 / all, saved.average(), early.average(), changes.toDouble() / all)
+    }
+
 }
