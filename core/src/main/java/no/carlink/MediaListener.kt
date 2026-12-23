@@ -91,6 +91,16 @@ class MediaListener : NotificationListenerService() {
     // ---------------- Navigasjon: les Google Maps sitt navigasjonsvarsel (neste sving, avstand, ankomst)
 
     private var navKey: String? = null
+    private var navPictureLogged = false
+
+    /** Én linje per rute: hvor stort pilbildet fra Google Maps egentlig er (PLAN 2.16). Ingen tekst fra ruten – stedsnavn er private. */
+    private fun logNavPicture(n: Notification, d: android.graphics.drawable.Drawable) = runCatching {
+        val type = if (android.os.Build.VERSION.SDK_INT >= 28) n.getLargeIcon()?.type else null
+        val kind = when (type) { null -> "unknown"; 1 -> "bitmap"; 2 -> "resource"; 5 -> "adaptive bitmap"; else -> "type $type" }
+        val b = (d as? android.graphics.drawable.BitmapDrawable)?.bitmap
+        AppLog.i("nav", "arrow picture: $kind, ${d.javaClass.simpleName}, ${if (b != null) "${b.width}x${b.height} at ${b.density} dpi" else "${d.intrinsicWidth}x${d.intrinsicHeight}"}, " +
+            "screen ${resources.displayMetrics.densityDpi} dpi, read as 96x96")
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         runCatching { Hub.onNotif?.invoke(sbn, true) }
@@ -104,11 +114,14 @@ class MediaListener : NotificationListenerService() {
         val text = (e.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: e.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
         val sub = e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
         if (title.isBlank() && text.isBlank()) return
-        val icon = try { n.getLargeIcon()?.loadDrawable(this)?.toBitmap(96, 96) } catch (_: Exception) { null }
+        val picture = try { n.getLargeIcon()?.loadDrawable(this) } catch (_: Exception) { null }
+        val icon = try { picture?.toBitmap(96, 96) } catch (_: Exception) { null }
         val iconId = icon?.let { b ->
             val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); px.contentHashCode()
         } ?: 0
+        if (navKey != sbn.key) navPictureLogged = false
         navKey = sbn.key
+        if (picture != null && !navPictureLogged) { navPictureLogged = true; logNavPicture(n, picture) }
         Hub.localNav.value = Hub.NavInfo(title, text, sub, icon, iconId)
     }
 

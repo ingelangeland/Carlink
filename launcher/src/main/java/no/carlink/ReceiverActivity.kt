@@ -521,6 +521,11 @@ class ReceiverActivity : AppCompatActivity() {
             .putInt("speedSignSize", i.getIntExtra("signsize", 2)).apply()
         if (DemoFeeder.active && i.hasExtra("topstatus")) prefs().edit().putInt("topStatusSize", i.getIntExtra("topstatus", 1))
             .putInt("topStatusStyle", i.getIntExtra("topstyle", 0)).apply()
+        // Tekststørrelsen fra Settings (eieren bruker 1.15 = Large). Skjermen bygges på nytt og leser det samme ønsket igjen
+        if (DemoFeeder.active && i.hasExtra("uiscale") && i.getFloatExtra("uiscale", 1f) != UiScale.factor(this)) {
+            prefs().edit().putFloat("uiScale", i.getFloatExtra("uiscale", 1f)).apply()
+            setIntent(i); recreate(); return
+        }
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         if (DemoFeeder.active && i.hasExtra("dotx")) {
@@ -541,6 +546,7 @@ class ReceiverActivity : AppCompatActivity() {
         }, 3000)
         val show = i.getStringExtra("show") ?: return
         DemoFeeder.showNav = show == "nav"
+        DemoFeeder.longNav = i.getBooleanExtra("navlong", false)
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
         if (show != "recents" && ::recents.isInitialized) recents.close(immediate = true)
         if (show != "messages" && show != "calls" && show != "contacts" && show != "notifs" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
