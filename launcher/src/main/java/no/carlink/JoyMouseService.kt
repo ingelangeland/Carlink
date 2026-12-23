@@ -32,8 +32,10 @@ import kotlin.math.hypot
  * CarInfoService, som skriver hver melding i systemloggen og selv bare lager Tab/Enter.
  * Her leses posisjonen fra loggen (med root), en prikk tegnes over alle apper, trykk blir
  * klikk og hold-og-dra blir rulling. Tab/Enter fra bilen blokkeres mens dette er på.
+ *
+ * Åpen bare for [BackupMouse]: samme mus under et annet tjenestenavn. Bare én av dem er i gang om gangen (se [onServiceConnected]).
  */
-class JoyMouseService : AccessibilityService() {
+open class JoyMouseService : AccessibilityService() {
 
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
@@ -47,7 +49,6 @@ class JoyMouseService : AccessibilityService() {
         const val SCROLL_HOLD = "scrollHold"
         /** Joystick-treningen: får hver melding fra bilen (joystick, knapper) mens opptaket går. */
         @Volatile var frameTap: ((String) -> Unit)? = null
-        const val COMPONENT = "no.carlink.launcher/no.carlink.JoyMouseService"
         @Volatile var instance: JoyMouseService? = null
         @Volatile var lastFrameAt = 0L
         const val CAR_SYSTEM = "com.spd.xhsntg"
@@ -108,9 +109,17 @@ class JoyMouseService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // Aldri to mus: reserven viker for den vanlige, også hvis den vanlige kommer sent (skjermtråden, så de kan ikke krysse hverandre)
+        val other = instance
+        if (other != null && (this is BackupMouse) != (other is BackupMouse)) {
+            AppLog.w("joystick", "both mouse services connected – the backup steps down")
+            if (this is BackupMouse) { disableSelf(); return }
+            other.release(); other.main.removeCallbacksAndMessages(null); other.disableSelf()
+        }
+        started = true
         instance = this
         Hub.onCall = { on -> main.post { callChanged(on) } }
-        AppLog.init(this); AppLog.i("joystick", "mouse service connected"); Perf.startup("mouse service connected")
+        AppLog.init(this); AppLog.i("joystick", "mouse service connected${if (this is BackupMouse) " (backup)" else ""}"); MouseRescue.connected(this); Perf.startup("mouse service connected")
         learn = JoyLearn(this)
         DayNight.onSystem(this, resources.configuration)
         main.postDelayed(brightTick, 3000)
@@ -136,7 +145,7 @@ class JoyMouseService : AccessibilityService() {
         runCatching {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false,
                 object : android.database.ContentObserver(main) {
-                    override fun onChange(selfChange: Boolean) = Brightness.systemChanged(this@JoyMouseService)
+                    override fun onChange(selfChange: Boolean) { if (started) Brightness.systemChanged(this@JoyMouseService) }
                 })
         }
         // Bilens lys-signal (bilskjermens egen innstilling) – reager med en gang det endrer seg
@@ -144,6 +153,7 @@ class JoyMouseService : AccessibilityService() {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor("SETTING_SCREEN_ILL"), false,
                 object : android.database.ContentObserver(main) {
                     override fun onChange(selfChange: Boolean) {
+                        if (!started) return
                         AppLog.i("light", "car lights ${if (Brightness.carLights(this@JoyMouseService)) "on" else "off"}")
                         Brightness.carLightsChanged(this@JoyMouseService)
                     }
@@ -163,7 +173,14 @@ class JoyMouseService : AccessibilityService() {
         apply()
     }
 
-    override fun onDestroy() {
+    private var started = false
+
+    override fun onDestroy() { release(); super.onDestroy() }
+
+    /** Slipp alt. Gjør ingenting for en som aldri kom i gang, eller som alt har sluppet. */
+    private fun release() {
+        if (!started) return
+        started = false
         prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
         learn?.save()
         stop()
@@ -178,8 +195,7 @@ class JoyMouseService : AccessibilityService() {
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
-        instance = null
-        super.onDestroy()
+        if (instance === this) instance = null
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -297,6 +313,7 @@ class JoyMouseService : AccessibilityService() {
     }.getOrNull()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!started) return
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             // CarLinks egne lag (museprikken, dørvarselet) melder seg som «CarLink er fremme». Da husket CarLink feil app,
