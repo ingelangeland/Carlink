@@ -239,7 +239,10 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
             }, LinearLayout.LayoutParams(wrap, wrap).apply { leftMargin = 32.px() })
         }
         v.alpha = 0f
-        if (runCatching { wm.addView(v, params(wrap, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.CENTER }) }.isFailure) return
+        // Målt her: et vindu med WRAP_CONTENT prøver Android først i dialogbredde (320 dp), og da brøt teksten og klokkeslettet falt bort
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val p = params(wrap, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { gravity = Gravity.CENTER; width = v.measuredWidth; height = v.measuredHeight }
+        if (runCatching { wm.addView(v, p) }.isFailure) return
         confirm = v
         v.animate().alpha(1f).setDuration(FADE_IN).start()
         main.postDelayed(confirmDone, MarkRules.CONFIRM_MS)
