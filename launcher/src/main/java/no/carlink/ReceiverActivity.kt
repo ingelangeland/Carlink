@@ -162,6 +162,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Neste manglende tillatelse (etter at Androids egne spørsmål er besvart)
         if (Perms.missing(this, Perms.forRole(false)).isEmpty()) guide.next()
         if (::settings.isInitialized) settings.refresh()   // status for tilganger oppdateres når du kommer tilbake
+        Perf.step("resume")
     }
 
     /** Bilenheten bytter dag/natt (ofte med frontlysene): ingen omstart, bare kartet tilpasser seg. */
@@ -172,11 +173,14 @@ class ReceiverActivity : AppCompatActivity() {
     }
 
     override fun attachBaseContext(newBase: Context) {
+        Perf.step("opening")
         super.attachBaseContext(UiScale.wrap(newBase))
+        Perf.step("screen size")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Perf.step("base window")
         AppLog.init(this)
         shown = java.lang.ref.WeakReference(this)
         Perf.startup("home screen opening")
@@ -185,11 +189,12 @@ class ReceiverActivity : AppCompatActivity() {
         // Til loggen: hva som vises når noe hakker, og når første bilde er tegnet
         Perf.where = { uiState() }
         Perf.watchFrames(this)
-        Perf.reportStart()
+        Perf.reportStart(applicationInfo.sourceDir)
         window.decorView.viewTreeObserver.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 window.decorView.viewTreeObserver.removeOnPreDrawListener(this)
-                android.view.Choreographer.getInstance().postFrameCallback { Perf.startupFinished("first picture on the screen") }
+                Perf.step("until measured the first time")
+                android.view.Choreographer.getInstance().postFrameCallback { Perf.step("until drawing starts"); Perf.startupFinished("first picture on the screen") }
                 return true
             }
         })
@@ -200,7 +205,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Sjekk dag/natt hvert minutt mens skjermen vises (billig: én liten utregning)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) { DayNight.update(this@ReceiverActivity); Brightness.tick(this@ReceiverActivity); kotlinx.coroutines.delay(60_000) }
+                while (true) { Perf.part("light") { DayNight.update(this@ReceiverActivity); Brightness.tick(this@ReceiverActivity) }; kotlinx.coroutines.delay(60_000) }
             }
         }
         // Lydbølger for musikk som spilles på skjermen selv – bare mens CarLink vises
@@ -209,7 +214,7 @@ class ReceiverActivity : AppCompatActivity() {
                 try {
                     kotlinx.coroutines.flow.combine(Hub.connected, Hub.remoteMedia, Hub.localMedia) { c, r, l ->
                         l?.playing == true && !Hub.useRemote(c, r, l)
-                    }.collect { LocalViz.update(this@ReceiverActivity, it) }
+                    }.collect { Perf.part("sound waves") { LocalViz.update(this@ReceiverActivity, it) } }
                 } finally { LocalViz.stop(this@ReceiverActivity) }
             }
         }
@@ -233,6 +238,7 @@ class ReceiverActivity : AppCompatActivity() {
             }
         }
 
+        Perf.step("preparations")
         // Lag 1: albumcoveret over hele skjermen. Lag 2: meny + innhold (hjem eller delt skjerm).
         val frame = PointerRoot(this).apply { setBackgroundColor(C.BG); refresh() }
         pointerRoot = frame
@@ -240,7 +246,10 @@ class ReceiverActivity : AppCompatActivity() {
         val content = CoverableFrame(this)
         frame.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         content.addView(Perf.part("background") { ArtBackground(this) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        // Oppstartsmålingen: hva det koster å måle det som vises (til forskjell fra de skjulte menyene)
+        val root = object : LinearLayout(this) {
+            override fun onMeasure(w: Int, h: Int) = Perf.part("home measure") { super.onMeasure(w, h) }
+        }.apply { orientation = LinearLayout.HORIZONTAL }
         rail = Perf.part("rail") { buildRail() }
         root.addView(rail, LinearLayout.LayoutParams(88.dp, LinearLayout.LayoutParams.MATCH_PARENT))
         val stack = FrameLayout(this)
@@ -283,6 +292,7 @@ class ReceiverActivity : AppCompatActivity() {
         settings = Perf.part("settings") { SettingsPanel(this, content, settingsHost) }
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
+        Perf.step("views")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -331,6 +341,12 @@ class ReceiverActivity : AppCompatActivity() {
                 action = { SetupGuide.openNotificationAccess(this) }))
         }
         handleIntent(intent)
+        Perf.step("connection and first page")
+    }
+
+    override fun onStart() {
+        super.onStart()
+        Perf.step("start (light, sound waves, listeners)")
     }
 
     // ------------------------------------------------------------- meny-skinne
