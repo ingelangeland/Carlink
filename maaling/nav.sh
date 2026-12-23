@@ -45,7 +45,7 @@ for V in before after; do
   app nav; app stop; car recents --es closepkg $T; sleep 13; car home; say "Maps closed without a route (must not be force-stopped)" "$(closed)" -
   adb shell am force-stop $T; sleep 1
   # --- pila fra telefonen
-  echo up > phone.cmd; sleep 10; want "phone: arrow shown" "SHOWN PHONE"
+  echo up > phone.cmd; car home --ez link true; sleep 12; want "phone: arrow shown" "SHOWN PHONE"
   mark; echo down > phone.cmd; sleep 3; echo up > phone.cmd; sleep 20; steady "STAYS: phone connection away 3 s" "SHOWN PHONE"
   mark; echo down > phone.cmd; sleep 8; echo up > phone.cmd; sleep 20; steady "STAYS: phone connection away 8 s" "SHOWN PHONE"
   echo down > phone.cmd; sleep 20; want "phone: connection gone for good" GONE
@@ -54,4 +54,4 @@ for V in before after; do
   echo up > phone.cmd; sleep 8; echo none > phone.cmd; sleep 2; want "phone: route ended on the phone" GONE
   echo down > phone.cmd; sleep 2
 done
-adb shell "cat /data/data/no.carlink.launcher/files/logs/*" > ut2/carlink-log.txt; grep -aE " nav: |app switcher closed|CRASH|connection ended" ut2/carlink-log.txt > ut2/log.txt; tail -80 ut2/log.txt; grep -a FATAL ut2/logcat.txt; cat $R
+adb shell "cat /data/data/no.carlink.launcher/files/logs/*" > ut2/carlink-log.txt; grep -aE " nav: |app switcher closed|CRASH|connection ended|connected to the phone" ut2/carlink-log.txt > ut2/log.txt; tail -80 ut2/log.txt; grep -a FATAL ut2/logcat.txt; cat $R
