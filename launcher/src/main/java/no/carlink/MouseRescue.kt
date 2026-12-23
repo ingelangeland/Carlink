@@ -135,7 +135,7 @@ object MouseRescue {
             ctx.prefs().edit().putInt(LOCKED, boot(ctx)).commit()
             write(ctx, MouseRules.BACKUP, 500).also { if (!it) ctx.prefs().edit().remove(LOCKED).apply() else AppLog.w("joystick", "Android does not connect the mouse service (${since()} s) – changing to the backup mouse until the screen is restarted") }
         }
-        Step.GIVE_UP -> { AppLog.w("joystick", "mouse STILL MISSING after ${since()} s – no more tries until CarLink starts again. Restarting the screen brings it back"); true }
+        Step.GIVE_UP -> { AppLog.w("joystick", "mouse STILL MISSING after ${since()} s – no more tries until the car is switched on again. Restarting the screen brings it back"); true }
     }
     private fun since() = (SystemClock.uptimeMillis() - from) / 1000
 
