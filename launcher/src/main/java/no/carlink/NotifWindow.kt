@@ -44,7 +44,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 86.dp
         }
         p.width = measure(box)
-        val b = Back().apply { alpha = 0f }
+        val b = Back(box).apply { alpha = 0f }
         val full = WindowManager.LayoutParams.MATCH_PARENT
         val bp = WindowManager.LayoutParams(full, full, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -62,14 +62,16 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
     /** Bort (f.eks. når en samtale kommer, eller bilen rygger). */
     fun hide() = remove()
 
-    /** Bare det mørke feltet rundt kortet – ingen demping av skjermen. */
-    private inner class Back : View(ctx) {
+    /**
+     * Bare det mørke feltet rundt kortet – ingen demping av skjermen. Feltet kjenner sitt eget [card]: det tegnes på nytt omtrent hvert
+     * sekund (SoftPanel), også mens det toner ut, og da er [view] alt null – før ble feltet tomt midt i uttoningen (et blink).
+     */
+    private inner class Back(private val card: View) : View(ctx) {
         init { contentDescription = JoyMouseService.PASSIVE }
         private val panel = SoftPanel(EDGE.dp.toFloat(), peak = 235, glowX = 0.3f, glow = 45).also { it.callback = this }
         private val at = IntArray(2); private val me = IntArray(2)
         override fun verifyDrawable(who: android.graphics.drawable.Drawable) = who === panel || super.verifyDrawable(who)
         override fun onDraw(c: Canvas) {
-            val card = view ?: return
             if (card.width == 0) return
             card.getLocationOnScreen(at); getLocationOnScreen(me)
             val l = at[0] - me[0]; val t = at[1] - me[1]; val pad = PAD.dp
@@ -78,9 +80,13 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         }
     }
 
+    /**
+     * Fjernes med en gang (removeViewImmediate): med vanlig removeView rekker Android å tegne vinduet én gang til etter at grafikklaget er
+     * borte, og da uten gjennomsiktigheten – kortet lyste opp i full styrke i ett bilde etter at det var tonet ut.
+     */
     private fun detach(v: View) {
         val host = v.parent as? ViewGroup
-        runCatching { if (host != null) host.removeView(v) else wm.removeView(v) }
+        runCatching { if (host != null) host.removeView(v) else wm.removeViewImmediate(v) }
     }
 
     private fun remove() {
