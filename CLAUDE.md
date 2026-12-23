@@ -16,6 +16,24 @@ HANDOVER.md, update PLAN.md, commit and push, so the other session sees it.
 - The owner tests in the car and sends logs. When a log arrives, read it before you answer, and give
   times (hh:mm:ss) so the owner can relate them to what they did.
 
+## How we work (the owner's rules – they apply to every change, in every session)
+The owner drives with this. «Ingen feil» comes before speed and before new functions. The owner's own words:
+- «alle endringer ska ha en fordel over eksisterende i hennhold til beste kjendte praksis i app og programerings miljøet: ytelse
+  optimalisering, bedre stabilitet, robusthet og Ingen feil i kode!»
+- «vi må være sikker på at de endringene vi gjør er beste praksis og ikke et skritt tilbake på noen av de nevnte punktene!»
+- «så lenge ingen funksjonalitet endres så kan du kjøre på og gjør INGEN FEIL!»
+
+**Before a change:** find the real cause in the logs or by measuring, not by guessing. Write down the advantage (performance, stability or
+robustness). No clear advantage → don't make it. If it changes how something behaves for the owner, ask first.
+**While making it:** one change per area per round, on a test branch. Add unit tests, and a log line that shows the effect. Then read your own
+diff once more, looking for what could get worse: start-up, mouse, music, memory, no internet, wrong clock, power cut at ACC off.
+**Before it is published, all of this:** tests, lint and every simulation green · measured before and after, and no number worse · the owner
+has tried it in the car and said yes to that version. Never publish because «it is probably fine».
+**Telling the owner:** say what is proven and what is only likely, and what is not tested. Check the code or the log before stating how
+something works. If you were wrong, say so at once and correct PLAN/HANDOVER (22–23 Dec 2026: a delivery report was taken for a chat
+message, and a file size was misread – both from concluding too early).
+**Nothing gets lost:** every finding, idea and open question goes into PLAN.md the same day, with its real status.
+
 ## What CarLink is
 Android Auto–like system for a Lexus with an aftermarket Android head unit.
 
