@@ -1,8 +1,6 @@
 package no.carlink
 
-import android.content.ComponentName
 import android.content.Context
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -29,30 +27,20 @@ object MouseRescue {
     /** Tjenesten som skal stå i Androids liste nå. */
     fun component(ctx: Context) = if (locked(ctx)) MouseRules.BACKUP else MouseRules.MAIN
 
-    /** Når CarLink starter: er skjermen startet på nytt siden reserven ble tatt i bruk, er den vanlige musa i orden igjen. */
+    /** Når CarLink starter: én linje når reserven er i bruk, og én når den ikke lenger er det – hvilken mus, og hvorfor. */
     fun atStart(ctx: Context) {
-        // Én linje per slik start: hvilken mus, og hvorfor
-        if (locked(ctx)) AppLog.i("joystick", "using the backup mouse: Android locked the ordinary one earlier, until the screen is restarted (screen start no. ${boot(ctx)})")
-        if (ctx.prefs().getBoolean(BACKUP_ON, false) && !locked(ctx)) { backup(ctx, false); AppLog.i("joystick", "using the ordinary mouse: the screen has been restarted since the backup was needed, or its counter is unknown – backup switched off") }
-    }
-
-    private val name = ComponentName("no.carlink.launcher", "no.carlink.BackupMouse")
-    /** Uten at Android stopper CarLink («pm enable» gjør det). Android merker det først etter opptil ~10 s, derfor gjøres det ett steg før. */
-    private fun backup(ctx: Context, on: Boolean) {
-        ctx.prefs().edit().putBoolean(BACKUP_ON, on).apply()
-        runCatching {
-            ctx.packageManager.setComponentEnabledSetting(name, if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP)
-        }.logFail("backup mouse on=$on")
+        val was = ctx.prefs().getInt(LOCKED, -1); if (was < 0) return
+        if (locked(ctx)) { AppLog.i("joystick", "using the backup mouse: Android locked the ordinary one earlier, until the screen is restarted (screen start no. $was)"); return }
+        ctx.prefs().edit().remove(LOCKED).apply()
+        AppLog.i("joystick", "using the ordinary mouse again: the screen has been restarted since the backup was needed, or its counter is unknown")
     }
 
     /** Skriver Androids liste. Bare CarLinks egne linjer endres. [offMs]: ta dem ut først, og vent så lenge. */
     private fun write(ctx: Context, want: String, offMs: Long): Boolean {
         val cur = Settings.Secure.getString(ctx.contentResolver, KEY)
-        val off = MouseRules.list(cur, null); val on = MouseRules.list(cur, want)
-        if (off == null || on == null) { AppLog.w("joystick", "the list of accessibility services looks strange – not touched"); return false }
-        return Root.run((if (offMs > 0) "settings put secure $KEY '$off'; sleep ${offMs / 1000.0}\n" else "") +
-            "settings put secure $KEY '$on'; settings put secure accessibility_enabled 1; echo written") ?.contains("written") == true
+        val off = MouseRules.quoted(MouseRules.list(cur, null)); val on = MouseRules.quoted(MouseRules.list(cur, want))
+        return Root.run((if (offMs > 0) "settings put secure $KEY $off; sleep ${offMs / 1000.0}\n" else "") +
+            "settings put secure $KEY $on; settings put secure accessibility_enabled 1; echo written") ?.contains("written") == true
     }
 
     /** Skal musa være i gang uten å være det? Kalles som før: 0,5 s etter start, 2,5 s etter omstart av skjermen og når CarLink vises. */
@@ -119,16 +107,14 @@ object MouseRescue {
     /** Gjør steget (egen tråd). false = root svarte ikke. */
     private fun take(ctx: Context, step: Step): Boolean = when (step) {
         Step.PUT_BACK -> {
-            val foreign = !MouseRules.list(Settings.Secure.getString(ctx.contentResolver, KEY), null).isNullOrEmpty()
+            val foreign = !MouseRules.list(Settings.Secure.getString(ctx.contentResolver, KEY), null).isEmpty()
             write(ctx, component(ctx), if (foreign) 300 else 0).also {
                 AppLog.i("joystick", "mouse service was not running – ${if (it) "put back" else "could NOT be put back (root)"}${if (locked(ctx)) " (backup)" else ""}, waiting for it")
             }
         }
         Step.OFF_ON -> {
             write(ctx, component(ctx), 1000).also {
-                if (!it) return@also
-                backup(ctx, true)      // Android trenger tid på å se den, og den er klar hvis neste steg trengs
-                AppLog.w("joystick", "mouse service still not connected after ${since()} s – switched off and on")
+                if (it) AppLog.w("joystick", "mouse service still not connected after ${since()} s – switched off and on")
             }
         }
         Step.SWITCH -> {
@@ -150,5 +136,4 @@ object MouseRescue {
 
     private const val KEY = "enabled_accessibility_services"
     private const val LOCKED = "mouseLockedBoot"
-    private const val BACKUP_ON = "mouseBackupOn"
 }
