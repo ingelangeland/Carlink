@@ -13,7 +13,7 @@ Og hver endring skal ha **en tydelig fordel over det som finnes**, etter beste k
 ytelse, bedre stabilitet eller bedre robusthet – og ingen feil i koden. Endringer uten en slik fordel gjøres ikke. Fordelen skrives
 ned (i HANDOVER) og vises med måling eller test.
 
-**Rekkefølge nå (eier 23. des. 2026):** 1) ferske fartsgrenser (2.2) · 2) musa ferdig (del 1) · 3) minnebruken: startvakten + lysholderen (1.6, 1.5) · 4) raskere oppstart (2.1). Deretter spillelistene hos Google (2.1y, 2.1x). SMS (2.1z) venter på eierens test.
+**Rekkefølge nå (eier 23. des. 2026):** 1) ferske fartsgrenser (2.2, bygd) · 2) musa ferdig (del 1) · 3) bedre logg: «Noe er feil nå» og systemlinjene ved start (2.13, 2.14) · 4) minnebruken: startvakten + lysholderen (1.6, 1.5) · 5) raskere oppstart (2.1). Deretter spillelistene hos Google (2.1y, 2.1x). SMS (2.1z) venter på eierens test.
 
 Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter på eieren
 
@@ -76,6 +76,9 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 | 2.10 | **Svingpilene på hjemmeskjermen** når Google Maps navigerer (på skjermen eller telefonen): koden finnes (`MediaListener` → `HomeView` navBox), men ingen spor i loggene av at den er brukt. Eieren starter en rute, trykker Hjem og ser etter pil, avstand og veinavn. Ruten kan ikke tegnes på CarLinks kart | ☐ bil |
 | 2.11 | **Google Maps som navigasjon** (eier 23. des.: savner Maps, ikke kartet i CarLink). Forslag, eieren har ikke sagt ja til å lage det: a) trykk på pilboksen på hjemmeskjermen åpner Google Maps (i dag: CarLinks kartfane, OpenStreetMap), b) «Map» i menyen åpner Google Maps, c) store knapper Home og Work som starter ruten. Etter 2.10; endrer oppførsel, så spør først | ⏸ eier |
 | 2.12 | **Riktig veg for fartsskiltet**: 22. des. 19:18–21:57 rundt 35 bytter, aldri «ukjent», ett mulig feilhopp (19:37:43 40 → 50 → 40 på 3 s). Loggen viser ikke hva som var riktig. Kandidat: vegnummeret (vegsystemreferanse) fra NVDB, så skiltet følger vegen. Endres først når eieren har 2–3 steder med klokkeslett og riktig grense å teste mot | ☐ venter på eksempler |
+| 2.13 | **«Noe er feil nå»** (eier sa ja 23. des., rett etter musa): lagrer klokkeslett, hva som var fremme, fartsgrense og musas siste hendelser, og tar vare på systemloggen for de siste minuttene. Kort bekreftelse på skjermen. **Eierens ønske: to raske trykk på Legg på.** Undersøkt: Legg på (`21 2 5`) uten samtale åpner/lukker telefonmenyen med en gang (`wheelPhone`), så to trykk kan markere uten å forsinke det første: første åpner, andre lukker og markerer. Aldri under, rett før eller rett etter en samtale. Kan virke i alle apper. Reserve: hold inne Hjem («Nothing» som standard). Ikke Svar: bilen ringer selv opp siste nummer. Volum, neste/forrige og Meny er i bruk | ☐ etter musa, rører samme fil |
+| 2.14 | **Ta vare på systemlinjene ved hver start** (eier sa ja 23. des.): bare Wi-Fi, adresse (DHCP) og Bluetooth fra skjermens systemlogg, kopiert til CarLinks logg før skjermen sletter dem. Uten navn, numre og MAC-adresser. Måles: må ikke gjøre starten tregere | ☐ etter musa |
+| 2.15 | **Oppsummering per tur og versjon** (eier sa ja 23. des.): noen få linjer med tilkobling, musikkstart, musas forsinkelse og bom, fartsskilt og «Noe er feil»-merker, så mange turer kan sammenlignes | ☐ etter 2.13 og 2.14 |
 
 ## 3. Etter de seks – ny full gjennomgang
 | # | Punkt | Status |
