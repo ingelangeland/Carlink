@@ -64,6 +64,22 @@ class NavFitTest {
         assertTrue(p.top + p.height(p.roadLine) <= large.room)
     }
 
+    @Test fun aDistanceIsAlwaysOnOneLine() {
+        // Funnet på Android 9: Extra large med det største fartsskiltet til høyre delte «1.2 km»
+        for (s in screens) for (sign in listOf(0, 87, 142)) for (t in listOf("0 m", "300 m", "1.2 km", "1,204 km")) for (trip in trips) {
+            val p = plan(s, t, roads[3], trip, column = s.column - s.dp(sign)); val name = "${s.dpi} dpi sign $sign «$t»"
+            assertEquals(name, 1, p.titleLines)
+            assertTrue("$name: ${Font.width(t, p.titlePx, true)} of ${p.inner - p.titleX}", Font.width(t, p.titlePx, true) <= p.inner - p.titleX)
+        }
+    }
+
+    @Test fun aTripThatIsAlmostTooWideGetsSmallerTextInsteadOfTwoLines() {
+        val w = Font.width(trips[2], 16 * large.k, true)
+        val p = plan(large, "0 m", "Head east", trips[2], column = (w * 0.95f).toInt() + 2 * large.dp(22))
+        assertEquals(1, p.trip.size)
+        assertTrue(Font.width(trips[2], p.tripPx, true) <= p.inner)
+    }
+
     private fun check(p: NavFit.Plan, road: String, column: Int, room: Int, name: String) {
         val h = p.height(roadHeight(p, road))
         assertTrue("$name: $h of $room", p.top >= 0 && p.top + h <= room)

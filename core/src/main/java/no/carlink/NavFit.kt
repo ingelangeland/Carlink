@@ -46,6 +46,9 @@ object NavFit {
 
         // Resten av turen: hele deler på hver linje. Skriften blir mindre bare hvis én del alene er for bred
         var tripPx = 16 * sp
+        // Litt for bred: litt mindre skrift i stedet for en linje til
+        val whole = r.width(trip.trim(), tripPx, true)
+        if (whole > inner && whole * 0.92f <= inner) tripPx *= inner / whole * 0.99f
         var lines = if (trip.isBlank()) emptyList() else split(trip.trim(), inner) { r.width(it, tripPx, true) }
         val widest = lines.maxOfOrNull { r.width(it, tripPx, true) } ?: 0f
         if (widest > inner) tripPx = max(tripPx * 0.7f, tripPx * inner / widest * 0.99f)
@@ -74,7 +77,8 @@ object NavFit {
         var px = min(big, height * 0.72f)
         val w = r.width(text, px, true)
         if (w > width) px = px * width / w * 0.99f
-        if (px >= small && fits(px)) return px to 1
+        // En avstand («1.2 km») står alltid på én linje, også når det er trangt
+        if ((px >= small || text.length <= SHORT) && fits(px)) return px to 1
         // Målt ord for ord. Bryter skjermen teksten på en annen måte, slutter den med «…» – fortsatt hele linjer
         px = big * 0.7f
         while (px > small * 0.6f) {
@@ -97,6 +101,8 @@ object NavFit {
         return n
     }
 
+    /** Så korte tekster er avstander, ikke setninger. */
+    private const val SHORT = 10
     private val DOT = Regex("\\s+[·•]\\s+")
 
     /** Deler «5 hr 34 min · 354 km · 7:33 PM ETA» ved prikkene når den er for bred: så mye som mulig på hver linje. */
