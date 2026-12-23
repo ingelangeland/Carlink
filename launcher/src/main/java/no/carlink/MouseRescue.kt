@@ -30,7 +30,9 @@ object MouseRescue {
 
     /** Når CarLink starter: er skjermen startet på nytt siden reserven ble tatt i bruk, er den vanlige musa i orden igjen. */
     fun atStart(ctx: Context) {
-        if (ctx.prefs().getBoolean(BACKUP_ON, false) && !locked(ctx)) { backup(ctx, false); AppLog.i("joystick", "backup mouse no longer needed – switched off") }
+        // Én linje per slik start: hvilken mus, og hvorfor
+        if (locked(ctx)) AppLog.i("joystick", "using the backup mouse: Android locked the ordinary one earlier, until the screen is restarted (screen start no. ${boot(ctx)})")
+        if (ctx.prefs().getBoolean(BACKUP_ON, false) && !locked(ctx)) { backup(ctx, false); AppLog.i("joystick", "using the ordinary mouse: the screen has been restarted since the backup was needed, or its counter is unknown – backup switched off") }
     }
 
     private val name = ComponentName("no.carlink.launcher", "no.carlink.BackupMouse")
