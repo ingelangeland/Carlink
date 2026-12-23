@@ -590,7 +590,7 @@ class ReceiverActivity : AppCompatActivity() {
             if (JoyMouseService.running()) return
             lifecycleScope.launch {
                 val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    Root.enableAccessibility(JoyMouseService.COMPONENT)
+                    Root.enableAccessibility(MouseRescue.component(this@ReceiverActivity))
                 }
                 if (!ok) {
                     android.widget.Toast.makeText(this@ReceiverActivity,

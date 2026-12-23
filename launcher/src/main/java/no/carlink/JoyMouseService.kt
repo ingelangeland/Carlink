@@ -32,8 +32,10 @@ import kotlin.math.hypot
  * CarInfoService, som skriver hver melding i systemloggen og selv bare lager Tab/Enter.
  * Her leses posisjonen fra loggen (med root), en prikk tegnes over alle apper, trykk blir
  * klikk og hold-og-dra blir rulling. Tab/Enter fra bilen blokkeres mens dette er på.
+ *
+ * Åpen bare for [BackupMouse]: samme mus under et annet tjenestenavn. Bare én av dem er i gang om gangen (se [onServiceConnected]).
  */
-class JoyMouseService : AccessibilityService() {
+open class JoyMouseService : AccessibilityService() {
 
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
@@ -47,7 +49,6 @@ class JoyMouseService : AccessibilityService() {
         const val SCROLL_HOLD = "scrollHold"
         /** Joystick-treningen: får hver melding fra bilen (joystick, knapper) mens opptaket går. */
         @Volatile var frameTap: ((String) -> Unit)? = null
-        const val COMPONENT = "no.carlink.launcher/no.carlink.JoyMouseService"
         @Volatile var instance: JoyMouseService? = null
         @Volatile var lastFrameAt = 0L
         const val CAR_SYSTEM = "com.spd.xhsntg"
@@ -108,9 +109,17 @@ class JoyMouseService : AccessibilityService() {
     }
 
     override fun onServiceConnected() {
+        // Aldri to mus: reserven viker for den vanlige, også hvis den vanlige kommer sent (skjermtråden, så de kan ikke krysse hverandre)
+        val other = instance
+        if (other != null && (this is BackupMouse) != (other is BackupMouse)) {
+            AppLog.w("joystick", "both mouse services connected – the backup steps down")
+            if (this is BackupMouse) { disableSelf(); return }
+            other.release(); other.main.removeCallbacksAndMessages(null); other.disableSelf()
+        }
+        started = true
         instance = this
         Hub.onCall = { on -> main.post { callChanged(on) } }
-        AppLog.init(this); AppLog.i("joystick", "mouse service connected"); Perf.startup("mouse service connected")
+        AppLog.init(this); AppLog.i("joystick", "mouse service connected${if (this is BackupMouse) " (backup)" else ""}"); MouseRescue.connected(this); Perf.startup("mouse service connected")
         learn = JoyLearn(this)
         DayNight.onSystem(this, resources.configuration)
         main.postDelayed(brightTick, 3000)
@@ -136,7 +145,7 @@ class JoyMouseService : AccessibilityService() {
         runCatching {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false,
                 object : android.database.ContentObserver(main) {
-                    override fun onChange(selfChange: Boolean) = Brightness.systemChanged(this@JoyMouseService)
+                    override fun onChange(selfChange: Boolean) { if (started) Brightness.systemChanged(this@JoyMouseService) }
                 })
         }
         // Bilens lys-signal (bilskjermens egen innstilling) – reager med en gang det endrer seg
@@ -144,6 +153,7 @@ class JoyMouseService : AccessibilityService() {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor("SETTING_SCREEN_ILL"), false,
                 object : android.database.ContentObserver(main) {
                     override fun onChange(selfChange: Boolean) {
+                        if (!started) return
                         AppLog.i("light", "car lights ${if (Brightness.carLights(this@JoyMouseService)) "on" else "off"}")
                         Brightness.carLightsChanged(this@JoyMouseService)
                     }
@@ -163,7 +173,14 @@ class JoyMouseService : AccessibilityService() {
         apply()
     }
 
-    override fun onDestroy() {
+    private var started = false
+
+    override fun onDestroy() { release(); super.onDestroy() }
+
+    /** Slipp alt. Gjør ingenting for en som aldri kom i gang, eller som alt har sluppet. */
+    private fun release() {
+        if (!started) return
+        started = false
         prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
         learn?.save()
         stop()
@@ -178,8 +195,7 @@ class JoyMouseService : AccessibilityService() {
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
-        instance = null
-        super.onDestroy()
+        if (instance === this) instance = null
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -297,6 +313,7 @@ class JoyMouseService : AccessibilityService() {
     }.getOrNull()
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (!started) return
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val pkg = event.packageName?.toString()
             // CarLinks egne lag (museprikken, dørvarselet) melder seg som «CarLink er fremme». Da husket CarLink feil app,
@@ -494,7 +511,7 @@ class JoyMouseService : AccessibilityService() {
             0x2a -> main.post { if (!wakePress(0x2a, state)) onMenu(state) }
             0x32, 0x33 -> {
                 scrollKeyAt = now
-                if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32); scrollHoldStart(code == 0x32) }
+                if (state == 1 && wanted(this)) main.post { scroll(ScrollQueue.Swipe(code == 0x32, 0.3f)); scrollHoldStart(code == 0x32) }
                 if (state == 0) main.post { scrollHoldStop() }
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
@@ -908,7 +925,7 @@ class JoyMouseService : AccessibilityService() {
             if (holdSteps == 0) AppLog.i("joystick", "scroll button held – scrolling ${if (holdUp) "up" else "down"} until released")
             holdSteps++
             val k = (holdSteps / 6f).coerceAtMost(1f)            // de første par sekundene: fra rolig til raskt
-            scrollAtDot(holdUp, 0.3f + 0.12f * k)
+            scroll(ScrollQueue.Swipe(holdUp, 0.3f + 0.12f * k, hold = true))
             main.postDelayed(this, (320 - 90 * k).toLong())
         }
     }
@@ -921,12 +938,33 @@ class JoyMouseService : AccessibilityService() {
     }
 
     private fun scrollHoldStop() {
-        main.removeCallbacks(holdRun)
+        main.removeCallbacks(holdRun); scrolls.released()
         if (holdSteps > 0) AppLog.i("joystick", "scroll button released after $holdSteps extra steps")
         holdSteps = 0
     }
 
-    private fun scrollAtDot(up: Boolean, share: Float = 0.3f) {
+    // Ett sveip om gangen (PLAN 1.16, se ScrollQueue)
+    private val scrolls = ScrollQueue()
+    private val scrollLog = Runnable { if (scrolls.idle()) scrolls.summary()?.let { AppLog.i("joystick", "scroll: $it") } }
+
+    private fun scroll(s: ScrollQueue.Swipe) { scrolls.ask(s, SystemClock.uptimeMillis())?.let { swipe(it) } }
+
+    private fun swipe(s: ScrollQueue.Swipe) {
+        main.removeCallbacks(scrollLog)
+        val id = scrolls.id
+        fun done(ok: Boolean) {
+            val next = scrolls.finished(ok, SystemClock.uptimeMillis(), id)
+            if (next != null) swipe(next) else { main.removeCallbacks(scrollLog); main.postDelayed(scrollLog, 1000) }
+        }
+        val sent = scrollAtDot(s.up, s.share, object : GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription?) { done(true) }
+            override fun onCancelled(g: GestureDescription?) { done(false) }
+        })
+        if (!sent) main.post { done(false) }
+    }
+
+    /** Gir false når Android ikke tok imot sveipet (da kommer det heller ikke noe svar). */
+    private fun scrollAtDot(up: Boolean, share: Float, result: GestureResultCallback): Boolean {
         val x = if (cx >= 0) cx else screenW / 2
         val y = if (cy >= 0) cy else screenH / 2
         val d = (screenH * share)
@@ -939,10 +977,10 @@ class JoyMouseService : AccessibilityService() {
         val end = (if (up) start + d else start - d).coerceIn(m / 2, screenH - m / 2)
         // Rulle opp = fingeren drar nedover
         val p = Path().apply { moveTo(x, start); lineTo(x, end) }
-        runCatching {
+        return runCatching {
             dispatchGesture(GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(p, 0, 220)).build(), null, null)
-        }
+                .addStroke(GestureDescription.StrokeDescription(p, 0, 220)).build(), result, main)
+        }.getOrDefault(false)
     }
 
     // ------------------------------------------------------------------ taster fra bilen

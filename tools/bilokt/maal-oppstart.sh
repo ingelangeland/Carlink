@@ -11,9 +11,20 @@ RUNS="$1"; shift
 OUT="bilokt-resultat/oppstart-$(date +%Y%m%d-%H%M%S).txt"
 P=no.carlink.launcher; LOGS=/data/data/$P/files/logs
 
+# Musa skal være tilkoblet før CarLink stoppes, og komme tilbake etterpå. 23. desember 2026 ble CarLink stoppet midt i tilkoblingen rett etter
+# en installasjon: Android låste musa til skjermen ble startet på nytt. Gir 0 når «mouse service connected» står etter siste start og tjenesten er i gang.
+mouse_ok() {
+  "$ADB" -s "$T" shell "f=\$(ls -t $LOGS/* | head -1); awk '/--- no.carlink.launcher started/{c=0} /mouse service connected/{c++} END{exit c?0:1}' \$f && dumpsys accessibility | grep -q 'Service.label=CarLink joystick' && echo MUS-OK" | grep -q MUS-OK
+}
+need_mouse() {   # venter høyst $1 s, stopper alt hvis musa ikke kommer
+  w=0; while [ "$w" -lt "$1" ]; do mouse_ok && return 0; sleep 2; w=$((w + 2)); done
+  echo "STOPP: musa er ikke tilkoblet ($2). Ingen flere omstarter – se i loggen før noe annet gjøres."; exit 1
+}
+
 measure() {
   i=1
   while [ "$i" -le "$RUNS" ]; do
+    need_mouse 40 "før omstart $i av $1"
     # Linjene etter denne omstarten: tell linjene i dagens logg først
     n=$("$ADB" -s "$T" shell "f=\$(ls -t $LOGS | head -1); wc -l < $LOGS/\$f" | tr -d '\r ')
     "$ADB" -s "$T" shell "am force-stop $P; sleep 1; am start -n $P/no.carlink.ReceiverActivity >/dev/null"
@@ -25,6 +36,7 @@ measure() {
       case "$r" in *"first 5 s"*) break ;; esac
     done
     echo "$r" | sed "s/^/$1 #$i  /" | tee -a "$OUT"
+    need_mouse 40 "etter omstart $i av $1"
     i=$((i + 1))
   done
 }
@@ -32,6 +44,7 @@ measure() {
 [ $# -eq 0 ] && measure "på skjermen"
 for apk in "$@"; do
   "$ADB" -s "$T" install -r "$apk" 2>&1 | tail -1
+  sleep 20                                  # aldri stopp CarLink rett etter en installasjon: Android kobler til musa da
   measure "$(basename "$apk" .apk)"
 done
 
