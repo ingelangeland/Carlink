@@ -10,11 +10,11 @@ import kotlin.math.roundToInt
 /**
  * Fartsskilt på hjemmeskjermen (forslag D): rundt skilt med fartsgrensen, og farten din under.
  * Farten blir rød når du kjører fortere enn grensen (+ valgt slingringsmonn). Er CarLink usikker på
- * hvilken veg du er på, blir skiltet grått. Størrelsen velges under Settings → Map → Speed limit.
+ * hvilken veg du er på, blir skiltet grått. Størrelsen velges under Settings → Navigation → Speed limit.
  */
 class SpeedSignView(ctx: Context) : View(ctx) {
     companion object {
-        /** Størrelser å velge mellom (Settings → Map → Speed limit). */
+        /** Størrelser å velge mellom (Settings → Navigation → Speed limit). */
         val sizes = floatArrayOf(0.7f, 0.85f, 1f, 1.25f, 1.5f, 1.8f)
         fun sizeIndex(ctx: Context) = ctx.prefs().getInt("speedSignSize", 2).coerceIn(0, sizes.size - 1)
         /** 0 = øverst til høyre, 1 = over favorittene (helt oppe, midt mellom telefonstatus og hurtigknappene), 2 = der været står, 3 = helt oppe til venstre. */

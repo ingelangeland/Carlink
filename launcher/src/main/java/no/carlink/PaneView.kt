@@ -7,7 +7,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
-enum class PaneType(val label: String) { MAP("Map"), MUSIC("Music"), APPS("Apps") }
+enum class PaneType(val label: String) { MUSIC("Music"), APPS("Apps") }
 
 /** Ett panel i delt skjerm: liten velger øverst + innhold. */
 class PaneView(
@@ -85,7 +85,6 @@ class PaneView(
         type = t
         content.removeAllViews()
         val v = when (t) {
-            PaneType.MAP -> MapPanel(context)
             PaneType.MUSIC -> NowPlayingPanel(context).apply { onLists = { styleChips() } }
             PaneType.APPS -> AppsPanel(context)
         }

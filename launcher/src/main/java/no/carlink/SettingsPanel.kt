@@ -51,7 +51,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     }
 
     private enum class Group(val label: String, val icon: Int) {
-        MUSIC("Music", R.drawable.ic_music), MAP("Map", R.drawable.ic_map),
+        MUSIC("Music", R.drawable.ic_music), MAP("Navigation", R.drawable.ic_map),
         JOYSTICK("Joystick", R.drawable.ic_joystick), SCREEN("Screen", R.drawable.ic_screen),
         LINK("Connection", R.drawable.ic_wifi), ACCESS("Permissions", R.drawable.ic_lock), UPDATES("Updates", R.drawable.ic_update), ANDROID("Android settings", R.drawable.ic_settings),
     }
@@ -190,8 +190,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         val p = context.prefs()
         when (sub) {
             null -> {
-                choice("Day and night", "Auto follows the car's lights if available, otherwise the sun",
-                    DayNight.Mode.entries.map { it.label }, DayNight.mode(context).ordinal) { DayNight.setMode(context, DayNight.Mode.entries[it]) }
                 toggle("Phone GPS in all apps", "Google Maps on the screen also uses the phone's location",
                     p.getBoolean("mockGps", false)) { p.edit().putBoolean("mockGps", it).apply(); host.mockGpsChanged(it) }
                 submenu("Speed limit", if (RoadWatch.speedSignOn(context)) "Sign on the home screen · " + RoadData.summary(context) else "Off")
@@ -457,7 +455,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             st(MediaListener.isEnabled(context), "Missing – needed for music and Google Maps navigation on the screen")) { host.openNotificationAccess() }
         action("CarLink as home screen", st(host.isDefaultHome(), "Not set – tap to choose")) { host.makeDefaultHome() }
         action("Location and Bluetooth",
-            st(Perms.missing(context, Perms.forRole(false)).isEmpty(), "Missing – needed for connection and map")) { host.openAppPermissions() }
+            st(Perms.missing(context, Perms.forRole(false)).isEmpty(), "Missing – needed for the connection")) { host.openAppPermissions() }
         val mock = runCatching {
             val ao = context.getSystemService(android.app.AppOpsManager::class.java)
             (if (android.os.Build.VERSION.SDK_INT >= 29) ao.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_MOCK_LOCATION, android.os.Process.myUid(), context.packageName)

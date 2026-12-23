@@ -74,8 +74,8 @@ adb shell wm density >> "$OUT/ui.txt" 2>&1 || true
 E2=$(grep -o "bruker [0-9]* dpi" "$OUT/ui.txt" | tail -1 | grep -o "[0-9]*")
 [ -n "$E2" ] && EFF=$E2
 echo "CarLink-tetthet: $EFF"
-# Skillelinjen mellom panel 1 og 2 i delt visning (meny 88dp, marg 10dp, 45 % / 30 % / 25 %)
-DIV_X=$(awk -v W="$W" -v s="$EFF" 'BEGIN{k=s/160; avail=W-(88+20)*k-2*14*k; printf "%d", (98)*k + 0.45*avail + 7*k}')
+# Skillelinjen mellom panel 1 og 2 i delt visning (meny 88dp, marg 10dp, 60 % / 40 %)
+DIV_X=$(awk -v W="$W" -v s="$EFF" 'BEGIN{k=s/160; avail=W-(88+20)*k-14*k; printf "%d", (98)*k + 0.6*avail + 7*k}')
 DIV_Y=$((H / 2))
 # «Neste låt» i musikklinjen
 NEXT_X=$(dp 187); NEXT_Y=$((H - $(dp 62)))
@@ -84,10 +84,16 @@ OUT_X=$(dp 30); OUT_Y=$((H - $(dp 20)))
 
           shot 02-hjem-litt-senere 3
 go nav;   shot 03-hjem-navigasjon 5
+# Trykk på pilboksen skal åpne Google Maps (CarLinks eget kart er fjernet, eier 23. desember 2026)
+if [ "$W" = 1920 ]; then
+  adb shell input tap $((W * 80 / 100)) $((H * 50 / 100))
+          shot 03b-pilboks-trykket 5
+  if adb logcat -d | grep -q "opening Google Maps (navigation box)"; then echo "OK   pilboksen åpner Google Maps" > "$OUT/pilboks.txt"
+  else echo "FEIL pilboksen åpnet ikke Google Maps" > "$OUT/pilboks.txt"; cp "$OUT/pilboks.txt" "$OUT/PILBOKS-FEIL-$SIM$TAG.txt"; fi
+fi
 go split; shot 04-delt-skjerm 15
 adb shell input swipe $DIV_X $DIV_Y $((DIV_X-280)) $DIV_Y 900
           shot 05-delt-skjerm-etter-dra 3
-go map;   shot 06-kart 15
 go music; shot 07-musikk 5
 go apps;  shot 08-apper-panel 5
 go drawer; shot 08b-appoversikt 4
@@ -149,13 +155,13 @@ adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage PHONE 
           shot 20d-meny-telefon 3
 
 echo "== Ytelse"
-# --- Meny, kart dag/natt og joystick-opptak
+# --- Meny og joystick-opptak
 go menu;  shot 12-meny 3
 adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage JOYSTICK $EXTRA > /dev/null
           shot 12b-meny-joystick 3
 adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ACCESS $EXTRA > /dev/null
           shot 12d-meny-tilganger 3
-for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-kart SCREEN:12f-meny-skjerm LINK:12g-meny-tilkobling; do
+for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-navigasjon SCREEN:12f-meny-skjerm LINK:12g-meny-tilkobling; do
   adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ${pg%%:*} $EXTRA > /dev/null
   shot ${pg#*:} 3
 done
@@ -170,10 +176,6 @@ adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage MAP --
           shot 12k-meny-fartsgrense 3
 adb shell input keyevent 4
           shot 12c-meny-lukket 2
-adb shell am start -W -n "$L" --ez demo true --es show map --es mapmode DAY $EXTRA > /dev/null
-          shot 13-kart-dag 10
-adb shell am start -W -n "$L" --ez demo true --es show map --es mapmode AUTO $EXTRA > /dev/null
-          shot 13b-kart-auto 4
 go joystick; sleep 6
 for k in DPAD_UP DPAD_DOWN DPAD_LEFT DPAD_RIGHT DPAD_CENTER BACK; do adb shell input keyevent KEYCODE_$k; done
 adb shell input trackball roll 2 1
@@ -199,15 +201,6 @@ for i in 1 2 3; do
   adb shell input swipe $((DIV_X-250)) $DIV_Y $DIV_X $DIV_Y 700; sleep 0.8
 done
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/grafikk-dra.txt"
-# Samme uten kart (skiller kartets tegnekostnad fra selve draingen)
-go split2; sleep 4
-DIV2_X=$(awk -v W="$W" -v s="$EFF" 'BEGIN{k=s/160; avail=W-(88+20)*k-14*k; printf "%d", (98)*k + 0.5*avail + 7*k}')
-adb shell dumpsys gfxinfo no.carlink.launcher reset > /dev/null
-for i in 1 2 3; do
-  adb shell input swipe $DIV2_X $DIV_Y $((DIV2_X-250)) $DIV_Y 700; sleep 0.8
-  adb shell input swipe $((DIV2_X-250)) $DIV_Y $DIV2_X $DIV_Y 700; sleep 0.8
-done
-adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/grafikk-dra-utenkart.txt"
 
 # --- Ekte tilkobling uten Bluetooth: skjermen finner telefonen over Wi-Fi (samme enhet i testen)
 # Gi tillatelsene på forhånd så veiviserne ikke dekker bildene
@@ -303,8 +296,7 @@ adb logcat -d > "$OUT/logcat.txt"
   grep -E "Total frames rendered|Janky frames:|50th percentile|90th percentile|50th gpu|90th gpu" "$OUT/grafikk-oversikt.txt" | head -6
   echo; echo "Flyt: dra skillelinjen i delt skjerm 6 ganger:"
   grep -E "Total frames rendered|Janky frames:|50th percentile|90th percentile|50th gpu|90th gpu" "$OUT/grafikk-dra.txt" | head -6
-  echo; echo "Flyt: dra i delt skjerm uten kart:"
-  grep -E "Total frames rendered|Janky frames:|50th percentile|90th percentile|50th gpu|90th gpu" "$OUT/grafikk-dra-utenkart.txt" | head -6
+  echo; echo "Trykk på pilboksen:"; cat "$OUT/pilboks.txt" 2>/dev/null
   echo; echo "CPU (hjemmeskjerm med demo, programvaregrafikk i emulator):"; cat "$OUT/cpu.txt"
   echo; echo "Minne (TOTAL PSS i kB):"
   echo -n "  bilskjerm: "; grep -m1 "TOTAL PSS" "$OUT/minne-bilskjerm.txt" || true

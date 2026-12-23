@@ -121,7 +121,7 @@ open class JoyMouseService : AccessibilityService() {
         Hub.onCall = { on -> main.post { callChanged(on) } }
         AppLog.init(this); AppLog.i("joystick", "mouse service connected${if (this is BackupMouse) " (backup)" else ""}"); MouseRescue.connected(this); Perf.startup("mouse service connected")
         learn = JoyLearn(this)
-        DayNight.onSystem(this, resources.configuration)
+        DayNight.onSystem(resources.configuration)
         main.postDelayed(brightTick, 3000)
         // Tjenesten starter ofte etter at bilen allerede er slått på: se hva som vises nå
         main.postDelayed({
@@ -200,7 +200,7 @@ open class JoyMouseService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        DayNight.onSystem(this, newConfig)
+        DayNight.onSystem(newConfig)
         Brightness.tick(this)
     }
 

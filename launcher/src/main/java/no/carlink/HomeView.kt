@@ -39,7 +39,7 @@ const val SHIFT_DP = 63
 class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     interface Actions {
-        fun openMap()
+        fun openMaps(from: String)
         fun openMusic()
         fun openApps()
         fun openSplit()
@@ -159,7 +159,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Midten: snarveier
         val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         mids.addView(quickFirst)
-        mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMap() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMaps("arrow icon") }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         // Meldinger før telefon (eier, 20. desember 2026: lettere å treffe med joystickens hakk sidelengs).
         // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
@@ -220,7 +220,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val right = rightCol
         navBox.apply {
             visibility = GONE
-            setOnClickListener { actions.openMap() }
+            setOnClickListener { actions.openMaps("navigation box") }
         }
         glass += Glass(navBox, 0xD9, 28)
         right.addView(navBox, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.TOP or Gravity.START))

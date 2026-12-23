@@ -260,7 +260,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         themeAnim?.cancel()
         val from = Ambient.theme.value
         themeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 900
+            duration = FADE_MS
             addUpdateListener {
                 val t = Ambient.blend(from, target, it.animatedValue as Float)
                 Ambient.theme.value = t
@@ -273,7 +273,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     private fun Float.px() = this * resources.displayMetrics.density
 
     private companion object {
-        const val FADE_MS = 1100L
+        /** Bytte av cover. Kortet ned fra 1,1 s (eier, 23. desember 2026), til samme tid som fargene bruker. */
+        const val FADE_MS = 800L
         /** Så fort gjøres en overgang ferdig når neste cover alt venter. */
         const val HURRY_MS = 350L
         /** Så lenge beholdes det gamle coveret når den nye sangen kommer uten (MediaListener prøver igjen etter 2,5 s). */
