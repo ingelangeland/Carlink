@@ -15,7 +15,13 @@ ned (i HANDOVER) og vises med måling eller test.
 
 **Rekkefølge nå (eier 23. des. 2026):** 1) ferske fartsgrenser (2.2, bygd) · 2) musa ferdig (del 1) · 3) bedre logg: «Noe er feil nå» og systemlinjene ved start (2.13, 2.14) · 4) minnebruken: startvakten + lysholderen (1.6, 1.5) · 5) raskere oppstart (2.1). Deretter spillelistene hos Google (2.1y, 2.1x). SMS (2.1z) venter på eierens test.
 
-**Én chat per oppgave** (eier 23. des. 2026; samme chat bare når oppgavene egner seg best sammen): musa = «CarLink – forberede mus-økta i bilen», bare musa · bedre logg (2.13–2.15) = ny chat, de tre hører sammen · minnebruken (1.6 og 1.5) = ny chat, begge gjelder hjelpeprogrammene · raskere oppstart (2.1, 2.1b) = ny chat · spillelistene (2.1y, 2.1x) = ny chat · feilsøking til slutt = ny chat.
+**Én chat per deloppgave** (eier 23. des. 2026; samme chat bare når delene egner seg best sammen). Én om gangen når de endrer samme filer; rettelser går tilbake til chatten som laget delen; delene i et område prøves sammen før bil-økta.
+- Musa: «CarLink – forberede mus-økta i bilen», bare musa
+- Bedre logg: a) «Noe er feil nå» (2.13) · b) systemlinjene ved start (2.14) · c) oppsummering per tur (2.15)
+- Minnebruken: a) slå sammen hjelpeprogrammene (1.6) · b) lese bilsignalene ett sted (1.5)
+- Raskere oppstart: én chat (2.1 og 2.1b måles i de samme oppstartene)
+- Spillelistene: a) finne ut hva Google gir tilgang til (2.1y) · b) bygge det hvis svaret er bra (2.1y, 2.1x)
+- Feilsøking til slutt: én chat, lager bare en liste
 
 Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter på eieren
 
