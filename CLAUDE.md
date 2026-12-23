@@ -62,6 +62,12 @@ unexplained result counts as an error until it is explained. When in doubt: stop
 - The report is at most one page and comes as soon as the work is done.
 - The coordinator gives the whole assignment at the start, and does not add to it on the way unless the owner asks for it.
 
+**Every assignment from the coordinator says (owner, 24 Dec 2026: «tydelige og konstruktive beskjeder til de andre chatene»):**
+(1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and what is only
+assumed; (3) exactly what to make, and what not to touch; (4) which branch to start from; (5) which tests and measurements, how, and the
+number that counts as good enough; (6) when to stop and ask; (7) what the report must contain. Anything missing → the chat asks before it starts.
+A correction says what is wrong, where (file, line, log time), the cause if known, what to change, and how to check it on the PC first.
+
 If you were started by the owner directly and not by the coordinator: ask the owner before changing anything.
 
 ## What CarLink is
