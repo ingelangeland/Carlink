@@ -80,4 +80,13 @@ class CompileRuleTest {
         assertEquals(null, CompileRule.sinceUse(null))
         assertFalse(CompileRule.quiet(59_999)); assertTrue(CompileRule.quiet(60_000))
     }
+
+    @Test fun neverWithAMapOrAnotherAppInFront() {
+        assertTrue(CompileRule.homeIdle(true, "home", false))
+        assertFalse(CompileRule.homeIdle(false, "home", false))                 // Google Maps eller en annen app fremme
+        assertFalse(CompileRule.homeIdle(true, "home", true))                   // navigasjon i gang, også fra telefonen
+        assertFalse(CompileRule.homeIdle(true, "split view map", false))
+        assertFalse(CompileRule.homeIdle(true, "home, settings open", false))
+        assertFalse(CompileRule.homeIdle(true, "", false))
+    }
 }
