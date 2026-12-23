@@ -93,7 +93,7 @@ class SmartMagnetTest {
             }
         }
         println("COST $frames frames, %.2f microseconds each (with the messages), longest step with the hand still %.0f px".format(java.util.Locale.US, ns / 1000.0 / frames, calmStep))
-        assertTrue("jump with the hand still: $calmStep", calmStep <= 110f)
+        assertTrue("jump with the hand still: $calmStep", calmStep <= 70f)
     }
     /** Går prikken motsatt vei av hånden i opptakene? Andel av bildene (%) mens hånden tydelig beveger seg, og hvor mange punkter det ble til sammen. */
     private fun against(l: MagnetBench.Layout, m: MagnetBench.Mouse): Triple<Double, Double, Float> {
@@ -110,7 +110,7 @@ class SmartMagnetTest {
             val b = against(l, MagnetBench.Smart(l.boxes, Way.NEXT)); val a = against(l, MagnetBench.Today(l.boxes, false)); val f = against(l, MagnetBench.Today(l.boxes, true)); val n = against(l, MagnetBench.Smart(l.boxes, Way.NEAREST))
             println("AGAINST %-30s ".format(l.name) + listOf("today" to a, "fast" to f, "next" to b, "nearest" to n).joinToString(" | ") { (k, r) -> "%s %.1f %% %.0f px, longest step %.0f".format(java.util.Locale.US, k, r.first, r.second, r.third) })
             assertTrue("${l.name}: no more often against the hand than today", b.first <= a.first * 1.15)
-            assertTrue("${l.name}: longest step when the hand is flicked: today's times the amplification", b.third <= a.third * SmartMagnet.Tune().amp * 1.05f)
+            assertTrue("${l.name}: longest step when the hand is flicked: clearly shorter than today's", b.third <= a.third * 0.85f)
         }
     }
 

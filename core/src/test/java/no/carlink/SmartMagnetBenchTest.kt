@@ -26,7 +26,13 @@ class SmartMagnetBenchTest {
         assertTrue("typical time", avg(4) { it.ms } < avg(0) { it.ms } * 1.05)
         assertTrue("slow ones", avg(4) { it.ms90 } < avg(0) { it.ms90 } * 0.75)
         assertTrue("wrong taps", avg(4) { it.wrong } <= avg(0) { it.wrong })
-        assertTrue("jumps", avg(4) { it.step90 } < avg(0) { it.step90 } * 1.25)
+        assertTrue("jumps", avg(4) { it.step90 } < avg(0) { it.step90 })
+        // «Nearest» skal ikke bli dårligere å treffe med enn dagens mus, og begge skal ha kortere steg enn Fast response
+        assertTrue("nearest: typical time", avg(2) { it.ms } < avg(0) { it.ms } * 1.08)
+        assertTrue("nearest: slow ones", avg(2) { it.ms90 } < avg(0) { it.ms90 } * 1.05)
+        assertTrue("nearest: not reached", avg(2) { it.gaveUp } <= avg(0) { it.gaveUp } + 0.5)
+        assertTrue("nearest: wrong taps", avg(2) { it.wrong } <= avg(0) { it.wrong })
+        for (n in listOf(2, 4)) assertTrue("${r[0][n].name}: steps against Fast response", avg(n) { it.step90 } < avg(1) { it.step90 } * 0.9)
     }
 
     /**

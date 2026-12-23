@@ -152,7 +152,8 @@ object MagnetBench {
 
         private fun hold(m: Mouse, ms: Int) { repeat(ms / 16) { tick(m, sx, sy) } }
 
-        fun go(m: Mouse, goal: Int, b: Box): Trip {
+        fun go(m: Mouse, goal: Int, boxes: List<Box>): Trip {
+            val b = boxes[goal]
             hold(m, 480)
             step = 0f; changes = 0; against = 0; frames = 0; lit = m.lit
             val t0 = t; var hand = 0.0; var moves = 0; var firstRight = false; var first = true
@@ -170,7 +171,9 @@ object MagnetBench {
                     return Trip(ms, hand, firstRight, got != goal, changes, step, against, frames, moves, false)
                 }
                 // Hvor langt er det igjen, slik det så ut for 0,2 s siden
-                val cx = if (b.r - b.l > 420) xSeen().coerceIn(b.l + 40, b.r - 40) else (b.l + b.r) / 2; val cy = if (b.b - b.t > 420) ySeen().coerceIn(b.t + 40, b.b - 40) else (b.t + b.b) / 2
+                var cx = if (b.r - b.l > 420) xSeen().coerceIn(b.l + 40, b.r - 40) else (b.l + b.r) / 2; val cy = if (b.b - b.t > 420) ySeen().coerceIn(b.t + 40, b.b - 40) else (b.t + b.b) / 2
+                // Ligger en mindre knapp der (tre prikker ytterst på en rad), sikter han rett ved siden av den
+                if (b.r - b.l > 420 && hit(boxes, cx, cy) != goal) cx = (1..40).firstNotNullOfOrNull { n -> listOf(cx - n * 20, cx + n * 20).firstOrNull { it > b.l + 20 && it < b.r - 20 && hit(boxes, it, cy) == goal } } ?: cx
                 var dx = (cx - xSeen()).toDouble() / amp; var dy = (cy - ySeen()).toDouble() / amp
                 val full = hypot(dx, dy)
                 if (full < 4) { dx = rnd.nextGaussian() * 20; dy = rnd.nextGaussian() * 20 }
@@ -215,7 +218,7 @@ object MagnetBench {
         var last = -1
         // Knapper som er helt dekket av andre, kan ikke være mål
         val ok = l.boxes.indices.filter { i -> l.boxes[i].let { b -> hit(l.boxes, (b.l + b.r) / 2, (b.t + b.b) / 2) == i || (1..9).any { k -> hit(l.boxes, b.l + (b.r - b.l) * k / 10, (b.t + b.b) / 2) == i } } }
-        repeat(trips) { var g: Int; do g = ok[pick.nextInt(ok.size)] while (g == last); last = g; out.add(d.go(m, g, l.boxes[g])) }
+        repeat(trips) { var g: Int; do g = ok[pick.nextInt(ok.size)] while (g == last); last = g; out.add(d.go(m, g, l.boxes)) }
         return Sum(name, out)
     }
 

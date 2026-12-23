@@ -16,7 +16,7 @@ import kotlin.math.min
  *  - [Way.NEXT]: hver bevegelse regnes fra knappen prikken ligger på. Et lett dytt går til neste knapp den veien, et langt dytt går så langt
  *    som hånden sier. Forskjellen mot stikkas egen stilling gis tilbake i kanten av skjermen (som når en vanlig mus når kanten).
  *
- * Prikken = det den følger (med dagens utglatting) + et forsprang som glir mykt til null. Et nytt valg flytter aldri prikken med ett rykk,
+ * Prikken = det den følger (dagens utglatting, og en gang til for store rykk, så de fordeles på flere bilder) + et forsprang som glir mykt til null. Et nytt valg flytter aldri prikken med ett rykk,
  * og mens hånden beveger seg, går prikken aldri motsatt vei. Alt skjer på én tråd, og ingenting lages nytt per bilde.
  */
 class SmartMagnet(private val w: Float, private val h: Float, private val way: Way, private val k: Tune = Tune()) {
@@ -71,6 +71,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
     private var held = false
     private var goalX = 0f; private var goalY = 0f
     private var px = 0f; private var py = 0f
+    private var softX = 0f; private var softY = 0f     // den samme utglattingen én gang til: følger p
     private var offX = 0f; private var offY = 0f; private var offVx = 0f; private var offVy = 0f
 
     private fun toX() = if (held) goalX else ax + gx
@@ -127,7 +128,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
     /** En ny stilling fra bilen (skjermpunkter), [t] i ms. */
     fun sample(t: Long, nx: Float, ny: Float) {
         if (sampleAt < 0) {
-            rawX = nx; rawY = ny; ax = nx; ay = ny; gx = 0f; gy = 0f; x = nx; y = ny; px = nx; py = ny
+            rawX = nx; rawY = ny; ax = nx; ay = ny; gx = 0f; gy = 0f; x = nx; y = ny; px = nx; py = ny; softX = nx; softY = ny
             offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; vx = 0f; vy = 0f; speed = 0f; held = false; target = -1
             rest(); settled = false; sampleAt = t; stillX = hx; stillY = hy; stillAt = t
             return
@@ -268,11 +269,12 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         val dy = if (ey < b.t) b.t - ey else if (ey > b.b) b.b - ey else 0f
         if (dx == 0f && dy == 0f) return when {
             from >= 0 && from != i && way == Way.NEXT && contains(b, boxes[from]) -> 140f   // flata rundt knappen du kom fra: naboen går foran
-            b.r - b.l > LONG || b.b - b.t > LONG -> LONG_COST       // stor flate: en knapp rett ved siden av hånden går foran
+            b.r - b.l > LONG || b.b - b.t > LONG -> if (way == Way.NEAREST) LONG_NEAR else LONG_COST       // stor flate: en knapp rett ved siden av hånden går foran
             else -> 0f
         }
         val d = hypot(dx, dy); val big = if (b.r - b.l > LONG || b.b - b.t > LONG) LONG_COST else 0f
-        if (way == Way.NEAREST) return if (d <= k.range) d + big else Float.MAX_VALUE
+        // Sidelengs faller stikka i hakk med ~190 punkter mellom, så en avstand sidelengs teller mindre (som i dagens magnet)
+        if (way == Way.NEAREST) return if (d <= k.range) hypot(dx * NEAR / NEAR_SIDE, dy) + big else Float.MAX_VALUE
         // Retningen fra der dyttet begynte til knappens midtre del
         val kx = min((b.r - b.l) * 0.3f, 48f); val ky = min((b.b - b.t) * 0.3f, 48f)
         val qx = clamp(sx, b.l + kx, b.r - kx) - sx; val qy = clamp(sy, b.t + ky, b.b - ky) - sy
@@ -287,7 +289,9 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
 
     private fun take(i: Int, now: Long) { if (i == target) return; previous = target; changedAt = now; target = i }
     /** Knappen holder prikken: den glir dit fra der den er. */
-    private fun hold() { if (held) return; val qx = toX(); val qy = toY(); held = true; offX += qx - goalX; offY += qy - goalY; px += goalX - qx; py += goalY - qy }
+    private fun hold() { if (held) return; val wx = toX(); val wy = toY(); held = true; shift(goalX - wx, goalY - wy) }
+    /** Målet flytter seg så langt uten at hånden gjorde det: prikken blir der den er, og glir dit. */
+    private fun shift(dx: Float, dy: Float) { offX -= dx; offY -= dy; px += dx; py += dy; softX += dx; softY += dy }
     /** Prikken følger hånden igjen, fra der den er på vei nå. */
     private fun letGo() { if (!held) return; held = false; gx = goalX - ax; gy = goalY - ay }
 
@@ -301,7 +305,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         spotX = qx; spotY = qy
         if (covered(target, qx, qy)) aside(qx, qy)
         // Ny knapp, midt på den når hånden er i ro, eller et sted som flytter seg mer enn hånden: prikken glir dit. Ellers går den med hånden, uten forsinkelse
-        if (held && (calm || target != landed || hypot(spotX - goalX, spotY - goalY) > stepped + 12f)) { offX += goalX - spotX; offY += goalY - spotY; px += spotX - goalX; py += spotY - goalY }
+        if (held && (calm || target != landed || hypot(spotX - goalX, spotY - goalY) > stepped + 12f)) shift(spotX - goalX, spotY - goalY)
         goalX = spotX; goalY = spotY; landed = target
     }
     private var landed = -1
@@ -350,19 +354,24 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         val want = target >= 0 && !fast(now)
         if (want) hold()
         else letGo()
-        px += (toX() - px) * follow; py += (toY() - py) * follow      // som i dag, bilde for bilde
+        // Uten kjente knapper: dagens utglatting, på punktet. Med knapper: et rykk glattes en gang til, så det fordeles på flere bilder
+        val once = boxes.isEmpty()
+        if (once) { offX += softX - px; offY += softY - py; softX = px; softY = py }
+        px += (toX() - px) * follow; py += (toY() - py) * follow
+        if (once) { softX = px; softY = py }
+        else { val f = follow + (1f - follow) * clamp(1f - hypot(px - softX, py - softY) / SOFT, 0f, 1f); softX += (px - softX) * f; softY += (py - softY) * f }
         // Forspranget glir til null: myk start og stopp uten å gå forbi (kritisk dempet, regnet nøyaktig, lik ved 30 og 60 bilder i sekundet)
         val wasX = offX; val wasY = offY; val e = exp(-GLIDE * dt); val cx = offVx + GLIDE * offX; val cy = offVy + GLIDE * offY
         offX = (offX + cx * dt) * e; offY = (offY + cy * dt) * e; offVx = (offVx - GLIDE * cx * dt) * e; offVy = (offVy - GLIDE * cy * dt) * e
         // Selve glidningen er aldri et stort steg på ett bilde
         val glide = hypot(offX - wasX, offY - wasY); val most = MAX_GLIDE * dt / 16f
         if (glide > most) { val q = most / glide; offX = wasX + (offX - wasX) * q; offY = wasY + (offY - wasY) * q; offVx *= q; offVy *= q }
-        var nx = (px + offX).coerceIn(0f, w); var ny = (py + offY).coerceIn(0f, h)
+        var nx = (softX + offX).coerceIn(0f, w); var ny = (softY + offY).coerceIn(0f, h)
         // Aldri mot hånden: det som går motsatt vei av den siste meldingen, venter til hånden er i ro
         val v = hypot(lastX, lastY)
         if (v > 6f && now - sampleAt <= STILL_MS && boxes.isNotEmpty()) {
             val back = ((nx - x) * lastX + (ny - y) * lastY) / v
-            if (back < 0f) { nx -= back * lastX / v; ny -= back * lastY / v; offX = nx - px; offY = ny - py; offVx = 0f; offVy = 0f }
+            if (back < 0f) { nx -= back * lastX / v; ny -= back * lastY / v; offX = nx - softX; offY = ny - softY; offVx = 0f; offVy = 0f }
         }
         // Ingen fartsgrense på selve følgingen: det ble prøvd, og da hang prikken etter og gikk mot hånden når den snudde
         x = nx.coerceIn(0f, w); y = ny.coerceIn(0f, h)
@@ -385,7 +394,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
     val landY get() = goalY
 
     /** Trykket ble til å dra: magneten slipper, og prikken følger hånden derfra. */
-    fun drag() { target = -1; previous = -1; held = false; gx = x - ax; gy = y - ay; if (way == Way.NEXT) rebase(x, y); px = x; py = y; offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; rest() }
+    fun drag() { target = -1; previous = -1; held = false; gx = x - ax; gy = y - ay; if (way == Way.NEXT) rebase(x, y); px = x; py = y; softX = x; softY = y; offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; rest() }
 
     /** Stikka fjærer når den slippes etter et trykk: det som skjedde imens, teller ikke. */
     fun released(nx: Float, ny: Float) {
@@ -398,6 +407,8 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         /** Så langt må hånden dytte før valget går videre. Et trykk flytter stikka 8–24 punkter (opptakene fra bilen). */
         const val PUSH = 36f
         const val MAX_GLIDE = 60f
+        /** Små bevegelser går rett gjennom den andre utglattingen, rykk på mer enn dette får hele. */
+        const val SOFT = 150f
         const val LEAD_MS = 30f
         const val KEEP = 14f
         const val CONE = 0.6f
@@ -425,6 +436,8 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         const val RECOIL = 95f
         const val LONG = 420f
         const val LONG_COST = 60f
+        /** Det samme for NEAREST, der sidelengs teller mindre: med 60 kunne en lang rad ikke velges fra hakket ved siden av de tre prikkene. */
+        const val LONG_NEAR = 24f
         /** Som dagens lette magnet (JoyMouseService.choose). */
         const val NEAR = 36f
         const val NEAR_SIDE = 95f
