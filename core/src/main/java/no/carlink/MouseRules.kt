@@ -13,14 +13,14 @@ object MouseRules {
 
     /**
      * Androids liste over tjenester som er på, der CarLinks egne linjer er byttet ut med [want] (null = ingen). Andres linjer beholdes
-     * i samme rekkefølge. Gir null hvis lista har tegn som ikke hører hjemme der – da røres den ikke.
+     * nøyaktig som de står og i samme rekkefølge, også om de ser rare ut.
      */
-    fun list(current: String?, want: String?): String? {
+    fun list(current: String?, want: String?): String {
         val others = current.orEmpty().takeIf { it != "null" }.orEmpty().split(':').map { it.trim() }.filter { it.isNotEmpty() && it != MAIN && it != BACKUP }
-        if (others.any { !NAME.matches(it) }) return null
         return (others + listOfNotNull(want)).joinToString(":")
     }
-    private val NAME = Regex("[A-Za-z0-9_.$]+/[A-Za-z0-9_.$]+")
+    /** Trygt som ett ord i skallet, uansett innhold. */
+    fun quoted(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     enum class Step { PUT_BACK, OFF_ON, SWITCH, GIVE_UP }
 

@@ -8,7 +8,6 @@ import no.carlink.MouseRules.Step.PUT_BACK
 import no.carlink.MouseRules.Step.SWITCH
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,7 +30,11 @@ class MouseRulesTest {
     }
     @Test fun aNameThatOnlyLooksLikeOursIsLeftAlone() =
         assertEquals("${MAIN}2:other.app/no.carlink.BackupMouse:$MAIN", MouseRules.list("${MAIN}2:other.app/no.carlink.BackupMouse", MAIN))
-    @Test fun aStrangeListIsNotTouched() { assertNull(MouseRules.list("$x:a'; rm -rf", MAIN)); assertNull(MouseRules.list("bare-tull", null)) }
+    /** En rar linje må aldri hindre musa, og aldri bli kjørt som en kommando. (Laboratoriet: lista var to anførselstegn.) */
+    @Test fun aStrangeListIsKeptAndTheMouseStillComes() {
+        assertEquals("\"\":$MAIN", MouseRules.list("\"\"", MAIN)); assertEquals("$x:a'; rm -rf:$MAIN", MouseRules.list("$x:a'; rm -rf", MAIN))
+        assertEquals("'a'\\''; rm -rf'", MouseRules.quoted("a'; rm -rf")); assertEquals("''", MouseRules.quoted("")); assertEquals("'$y'", MouseRules.quoted(y))
+    }
 
     @Test fun normalStartEscalatesOnlyAfterTheSlowestNormalConnection() {
         val s = MouseRules.stages(false)
