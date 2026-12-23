@@ -511,7 +511,7 @@ open class JoyMouseService : AccessibilityService() {
             0x2a -> main.post { if (!wakePress(0x2a, state)) onMenu(state) }
             0x32, 0x33 -> {
                 scrollKeyAt = now
-                if (state == 1 && wanted(this)) main.post { scrollAtDot(up = code == 0x32); scrollHoldStart(code == 0x32) }
+                if (state == 1 && wanted(this)) main.post { scroll(ScrollQueue.Swipe(code == 0x32, 0.3f)); scrollHoldStart(code == 0x32) }
                 if (state == 0) main.post { scrollHoldStop() }
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
@@ -925,7 +925,7 @@ open class JoyMouseService : AccessibilityService() {
             if (holdSteps == 0) AppLog.i("joystick", "scroll button held – scrolling ${if (holdUp) "up" else "down"} until released")
             holdSteps++
             val k = (holdSteps / 6f).coerceAtMost(1f)            // de første par sekundene: fra rolig til raskt
-            scrollAtDot(holdUp, 0.3f + 0.12f * k)
+            scroll(ScrollQueue.Swipe(holdUp, 0.3f + 0.12f * k, hold = true))
             main.postDelayed(this, (320 - 90 * k).toLong())
         }
     }
@@ -938,12 +938,33 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun scrollHoldStop() {
-        main.removeCallbacks(holdRun)
+        main.removeCallbacks(holdRun); scrolls.released()
         if (holdSteps > 0) AppLog.i("joystick", "scroll button released after $holdSteps extra steps")
         holdSteps = 0
     }
 
-    private fun scrollAtDot(up: Boolean, share: Float = 0.3f) {
+    // Ett sveip om gangen (PLAN 1.16, se ScrollQueue)
+    private val scrolls = ScrollQueue()
+    private val scrollLog = Runnable { if (scrolls.idle()) scrolls.summary()?.let { AppLog.i("joystick", "scroll: $it") } }
+
+    private fun scroll(s: ScrollQueue.Swipe) { scrolls.ask(s, SystemClock.uptimeMillis())?.let { swipe(it) } }
+
+    private fun swipe(s: ScrollQueue.Swipe) {
+        main.removeCallbacks(scrollLog)
+        val id = scrolls.id
+        fun done(ok: Boolean) {
+            val next = scrolls.finished(ok, SystemClock.uptimeMillis(), id)
+            if (next != null) swipe(next) else { main.removeCallbacks(scrollLog); main.postDelayed(scrollLog, 1000) }
+        }
+        val sent = scrollAtDot(s.up, s.share, object : GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription?) { done(true) }
+            override fun onCancelled(g: GestureDescription?) { done(false) }
+        })
+        if (!sent) main.post { done(false) }
+    }
+
+    /** Gir false når Android ikke tok imot sveipet (da kommer det heller ikke noe svar). */
+    private fun scrollAtDot(up: Boolean, share: Float, result: GestureResultCallback): Boolean {
         val x = if (cx >= 0) cx else screenW / 2
         val y = if (cy >= 0) cy else screenH / 2
         val d = (screenH * share)
@@ -956,10 +977,10 @@ open class JoyMouseService : AccessibilityService() {
         val end = (if (up) start + d else start - d).coerceIn(m / 2, screenH - m / 2)
         // Rulle opp = fingeren drar nedover
         val p = Path().apply { moveTo(x, start); lineTo(x, end) }
-        runCatching {
+        return runCatching {
             dispatchGesture(GestureDescription.Builder()
-                .addStroke(GestureDescription.StrokeDescription(p, 0, 220)).build(), null, null)
-        }
+                .addStroke(GestureDescription.StrokeDescription(p, 0, 220)).build(), result, main)
+        }.getOrDefault(false)
     }
 
     // ------------------------------------------------------------------ taster fra bilen
