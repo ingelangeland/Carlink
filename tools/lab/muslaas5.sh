@@ -16,6 +16,7 @@ las() { k=0; while [ $k -lt 10 ]; do settings put secure enabled_accessibility_s
 say "su-bro: $(echo 'id; exit' | su -c sh | head -1)"
 say "=== 1. vanlig start: ingenting av opptrappingen"
 for n in 1 2 3 4 5; do am force-stop $P; sleep 1; apne; say "  start $n: mus etter $(ventmus 40) · $(mus)"; sleep 2; done; sleep 12; linjer 12
+[ "$(noen)" -gt 0 ] || { say "musa kommer ikke ved vanlig start – oppsettet virker ikke, stopper"; exit 1; }
 say "=== 2. låst, fem ganger: kommer musa av seg selv?"
 for n in 1 2 3 4 5; do las $A; apne; say "  $n: mus etter $(ventmus 60) · $(mus)"; linjer 5; am force-stop $P; sleep 1; apne; say "     neste vanlige start i samme oppstart: $(ventmus 40) · $(mus)"; omstart; apne; say "     etter omstart av Android: $(ventmus 40) · $(mus) · linjer i Androids liste $(cmd package query-services --brief -a android.accessibilityservice.AccessibilityService | grep -c carlink)"; sleep 11; say "     10 s senere: linjer $(cmd package query-services --brief -a android.accessibilityservice.AccessibilityService | grep -c carlink)"; [ $(date +%s) -gt $END ] && break; done
 say "=== 3. stopp midt i hvert steg (låst fra før)"

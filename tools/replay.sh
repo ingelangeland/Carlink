@@ -23,7 +23,10 @@ adb shell input keyevent 82
 adb install -r -g ut/CarLink-bilskjerm.apk
 adb shell cmd role add-role-holder android.app.role.HOME no.carlink.launcher 2>/dev/null || true
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 6
-adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+# MUS=reserve: samme avspilling med reservemusa (BackupMouse, se MouseRules) – skal gi nøyaktig de samme reaksjonene
+SVC=no.carlink.launcher/no.carlink.JoyMouseService
+if [ "${MUS:-}" = "reserve" ]; then SVC=no.carlink.launcher/no.carlink.BackupMouse; adb root; sleep 3; adb wait-for-device; adb shell pm enable "$SVC"; fi
+adb shell settings put secure enabled_accessibility_services "$SVC"
 adb shell settings put secure accessibility_enabled 1
 sleep 6
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null; sleep 4
@@ -67,7 +70,7 @@ replay_again() {
     adb shell settings put secure enabled_accessibility_services '""'; adb shell settings put secure accessibility_enabled 0
     adb shell am force-stop no.carlink.launcher; adb logcat -c; sleep 2
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 6
-    adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
+    adb shell settings put secure enabled_accessibility_services "$SVC"
     adb shell settings put secure accessibility_enabled 1; sleep 8
     for i in $(seq 1 12); do adb logcat -d | grep -q 'mouse service connected' && break; sleep 2; done
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 4
