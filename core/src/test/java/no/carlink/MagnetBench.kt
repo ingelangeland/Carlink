@@ -152,8 +152,65 @@ object MagnetBench {
 
         private fun hold(m: Mouse, ms: Int) { repeat(ms / 16) { tick(m, sx, sy) } }
 
-        fun go(m: Mouse, goal: Int, boxes: List<Box>): Trip {
+        /** Stedet på knappen han sikter på når prikken er sett på [x], [y]. */
+        private fun aim(goal: Int, boxes: List<Box>, x: Float, y: Float): Pair<Float, Float> {
             val b = boxes[goal]
+            var cx = if (b.r - b.l > 420) x.coerceIn(b.l + 40, b.r - 40) else (b.l + b.r) / 2; val cy = if (b.b - b.t > 420) y.coerceIn(b.t + 40, b.b - 40) else (b.t + b.b) / 2
+            // Ligger en mindre knapp der (tre prikker ytterst på en rad), sikter han rett ved siden av den
+            if (b.r - b.l > 420 && hit(boxes, cx, cy) != goal) cx = (1..40).firstNotNullOfOrNull { n -> listOf(cx - n * 20, cx + n * 20).firstOrNull { it > b.l + 20 && it < b.r - 20 && hit(boxes, it, cy) == goal } } ?: cx
+            return cx to cy
+        }
+
+        /**
+         * Som [go], men han kjører bil: han ser på skjermen i korte blikk ([LOOK] ms), og beveger stikka mens blikket er på veien ([ROAD] ms).
+         * Det første han oppfatter, er bildet 0,2 s etter at blikket kom, og han bruker 0,2 s på å svare på det. Lyser riktig knapp i ro
+         * (128 ms), trykker han. Ellers gjør han ett strekk mot knappen uten å se – like unøyaktig som i [go]. Han vet ikke hvilken mus han
+         * bruker, og regner alltid med at prikken går like langt som hånden. Svært store flater lyser ikke i appen (GlowView): der ser han
+         * bare at prikken er på flaten og at ingenting annet lyser. Et feil trykk fører ikke noe annet med seg enn at han må prøve igjen.
+         * Han lærer ikke underveis: faller stikka i hakket rett ved siden av knappen, prøver han det samme om igjen, og gir opp etter 40 s.
+         */
+        fun drive(m: Mouse, goal: Int, boxes: List<Box>): Look {
+            hold(m, 480)
+            val t0 = t; var looks = 0; var eyes = 0L; var wrong = 0; var presses = 0; var afterFirst = false
+            fun right(back: Int): Boolean {
+                val k = (si - 1 - back + 128) % 64; val l = seen[k].let { if (it >= 0 && boxes[it].area >= DARK) -1 else it }
+                return if (boxes[goal].area >= DARK) l < 0 && hit(boxes, seenX[k], seenY[k]) == goal else l == goal
+            }
+            while (t - t0 < 40_000) {
+                // Blikket på skjermen
+                val a = t; val n = (LOOK.first + rnd.nextInt(LOOK.last - LOOK.first)) / 16; var press = false; looks++
+                for (i in 1..n) { tick(m, sx, sy); if (i >= 33 && (12..20).all { right(it) }) { press = true; break } }
+                if (looks == 2) afterFirst = m.lit == goal
+                if (press) {
+                    val x0 = sx; val y0 = sy; val px = x0 + rnd.nextInt(5) - 2; val py = y0 + rnd.nextInt(7) - 3
+                    for (k in 1..4) tick(m, x0 + (px - x0) * k / 4, y0 + (py - y0) * k / 4)
+                    val got = m.press(t); presses++
+                    if (got == goal) {
+                        eyes += t - a; val ms = t - t0
+                        hold(m, 112); m.released(t, toX(lastX), toY(lastY)); hold(m, 280)
+                        return Look(ms, looks, eyes, presses == 1, wrong, afterFirst || looks == 1, false)
+                    }
+                    wrong++; hold(m, 112); m.released(t, toX(lastX), toY(lastY)); hold(m, 280)
+                }
+                val sawX = xSeen(); val sawY = ySeen()
+                eyes += t - a
+                // Blikket på veien: ett strekk etter det han sist så
+                val r = t; val road = ROAD.first + rnd.nextInt(ROAD.last - ROAD.first)
+                val (cx, cy) = aim(goal, boxes, sawX, sawY)
+                var dx = (cx - sawX).toDouble(); var dy = (cy - sawY).toDouble()
+                val full = hypot(dx, dy)
+                if (full < 4) { dx = rnd.nextGaussian() * 20; dy = rnd.nextGaussian() * 20 }
+                val k = if (full < 4) 1.0 else 1 + rnd.nextGaussian() * 0.09
+                val turn = rnd.nextGaussian() * 0.07; val ax = (dx * cos(turn) - dy * kotlin.math.sin(turn)) * k; val ay = (dx * kotlin.math.sin(turn) + dy * cos(turn)) * k
+                val x0 = sx; val y0 = sy; val steps = ((200 + 90 * ln(1 + full / 40) / ln(2.0)) / 16).toInt()
+                for (i in 1..steps) { val u = i.toDouble() / steps; val s = u * u * u * (10 - 15 * u + 6 * u * u); tick(m, x0 + ax / 8.17 * s, y0 - ay / 3.06 * s) }
+                if (rnd.nextFloat() < 0.89f) { hold(m, rnd.nextInt(120)); val d = SnapLogic.DETENTS.minByOrNull { abs(it - sx) }!!.toDouble(); val f = sx; if (abs(d - f) < 13) for (i in 1..6) tick(m, f + (d - f) * i / 6, sy) }
+                hold(m, (road - (t - r)).toInt().coerceAtLeast(0))
+            }
+            return Look(t - t0, looks, eyes, false, wrong, afterFirst, true)
+        }
+
+        fun go(m: Mouse, goal: Int, boxes: List<Box>): Trip {
             hold(m, 480)
             step = 0f; changes = 0; against = 0; frames = 0; lit = m.lit
             val t0 = t; var hand = 0.0; var moves = 0; var firstRight = false; var first = true
@@ -171,9 +228,7 @@ object MagnetBench {
                     return Trip(ms, hand, firstRight, got != goal, changes, step, against, frames, moves, false)
                 }
                 // Hvor langt er det igjen, slik det så ut for 0,2 s siden
-                var cx = if (b.r - b.l > 420) xSeen().coerceIn(b.l + 40, b.r - 40) else (b.l + b.r) / 2; val cy = if (b.b - b.t > 420) ySeen().coerceIn(b.t + 40, b.b - 40) else (b.t + b.b) / 2
-                // Ligger en mindre knapp der (tre prikker ytterst på en rad), sikter han rett ved siden av den
-                if (b.r - b.l > 420 && hit(boxes, cx, cy) != goal) cx = (1..40).firstNotNullOfOrNull { n -> listOf(cx - n * 20, cx + n * 20).firstOrNull { it > b.l + 20 && it < b.r - 20 && hit(boxes, it, cy) == goal } } ?: cx
+                val (cx, cy) = aim(goal, boxes, xSeen(), ySeen())
                 var dx = (cx - xSeen()).toDouble() / amp; var dy = (cy - ySeen()).toDouble() / amp
                 val full = hypot(dx, dy)
                 if (full < 4) { dx = rnd.nextGaussian() * 20; dy = rnd.nextGaussian() * 20 }
@@ -200,6 +255,37 @@ object MagnetBench {
         }
     }
 
+    /** Hvor lenge han ser på skjermen om gangen, og hvor lenge blikket er på veien imellom (ms). */
+    val LOOK = 600..1000
+    val ROAD = 1000..2000
+    /** Fra denne størrelsen lyser ikke flaten i appen (en åttedel av skjermen, GlowView.show). */
+    const val DARK = 1920f * 720f / 8
+
+    /** Én tur med korte blikk: [first] = første trykk traff, [wrong] = feil trykk, [afterFirst] = riktig knapp var valgt etter bare ett strekk. */
+    class Look(val ms: Long, val looks: Int, val eyes: Long, val first: Boolean, val wrong: Int, val afterFirst: Boolean, val gaveUp: Boolean)
+
+    class Looks(val name: String, val trips: List<Look>) {
+        private fun pct(f: (Look) -> Boolean) = trips.count(f) * 100.0 / trips.size
+        val first = pct { it.first }; val afterFirst = pct { it.afterFirst }; val gaveUp = pct { it.gaveUp }
+        val wrong = trips.sumOf { it.wrong } * 100.0 / trips.size
+        val looks = trips.map { it.looks }.average(); val eyes = trips.map { it.eyes }.average() / 1000
+        private fun p90(f: (Look) -> Double) = trips.map(f).sorted().let { it[it.size * 9 / 10] }
+        override fun toString() = "%-11s first press %5.1f | wrong %5.1f | looks %5.2f p90 %3.0f | eyes %5.2f s p90 %5.2f | total %5.2f s | after 1 stroke %4.0f | gave up %4.1f"
+            .format(java.util.Locale.US, name, first, wrong, looks, p90 { it.looks.toDouble() }, eyes, p90 { it.eyes / 1000.0 }, trips.map { it.ms }.average() / 1000, afterFirst, gaveUp)
+        /** Forskjellen i blikktid mot [o] på de samme knappene, med ett standardavvik på snittet; også uten turene der en av dem ga opp. */
+        fun against(o: Looks): String {
+            fun diff(pick: (Int) -> Boolean): String { val d = trips.indices.filter(pick).map { (trips[it].eyes - o.trips[it].eyes) / 1000.0 }; val a = d.average()
+                return "%+.2f s, sd of mean %.2f".format(java.util.Locale.US, a, kotlin.math.sqrt(d.sumOf { (it - a) * (it - a) } / d.size / d.size)) }
+            return "$name - ${o.name}: eyes ${diff { true }} | without trips given up ${diff { !trips[it].gaveUp && !o.trips[it].gaveUp }}"
+        }
+    }
+
+    fun looks(name: String, l: Layout, shake: Float, trips: Int, make: () -> Mouse): Looks {
+        val d = Driver(42, How.FULL, shake); val m = make(); val out = ArrayList<Look>()
+        goals(l, trips) { out.add(d.drive(m, it, l.boxes)) }
+        return Looks(name, out)
+    }
+
     class Sum(val name: String, val trips: List<Driver.Trip>) {
         private fun med(f: (Driver.Trip) -> Double) = trips.map(f).sorted().let { it[it.size / 2] }
         private fun p90(f: (Driver.Trip) -> Double) = trips.map(f).sorted().let { it[it.size * 9 / 10] }
@@ -212,13 +298,17 @@ object MagnetBench {
             .format(java.util.Locale.US, name, ms, ms90, hand, first, moves, wrong, changes, step, step90, against, gaveUp)
     }
 
-    /** [trips] turer til tilfeldige knapper på [l], samme knapper for alle musene. */
-    fun run(name: String, l: Layout, how: How, shake: Float, trips: Int, amp: Float = 1f, make: () -> Mouse): Sum {
-        val pick = java.util.Random(7); val d = Driver(42, how, shake, amp); val m = make(); val out = ArrayList<Driver.Trip>()
-        var last = -1
+    private fun goals(l: Layout, trips: Int, go: (Int) -> Unit) {
+        val pick = java.util.Random(7); var last = -1
         // Knapper som er helt dekket av andre, kan ikke være mål
         val ok = l.boxes.indices.filter { i -> l.boxes[i].let { b -> hit(l.boxes, (b.l + b.r) / 2, (b.t + b.b) / 2) == i || (1..9).any { k -> hit(l.boxes, b.l + (b.r - b.l) * k / 10, (b.t + b.b) / 2) == i } } }
-        repeat(trips) { var g: Int; do g = ok[pick.nextInt(ok.size)] while (g == last); last = g; out.add(d.go(m, g, l.boxes)) }
+        repeat(trips) { var g: Int; do g = ok[pick.nextInt(ok.size)] while (g == last); last = g; go(g) }
+    }
+
+    /** [trips] turer til tilfeldige knapper på [l], samme knapper for alle musene. */
+    fun run(name: String, l: Layout, how: How, shake: Float, trips: Int, amp: Float = 1f, make: () -> Mouse): Sum {
+        val d = Driver(42, how, shake, amp); val m = make(); val out = ArrayList<Driver.Trip>()
+        goals(l, trips) { out.add(d.go(m, it, l.boxes)) }
         return Sum(name, out)
     }
 

@@ -51,8 +51,7 @@ for i in $(seq 1 108); do
 done
 adb exec-out screencap -p > "$OUT/$SIM-etter.png"
 pid1=$(carpid)
-# Fra første avspilte melding, likt i begge kjøringene: med EXTRA kopieres loggen helt fra start, og da er «su» som ikke finnes i emulatoren med
-adb logcat -d -s CarLinkReplay:I CarLinkApp:I | awk '/CarLinkReplay.*start:/{on=1} on' > "$OUT/avspilling.txt"
+adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 
 # «Noe er feil» (PLAN 2.13): to raske trykk på Legg på, som et eget lite opptak etterpå, så fasiten under er urørt
@@ -111,8 +110,10 @@ A="$OUT/avspilling.txt"
     n=$(grep -c "$what" "$A")
     [ "$n" = 1 ] && echo "  OK   «$what» 1 gang" || fail "«$what» $n ganger (ventet 1)"
   done
-  c=$(grep -c 'caught WARN' "$A")
-  [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -A3 'caught WARN' "$A" | head -20 | sed 's/^/       /'; }
+  # Emulatoren har ikke root: akkurat den linjen er ventet der. Alle andre fangede feil feller testen
+  noroot='root command: IOException: Cannot run program "su"'
+  c=$(grep -vF "$noroot" "$A" | grep -c 'caught WARN')
+  [ "$c" = 0 ] && echo "  OK   ingen feil fanget" || { fail "$c feil fanget:"; grep -vF "$noroot" "$A" | grep -A3 'caught WARN' | head -20 | sed 's/^/       /'; }
   grep -q 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" && grep -A3 'FATAL EXCEPTION' "$OUT/avspilling-logcat.txt" | grep -q carlink && fail "CarLink krasjet"
   echo; echo "  Bilder under avspillingen:"; grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|99th percentile" "$OUT/avspilling-bilder.txt" | head -5 | sed 's/^/    /'
   # (emulatoren har ikke root: startvaktens omstarter er støy her)
@@ -124,7 +125,7 @@ A="$OUT/avspilling.txt"
   F=tools/simulering/forventet-hendelser.txt
   if [ -n "${EXTRA:-}" ]; then
     # Med magneten på treffer trykkene andre steder enn i fasiten: her prøves det at magneten er i gang, og at alt over fortsatt stemmer
-    # (fra loggen som tas opp hele tiden: avspilling.txt begynner først ved avspillingen, og magneten slås på før den)
+    # (fra loggen som tas opp hele tiden: magneten slås på før avspillingen)
     grep 'CarLinkApp.*joystick: .*magnet' "$OUT/avspilling-logcat.txt" > "$OUT/avspilling-magnet.txt"
     for what in 'smart magnet Glide 25 %$' 'smart magnet Glide 25 % cost: ' 'smart magnet Nearest 50 %$'; do
       tr -d '\r' < "$OUT/avspilling-magnet.txt" | grep -q "$what" && echo "  OK   «$what»" || fail "ingen «$what» i loggen"
