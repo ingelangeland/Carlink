@@ -134,7 +134,7 @@ object CarPhone {
             unreadConvs.value = unreadConvs.value + fresh.map { it.conv }; unread.value = unreadConvs.value.size
             AppLog.i("phone", "message received (${fresh.size} new, ${fresh.map { it.app }.distinct().joinToString()})")
             val card = MsgCard.of(fresh, linkedAt())
-            if (card != null) CarNotifs.incoming.tryEmit(card) else AppLog.i("phone", "no message card: older than this connection, or empty")
+            if (card != null) Unit else AppLog.i("phone", "no message card: older than this connection, or empty")
         }
     }
 
