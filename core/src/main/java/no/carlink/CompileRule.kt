@@ -27,6 +27,9 @@ class CompileRule(private val readyMs: Long = 5 * 60_000L) {
 
         fun quiet(sinceUseMs: Long) = sinceUseMs >= QUIET_MS
 
+        /** Hjemmeskjermen fremme og helt i ro? [showing] er «home», eller mer når noe er åpnet («home, settings open», «split view map»). */
+        fun homeIdle(carLinkInFront: Boolean, showing: String, navigating: Boolean) = carLinkInFront && showing == "home" && !navigating
+
         /**
          * Hva nå? [tries] = forsøk begynt på denne installasjonen, [confirmed] = et av dem er sett å være helt ferdig.
          * Er fila stor, men forsøket aldri sett ferdig, kan strømmen ha gått mens den ble skrevet: da spørres Android ([state]).
