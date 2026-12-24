@@ -259,6 +259,7 @@ jobs:
             sim/AVSPILLING-FEIL-*.txt
             sim/PILBOKS-FEIL-*.txt
             sim/NOEERFEIL-FEIL-*.txt
+            sim/HJEMSTART-FEIL-*.txt
 
       # Grener legger ikke ut noe: bildene og rapportene kan hentes fra kjøringen i 7 dager
       - name: Simuleringsbilder fra en gren
@@ -280,3 +281,4 @@ jobs:
           test -z "$(ls sim/AVSPILLING-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/PILBOKS-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/NOEERFEIL-FEIL-*.txt 2>/dev/null)"
+          test -z "$(ls sim/HJEMSTART-FEIL-*.txt 2>/dev/null)"

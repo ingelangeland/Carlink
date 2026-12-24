@@ -557,6 +557,7 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.hasExtra("phonefull")) prefs().edit().putBoolean("phoneUiFull", i.getBooleanExtra("phonefull", false)).apply()
         if (DemoFeeder.active && i.getBooleanExtra("phonewindow", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoPhone() }, 1500)
         if (DemoFeeder.active && i.getBooleanExtra("markdemo", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoMark() }, 1500)
+        if (DemoFeeder.active && i.hasExtra("homestartdemo")) JoyMouseService.instance?.demoHomeAtStart(i.getIntExtra("homestartdemo", 0).toLong())
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         // Simuleringen: åpne en annen app skjult bak CarLink, slik YouTube Music åpnes når den ikke svarer

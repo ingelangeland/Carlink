@@ -303,6 +303,8 @@ adb shell am start -W -n "$L" --ez demo true --es hidedemo com.android.settings 
 shot 23a-skjult-app 6
 adb shell dumpsys activity activities | grep -m1 mResumedActivity > "$OUT/skjult-app.txt"
 adb shell am start -W -n "$L" --ez demo true --es show home $EXTRA > /dev/null; shot 23b-etter-skjult-app 3
+# Hjemmeskjermen ved bilstart når innstillingene lå åpne (PLAN 2.23): bare på samme Android som bilskjermen
+[ "$SIM" = "bil-android9" ] && bash tools/sjekk-hjem-start.sh "$OUT/logcat-stream.txt" "$OUT/hjem-start.txt" "$OUT/HJEMSTART-FEIL-$SIM$TAG.txt"
 # Pilboksen med eierens tekststørrelse (Large) og lang veitekst: hele linjer, ingenting kuttet (PLAN 2.16)
 adb shell am start -W -n "$L" --ez demo true --ef uiscale 1.15 --ei signpos 3 --ei signsize 2 --ez navlong true --es show nav $EXTRA > /dev/null
 shot 25-pilboks-stor-skrift 5
@@ -333,6 +335,7 @@ adb logcat -d > "$OUT/logcat.txt"
   echo -n "  bilskjerm: "; grep -m1 "TOTAL PSS" "$OUT/minne-bilskjerm.txt" || true
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
+  [ -f "$OUT/hjem-start.txt" ] && { echo; cat "$OUT/hjem-start.txt"; }
   echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
   [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$OUT/logcat-stream.txt" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
