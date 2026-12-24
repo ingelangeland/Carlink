@@ -100,6 +100,12 @@ performance or smoothness on screen.
 
 ## Log (newest first)
 
+- **24 Dec 2026 (night) – 3.11.0 assembled except 2.23.** `bil-3110` 488fb59 = small fixes + «Noe er feil» + smart magnet: 275 tests, lint 0,
+  all simulations green (51479295159). Home screen at car start (2.23) failed its end-to-end check twice on Android 9 and was not accepted;
+  the owner wants it in 3.11.0 («nei, fiks det uten feil og kjør»), so a last round is running. Found in the car's own log from 23 Dec: Android does
+  send `SCREEN_ON`/`SCREEN_OFF` on the head unit, so CarLink can listen for that instead of waiting for a window event.
+  The head unit's clock jumps back about 3 minutes at car start: never calculate time from log times across a start.
+
 ### 2026-12-24 – evening of 23 Dec towards 3.11.0
 - Accepted: small fixes (`bil-3110-smaa`), map trial for the car (`bil-kartvindu-lab`, never merged), «Something is wrong» (`bil-noe-er-feil` 90b33f3).
 - Smart magnet: owner wants both ways as choices plus a strength slider. Built into the app on `bil-magnet-app`. Its own replay job failed three times
