@@ -186,6 +186,8 @@ jobs:
           - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Ekte meldinger fra bilen spilt av gjennom musa, knappene, rattet og dørene (tools/replay.sh)
           - { sim: "bil-avspilling", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
+          # Samme meldinger med den smarte magneten på (Glide 25 %, byttet til Nearest 50 % underveis)
+          - { sim: "bil-avspilling-magnet", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "--ei smartmagnet 1 --ei smartstrength 25", api: 28 }
           - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -256,6 +258,19 @@ jobs:
             sim/MELDINGSKORT-FEIL-*.txt
             sim/AVSPILLING-FEIL-*.txt
             sim/PILBOKS-FEIL-*.txt
+            sim/NOEERFEIL-FEIL-*.txt
+
+      # Grener legger ikke ut noe: bildene og rapportene kan hentes fra kjøringen i 7 dager
+      - name: Simuleringsbilder fra en gren
+        if: always() && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: sim-${{ matrix.sim }}${{ matrix.tag }}
+          path: |
+            sim/*.png
+            sim/*.txt
+            !sim/*logcat*
+          retention-days: 7
 
       - name: Feil hvis appen krasjet eller tunneltesten feilet
         run: |
@@ -264,3 +279,4 @@ jobs:
           test -z "$(ls sim/MELDINGSKORT-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/AVSPILLING-FEIL-*.txt 2>/dev/null)"
           test -z "$(ls sim/PILBOKS-FEIL-*.txt 2>/dev/null)"
+          test -z "$(ls sim/NOEERFEIL-FEIL-*.txt 2>/dev/null)"

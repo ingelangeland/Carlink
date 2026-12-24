@@ -3,7 +3,7 @@
 # SIM=21x9 (1920x824) eller SIM=16x9 (1920x1080). Emulatoren starter direkte i riktig størrelse.
 set -u
 # Avspillingstesten (ekte bilmeldinger) har sitt eget skript og sin egen jobb, så de andre simuleringene ikke tar lengre tid
-[ "${SIM:-}" = "bil-avspilling" ] && exec bash tools/replay.sh
+case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; esac
 ADB_BIN="$(command -v adb)"
 adb() { timeout 120 "$ADB_BIN" "$@"; }
 alive() { [ "$(timeout 10 "$ADB_BIN" get-state 2>/dev/null)" = "device" ]; }
@@ -170,6 +170,20 @@ for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-navigasjon SCREEN:12f-meny
   adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ${pg%%:*} $EXTRA > /dev/null
   shot ${pg#*:} 3
 done
+# Den smarte magneten: av, på, og styrken ett trykk på + (25 → 30 %; bilene er alltid 1920x720). Slås av igjen etterpå.
+pointer() { adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage JOYSTICK --es menusub Pointer --ei smartmagnet "$1" --ei smartstrength 25 $EXTRA > /dev/null; }
+pointer 0; shot 12l-meny-magnet-av 3
+adb shell input keyevent 4; sleep 1
+pointer 1; shot 12m-meny-magnet-glide 3
+adb shell input tap 1545 525
+          shot 12n-meny-magnet-styrke-opp 2
+# … og dratt helt til høyre med fingeren (50 %)
+adb shell input swipe 1160 525 1500 525 700
+          shot 12p-meny-magnet-styrke-dratt 2
+adb shell input swipe $((W * 6 / 10)) $((H * 8 / 10)) $((W * 6 / 10)) $((H * 2 / 10)) 600
+          shot 12o-meny-magnet-rullet 2
+adb shell input keyevent 4; sleep 1
+pointer 0
 # Lysstyrke: kurvene for kveld og morgen (automatisk lysstyrke slås på i demoen for bildet)
 adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage SCREEN --es menusub Brightness --ez brightdemo true $EXTRA > /dev/null
           shot 12i-meny-lysstyrke 3
@@ -248,6 +262,18 @@ adb shell am start -W -n "$L" --ez demo true --es phonedemo message --es show ho
           shot 20m-meldingskort 3
 adb shell am start -W -n "$L" --ez demo true --es conv sms:90000000 --es show messages $EXTRA > /dev/null
           shot 20n-melding-aapnet 3
+# «Noe er feil» (PLAN 2.13): to raske trykk på Legg på → fartsskiltet → første valg → bekreftelsen, og så musikk uten at noe velges
+if [ "$W" = 1920 ]; then
+  mark() { adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez markdemo true --es show home $EXTRA > /dev/null; }
+  mark; shot 26a-noe-er-feil 4
+  adb shell input tap 260 298; shot 26b-noe-er-feil-skilt 1
+  # Bekreftelsen står i 1,5 s: tre bilder på rad tatt inne i emulatoren, så ett av dem treffer uansett hvor treg den er
+  adb shell 'input tap 213 298; for i in 1 2 3; do sleep 0.3; screencap -p /data/local/tmp/merke$i.png; done'
+  for i in 1 2 3; do adb pull /data/local/tmp/merke$i.png "$OUT/$SIM$TAG-26c-noe-er-feil-lagret-$i.png" > /dev/null; done
+  sleep 2; mark; sleep 4
+  adb shell input tap 726 298; shot 26d-noe-er-feil-musikk 1
+  sleep 14
+fi
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home $EXTRA > /dev/null; sleep 3
 for d in 128:20f-dor-forer 80:20g-dor-hoyre 8:20h-bagasje; do   # førerdør, begge på høyre side, bagasjeluka
@@ -308,6 +334,7 @@ adb logcat -d > "$OUT/logcat.txt"
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
   echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
+  [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$OUT/logcat-stream.txt" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null

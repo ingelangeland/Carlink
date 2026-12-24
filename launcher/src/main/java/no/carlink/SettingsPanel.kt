@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -49,6 +50,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         fun checkUpdates()
         fun installUpdate()
     }
+
+    private val NOT_USED = "Not used while Smart magnet is on. Your choice is kept for when you turn it off"
 
     private enum class Group(val label: String, val icon: Int) {
         MUSIC("Music", R.drawable.ic_music), MAP("Navigation", R.drawable.ic_map),
@@ -235,16 +238,26 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 submenu("Tools", "Train the joystick, system report")
             }
             "Pointer" -> {
-                toggle("Fast response", "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
+                val magnet = MagnetPointer.choice(context.prefs().getInt(MagnetPointer.WAY, 0),
+                    context.prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
+                choice("Smart magnet", "The dot works out which button you are heading for and slides onto it. " +
+                    "Glide: a small push goes to the next button that way. Nearest: the button closest to the dot pulls it in",
+                    listOf("Off", "Glide", "Nearest"), when (magnet.way) { null -> 0; SmartMagnet.Way.NEXT -> 1; SmartMagnet.Way.NEAREST -> 2 }) {
+                    context.prefs().edit().putInt(MagnetPointer.WAY, it).apply()
+                }
+                strength(magnet)
+                toggle("Fast response", if (magnet.on) NOT_USED else "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
                     context.prefs().getBoolean(JoyMouseService.FAST, false)) {
                     context.prefs().edit().putBoolean(JoyMouseService.FAST, it).apply()
                     AppLog.i("joystick", "fast response ${if (it) "on" else "off"}")
                 }
-                choice("Snap to buttons", "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
+                if (magnet.on) notUsed()
+                choice("Snap to buttons", if (magnet.on) NOT_USED else "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
                     listOf("Off", "Light", "Strong"), context.prefs().getInt("joySnap", 1)) {
                     context.prefs().edit().putInt("joySnap", it).apply()
                 }
-                if (context.prefs().getInt("joySnap", 1) != 0) {
+                if (magnet.on) notUsed()
+                if (magnet.on || context.prefs().getInt("joySnap", 1) != 0) {
                     choice("Light up the button", "Shows which button a press will hit",
                         listOf("Off", "Low", "Medium", "High"), context.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT)) {
                         context.prefs().edit().putInt(JoyMouseService.GLOW, it).apply()
@@ -615,6 +628,47 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             overScrollMode = OVER_SCROLL_NEVER
             addView(chips)
         })
+    }
+
+    /** Raden som nettopp ble laget, gjelder ikke nå: grå, og kan ikke trykkes på. Det som er valgt, står. */
+    private fun notUsed() {
+        fun off(v: View) { v.isClickable = false; v.isEnabled = false; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) off(v.getChildAt(i)) }
+        page.getChildAt(page.childCount - 1)?.let { it.alpha = 0.4f; off(it) }
+    }
+
+    /** Styrken på den smarte magneten: dra med fingeren, eller trykk − og + (enklest med joysticken). Raden bygges ikke på nytt imens. */
+    private fun strength(magnet: MagnetPointer.Choice) {
+        val step = MagnetPointer.STRENGTH_STEP
+        val r = rowBox()
+        r.addView(texts("Strength", if (magnet.on) "How much the magnet helps. Higher: you move less and it takes hold from further away. 25 % is standard"
+            else "Turn on Smart magnet to change this"))
+        val value = context.label("${magnet.strength} %", 16f, C.TEXT, true).apply { gravity = Gravity.CENTER }
+        val bar = SeekBar(context).apply {
+            max = MagnetPointer.STRENGTH_MAX / step; progress = magnet.strength / step
+            progressTintList = android.content.res.ColorStateList.valueOf(theme.accent); thumbTintList = progressTintList
+            contentDescription = "Strength"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(s: SeekBar) {}
+                override fun onStopTrackingTouch(s: SeekBar) {}
+                override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                    value.text = "${p * step} %"
+                    context.prefs().edit().putInt(MagnetPointer.STRENGTH, p * step).apply()
+                }
+            })
+        }
+        fun button(t: String, name: String, by: Int) = context.label(t, 22f, C.TEXT, true).apply {
+            gravity = Gravity.CENTER; contentDescription = name
+            background = rounded(0x1FFFFFFF, 18)
+            setOnClickListener { bar.progress += by }
+        }
+        r.addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10.dp, 0, 0)
+            addView(button("−", "Less", -1), LinearLayout.LayoutParams(64.dp, 48.dp))
+            addView(bar, LinearLayout.LayoutParams(0, 48.dp, 1f).apply { leftMargin = 8.dp; rightMargin = 8.dp })
+            addView(button("+", "More", 1), LinearLayout.LayoutParams(64.dp, 48.dp))
+            addView(value, LinearLayout.LayoutParams(72.dp, LinearLayout.LayoutParams.WRAP_CONTENT))
+        })
+        if (!magnet.on) notUsed()
     }
 
     /** Velg hva Meny-knappen skal gjøre: en CarLink-funksjon eller en app. */

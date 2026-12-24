@@ -512,6 +512,9 @@ class ReceiverActivity : AppCompatActivity() {
         phonePanel.toggle(PhoneCard.Mode.CALLS)
     }
 
+    val phoneMenuOpen get() = ::phonePanel.isInitialized && phonePanel.isOpen
+    fun closePhone() { if (phoneMenuOpen) phonePanel.close() }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); showHome() }
@@ -540,6 +543,10 @@ class ReceiverActivity : AppCompatActivity() {
         }
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
+        // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) AppLog.mirror = true   // så simuleringen ser linja som skrives når magneten slås på
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
+            .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
         if (DemoFeeder.active && i.hasExtra("dotx")) {
             prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
@@ -549,6 +556,7 @@ class ReceiverActivity : AppCompatActivity() {
             JoyMouseService.instance?.replay(java.io.File(getExternalFilesDir(null), i.getStringExtra("replay") ?: "replay.txt"))
         if (DemoFeeder.active && i.hasExtra("phonefull")) prefs().edit().putBoolean("phoneUiFull", i.getBooleanExtra("phonefull", false)).apply()
         if (DemoFeeder.active && i.getBooleanExtra("phonewindow", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoPhone() }, 1500)
+        if (DemoFeeder.active && i.getBooleanExtra("markdemo", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoMark() }, 1500)
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         // Simuleringen: åpne en annen app skjult bak CarLink, slik YouTube Music åpnes når den ikke svarer
