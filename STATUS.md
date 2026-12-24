@@ -12,10 +12,10 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 | 1 | Pause huskes, blink i tre vinduer, skjermstørrelsen ved start | 2.1ø, 2.18, 2.24 | `bil-3110-smaa` f5846d6 | ☑ grønn |
 | 2 | Kartprøven, egen testapp, flettes aldri | 2.26 | `bil-kartvindu-lab` 49d2396 | ☑ klar for bilen |
 | 3 | «Noe er feil» | 2.13 | `bil-noe-er-feil` 90b33f3 | ☑ godtatt |
-| 4 | Smart magnet: Off / Glide / Nearest + styrke | 1.17 | `bil-magnet-app` (bygger på 3) | ◐ rettelsene (b81c074) lest og godkjent, 270 tester grønne på PC-en; mangler grønn GitHub (51469636070) og rapport |
+| 4 | Smart magnet: Off / Glide / Nearest + styrke | 1.17 | `bil-magnet-app` (bygger på 3) | ☑ godtatt b81c074, alt grønt (51469636070), bildene sett |
 | 5 | Hjemmeskjermen kommer selv ved bilstart | 2.23 | `bil-hjem-start` (bygger på 4) | ◐ b315b54 lest og godkjent; mangler grønn GitHub (51471808937) og rapport |
 | 6 | Rulleknappene stopper ved raske trykk | 1.16 | – | ☑ var alt rettet og ute i 3.10.0 |
-| 7 | Sette sammen, alle tester på nytt, testversjon | – | `bil-3110` (bare lokalt ennå) | ◐ slått sammen uten kollisjon, 286 tester og lint grønne på PC-en; pushes når 4 og 5 er grønne |
+| 7 | Sette sammen, alle tester på nytt, testversjon | – | `bil-3110` (bare lokalt ennå) | ◐ slått sammen uten kollisjon, 286 tester og lint grønne på PC-en; pushes når 5 er grønn |
 | 8 | Bil-økt → eierens ja → ut | – | – | ☐ |
 
 Ikke med: musikksiden med kart (2.26, tegning låst: `musikk-knapper-6.png`), den bygges etter kartprøven i bilen.
