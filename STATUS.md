@@ -12,7 +12,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 | 1 | Pause huskes, blink i tre vinduer, skjermstørrelsen ved start | 2.1ø, 2.18, 2.24 | `bil-3110-smaa` f5846d6 | ☑ grønn |
 | 2 | Kartprøven, egen testapp, flettes aldri | 2.26 | `bil-kartvindu-lab` 49d2396 | ☑ klar for bilen |
 | 3 | «Noe er feil» | 2.13 | `bil-noe-er-feil` 90b33f3 | ☑ godtatt |
-| 4 | Smart magnet: Off / Glide / Nearest + styrke | 1.17 | `bil-magnet-app` (bygger på 3) | ◐ én retting i testen kjøres (13b3bb6), diffen skal leses |
+| 4 | Smart magnet: Off / Glide / Nearest + styrke | 1.17 | `bil-magnet-app` (bygger på 3) | ◐ df1d971 lest 24. des.: to feil og ett punkt å sjekke er sendt tilbake, én samlet runde |
 | 5 | Hjemmeskjermen kommer selv ved bilstart | 2.23 | – | ☐ etter 4 (samme fil) |
 | 6 | Rulleknappene stopper ved raske trykk | 1.16 | – | ☐ med bare hvis årsaken er funnet når resten er klart |
 | 7 | Sette sammen, alle tester på nytt, testversjon | – | – | ☐ |
@@ -31,6 +31,7 @@ Ingenting nå.
 
 ## Må ikke glemmes
 - Målet med magneten er å treffe med blikket på veien, og den skal være roligere enn Fast response. Off = dagens mus, helt likt.
+- Med risting i simuleringen har Glide flere feil trykk enn dagens mus, Nearest ingen. Si det til eieren før bil-økta.
 - Systemloggen i «Noe er feil» er ikke med; den lages sammen med 2.14.
 - Åtte lint-feil i `core` alene (like på `main`) skal vurderes (PLAN 1.17).
 - Flettes aldri: grener som slutter på `-lab*`, `-maling`, `-maaling`, `-rod`, `-bilder`. Slettes bare etter eierens ja.
