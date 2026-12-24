@@ -304,7 +304,7 @@ shot 23a-skjult-app 6
 adb shell dumpsys activity activities | grep -m1 mResumedActivity > "$OUT/skjult-app.txt"
 adb shell am start -W -n "$L" --ez demo true --es show home $EXTRA > /dev/null; shot 23b-etter-skjult-app 3
 # Hjemmeskjermen ved bilstart når innstillingene lå åpne (PLAN 2.23): bare på samme Android som bilskjermen
-[ "$SIM" = "bil-android9" ] && bash tools/sjekk-hjem-start.sh "$OUT/logcat-stream.txt" "$OUT/hjem-start.txt" "$OUT/HJEMSTART-FEIL-$SIM$TAG.txt"
+[ "$SIM" = "bil-android9" ] && bash tools/sjekk-hjem-start.sh "$OUT/logcat-stream.txt" "$OUT/hjem-start.txt" "$OUT/HJEMSTART-FEIL-$SIM$TAG.txt" "$OUT/HJEMSTART-SYSTEMLOGG-$SIM$TAG.txt"
 # Pilboksen med eierens tekststørrelse (Large) og lang veitekst: hele linjer, ingenting kuttet (PLAN 2.16)
 adb shell am start -W -n "$L" --ez demo true --ef uiscale 1.15 --ei signpos 3 --ei signsize 2 --ez navlong true --es show nav $EXTRA > /dev/null
 shot 25-pilboks-stor-skrift 5

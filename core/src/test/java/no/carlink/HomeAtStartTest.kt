@@ -131,6 +131,57 @@ class HomeAtStartTest {
         assertEquals(Seen.SETTINGS, h.seen(set, true, 62_000))
     }
 
+    /** Skjermen tennes med innstillingene foran, uten vindushendelse: SCREEN_ON leser dem selv, og vekker CarLink av hvilen. */
+    @Test fun screenOnWithoutAWindowEvent() {
+        val h = HomeAtStart()
+        h.carOff(); h.dark()                                    // skjermspareren, så mørk skjerm
+        assertTrue(HomeAtStart.known(set))
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 60_000))
+        assertNotNull(h.why(parked = true))                     // uten vekkingen får den ikke komme fram
+        assertTrue(h.signal(61_500)); assertNull(h.why(parked = false))
+    }
+
+    @Test fun screenOnUnknownFirstThenTheSettings() {
+        for (first in listOf(null, ui, "com.spd.screen.saver")) {
+            val h = HomeAtStart()
+            h.carOff(); h.dark()
+            assertFalse("$first", HomeAtStart.known(first))     // vekker ikke CarLink
+            assertEquals("$first", Seen.LOOK_AGAIN, h.seen(first, true, 60_000))
+            assertEquals("$first", Seen.SETTINGS, h.seen(set, true, 60_000 + HomeAtStart.LOOK_MS))
+        }
+    }
+
+    /** Natt til 12. desember 03:43: tent uten at bilen er på. Ingenting skjer, og den ekte bilstarten etterpå gjelder fortsatt. */
+    @Test fun litWithoutTheCarThenTheRealStart() {
+        val h = HomeAtStart()
+        h.carOff(); h.dark()
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 100_000))
+        h.dark()                                                // mørk igjen, ingen melding fra bilen
+        assertFalse(h.waiting); assertFalse(h.signal(105_000))
+        assertEquals(Seen.NOTHING, h.seen(set, false, 105_100))
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 140_000))
+        assertEquals(140_000, h.startAt)
+        assertTrue(h.signal(140_400))
+    }
+
+    /** Skjermen slukkes og tennes mens bilen er på («Screen off», skjermens egen tidsgrense): ingen bilstart. */
+    @Test fun screenOffWhileDriving() {
+        val a = HomeAtStart()
+        a.dark()
+        assertFalse(a.carWasOff); assertEquals(Seen.NOTHING, a.seen(set, true, 50_000)); assertFalse(a.signal(50_100))
+        val b = started(100_000)                                // etter en vanlig bilstart
+        assertTrue(b.signal(100_300)); b.dark()
+        assertFalse(b.carWasOff); assertEquals(Seen.NOTHING, b.seen(set, true, 900_000))
+    }
+
+    @Test fun darkResetsTheTimeSinceLit() {
+        val h = HomeAtStart()
+        h.carOff()
+        assertEquals(Seen.LOOK_AGAIN, h.seen(ui, true, 10_000)); h.dark()
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 500_000)) // regnes fra den siste gangen den ble tent
+        assertEquals(500_000, h.startAt)
+    }
+
     @Test fun oncePerCarStart() {
         val h = started(100_000)
         assertTrue(h.signal(100_400)); assertFalse(h.signal(100_800))

@@ -173,6 +173,7 @@ open class JoyMouseService : AccessibilityService() {
             s.launch { Hub.localMedia.collect { musicSeen(it) } }
         }
         prefs().registerOnSharedPreferenceChangeListener(prefListener)
+        listenScreen(true)
         apply()
     }
 
@@ -184,6 +185,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun release() {
         if (!started) return
         started = false
+        listenScreen(false)
         prefs().unregisterOnSharedPreferenceChangeListener(prefListener)
         learn?.save()
         stop()
@@ -264,16 +266,61 @@ open class JoyMouseService : AccessibilityService() {
     private var atStart = HomeAtStart()
     private fun lit() = getSystemService(android.os.PowerManager::class.java).isInteractive
 
-    private fun frontAtStart(pkg: String?) {
-        if (!atStart.carWasOff) return
-        if (DemoFeeder.active) AppLog.i("app", "window at start: $pkg, lit ${lit()}")
-        when (atStart.seen(pkg, lit(), SystemClock.elapsedRealtime())) {
+    /** Bilen er på vei av: vinduer som dukker opp like etter skjermspareren, er ingen bilstart. */
+    private fun goingOff() = accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000
+
+    // Skjermen tennes og slukkes. Ligger samme app foran når den tennes, kommer det ikke alltid noen vindushendelse: uten dette ble
+    // regelen aldri spurt, og CarLink ble liggende i hvile (uten mus) til noe annet åpnet seg. Bare hendelser, ingen fast lesing.
+    private val screenEvents = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: android.content.Intent) {
+            if (!started) return
+            if (i.action == android.content.Intent.ACTION_SCREEN_ON) lookInFront("screen on")
+            else {
+                atStart.dark()
+                if (demoCarOff) { atStart.carOff(); AppLog.i("app", "screen off – marked as car off (simulation)") }
+            }
+        }
+    }
+    private var screenListening = false
+    private fun listenScreen(on: Boolean) {
+        if (on == screenListening) return
+        screenListening = on
+        runCatching {
+            if (on) registerReceiver(screenEvents, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_ON).apply { addAction(android.content.Intent.ACTION_SCREEN_OFF) })
+            else unregisterReceiver(screenEvents)
+        }.onFailure { AppLog.caught("app: screen on/off", it) }
+    }
+
+    /** [currentPkg] ble satt av [lookInFront], uten vindushendelse. Den neste hendelsen skal behandles som om det ikke var gjort. */
+    private var pkgFromLook = false
+    private var pkgBeforeLook: String? = null
+
+    /** Hva ligger foran nå? Er det en app, våkner CarLink av hvilen – samme vilkår som for en vindushendelse. */
+    private fun lookInFront(why: String) {
+        val pkg = topApp(); val lit = lit(); val resting = Hub.parked.value
+        if (lit && HomeAtStart.known(pkg)) {
+            // Først appen, så våkne: står skjermspareren igjen som den siste, legger carSilent CarLink i hvile igjen
+            if (currentPkg != pkg) {
+                if (!pkgFromLook) { pkgFromLook = true; pkgBeforeLook = currentPkg }
+                currentPkg = pkg
+            }
+            if (resting) setParked(false)
+        }
+        val seen = if (goingOff()) null else frontAtStart(pkg)
+        AppLog.i("app", "$why: ${pkg ?: "unknown app"} in front, lit $lit, resting $resting – car start: ${seen ?: "not yet, just switched off"}")
+    }
+
+    private fun frontAtStart(pkg: String?): HomeAtStart.Seen {
+        if (!atStart.carWasOff) return HomeAtStart.Seen.NOTHING   // nesten alltid: ingen spørsmål til Android for hvert vindu
+        val seen = atStart.seen(pkg, lit(), SystemClock.elapsedRealtime())
+        when (seen) {
             HomeAtStart.Seen.SETTINGS -> if (DemoFeeder.active) main.post { carSignalAtStart() }   // emulatoren har ingen bil som melder seg
-            HomeAtStart.Seen.LOOK_AGAIN -> main.postDelayed({ topApp()?.let { frontAtStart(it) } }, HomeAtStart.LOOK_MS)
+            HomeAtStart.Seen.LOOK_AGAIN -> main.postDelayed({ if (started) lookInFront("second look") }, HomeAtStart.LOOK_MS)
             HomeAtStart.Seen.OTHER -> if (pkg!!.startsWith("com.spd.") && pkg != CAR_SYSTEM && pkg !in otherHomes)
                 AppLog.i("app", "in front when the car was switched on: $pkg – left alone (only the screen's settings are replaced)")
             HomeAtStart.Seen.NOTHING -> Unit
         }
+        return seen
     }
 
     /** Bilens første melding etter starten: bilen er på. */
@@ -297,12 +344,13 @@ open class JoyMouseService : AccessibilityService() {
         }
     }
 
-    /** Simuleringen (bare demomodus): Androids innstillinger i stedet for bilskjermens, og «bilen er av» om [ms] (skjermen er slukket da). */
-    fun demoHomeAtStart(ms: Long) {
+    private var demoCarOff = false
+    /** Simuleringen (bare demomodus): Androids innstillinger i stedet for bilskjermens, og bilen regnes som av når skjermen slukkes. */
+    fun demoHomeAtStart() {
         if (!DemoFeeder.active) return
         AppLog.mirror = true
         atStart = HomeAtStart("com.android.settings")
-        main.postDelayed({ atStart.carOff() }, ms)
+        demoCarOff = true
     }
 
     private fun otherHomeShown(pkg: String) {
@@ -376,9 +424,12 @@ open class JoyMouseService : AccessibilityService() {
             val ownLayer = pkg == packageName && event.className?.endsWith("Activity") != true
             val top = if (ownLayer) topApp() else null
             // Før returen under: pekerens lag kan være det eneste som melder seg når skjermen våkner. Ikke mens bilen er på vei av.
-            if (pkg != null && pkg != SCREEN_SAVER && !(accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000))
-                frontAtStart(HomeAtStart.under(pkg, ownLayer, top))
+            if (pkg != null && pkg != SCREEN_SAVER && !goingOff()) {
+                val seen = frontAtStart(HomeAtStart.under(pkg, ownLayer, top))
+                if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
+            }
             if (ownLayer && top != null && top != packageName) return
+            if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
                 SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }

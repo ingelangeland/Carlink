@@ -22,6 +22,12 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
     fun carOff() { carWasOff = true; waiting = false; litAt = NEVER }
 
     /**
+     * Skjermen ble mørk. Det alene betyr ikke at bilen er av (skjermen kan slukkes under kjøring). Men ble den tent uten at bilen
+     * meldte seg, var det ingen bilstart: da gjelder neste gang den tennes.
+     */
+    fun dark() { litAt = NEVER; if (waiting) { waiting = false; carWasOff = true } }
+
+    /**
      * Appen [pkg] ligger foran (se [under]), null = ikke kjent.
      * Gir SETTINGS eller OTHER høyst én gang per bilstart, LOOK_AGAIN høyst én gang hver gang skjermen tennes.
      */
@@ -31,7 +37,7 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         val first = litAt == NEVER
         if (first) litAt = now
         // Låseskjerm, statuslinje, skjermsparer og CarLinks egne lag kan melde seg før appen som ligger der
-        if (pkg == null || pkg == SYSTEM_UI || pkg == SCREEN_SAVER) return if (first) Seen.LOOK_AGAIN else Seen.NOTHING
+        if (!known(pkg)) return if (first) Seen.LOOK_AGAIN else Seen.NOTHING
         carWasOff = false; startAt = litAt
         if (now - litAt > FRONT_MS) return Seen.NOTHING
         if (pkg != screenSettings) return Seen.OTHER
@@ -67,6 +73,9 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
          * selv ([ownLayer]): da gjelder [top], appen under, eller null når Android ikke vet det ennå.
          */
         fun under(pkg: String, ownLayer: Boolean, top: String?): String? = if (ownLayer) top else pkg
+
+        /** En app som ligger foran – ikke ukjent, statuslinja/låseskjermen eller skjermspareren. */
+        fun known(pkg: String?) = pkg != null && pkg != SYSTEM_UI && pkg != SCREEN_SAVER
 
         private const val SCREEN_SAVER = "com.spd.screen.saver"
         private const val SYSTEM_UI = "com.android.systemui"
