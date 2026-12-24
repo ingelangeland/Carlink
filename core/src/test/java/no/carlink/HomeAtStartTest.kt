@@ -38,7 +38,7 @@ class HomeAtStartTest {
         val h = HomeAtStart()
         h.carOff()
         assertEquals(Seen.NOTHING, h.seen(set, false, 10_000))  // skjermspareren stoppes mens skjermen er mørk: innstillingene ligger under
-        assertEquals(Seen.NOTHING, h.seen(ui, true, 60_000))
+        assertEquals(Seen.LOOK_AGAIN, h.seen(ui, true, 60_000))
         assertEquals(Seen.SETTINGS, h.seen(set, true, 62_200))
         assertEquals(60_000, h.startAt)
         assertTrue(h.signal(62_500))
@@ -69,7 +69,7 @@ class HomeAtStartTest {
         assertFalse(a.waiting)
         val b = HomeAtStart()
         b.carOff()
-        assertEquals(Seen.NOTHING, b.seen(ui, true, 60_000))    // bare statuslinja meldte seg ved starten
+        assertEquals(Seen.LOOK_AGAIN, b.seen(ui, true, 60_000))    // bare statuslinja meldte seg ved starten
         assertEquals(Seen.NOTHING, b.seen(set, true, 60_000 + HomeAtStart.FRONT_MS + 1))
         assertFalse(b.waiting)
     }
@@ -88,6 +88,47 @@ class HomeAtStartTest {
         h.carOff()
         h.seen(ui, true, 10_000); h.seen(ui, false, 12_000)     // tent og mørk igjen: neste gang telles på nytt
         assertEquals(Seen.SETTINGS, h.seen(set, true, 500_000))
+    }
+
+    /** Pekerens eget lag melder seg først når skjermen våkner, før Android vet hvilken app som ligger under. */
+    @Test fun ownLayerFirst() {
+        val h = HomeAtStart()
+        h.carOff()
+        assertEquals(Seen.NOTHING, h.seen(null, false, 50_000))
+        assertEquals(Seen.LOOK_AGAIN, h.seen(null, true, 60_000))
+        assertEquals(Seen.NOTHING, h.seen(null, true, 60_100))  // bare ett ekstra blikk
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 60_000 + HomeAtStart.LOOK_MS))
+        assertTrue(HomeAtStart.LOOK_MS < HomeAtStart.FRONT_MS)
+    }
+
+    /** Hull 1: eget lag → ukjent → innstillingene funnet uten egen hendelse. Avgjørelsen gjelder det som ligger foran nå, ikke det siste som meldte seg. */
+    @Test fun ownLayerThenSettingsWithoutTheirOwnEvent() {
+        val h = HomeAtStart()
+        h.carOff()
+        assertEquals(Seen.LOOK_AGAIN, h.seen(HomeAtStart.under(home, true, null), true, 60_000))
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 64_000))
+        assertTrue(h.signal(64_300))
+        assertNull(h.why(front = set))
+        assertNotNull(h.why(front = null))                      // ukjent: CarLink tar ikke over
+    }
+
+    /** Hull 2: eget lag melder seg mens innstillingene er kjent, og ingenting mer kommer. */
+    @Test fun ownLayerWhileTheSettingsAreKnown() {
+        val h = HomeAtStart()
+        h.carOff()
+        assertEquals(Seen.SETTINGS, h.seen(HomeAtStart.under(home, true, set), true, 60_000))
+        assertTrue(h.signal(60_300))
+        val c = HomeAtStart()                                   // CarLink selv ligger foran
+        c.carOff()
+        assertEquals(Seen.OTHER, c.seen(HomeAtStart.under(home, false, null), true, 60_000))
+    }
+
+    /** Skjermspareren kan ligge under pekeren når skjermen tennes: den er ikke appen som lå der. */
+    @Test fun screenSaverUnderTheOwnLayer() {
+        val h = HomeAtStart()
+        h.carOff()
+        assertEquals(Seen.LOOK_AGAIN, h.seen(HomeAtStart.under(home, true, "com.spd.screen.saver"), true, 60_000))
+        assertEquals(Seen.SETTINGS, h.seen(set, true, 62_000))
     }
 
     @Test fun oncePerCarStart() {
@@ -116,7 +157,7 @@ class HomeAtStartTest {
         assertEquals("the car's own system was asked for", h.why(asked = true))
         assertEquals("turned off in the settings", h.why(allowed = false))
         assertEquals("$home is in front now", h.why(front = home))
-        assertNotNull(h.why(front = null))
+        assertEquals("not known which app is in front", h.why(front = null))
     }
 
     @Test fun ownerTouchedSomething() {

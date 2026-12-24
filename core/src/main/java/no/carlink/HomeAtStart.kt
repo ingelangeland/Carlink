@@ -9,7 +9,7 @@ package no.carlink
  * den første ferske meldingen fra bilen etter starten. Alt kalles på skjermtråden, tidene er elapsedRealtime.
  */
 class HomeAtStart(private val screenSettings: String = SETTINGS) {
-    enum class Seen { /** Ingen bilstart, eller ikke avgjort ennå. */ NOTHING, SETTINGS, /** En annen app lå foran. */ OTHER }
+    enum class Seen { /** Ingen bilstart, eller ikke avgjort ennå. */ NOTHING, /** Tent, men appen er ikke kjent ennå: se én gang til om [LOOK_MS]. */ LOOK_AGAIN, SETTINGS, /** En annen app lå foran. */ OTHER }
 
     /** Bilen har vært av, og ingen start er sett siden. */
     var carWasOff = false; private set
@@ -21,12 +21,17 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
 
     fun carOff() { carWasOff = true; waiting = false; litAt = NEVER }
 
-    /** Vinduet [pkg] er fremme (aldri skjermspareren). Gir SETTINGS eller OTHER høyst én gang per bilstart. */
-    fun seen(pkg: String, lit: Boolean, now: Long): Seen {
+    /**
+     * Appen [pkg] ligger foran (se [under]), null = ikke kjent.
+     * Gir SETTINGS eller OTHER høyst én gang per bilstart, LOOK_AGAIN høyst én gang hver gang skjermen tennes.
+     */
+    fun seen(pkg: String?, lit: Boolean, now: Long): Seen {
         if (!carWasOff) return Seen.NOTHING
         if (!lit) { litAt = NEVER; return Seen.NOTHING }
-        if (litAt == NEVER) litAt = now
-        if (pkg == SYSTEM_UI) return Seen.NOTHING           // låseskjerm og statuslinje kommer før appen som ligger der
+        val first = litAt == NEVER
+        if (first) litAt = now
+        // Låseskjerm, statuslinje, skjermsparer og CarLinks egne lag kan melde seg før appen som ligger der
+        if (pkg == null || pkg == SYSTEM_UI || pkg == SCREEN_SAVER) return if (first) Seen.LOOK_AGAIN else Seen.NOTHING
         carWasOff = false; startAt = litAt
         if (now - litAt > FRONT_MS) return Seen.NOTHING
         if (pkg != screenSettings) return Seen.OTHER
@@ -41,11 +46,12 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         return now - startAt <= SIGNAL_MS
     }
 
-    /** Hvorfor skjermen skal være i fred, eller null. Rygging er ikke med: der ventes det (Reversing.whenNot). */
+    /** Hvorfor skjermen skal være i fred, eller null. [front] er appen som ligger foran akkurat nå, null = ikke kjent. Rygging er ikke med: der ventes det (Reversing.whenNot). */
     fun leave(front: String?, lit: Boolean, parked: Boolean, call: Boolean, carPicture: Boolean, askedForCar: Boolean, allowed: Boolean, usedAt: Long): String? = when {
         !allowed -> "turned off in the settings"
         parked || !lit -> "the car is off"
-        front != screenSettings -> "${front ?: "something else"} is in front now"
+        front == null -> "not known which app is in front"
+        front != screenSettings -> "$front is in front now"
         call -> "a call is going on"
         carPicture -> "the car's start picture is showing"
         askedForCar -> "the car's own system was asked for"
@@ -56,10 +62,18 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
     companion object {
         /** Bilskjermens egne innstillinger. */
         const val SETTINGS = "com.spd.spdsettings"
+        /**
+         * Et vindu fra [pkg] meldte seg: hvilken app ligger foran? CarLinks egne lag (pekeren, varsler) ligger oppå alt og sier det ikke
+         * selv ([ownLayer]): da gjelder [top], appen under, eller null når Android ikke vet det ennå.
+         */
+        fun under(pkg: String, ownLayer: Boolean, top: String?): String? = if (ownLayer) top else pkg
+
+        private const val SCREEN_SAVER = "com.spd.screen.saver"
         private const val SYSTEM_UI = "com.android.systemui"
         private const val NEVER = -1L
         /** Appen som lå der, viser seg 2,2 s etter at skjermen våkner (23. desember). */
         const val FRONT_MS = 10_000L
+        const val LOOK_MS = 4_000L
         /** Bilen sender flere meldinger i sekundet når den er på. */
         const val SIGNAL_MS = 30_000L
         /** Trykk like før vinduet meldte seg, regnes også. */
