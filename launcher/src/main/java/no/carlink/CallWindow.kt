@@ -61,7 +61,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         }
         p.width = measure(box)
         // Feltet først, så det ligger under vinduet
-        val b = Back().apply { alpha = 0f }
+        val b = Back(box).apply { alpha = 0f }
         val full = WindowManager.LayoutParams.MATCH_PARENT
         val bp = WindowManager.LayoutParams(full, full, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -83,7 +83,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
     fun updateShade() { back?.let { it.dimTarget = wantDim(); it.invalidate() } }
 
     /** Mørkt felt bak samtalevinduet (større enn vinduet, tonet ut), og demping over resten av skjermen mens det ringer. */
-    private inner class Back : View(ctx) {
+    private inner class Back(private val card: View) : View(ctx) {   // eget kort: [view] er alt null mens feltet toner ut
         init { contentDescription = JoyMouseService.PASSIVE }
         private val panel = SoftPanel(EDGE.dp.toFloat(), peak = 240, glowX = 0.3f, glow = 55).also { it.callback = this }
         private val at = IntArray(2)
@@ -95,7 +95,6 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
             val goal = if (dimTarget) 1f else 0f
             if (dim != goal) { dim = if (goal > dim) minOf(goal, dim + 16f / FADE) else maxOf(goal, dim - 16f / FADE); postInvalidateOnAnimation() }
             if (dim > 0f) c.drawColor(((SoftPanel.DIM ushr 24) * dim).toInt() shl 24)
-            val card = view ?: return
             if (card.width == 0) return
             card.getLocationOnScreen(at); getLocationOnScreen(me)
             val l = at[0] - me[0]; val t = at[1] - me[1]; val pad = PAD.dp
@@ -104,9 +103,10 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         }
     }
 
+    /** Med en gang: med vanlig removeView kan Android tegne vinduet én gang til i full styrke etter uttoningen (et blink, se NotifWindow). */
     private fun detach(v: View) {
         val host = v.parent as? ViewGroup
-        runCatching { if (host != null) host.removeView(v) else wm.removeView(v) }
+        runCatching { if (host != null) host.removeView(v) else wm.removeViewImmediate(v) }
     }
 
     private fun fadeOut(v: View) {

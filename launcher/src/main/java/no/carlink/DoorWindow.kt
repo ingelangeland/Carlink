@@ -120,9 +120,10 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
 
     fun hide(now: Boolean = false) { wanted = 0; hideView(now) }
 
+    /** Med en gang: med vanlig removeView kan Android tegne vinduet én gang til i full styrke etter uttoningen (et blink, se NotifWindow). */
     private fun detach(v: View) {
         val host = v.parent as? android.view.ViewGroup
-        runCatching { if (host != null) host.removeView(v) else wm.removeView(v) }
+        runCatching { if (host != null) host.removeView(v) else wm.removeViewImmediate(v) }
     }
 
     /** [now] = med en gang (ryggekameraet skal fram), ellers toner det mykt ut. */

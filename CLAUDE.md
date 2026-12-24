@@ -1,6 +1,8 @@
 # CarLink – notes for Claude
 
 Read this first. It is written for Claude Code sessions on the owner's Windows PC.
+Next read **STATUS.md** (one page: where we are now, what comes next). The coordinator reads it after every summary of the chat and before
+every status to the owner, and rewrites it (never appends) in the same turn as anything in it changes (owner, 24 Dec 2026).
 Then read **PLAN.md** (the one list of everything to do or check – keep its status up to date, and add every new item
 there; owner, 21 Dec 2026: «hold kontroll på alle trinnene, så vi ikke misser noe – ingen feil»), **TESTING.md** (the 3.0
 test regime: rules every change follows) and **HANDOVER.md**: what was decided and found in the owner's other Claude
@@ -52,6 +54,20 @@ change the same files, only one builds at a time, and only one uses adb. At the 
 after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, all simulations green; (5) the way
 back; (6) proven / likely / not tested, kept apart. The coordinator reads the diff and sends it back if anything is missing or unclear. An
 unexplained result counts as an error until it is explained. When in doubt: stop and ask, never fill in with a guess.
+**Tighter rounds (owner, 24 Dec 2026: «vi må stramme opp chattene, de bruker for mye tid og gjør for mye enkle feil»):**
+- Try it on the PC first. A new check or script is run there against a log that must pass and one that must fail before anything is pushed.
+- One push with everything gathered, then at most one correction round on GitHub. If that fails too: stop and ask the coordinator.
+- A measurement is planned before it starts (what, how, compared with what) and run once. No clear answer → report «not proven» with the numbers.
+- Only what the assignment says. Other ideas go in the report, not in the code.
+- The report is at most one page and comes as soon as the work is done.
+- The coordinator gives the whole assignment at the start, and does not add to it on the way unless the owner asks for it.
+
+**Every assignment from the coordinator says (owner, 24 Dec 2026: «tydelige og konstruktive beskjeder til de andre chatene»):**
+(1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and what is only
+assumed; (3) exactly what to make, and what not to touch; (4) which branch to start from; (5) which tests and measurements, how, and the
+number that counts as good enough; (6) when to stop and ask; (7) what the report must contain. Anything missing → the chat asks before it starts.
+A correction says what is wrong, where (file, line, log time), the cause if known, what to change, and how to check it on the PC first.
+
 If you were started by the owner directly and not by the coordinator: ask the owner before changing anything.
 
 ## What CarLink is
