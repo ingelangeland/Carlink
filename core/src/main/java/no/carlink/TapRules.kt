@@ -19,4 +19,10 @@ object TapRules {
         corrected -> Verdict.MISS
         else -> Verdict.HIT
     }
+
+    /**
+     * Skal dagens magnet lære av trykket? Ikke når den smarte magneten var på da trykket ble gjort ([smartMagnet]): den bruker ikke læringen,
+     * og dagens magnet skal være helt som før når eieren velger «Off» igjen.
+     */
+    fun learns(v: Verdict, smartMagnet: Boolean): Boolean = v != Verdict.NOT_COUNTED && !smartMagnet
 }

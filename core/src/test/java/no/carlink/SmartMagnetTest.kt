@@ -32,6 +32,20 @@ class SmartMagnetTest {
     @Test fun aChangeNobodyCouldHaveSeenDoesNotCount() {
         val h = Hand(row); h.move(60f, 0f, 48); assertEquals(2, h.m.target); assertEquals(1, h.m.press(h.t + 20))
     }
+    /** En ny knapp dukker opp over den som var valgt, lenge etter siste bevegelse: et trykk rett etter treffer den som lyste, aldri en fra bevegelsen før. */
+    @Test fun aNewButtonOnTopNeverBringsBackAnOldChoice() {
+        for (way in Way.entries) {
+            val a = row[0]; val b = row[1]; val c = Box(800f, 330f, 940f, 370f)
+            for (stays in listOf(true, false)) {
+                val h = Hand(row, way, hx = 550f); assertEquals("$way: on A", 0, h.m.target)
+                h.move(320f, 0f, 300).wait(400); assertEquals("$way: on B", 1, h.m.target)
+                h.wait(5000); assertTrue("$way: C covers the dot", h.m.x > c.l && h.m.x < c.r && h.m.y > c.t && h.m.y < c.b)
+                val list = if (stays) listOf(a, c, b) else listOf(a, c)
+                h.m.setTargets(list, h.t); h.wait(48)
+                val got = list.getOrNull(h.m.press(h.t + 2)); assertEquals("$way, B ${if (stays) "stays" else "is gone"}", if (stays) b else c, got)
+            }
+        }
+    }
     @Test fun nothingThatWayLetsTheHandGo() {
         val h = Hand(row); h.move(0f, 200f, 400).wait(300); assertEquals(-1, h.m.target); assertTrue("the dot follows: ${h.m.y}", h.m.y > 500f)
     }

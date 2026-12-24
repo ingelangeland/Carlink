@@ -1595,6 +1595,8 @@ open class JoyMouseService : AccessibilityService() {
     /** Til loggen ved bom: hvor langt det første klikket var fra nærmeste knapp, og om magneten holdt en knapp. */
     private var lastTapNearest = -1f
     private var lastTapSnapped = false
+    /** Var den smarte magneten på da trykket ble gjort? Trykket bedømmes først 1,6 s senere, og da kan den være slått av. */
+    private var lastTapSmart = false
     private var lastTapWhy = ""
     private var missLogs = 0
     private var missLogDay = ""
@@ -1604,7 +1606,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun judged(corrected: Boolean) {
         lastTapJudged = true
         val v = TapRules.verdict(buttonsKnown = lastTapNearest >= 0f, corrected)
-        if (v != TapRules.Verdict.NOT_COUNTED) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
+        if (TapRules.learns(v, lastTapSmart)) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
         if (corrected) log("LEARN $v in $lastTapPkg")
     }
 
@@ -1620,7 +1622,7 @@ open class JoyMouseService : AccessibilityService() {
         lastTapAt = now; lastTapX = x; lastTapY = y; lastTapPkg = currentPkg; lastTapJudged = false
         val t = tg
         lastTapNearest = t.rects.minOfOrNull { dist(it, x, y) } ?: -1f; lastTapWhy = t.why
-        lastTapSnapped = snapTarget != null
+        lastTapSnapped = snapTarget != null; lastTapSmart = smart != null
         main.postDelayed(judgeHit, 1600)
     }
 

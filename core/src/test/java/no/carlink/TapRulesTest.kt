@@ -37,6 +37,11 @@ class TapRulesTest {
     @Test fun backRightAfterATapFollowsTheSameRule() {
         assertEquals(MISS, TapRules.verdict(true, true)); assertEquals(NOT_COUNTED, TapRules.verdict(false, true))
     }
+    /** Dagens magnet skal være helt som før når den smarte slås av: treff og bom med den smarte lærer den ingenting. */
+    @Test fun tapsWithTheSmartMagnetTeachNothing() {
+        for (v in TapRules.Verdict.entries) assertFalse("$v", TapRules.learns(v, smartMagnet = true))
+        assertTrue(TapRules.learns(HIT, smartMagnet = false)); assertTrue(TapRules.learns(MISS, smartMagnet = false)); assertFalse(TapRules.learns(NOT_COUNTED, smartMagnet = false))
+    }
     @Test fun limitsAreAsBefore() {
         assertTrue(TapRules.triedAgain(1499, 10f)); assertTrue(TapRules.triedAgain(0, 139.9f))
         assertFalse(TapRules.triedAgain(1500, 50f)); assertFalse(TapRules.triedAgain(500, 9.9f)); assertFalse(TapRules.triedAgain(500, 140f))

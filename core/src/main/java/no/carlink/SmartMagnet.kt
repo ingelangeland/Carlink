@@ -66,7 +66,8 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
     private var left = -1                       // knappen som ikke kan velges igjen før du snur
     private var refused = -1; private var refusedAt = 0L
     private var pulled = false                  // valgt fra åpen flate, ikke fra en annen knapp
-    private var previous = -1; private var changedAt = 0L
+    private var shown = -1                      // knappen som lyste på det siste bildet
+    private var previous = -1; private var changedAt = 0L     // knappen som lyste før valget sist skiftet, og når det skiftet
     // Prikken: p følger målet med dagens utglatting, off er forspranget som glir til null
     private var held = false
     private var goalX = 0f; private var goalY = 0f
@@ -80,7 +81,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
     /** Er det noe igjen å tegne? (Ellers kan bildene stoppe, som i dag.) */
     fun moving(now: Long): Boolean = !settled || now - sampleAt <= STILL_MS || hypot(toX() - x, toY() - y) > 0.5f
 
-    fun reset() { sampleAt = -1L; frameAt = -1L; target = -1; left = -1; from = -1; refused = -1; previous = -1; held = false; x = -1f; y = -1f }
+    fun reset() { sampleAt = -1L; frameAt = -1L; target = -1; left = -1; from = -1; refused = -1; shown = -1; previous = -1; held = false; x = -1f; y = -1f }
 
     /** Begynn med prikken på [atX], [atY] mens stikka står på [nx], [ny]. */
     fun startAt(t: Long, nx: Float, ny: Float, atX: Float, atY: Float) { reset(); sample(t, nx, ny); x = atX; y = atY; drag() }
@@ -92,7 +93,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         val old = boxes
         if (list === old) return
         val t = same(old, target, list)
-        from = same(old, from, list); left = same(old, left, list); refused = same(old, refused, list); previous = same(old, previous, list)
+        from = same(old, from, list); left = same(old, left, list); refused = same(old, refused, list); previous = same(old, previous, list); shown = same(old, shown, list)
         boxes = list
         if (sampleAt < 0) return
         if (target >= 0 && t < 0) { letGo(); previous = -1 }
@@ -100,7 +101,7 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         if (!settled) { if (target >= 0) land(false); return }
         // I ro: knappen under prikken, uten at prikken flytter seg (en liste som ruller, drar den ikke med seg)
         val under = SnapLogic.pick(boxes, x, y, 0f, 1f)
-        if (under >= 0 && inside(under, x, y)) { if (under != target) { target = under; changedAt = now; goalHere() } }
+        if (under >= 0 && inside(under, x, y)) { if (under != target) { target = under; previous = shown; changedAt = now; goalHere() } }
         else if (target >= 0) { target = -1; letGo() }
         from = target; left = -1
         if (way == Way.NEXT) rebase(toX(), toY())
@@ -290,7 +291,8 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
         return if (short) abs(dx * ux + dy * uy) + ACROSS * abs(dx * uy - dy * ux) + (1f - c) * 150f + big else d + big
     }
 
-    private fun take(i: Int, now: Long) { if (i == target) return; previous = target; changedAt = now; target = i }
+    /** Skifter valget flere ganger mellom to bilder, er det fortsatt knappen som lyste på det siste bildet et raskt trykk skal treffe. */
+    private fun take(i: Int, now: Long) { if (i == target) return; previous = shown; changedAt = now; target = i }
     /** Knappen holder prikken: den glir dit fra der den er. */
     private fun hold() { if (held) return; val wx = toX(); val wy = toY(); held = true; shift(goalX - wx, goalY - wy) }
     /** Målet flytter seg så langt uten at hånden gjorde det: prikken blir der den er, og glir dit. */
@@ -377,27 +379,28 @@ class SmartMagnet(private val w: Float, private val h: Float, private val way: W
             if (back < 0f) { nx -= back * lastX / v; ny -= back * lastY / v; offX = nx - softX; offY = ny - softY; offVx = 0f; offVy = 0f }
         }
         // Ingen fartsgrense på selve følgingen: det ble prøvd, og da hang prikken etter og gikk mot hånden når den snudde
-        x = nx.coerceIn(0f, w); y = ny.coerceIn(0f, h)
+        x = nx.coerceIn(0f, w); y = ny.coerceIn(0f, h); shown = target
     }
 
     // ------------------------------------------------------------------ trykket
 
     /**
      * Knappen et trykk nå skal treffe; stedet er [landX], [landY]. Byttet valget like før trykket (raskere enn noen rekker å se det), var det
-     * trykket som flyttet stikka: da gjelder knappen som lyste før. -1 = ingen; da brukes dagens regler.
+     * trykket som flyttet stikka: da gjelder knappen som lyste før. Er skiftet ikke tegnet ennå, gjelder den som lyser. -1 = ingen; da brukes dagens regler.
      */
     fun press(now: Long): Int {
-        if (now - changedAt < SEEN_MS && previous in boxes.indices) { target = previous; left = -1 }
+        if (target != shown && shown in boxes.indices) { target = shown; left = -1 }
+        else if (now - changedAt < SEEN_MS && previous in boxes.indices) { target = previous; left = -1 }
         previous = -1
         if (target >= 0) { land(true); hold(); if (way == Way.NEXT) rebase(goalX, goalY) }
-        rest()
+        rest(); shown = target
         return target
     }
     val landX get() = goalX
     val landY get() = goalY
 
     /** Trykket ble til å dra: magneten slipper, og prikken følger hånden derfra. */
-    fun drag() { target = -1; previous = -1; held = false; gx = x - ax; gy = y - ay; if (way == Way.NEXT) rebase(x, y); px = x; py = y; softX = x; softY = y; offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; rest() }
+    fun drag() { target = -1; shown = -1; previous = -1; held = false; gx = x - ax; gy = y - ay; if (way == Way.NEXT) rebase(x, y); px = x; py = y; softX = x; softY = y; offX = 0f; offY = 0f; offVx = 0f; offVy = 0f; rest() }
 
     /** Stikka fjærer når den slippes etter et trykk: det som skjedde imens, teller ikke. */
     fun released(nx: Float, ny: Float) {

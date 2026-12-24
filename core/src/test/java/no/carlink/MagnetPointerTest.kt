@@ -159,6 +159,10 @@ class MagnetPointerTest {
         val before = javaClass.getResource("/mus-uten-smart.txt")!!.readText().replace("\r\n", "\n")
         assertEquals(before.trimEnd(), without.trimEnd())
         assertTrue("made only when it is on", "smart = if (!want.on) null else MagnetPointer(" in src)
+        // Et trykk bedømmes 1,6 s senere: om den smarte magneten var på, avgjøres da trykket ble gjort
+        assertEquals("the only place that learns from taps", 1, Regex("tapResult\\(").findAll(src).count())
+        assertTrue("smart taps teach nothing", "if (TapRules.learns(v, lastTapSmart)) learn?.tapResult(" in src)
+        assertTrue("decided at the tap", "lastTapSmart = smart != null" in src.substringAfter("private fun judgeTap(").substringBefore("\n    }\n"))
         assertEquals("made in one place", 1, Regex("MagnetPointer\\(screenW").findAll(src).count())
     }
 
