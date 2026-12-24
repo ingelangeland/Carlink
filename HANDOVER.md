@@ -100,6 +100,9 @@ performance or smoothness on screen.
 
 ## Log (newest first)
 
+- **24 Dec 2026 (morning) – 3.11.0 test version ready for the car.** 2.23 accepted (79e2795): listens for `SCREEN_ON`, wakes CarLink and brings the
+  home screen; end-to-end check green on Android 9. `bil-3110` = 79e2795: 295 tests, lint 0, every simulation green (51541071958). Slow frames on
+  `bil-android9` vary 4.5–54 % between runs of nearly the same code: do not use that number alone. Car session: `tools/bilokt/OKT-3.11.0.md`.
 - **24 Dec 2026 (night) – 3.11.0 assembled except 2.23.** `bil-3110` 488fb59 = small fixes + «Noe er feil» + smart magnet: 275 tests, lint 0,
   all simulations green (51479295159). Home screen at car start (2.23) failed its end-to-end check twice on Android 9 and was not accepted;
   the owner wants it in 3.11.0 («nei, fiks det uten feil og kjør»), so a last round is running. Found in the car's own log from 23 Dec: Android does
