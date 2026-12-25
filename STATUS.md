@@ -10,8 +10,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Neste: 3.11.0
-Siste runde er ferdig på PC-en hos `showroom-1-meny`: `bil-3110-rett` 4d0c38d, fire commits oppå 5a1308a, **ikke pushet**.
-Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 351 kjernetester, lint 0 feil, alle tre apper bygger.
+Siste runde er ferdig hos `showroom-1-meny`: `bil-3110-rett` abf683f, fem commits oppå 5a1308a. **«PUSH» gitt 25. des., full simulering følger.**
+Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 352 kjernetester, lint 0 feil, alle tre apper bygger.
 
 | PLAN | Hva | Commit |
 |---|---|---|
@@ -19,15 +19,16 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 | 2.34 | Fire morgenkurver, par på samme rad | 522d2a6 |
 | 2.35 | Meldinger åpner lettere, ting vokser færre ganger | c1a1788 |
 | 2.36 | Nye navn på 59 valg | 4d0c38d |
+| 2.32 | Small er helt fylt, uten hvitt punkt | abf683f |
 
-1. ◐ Eieren har sett bildene: pekeren er grei, men Small skal være helt fylt uten hvitt punkt. `showroom-1-meny` lager det som en femte commit.
-2. ☐ Les den, svar «PUSH» for den nøyaktige commiten, full simulering, se bildene fra Android 9.
+1. ☑ Eieren har sett bildene. Pekeren er grei, og Small er rettet slik han ønsket.
+2. ◐ Full simulering av abf683f. Er den grønn: se bildene fra Android 9.
 3. ☐ Ny testversjon på skjermen, kort bilprøve av bare det nye (tabellen over), og kjøretur med logg (R10).
 4. ☐ Eierens ja → VERSION 3.11.0, flett til `main`, gi ut. Si først hva som ikke er prøvd i bil: samtalevinduet, meldingskortet og Legg på i en ekte samtale.
 
 ## Venter på eieren
 - Ingenting før 3.11.0 er klar for en ny bilprøve.
-- Classic-menyen (2.37) tegnes på nytt hos `nytt-utseende`: samme tre som Showroom, men mot høyre og med de samme bevegelsene. Vises til eieren når den er klar. Bygges etter 3.11.0.
+- Classic-menyen (2.37): eieren snakker selv med `nytt-utseende` om utseendet. Send ikke noe dit; før bare inn det de blir enige om. Bygges etter 3.11.0.
 
 ## Etter 3.11.0
 Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), Classic-menyen (2.37), musikksiden med kart (2.26, tegning låst) og
