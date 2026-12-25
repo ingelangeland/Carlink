@@ -43,6 +43,8 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
     private var usedAt = 0L
     private var steppedAt = -1_000_000L
     private var k = 1f
+    /** Utseendet vinduet ble åpnet med. */
+    private var look = Look.CLASSIC
 
     val isOpen get() = root != null
     /** Når trykket som åpnet vinduet kom fra bilen. */
@@ -71,7 +73,8 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
                 return true        // trykk mellom flisene gjør ingenting
             }
         }
-        v.setBackgroundColor(0xED080A0E.toInt())
+        look = Look.of(ctx)
+        if (look == Look.SHOWROOM) v.background = Showroom.roomFloor() else v.setBackgroundColor(0xED080A0E.toInt())
         session = s
         fill(v, s)
         v.alpha = 0f
@@ -152,6 +155,12 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
     private fun fill(root: FrameLayout, s: MarkSession) {
         root.removeAllViews()
         val f = s.function
+        if (look == Look.SHOWROOM) {
+            root.addView(ShowroomMark(ctx, k, s, { drawable(it) }, { fn -> s.pick(fn); steppedAt = SystemClock.elapsedRealtime(); fill(root, s); restart() },
+                { choose(it) }, { back() }, { close(MarkSession.End.CLOSE) }), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            timeline = Timeline(ctx, f?.let { ShowroomMark.color(it) } ?: Ambient.theme.value.accent, k, fading = true).also { root.put(it, 36, 154, 1848, 6) }
+            return
+        }
         root.put(header(s, f), 36, 12, 1600, 132)
         root.put(button("Close") { close(MarkSession.End.CLOSE) }, 1664, 12, 220, 132)
         timeline = Timeline(ctx, f?.color ?: WHITE, k).also { root.put(it, 36, 154, 1848, 6) }
@@ -268,12 +277,13 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
 
     /** Hvor lenge vinduet står: tegnes på nytt én gang i sekundet, ingen løpende animasjon. */
     @SuppressLint("ViewConstructor")
-    private class Timeline(ctx: Context, private val front: Int, private val k: Float) : View(ctx) {
+    private class Timeline(ctx: Context, private val front: Int, private val k: Float, private val fading: Boolean = false) : View(ctx) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private var share = 1f
         fun show(leftMs: Long) { val s = (leftMs + 999) / 1000 * 1000f / MarkRules.IDLE_MS; if (s != share) { share = s; invalidate() } }
         override fun onDraw(c: Canvas) {
             val r = 3 * k
+            if (fading) { Showroom.timeline(c, width * share.coerceIn(0f, 1f), width.toFloat(), height.toFloat(), front); return }
             p.color = 0x2EFFFFFF; c.drawRoundRect(0f, 0f, width.toFloat(), height.toFloat(), r, r, p)
             p.color = front; c.drawRoundRect(0f, 0f, width * share.coerceIn(0f, 1f), height.toFloat(), r, r, p)
         }
@@ -281,7 +291,7 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
 
     /** Fartsgrensen som skilt, samme farger og smale skrift som SpeedSignView. */
     @SuppressLint("ViewConstructor")
-    private class LimitSign(ctx: Context, private val number: String, private val k: Float) : View(ctx) {
+    internal class LimitSign(ctx: Context, private val number: String, private val k: Float) : View(ctx) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val num = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = Paint.Align.CENTER; typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD); color = 0xFF1A1A1A.toInt()

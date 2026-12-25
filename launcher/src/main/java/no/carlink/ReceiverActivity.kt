@@ -40,6 +40,8 @@ class ReceiverActivity : AppCompatActivity() {
         @Volatile var front: ReceiverActivity? = null; private set
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
         @Volatile var shown: java.lang.ref.WeakReference<ReceiverActivity>? = null
+        /** Utseendet ble byttet i Settings: åpne samme side når skjermen er bygget på nytt. */
+        private var backToLook = false
     }
 
 
@@ -293,6 +295,7 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
         Perf.step("views")
+        AppLog.i("look", "look: ${Look.of(this).label}")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -341,6 +344,7 @@ class ReceiverActivity : AppCompatActivity() {
                 action = { SetupGuide.openNotificationAccess(this) }))
         }
         handleIntent(intent)
+        if (backToLook) { backToLook = false; settings.showPage("SCREEN", "Look"); settings.open() }
         Perf.step("connection and first page")
     }
 
@@ -541,6 +545,12 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putFloat("uiScale", i.getFloatExtra("uiscale", 1f)).apply()
             setIntent(i); recreate(); return
         }
+        // Simuleringen: utseendet (CLASSIC eller SHOWROOM). Bygges på nytt som når det byttes i Settings
+        if (DemoFeeder.active && i.hasExtra("look")) AppLog.mirror = true
+        if (DemoFeeder.active && i.hasExtra("look") && Look.read(i.getStringExtra("look")) != Look.of(this)) {
+            prefs().edit().putString(Look.KEY, Look.read(i.getStringExtra("look")).name).apply()
+            setIntent(i); recreate(); return
+        }
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
@@ -656,6 +666,7 @@ class ReceiverActivity : AppCompatActivity() {
         override fun openJoystickTraining() { settings.close(immediate = true); startActivity(Intent(this@ReceiverActivity, JoystickActivity::class.java)) }
         override fun mockGpsChanged(on: Boolean) { if (on) explainMockGps() }
         override fun uiScaleChanged() = recreate()
+        override fun lookChanged() { backToLook = true; recreate() }
         override fun demoChanged(on: Boolean) {
             if (on) { LinkService.stop(this@ReceiverActivity); prefs().edit().putBoolean("demo", true).apply(); DemoFeeder.start(this@ReceiverActivity) }
             else { DemoFeeder.stop(); prefs().edit().putBoolean("demo", false).apply(); LinkService.startReceiver(this@ReceiverActivity, force = true) }

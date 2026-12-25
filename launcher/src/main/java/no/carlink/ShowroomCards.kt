@@ -1,0 +1,219 @@
+package no.carlink
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.ColorDrawable
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.widget.SeekBar
+import no.carlink.Showroom.widest
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/**
+ * Innstillingene på en side i Showroom-menyen: to kolonner uten rammer, med en tynn lysstrek under hver. Høyden følger teksten, så ingenting
+ * kuttes når skriften er stor, og mange valg går over flere linjer. [f] = tekststørrelsen (1 = som tegnet).
+ */
+@SuppressLint("ViewConstructor")
+class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) : HotPane(ctx) {
+    companion object {
+        /** Så mye av flaten er over den første raden (det som vokser, skal ikke kuttes). */
+        const val LEAD = 6f
+        private const val COL = 915f; private const val GAP_X = 18f; private const val GAP_Y = 16f
+        private const val L = 32f; private const val R = 28f; private const val PAD = 10f; private const val MID = 22f
+        private const val SW = 92f; private const val SH = 50f; private const val CHIP_GAP = 12f
+    }
+
+    private inner class Card(val c: ShowPage.Card, val x: Float, val y: Float, val w: Float) {
+        val dim = if (c.off) 0.5f else 1f
+        val title: StaticLayout
+        val text: StaticLayout?
+        var h = 0f
+        var textY = 0f
+        var hot: Hot? = null
+        val chips = ArrayList<Pair<RectF, Hot?>>()
+        var less: Hot? = null; var more: Hot? = null
+        val minus = RectF(); val plus = RectF(); val track = RectF()
+        var bar: SeekBar? = null
+        private val titlePaint = Showroom.text(30f * f, Showroom.alpha(Showroom.WHITE, dim))
+        private val textPaint = Showroom.text(19.5f * f, Showroom.alpha(Showroom.SUB, dim), Showroom.plain)
+
+        init {
+            val k = c.kind
+            val inner = w - L - R - when (k) { is ShowPage.Switch -> SW + MID; is ShowPage.Go -> 20f * f + MID; else -> 0f }
+            if (k is ShowPage.Note) { titlePaint.typeface = Showroom.plain; titlePaint.textSize = 21f * f; titlePaint.color = k.color }
+            title = Showroom.layout(c.title, titlePaint, inner, if (k is ShowPage.Note) 1.3f else 0f)
+            text = c.text?.takeIf { it.isNotBlank() }?.let { Showroom.layout(it, textPaint, inner, 1.25f) }
+        }
+        val textH get() = title.height + (text?.let { it.height + 2f } ?: 0f)
+    }
+
+    private var cards: List<Card> = emptyList()
+    private var tall = 0f
+    private val chipText = Showroom.text(29f * f)
+    private val stepText = Showroom.text(42f * f)
+    private val percent = Showroom.text(38f * f)
+    private val arrow = Showroom.text(46f * f, color)
+    private val chipH = 78f * max(1f, f)
+
+    fun set(list: List<ShowPage.Card>) {
+        clearHots()
+        cards.forEach { c -> c.bar?.let { removeView(it) } }
+        val out = ArrayList<Card>(list.size)
+        var y = LEAD; var i = 0
+        while (i < list.size) {
+            if (list[i].kind is ShowPage.Note) { val c = card(list[i], 36f, y, 2 * COL + GAP_X); out += c; y += c.h + GAP_Y; i++; continue }
+            val a = card(list[i], 36f, y, COL); out += a
+            val b = list.getOrNull(i + 1)?.takeIf { it.kind !is ShowPage.Note }?.let { card(it, 36f + COL + GAP_X, y, COL) }
+            b?.let { out += it }
+            y += max(a.h, b?.h ?: 0f) + GAP_Y
+            i += if (b == null) 1 else 2
+        }
+        cards = out; tall = y + 14f
+        requestLayout(); invalidate()
+    }
+
+    private fun card(c: ShowPage.Card, x: Float, y: Float, w: Float) = Card(c, x, y, w).apply {
+        when (val k = c.kind) {
+            is ShowPage.Note -> { h = textH + 2 * PAD; textY = PAD }
+            is ShowPage.Switch, is ShowPage.Go -> {
+                h = max(118f, textH + 2 * PAD + 8f); textY = (h - textH) / 2
+                if (!c.off) hot = hot(c.title, x, y, x + w, y + h) { if (k is ShowPage.Switch) k.flip() else (k as ShowPage.Go).run() }
+            }
+            is ShowPage.Choice -> {
+                val room = w - L - R
+                val icon = k.curve != null
+                val widest = k.options.maxOf { chipText.measureText(it) } + 40f + if (icon) 46f * f + 12f else 0f
+                // Så få linjer som mulig, og like brede knapper
+                var lines = 1
+                while (lines < k.options.size && ceil(k.options.size / lines.toFloat()).let { it * widest + (it - 1) * CHIP_GAP } > room) lines++
+                val per = ceil(k.options.size / lines.toFloat()).toInt()
+                val cw = (room - (per - 1) * CHIP_GAP) / per
+                val chipsH = lines * chipH + (lines - 1) * CHIP_GAP
+                val need = PAD + textH + MID + chipsH + PAD
+                h = max(206f, need)
+                val slack = (h - need) / 4
+                textY = PAD + slack
+                val top = y + h - PAD - slack - chipsH
+                k.options.forEachIndexed { i, o ->
+                    val l = x + L + i % per * (cw + CHIP_GAP); val t = top + i / per * (chipH + CHIP_GAP)
+                    val b = RectF(l, t, l + cw, t + chipH)
+                    chips += b to if (c.off) null else hot("${c.title}: $o", b.left, b.top, b.right, b.bottom) { if (i != k.selected) k.pick(i) }
+                }
+            }
+            is ShowPage.Slide -> {
+                val need = PAD + textH + MID + chipH + PAD
+                h = max(206f, need)
+                val slack = (h - need) / 4
+                textY = PAD + slack
+                val t = y + h - PAD - slack - chipH
+                // Minst like stor trykkflate som − og + har i Classic
+                val pm = max(100f, 64f * dpPoint)
+                minus.set(x + L, t, x + L + pm, t + chipH)
+                val end = x + w - R - percent.measureText("100 %") - 26f
+                plus.set(end - pm, t, end, t + chipH)
+                track.set(minus.right + 26f, t, plus.left - 26f, t + chipH)
+                if (!c.off) {
+                    val grow = max(0f, 48f * dpPoint - chipH) / 2
+                    less = hot("${c.title}: less", minus.left, t - grow, minus.right, t + chipH + grow) { step(this, -k.step) }
+                    more = hot("${c.title}: more", plus.left, t - grow, plus.right, t + chipH + grow) { step(this, k.step) }
+                    bar = SeekBar(context).apply {
+                        // Bare fingeren: selve glideren tegnes av flaten
+                        progressDrawable = ColorDrawable(0); thumb = null; background = null; setPadding(0, 0, 0, 0)
+                        max = k.max / k.step; progress = k.value / k.step; contentDescription = c.title
+                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onStartTrackingTouch(s: SeekBar) {}
+                            override fun onStopTrackingTouch(s: SeekBar) {}
+                            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                                if (p * k.step == k.value) return
+                                k.value = p * k.step; k.set(k.value); this@ShowroomCards.invalidate()
+                            }
+                        })
+                        this@ShowroomCards.addView(this)
+                    }
+                }
+            }
+        }
+    }
+
+    /** 1 dp i punkter på tegningen (bilskjermen: 230 dpi × tekststørrelsen). */
+    private val dpPoint get() = Ui.density / Showroom.scale(resources.displayMetrics.widthPixels, max(resources.displayMetrics.heightPixels, 1))
+
+    private fun step(c: Card, by: Int) { val s = c.c.kind as ShowPage.Slide; c.bar?.progress = (s.value + by).coerceIn(0, s.max) / s.step }
+
+    override fun placeOthers() = cards.forEach { c -> c.bar?.let { place(it, c.track) } }
+
+    override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ceil(tall * k).toInt())
+
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val box = RectF()
+
+    override fun paint(c: Canvas) = cards.forEach { d ->
+        val kind = d.c.kind
+        val h = d.hot?.eased ?: 0f
+        // Navnet vokser litt og lyser; forklaringen står stille
+        c.save()
+        c.translate(d.x + L, d.y + d.textY)
+        val wide = d.title.widest(); val grow = 1 + min(0.08f, 20f / max(wide, 1f)) * h
+        c.save(); c.scale(grow, grow, 0f, d.title.height / 2f)
+        Showroom.halo(c, d.title, 0f, 0f, color, 0.85f * min(h * light, 1f))
+        d.title.draw(c); c.restore()
+        d.text?.let { c.translate(0f, d.title.height + 2f); it.draw(c) }
+        c.restore()
+        when (kind) {
+            is ShowPage.Switch -> switch(c, d.x + d.w - R - SW, d.y + d.h / 2, kind.on, d.dim)
+            is ShowPage.Go -> c.drawText("›", d.x + d.w - R - arrow.measureText("›"), d.y + d.h / 2 + 46f * f * 0.24f, arrow)
+            is ShowPage.Choice -> {
+                val order = d.chips.indices.sortedBy { d.chips[it].second?.eased ?: 0f }       // den som vokser, ligger øverst
+                if (d.dim < 1f) c.saveLayerAlpha(d.x, d.y - 10f, d.x + d.w, d.y + d.h + 10f, 128)
+                order.forEach { i ->
+                    val (r, hot) = d.chips[i]
+                    val icon = kind.curve?.let { CurveIcon(it(i), Showroom.WHITE, 1.4375f * f) }
+                    Showroom.button(c, r, kind.options[i], chipText, i == kind.selected, color, hot?.eased ?: 0f, light, icon = icon)
+                }
+                if (d.dim < 1f) c.restore()
+            }
+            is ShowPage.Slide -> {
+                if (d.dim < 1f) c.saveLayerAlpha(d.x, d.y - 10f, d.x + d.w, d.y + d.h + 10f, 128)
+                Showroom.button(c, d.minus, "−", stepText, false, color, d.less?.eased ?: 0f, light)
+                Showroom.button(c, d.plus, "+", stepText, false, color, d.more?.eased ?: 0f, light)
+                slider(c, d.track, kind.value / kind.max.toFloat())
+                val t = "${kind.value} %"
+                c.drawText(t, d.x + d.w - R - percent.measureText(t), d.track.centerY() - (percent.ascent() + percent.descent()) / 2, percent)
+                if (d.dim < 1f) c.restore()
+            }
+            is ShowPage.Note -> Unit
+        }
+        if (kind !is ShowPage.Note) Showroom.underLine(c, d.x, d.y + d.h + 7f, d.x + d.w)
+    }
+
+    private fun switch(c: Canvas, x: Float, cy: Float, on: Boolean, dim: Float) {
+        box.set(x, cy - SH / 2, x + SW, cy + SH / 2)
+        if (on) Showroom.halo(c, box, SH / 2, 20f, color, 0.45f * dim)
+        p.shader = null
+        p.color = Showroom.alpha(if (on) Showroom.mix(color, 0.72f) else Showroom.TRACK, dim); c.drawRoundRect(box, SH / 2, SH / 2, p)
+        p.color = Showroom.alpha(if (on) Showroom.WHITE else 0xFFA7AFBF.toInt(), dim)
+        c.drawCircle(if (on) x + SW - 25f else x + 25f, cy, 20f, p)
+    }
+
+    private fun slider(c: Canvas, t: RectF, share: Float) {
+        val y = t.centerY(); val x = t.left + t.width() * share
+        p.shader = null; p.color = Showroom.TRACK
+        box.set(t.left, y - 6, t.right, y + 6); c.drawRoundRect(box, 6f, 6f, p)
+        if (share > 0f) {
+            box.right = max(x, t.left + 12f)
+            p.color = Showroom.WHITE
+            p.shader = LinearGradient(t.left, 0f, box.right, 0f, Showroom.alpha(color, 0.4f), color, Shader.TileMode.CLAMP)
+            c.drawRoundRect(box, 6f, 6f, p); p.shader = null
+        }
+        Showroom.spot(c, x, y, 46f, 46f, color, 0.95f)
+        p.color = Showroom.WHITE; c.drawCircle(x, y, 20f, p)
+    }
+}

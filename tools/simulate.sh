@@ -308,6 +308,9 @@ adb shell am start -W -n "$L" --ez demo true --es show home $EXTRA > /dev/null; 
 # Pilboksen med eierens tekststørrelse (Large) og lang veitekst: hele linjer, ingenting kuttet (PLAN 2.16)
 adb shell am start -W -n "$L" --ez demo true --ef uiscale 1.15 --ei signpos 3 --ei signsize 2 --ez navlong true --es show nav $EXTRA > /dev/null
 shot 25-pilboks-stor-skrift 5
+# Utseendet «Showroom»: egne bilder og minnemåling, etter alle stegene i Classic (bare på bilskjermens mål)
+CLASSIC="$OUT/logcat-stream.txt"
+if [ "$W" = 1920 ] && [ "$H" = 720 ]; then CLASSIC="$OUT/logcat-classic.txt"; . tools/sim-showroom.sh; fi
 # CarLink Diagnose: batterifanen med oppdiktede tall
 if [ -f ut/CarLink-Diagnose.apk ]; then
   adb install -r -g ut/CarLink-Diagnose.apk
@@ -337,7 +340,8 @@ adb logcat -d > "$OUT/logcat.txt"
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
   [ -f "$OUT/hjem-start.txt" ] && { echo; cat "$OUT/hjem-start.txt"; }
   echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
-  [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$OUT/logcat-stream.txt" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
+  [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$CLASSIC" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
+  [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; echo; cat "$OUT/minne-utseende.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null

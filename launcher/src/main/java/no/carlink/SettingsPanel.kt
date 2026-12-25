@@ -21,9 +21,13 @@ import kotlin.math.min
  * Innstillinger i samme stil som app-oversikten: uskarp, røykfarget bakgrunn, farger fra coveret,
  * gjennomsiktige flater. Grupper til venstre, valg (brytere og valgknapper) til høyre.
  * Store trykkflater, så det er lett å bruke med joystick på avstand.
+ *
+ * Utseendet Showroom (Settings → Screen → Look) viser de samme sidene i [ShowroomMenu]: funksjonene under (music, map, …) beskriver sidene
+ * for begge, og [into] er siden som da fylles ut i stedet for at det lages rader her.
  */
 @SuppressLint("ViewConstructor")
-class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : GlassOverlay(ctx, blurTarget) {
+class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
+    GlassOverlay(ctx, blurTarget, floor = if (Look.showroom(ctx)) Showroom.menuFloor() else null) {
 
     /** Det menyen trenger fra hjemmeskjermen. */
     interface Host {
@@ -38,6 +42,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         fun openJoystickTraining()
         fun mockGpsChanged(on: Boolean)
         fun uiScaleChanged()
+        fun lookChanged()
         fun demoChanged(on: Boolean)
         fun pointerChanged()
         fun openNotificationAccess()
@@ -60,7 +65,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     }
 
     private val box = LinearLayout(ctx)
-    override val body: View get() = box
+    override val body: View get() = room ?: box
     private val title = ctx.label("Settings", 24f, C.TEXT, true)
     private val status = ctx.label("", 13f, 0xB3FFFFFF.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val groups = LinearLayout(ctx)
@@ -70,8 +75,16 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     /** Undermeny som er åpen i gjeldende gruppe (null = gruppens hovedside). */
     private var sub: String? = null
     private var theme = Ambient.theme.value
+    private var into: ShowPage? = null
+    /** Der menyen skal åpnes i Showroom neste gang (en bestemt side); ellers begynner den alltid med kategoriene. */
+    private var openAt: List<Int>? = null
+    private val room = if (Look.showroom(ctx)) ShowroomMenu(ctx, Pages()) else null
 
     init {
+        if (room != null) addView(room, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) else buildFrame(ctx)
+    }
+
+    private fun buildFrame(ctx: Context) {
         box.orientation = LinearLayout.VERTICAL
         box.isClickable = true   // trykk i menyen skal ikke lukke den
 
@@ -100,7 +113,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     override fun onStart(scope: CoroutineScope) {
         super.onStart(scope)
-        scope.launch { Hub.status.collect { status.text = it } }
+        scope.launch { Hub.status.collect { if (room != null) room.status = it else status.text = it } }
         // The updates page follows the updater live (checking, downloading, installed …)
         scope.launch { kotlinx.coroutines.flow.combine(Updater.status, Updater.available) { a, b -> a to b }
             .collect { if (isOpen && current == Group.UPDATES) build() } }
@@ -108,21 +121,32 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        if (room != null) return
         (box.layoutParams as LayoutParams).apply { width = min((w * 0.8f).toInt(), 1400.dp); height = (h * 0.86f).toInt() }
         box.requestLayout()
     }
 
-    override fun onOpening() = build()
+    override fun onOpening() { if (room != null) { room.show(openAt ?: emptyList()); openAt = null } else build() }
+    override fun onClosed() { room?.release() }
 
     /** Åpne direkte på en gruppe (brukes av simuleringen). */
     fun showPage(name: String, subPage: String? = null) {
         // «Phone» er en undermeny i «Connection»
         val phone = name == "PHONE"
+        if (room != null) {
+            val g = Group.entries.firstOrNull { it.name == if (phone) "LINK" else name } ?: return
+            val s = if (phone) "Phone" else subPage
+            val i = s?.let { page(g, null).subs.indexOfFirst { p -> p.name == it } } ?: -1
+            openAt = listOf(g.ordinal) + if (i >= 0) listOf(i) else emptyList()
+            if (isOpen) onOpening()
+            return
+        }
         runCatching { Group.valueOf(if (phone) "LINK" else name) }.getOrNull()?.let { current = it; sub = if (phone) "Phone" else subPage; if (isOpen) build() }
     }
 
     /** Tilbake (eier, 20. desember 2026): fra en undermeny ett nivå opp, som «‹» øverst. Gir false når det ikke er noe å gå tilbake til. */
     fun back(): Boolean {
+        if (room != null) return room.back().also { if (it) AppLog.i("ui", "back → settings ${if (room.depth == 0) "categories" else current.label}") }
         val s = sub ?: return false
         sub = null; build()
         AppLog.i("ui", "back → settings ${current.label} (from $s)")
@@ -131,12 +155,13 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     override fun onTheme(t: Ambient.Theme) {
         theme = t
-        if (isOpen) build()
+        if (isOpen && room == null) build()
     }
 
     // ---------------------------------------------------------------- oppbygging
 
     private fun build() {
+        if (room != null) { room.rebuild(); return }
         val t = theme
         pageCard.background = rounded(0x14FFFFFF, 18, 0x29FFFFFF)
         groups.removeAllViews()
@@ -154,6 +179,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             addView(context.label(s, 18f, C.TEXT, true))
             setOnClickListener { sub = null; build() }
         })
+        fillPage()
+    }
+
+    /** Innholdet på siden [current]/[sub], likt i begge utseendene. */
+    private fun fillPage() {
         when (current) {
             Group.MUSIC -> music()
             Group.MAP -> map()
@@ -164,6 +194,31 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             Group.UPDATES -> updates()
             Group.ANDROID -> Unit
         }
+    }
+
+    /** Siden for [group], eller undermenyen [name] i den, for Showroom. */
+    private fun page(group: Group, name: String?): ShowPage {
+        val g = current; val s = sub
+        val out = ShowPage()
+        into = out
+        try { current = group; sub = name; fillPage() } finally { into = null; current = g; sub = s }
+        return out
+    }
+
+    private inner class Pages : ShowroomMenu.Book {
+        override val groups = Group.entries.map { ShowPage.Sub(it.label, null, it.icon) }
+        override fun page(group: Int, sub: String?) = this@SettingsPanel.page(Group.entries[group], sub)
+        override fun outside(group: Int) = (Group.entries[group] == Group.ANDROID).also { if (it) host.openAndroidSettings() }
+        override fun moved(group: Int?, sub: String?) { current = group?.let { Group.entries[it] } ?: Group.MUSIC; this@SettingsPanel.sub = sub }
+        override fun close() = this@SettingsPanel.close()
+    }
+
+    /** Ikonet til en undermeny i Showroom. */
+    private fun subIcon(name: String) = when (name) {
+        "Speed limit" -> R.drawable.ic_sub_sign; "Pointer" -> R.drawable.ic_sub_pointer; "Learning" -> R.drawable.ic_sub_learn
+        "Car buttons" -> R.drawable.ic_sub_wheel; "Tools" -> R.drawable.ic_sub_tool; "Brightness" -> R.drawable.ic_sub_sun
+        "Car screen" -> R.drawable.ic_sub_car; "Display" -> R.drawable.ic_sub_text; "Look" -> R.drawable.ic_mark_cover
+        "Phone" -> R.drawable.ic_phone; else -> R.drawable.ic_settings
     }
 
     private fun music() {
@@ -340,8 +395,25 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                 submenu("Brightness", if (Brightness.enabled(context)) Brightness.status(context) else "Automatic brightness is off")
                 submenu("Car screen", "Start screen, door warning, climate pop-up and side panel")
                 submenu("Display", "Text size, keyboard, animations and system bars")
+                submenu("Look", "Choose the look of CarLink, the cover and the icons")
                 toggle("Screen off: completely dark", "Turns the backlight off, not just a black picture. Touch, joystick or any button wakes it; so does reversing",
                     PanelOff.wanted(context)) { context.prefs().edit().putBoolean("panelOff", it).apply() }
+            }
+            "Look" -> {
+                val p = context.prefs()
+                choice("Look", "Classic is the look CarLink has had until now. Showroom has a dark floor and floating icons",
+                    Look.entries.map { it.label }, Look.of(context).ordinal) {
+                    p.edit().putString(Look.KEY, Look.entries[it].name).apply(); host.lookChanged()
+                }
+                // Gjelder bare Showroom, og vises bare der
+                into?.let { page ->
+                    page.cards += ShowPage.Card("Cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",
+                        ShowPage.Slide(Look.COVER_DIM_MAX, Look.COVER_DIM_STEP, Look.coverDim(context)) { v -> p.edit().putInt(Look.COVER_DIM, v).apply() })
+                    choice("Icon colours", "The icons at the top of the home screen. The app logos keep their colours",
+                        Look.iconColours, if (Look.whiteIcons(context)) 1 else 0) { p.edit().putInt(Look.ICON_COLOURS, it).apply() }
+                    choice("Icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
+                        Look.iconBackgrounds, if (Look.outlineIcons(context)) 1 else 0) { p.edit().putInt(Look.ICON_BACKGROUND, it).apply() }
+                }
             }
             "Brightness" -> {
                 val b = Brightness.enabled(context)
@@ -422,7 +494,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
                     context.prefs().edit().putBoolean("doorCard", it == 0).apply()
                     if (it == 1) Doors.original(context, true)
                 }
-                if (CarViews.has(context) || CarViews.hasOpen(context) || CarViews.hasTop(context) || CarViews.path(context, CarViews.STARTUP) != null) action("Car pictures from the phone", "Used in the door warning, kept only on this screen. Tap to delete them and use the standard pictures") { CarViews.clear(context); refresh() }
+                if (CarViews.has(context) || CarViews.hasOpen(context) || CarViews.hasTop(context) || CarViews.path(context, CarViews.STARTUP) != null ||
+                    CarViews.path(context, CarViews.MENU) != null || CarViews.path(context, CarViews.LOGO) != null) action("Car pictures from the phone", "Used in the door warning, kept only on this screen. Tap to delete them and use the standard pictures") { CarViews.clear(context); refresh() }
                 else action("Car pictures from the phone", "Share two PNG pictures of your car (from the side, and one with «bak» in its name from behind) to «Send to car» on the phone") {}
                 choice("Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
                     listOf("Show", "Hide"), if (context.prefs().getBoolean("hideSidePanel", false)) 1 else 0) {
@@ -492,7 +565,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
             Updater.autoCheck(context)) { context.prefs().edit().putBoolean("autoUpdate", it).apply() }
         action("Send log to Claude", "What CarLink did the last 7 days and the system recently – sent to the phone, share it from there") { host.sendLog() }
         // Kilden til ordlistene i tastaturet (lisensen krever at den står her)
-        page.addView(context.label("Keyboard word lists: FrequencyWords by Hermit Dave (github.com/hermitdave/FrequencyWords), CC BY-SA 4.0", 13f, android.graphics.Color.WHITE).apply { setPadding(4.dp, 10.dp, 4.dp, 4.dp) })
+        val words = "Keyboard word lists: FrequencyWords by Hermit Dave (github.com/hermitdave/FrequencyWords), CC BY-SA 4.0"
+        if (!note(words, Showroom.SUB)) page.addView(context.label(words, 13f, android.graphics.Color.WHITE).apply { setPadding(4.dp, 10.dp, 4.dp, 4.dp) })
         // Diagnoseappen: installeres herfra første gang, kan så åpnes herfra
         val dv = DiagnoseLink.installedVersion(context)
         val dst = DiagnoseLink.status.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
@@ -511,9 +585,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     fun refresh() { if (isOpen) build() }
 
     private fun phone() {
-        if (!CarPhone.allowed.value) page.addView(context.label(
-            if (!Hub.connected.value) "The phone is not connected" else "Not allowed on the phone yet: open CarLink Sender on the phone and tap «Calls and messages in the car».",
-            14f, 0xFFFFC83D.toInt()).apply { setPadding(0, 4.dp, 0, 8.dp) })
+        if (!CarPhone.allowed.value) {
+            val why = if (!Hub.connected.value) "The phone is not connected" else "Not allowed on the phone yet: open CarLink Sender on the phone and tap «Calls and messages in the car»."
+            if (!note(why, Showroom.AMBER)) page.addView(context.label(why, 14f, 0xFFFFC83D.toInt()).apply { setPadding(0, 4.dp, 0, 8.dp) })
+        }
         val p = context.prefs()
         toggle("Call window", "Shows who is calling, with Answer, Decline and Hang up. The sound still goes through the car",
             CarPhone.windowOn(context)) { p.edit().putBoolean("phoneUiWindow", it).apply() }
@@ -574,6 +649,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
         }
     }
 
+    /** Showroom: raden legges på siden som fylles ut, i stedet for å bygges her. Gir false i Classic. */
+    private fun card(title: String, text: String?, kind: ShowPage.Kind): Boolean { val p = into ?: return false; p.cards += ShowPage.Card(title, text, kind); return true }
+    private fun note(text: String, color: Int) = card(text, null, ShowPage.Note(color))
+
     private fun rowBox(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, 12.dp, 0, 12.dp)
@@ -587,6 +666,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     }
 
     private fun toggle(title: String, sub: String?, value: Boolean, set: (Boolean) -> Unit) {
+        if (card(title, sub, ShowPage.Switch(value) { set(!value); build() })) return
         val r = rowBox()
         val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         line.addView(texts(title, sub), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
@@ -604,6 +684,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     /** [curve]: valgfri liten kurve foran hvert valg – lysnivået (0 = mørkt, 1 = lyst) over tid (0–1). */
     private fun choice(title: String, sub: String?, options: List<String>, selected: Int,
                        curve: ((Int) -> ((Double) -> Double))? = null, pick: (Int) -> Unit) {
+        if (card(title, sub, ShowPage.Choice(options, selected, curve) { pick(it); build() })) return
         val r = rowBox()
         r.addView(texts(title, sub))
         val chips = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 0) }
@@ -632,6 +713,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
 
     /** Raden som nettopp ble laget, gjelder ikke nå: grå, og kan ikke trykkes på. Det som er valgt, står. */
     private fun notUsed() {
+        into?.let { it.cards.last().off = true; return }
         fun off(v: View) { v.isClickable = false; v.isEnabled = false; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) off(v.getChildAt(i)) }
         page.getChildAt(page.childCount - 1)?.let { it.alpha = 0.4f; off(it) }
     }
@@ -639,9 +721,14 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     /** Styrken på den smarte magneten: dra med fingeren, eller trykk − og + (enklest med joysticken). Raden bygges ikke på nytt imens. */
     private fun strength(magnet: MagnetPointer.Choice) {
         val step = MagnetPointer.STRENGTH_STEP
+        val help = if (magnet.on) "How much the magnet helps. Higher: you move less and it takes hold from further away. 25 % is standard"
+            else "Turn on Smart magnet to change this"
+        if (card("Strength", help, ShowPage.Slide(MagnetPointer.STRENGTH_MAX, step, magnet.strength) { context.prefs().edit().putInt(MagnetPointer.STRENGTH, it).apply() })) {
+            if (!magnet.on) notUsed()
+            return
+        }
         val r = rowBox()
-        r.addView(texts("Strength", if (magnet.on) "How much the magnet helps. Higher: you move less and it takes hold from further away. 25 % is standard"
-            else "Turn on Smart magnet to change this"))
+        r.addView(texts("Strength", help))
         val value = context.label("${magnet.strength} %", 16f, C.TEXT, true).apply { gravity = Gravity.CENTER }
         val bar = SeekBar(context).apply {
             max = MagnetPointer.STRENGTH_MAX / step; progress = magnet.strength / step
@@ -688,9 +775,13 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) : Gl
     }
 
     /** Rad som åpner en undermeny. */
-    private fun submenu(title: String, summary: String?) = action(title, summary) { sub = title; build() }
+    private fun submenu(title: String, summary: String?) {
+        into?.let { it.subs += ShowPage.Sub(title, summary, subIcon(title)); return }
+        action(title, summary) { sub = title; build() }
+    }
 
     private fun action(title: String, sub: String?, run: () -> Unit) {
+        if (card(title, sub, ShowPage.Go(run))) return
         val r = rowBox()
         val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         line.addView(texts(title, sub), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))

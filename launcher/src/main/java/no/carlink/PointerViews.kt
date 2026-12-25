@@ -16,7 +16,9 @@ internal class GlowView(ctx: Context) : View(ctx) {
     private var now: Rect? = null
     private var shownLevel = -1
 
-    fun show(t0: Rect?) {
+    fun show(target: Rect?) {
+        // En knapp i utseendet Showroom vokser i stedet (den tegner det selv). Alt annet lyses opp som før
+        val t0 = if (Hover.take(target)) null else target
         val level = context.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT)
         // Svært store flater lyses ikke opp
         val t = t0?.takeIf { level > 0 && it.width().toLong() * it.height() < width.toLong() * height / 8 }

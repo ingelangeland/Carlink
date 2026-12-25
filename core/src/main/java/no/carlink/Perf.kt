@@ -243,8 +243,24 @@ object Perf {
                 if (partsOn) addEarly(m)
                 if (Build.VERSION.SDK_INT >= 26 && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
                 stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, m)
+                if (slides.isNotEmpty()) slides.forEach { it.add(
+                    if (Build.VERSION.SDK_INT >= 26) m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) / 1_000_000 else SystemClock.uptimeMillis(),
+                    m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000) }
             }, h)
         }
+    }
+
+    // ---- Glidningene i menyen (Showroom): én linje per glidning. Tomt = koster ingenting.
+    private val slides = java.util.concurrent.CopyOnWriteArrayList<SlideFrames>()
+
+    fun slideStart(what: String): SlideFrames = SlideFrames(what, SystemClock.uptimeMillis()).also { slides.add(it) }
+
+    /** Tidene for de siste bildene kommer litt etterpå, derfor skrives linja 0,4 s senere (ikke på skjermtråden). */
+    fun slideEnd(s: SlideFrames) {
+        s.end(SystemClock.uptimeMillis())
+        val h = frameThread
+        if (h == null) { slides.remove(s); return }
+        h.postDelayed({ slides.remove(s); AppLog.i("perf", s.line()) }, 400)
     }
 
     private fun addEarly(m: FrameMetrics) {

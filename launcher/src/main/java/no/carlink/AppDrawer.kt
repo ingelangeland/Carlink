@@ -37,12 +37,14 @@ import kotlin.math.min
  *  - øverst: velg om apper åpnes i fullskjerm, høyre tredjedel, delt skjerm eller vindu
  */
 @SuppressLint("ViewConstructor")
-class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) {
+class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget, floor = if (Look.showroom(ctx)) Showroom.roomFloor() else null) {
     private companion object { const val PREBUILD_AFTER_MS = 3_000L; const val ROW_EVERY_MS = 60L }
 
 
     private val panel = LinearLayout(ctx)
-    override val body: View get() = panel
+    /** Utseendet Showroom: samme apper, rekkefølge og valg, tegnet i [ShowroomApps]. */
+    private val room = if (Look.showroom(ctx)) ShowroomApps(ctx, { openApp(it, Launch.defaultMode(context)) }, { v, a -> appMenu(v, a) }, { hintText() }) else null
+    override val body: View get() = room ?: panel
     private val modeRow = LinearLayout(ctx)
     private val hint = ctx.label("", 12f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER }
     private val scroll = android.widget.ScrollView(ctx)
@@ -57,7 +59,9 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
     private val colW = 112.dp
     private val rowH = 118.dp
 
-    init {
+    init { if (room != null) addView(room, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) else buildFrame(ctx) }
+
+    private fun buildFrame(ctx: Context) {
         panel.orientation = LinearLayout.VERTICAL
         panel.gravity = Gravity.CENTER_HORIZONTAL
         modeRow.orientation = LinearLayout.HORIZONTAL
@@ -87,6 +91,7 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
     override fun onStart(scope: CoroutineScope) {
         super.onStart(scope)
         scopeNow = scope
+        if (room != null) { scope.launch { AppCatalog.apps.collect { apps = it; room.set(it) } }; return }
         // Rutenettet bygges på forhånd (skjult), så det er klart når oversikten åpnes – men ikke midt i oppstarten: der tok det
         // skjermtråden mens de første bildene skulle vises (tidslinjen 20. desember). Nå litt etter, én rad om gangen.
         // Åpnes oversikten før det, bygges alt med en gang.
@@ -95,7 +100,10 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
 
     }
 
+    override fun onClosed() { room?.release() }
+
     override fun onOpening() {
+        if (room != null) { room.opening(); return }
         buildModeRow()
         layoutGrid()
     }
@@ -104,10 +112,10 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        post { layoutGrid() }
+        if (room == null) post { layoutGrid() }
     }
 
-    override fun onTheme(t: Ambient.Theme) = styleModeRow(t)
+    override fun onTheme(t: Ambient.Theme) { if (room != null) room.theme(t) else styleModeRow(t) }
 
     /**
      * Appene legges i rader som hver er sentrert (også den siste, ufullstendige raden).
@@ -187,7 +195,12 @@ class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) 
             v.background = if (on) rounded(t.accent, 20) else rounded(Ambient.alpha(Ambient.deep(t.dark), 0x80), 20, 0x33FFFFFF)
             v.setTextColor(if (on && darkText) 0xFF101418.toInt() else 0xFFFFFFFF.toInt())
         }
-        hint.text = when {
+        hint.text = hintText()
+    }
+
+    private fun hintText(): String {
+        val cur = Launch.defaultMode(context)
+        return when {
             cur == Launch.Mode.RIGHT_THIRD && !Launch.windowsSupported(context) ->
                 "This screen has no window mode – the app opens in split screen. Drag the divider to ⅓."
             cur == Launch.Mode.WINDOW && !Launch.windowsSupported(context) ->
