@@ -40,7 +40,7 @@ object CoverRules {
  * [sharp] (det skarpe coveret) og høyden, og [ratio] = høyde / bredde.
  */
 class CoverLight(private val ratio: Float, private val sharp: Float, private val lum: (Float, Float) -> Float) {
-    /** ([x], [y]) = andel av skjermen, [dim] = Cover dimming i prosent. */
+    /** ([x], [y]) = andel av skjermen, [dim] = Album cover dimming i prosent. */
     fun at(x: Float, y: Float, dim: Int): Float {
         // Uskarpt: beskåret til skjermens form, forstørret 1,15, og jevnet ut
         val u = 0.5f + (x - 0.5f) / 1.15f; val v = 0.5f + (y - 0.5f) * ratio / 1.15f

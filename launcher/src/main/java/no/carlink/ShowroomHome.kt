@@ -83,7 +83,7 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
     private var white = CarLook.whiteIcons(ctx)
     private var outline = CarLook.outlineIcons(ctx)
 
-    /** Icon colours eller Icon background er endret. */
+    /** Top icon colours eller Top icon background er endret. */
     fun restyle() {
         val w = CarLook.whiteIcons(context); val o = CarLook.outlineIcons(context)
         if (w == white && o == outline) return
@@ -286,7 +286,7 @@ class HomeCover(ctx: Context) : HomePiece(ctx) {
     }
 }
 
-/** Det mørke feltet bak hurtigknappene på lyst cover (Icon background: Soft dark). Ligger under hele toppstripen, så det ikke demper teksten ved siden av. */
+/** Det mørke feltet bak hurtigknappene på lyst cover (Top icon background: Soft dark). Ligger under hele toppstripen, så det ikke demper teksten ved siden av. */
 @SuppressLint("ViewConstructor")
 class HomeField(ctx: Context, private val row: View) : View(ctx) {
     var field = 0f

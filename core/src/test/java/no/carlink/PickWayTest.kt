@@ -9,16 +9,16 @@ import java.io.File
 class PickWayTest {
     /** Hvert flervalg i menyen og hvordan det velges. Et nytt valg må føres opp her, så typen er bestemt av noen og ikke gjettet. */
     private val all = mapOf(
-        "Audio buffer (audio over Wi-Fi)" to SLIDER, "Sound wave" to LINES,
-        "Position" to LINES, "Size" to SLIDER, "Turns red at" to SLIDER,
-        "Smart magnet" to LINES, "Snap to buttons" to SLIDER, "Light up the button" to SLIDER, "Up and down" to SWAP, "Dot as mouse pointer" to LINES,
-        "Sound over buttons" to LINES, "Tone" to SWAP, "Sound volume" to SLIDER, "Joystick steps" to SWAP,
-        "Look" to SWAP, "Icon colours" to SWAP, "Icon size" to SLIDER, "Battery and weather" to SLIDER, "Icon background" to SWAP, "Battery, weather and sign background" to SWAP,
-        "Day level" to SLIDER_TURNED, "Night level" to SLIDER_TURNED, "Dusk and dawn" to SLIDER, "Start to dim before sunset" to SLIDER,
-        "Full light after sunrise" to SLIDER, "Evening (day to night)" to LINES, "Morning (night to day)" to LINES,
-        "Start picture" to SLIDER, "Car's start screen" to SLIDER, "Climate pop-up" to SWAP, "Open-door warning" to SWAP, "Car screen side panel" to SWAP,
-        "Size of text and buttons" to SLIDER, "On-screen keyboard" to LINES, "Android animations" to SLIDER, "Status and navigation bars" to SWAP,
-        "Phone menu" to SWAP,
+        "Wi-Fi audio buffer" to SLIDER, "Music wave style" to LINES,
+        "Sign position" to LINES, "Sign size" to SLIDER, "Warning starts at" to SLIDER,
+        "Smart magnet" to LINES, "Snap to buttons" to SLIDER, "Button highlight" to SLIDER, "Up/down direction" to SWAP, "Pointer size" to LINES,
+        "Button sound" to LINES, "Button sound tone" to SWAP, "Button sound volume" to SLIDER, "Steps per joystick push" to SWAP,
+        "Theme" to SWAP, "Top icon colours" to SWAP, "Top icon size" to SLIDER, "Battery and weather size" to SLIDER, "Top icon background" to SWAP, "Battery, weather and sign background" to SWAP,
+        "Daytime brightness" to SLIDER_TURNED, "Night brightness" to SLIDER_TURNED, "Twilight length" to SLIDER, "Evening dimming starts" to SLIDER,
+        "Morning full brightness" to SLIDER, "Evening dimming curve" to LINES, "Morning brightening curve" to LINES,
+        "Start-up picture" to SLIDER, "Car's own start-up screen" to SLIDER, "Climate pop-up" to SWAP, "Door warning style" to SWAP, "Car's side panel" to SWAP,
+        "Text and button size" to SLIDER, "On-screen keyboard" to LINES, "Animation speed" to SLIDER, "Status and navigation bars" to SWAP,
+        "Phone menu size" to SWAP,
     )
     private val source by lazy {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "launcher/src/main").isDirectory }
@@ -35,7 +35,7 @@ class PickWayTest {
     /** Batteri og vær står under Look, ikke Display (eier, 25. desember). */
     @Test fun batteryAndWeatherAreUnderLook() {
         val look = source.substringAfter("\"Look\" -> {").substringBefore("\"Brightness\" -> {"); val display = source.substringAfter("\"Display\" -> {").substringBefore("private fun access")
-        for (t in listOf("\"Battery and weather\"", "\"Battery and weather background\"")) { assertTrue(look.contains(t)); assertFalse(display.contains(t)) }
+        for (t in listOf("\"Battery and weather size\"", "\"Battery and weather background\"")) { assertTrue(look.contains(t)); assertFalse(display.contains(t)) }
     }
 
     @Test fun sliderStaysTwoSecondsAfterTheLastChoice() {

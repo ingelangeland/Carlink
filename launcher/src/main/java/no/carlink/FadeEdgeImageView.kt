@@ -22,7 +22,7 @@ class FadeEdgeImageView(ctx: Context) : AppCompatImageView(ctx) {
     private val oldPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val oldMatrix = Matrix()
 
-    /** Så mye svart over bildet (Cover dimming i Showroom), 0–1. Følger de tonede kantene. */
+    /** Så mye svart over bildet (Album cover dimming i Showroom), 0–1. Følger de tonede kantene. */
     var dim = 0f
         set(v) { if (field != v) { field = v; invalidate() } }
 

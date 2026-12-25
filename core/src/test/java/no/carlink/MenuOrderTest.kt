@@ -9,16 +9,16 @@ class MenuOrderTest {
     private fun shown(page: String, vararg hidden: String) = MenuOrder.pages.getValue(page).flatten().filter { it !in hidden }
     private fun rows(page: String, titles: List<String>) = MenuOrder.rows(page, titles)!!.map { r -> r.map { titles[it] } }
     private val pairs = listOf(
-        "Brightness" to ("Automatic brightness" to "Dim in tunnels"), "Brightness" to ("Day level" to "Night level"), "Brightness" to ("Start to dim before sunset" to "Full light after sunrise"),
-        "Brightness" to ("Evening (day to night)" to "Morning (night to day)"), "Look" to ("Look" to "Cover dimming"), "Look" to ("Icon size" to "Battery and weather"),
-        "Look" to ("Icon background" to "Battery, weather and sign background"), "Pointer" to ("Dot as mouse pointer" to "Fast response"), "Pointer" to ("Snap to buttons" to "Light up the button"),
-        "Pointer" to ("Make up for the sideways clicks" to "Up and down"), "Pointer" to ("Sound over buttons" to "Sound volume"), "Speed limit" to ("Show the speed limit" to "Road data"),
-        "Speed limit" to ("Position" to "Size"), "Speed limit" to ("Red speed when too fast" to "Turns red at"), "Car screen" to ("Start picture" to "Car's start screen"),
-        "Car screen" to ("Climate pop-up" to "Open-door warning"), "Car screen" to ("Car pictures from the phone" to "Car screen side panel"),
-        "Car buttons" to ("Home closes all windows" to "Menu is Back outside the home screen"), "Car buttons" to ("Menu button – one press" to "Home button – one press"),
+        "Brightness" to ("Automatic brightness" to "Dim in tunnels"), "Brightness" to ("Daytime brightness" to "Night brightness"), "Brightness" to ("Evening dimming starts" to "Morning full brightness"),
+        "Brightness" to ("Evening dimming curve" to "Morning brightening curve"), "Look" to ("Theme" to "Album cover dimming"), "Look" to ("Top icon size" to "Battery and weather size"),
+        "Look" to ("Top icon background" to "Battery, weather and sign background"), "Pointer" to ("Pointer size" to "Faster pointer"), "Pointer" to ("Snap to buttons" to "Button highlight"),
+        "Pointer" to ("Sideways notch correction" to "Up/down direction"), "Pointer" to ("Button sound" to "Button sound volume"), "Speed limit" to ("Speed limit sign" to "Saved road data"),
+        "Speed limit" to ("Sign position" to "Sign size"), "Speed limit" to ("Speeding warning" to "Warning starts at"), "Car screen" to ("Start-up picture" to "Car's own start-up screen"),
+        "Car screen" to ("Climate pop-up" to "Door warning style"), "Car screen" to ("My car pictures" to "Car's side panel"),
+        "Car buttons" to ("Home closes all windows" to "Menu button goes back"), "Car buttons" to ("Menu button – one press" to "Home button – one press"),
         "Car buttons" to ("Menu button – two presses" to "Home button – two presses"), "Car buttons" to ("Menu button – hold" to "Home button – hold"),
-        "Connection" to ("Fast Wi-Fi start" to "Reset the measured Wi-Fi times"), "Connection" to ("Make the screen visible for Bluetooth" to "Bluetooth settings"),
-        "Connection" to ("Restart the connection" to "Block the car screen maker's server"))
+        "Connection" to ("Faster Wi-Fi connection" to "Reset Wi-Fi learning"), "Connection" to ("Pair new Bluetooth phone" to "Bluetooth settings"),
+        "Connection" to ("Reconnect phone" to "Block tracking by screen maker"))
 
     /** Uansett hvilket valg som er skjult, og hvilken rekkefølge koden har. */
     @Test fun pairsAreNeverSplit() {

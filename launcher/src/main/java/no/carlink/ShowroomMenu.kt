@@ -80,7 +80,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     /** Valget streken under linjen øverst kommer fra. */
     private var underFrom = -1
     private var k = 1f
-    /** Størrelsen på teksten (Settings → Screen → Display → Size of text and buttons). 1 = som tegnet. */
+    /** Størrelsen på teksten (Settings → Screen → Display → Text and button size). 1 = som tegnet. */
     private val f = UiScale.factor(ctx)
     private val crumbs = Crumbs(ctx)
     private var pick: ShowroomPick? = null

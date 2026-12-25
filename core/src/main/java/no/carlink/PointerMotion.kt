@@ -3,7 +3,7 @@ package no.carlink
 import kotlin.math.abs
 
 /**
- * «Fast response» for musepekeren (Settings → Joystick → Pointer, 3.1.5). Uten Android – testet i PointerMotionTest på ekte
+ * «Faster pointer» i menyen (Settings → Joystick → Pointer, 3.1.5), «fast response» i koden og loggen: raskere svar fra musepekeren. Uten Android – testet i PointerMotionTest på ekte
  * joystickbevegelser fra bilen (bil-økten 20. desember 2026).
  *
  * Bilen sender stikkas posisjon bare ~16 ganger i sekundet (hvert 30–60 ms, i snitt 63 ms), og pekeren glatter ut for å ikke

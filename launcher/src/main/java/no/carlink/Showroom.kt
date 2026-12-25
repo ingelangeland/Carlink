@@ -62,11 +62,11 @@ object Showroom {
     /** Punkter på skjermen per punkt på tegningen. */
     fun scale(w: Int, h: Int) = min(w / W, h / H).takeIf { it > 0f } ?: 1f
 
-    /** Androids animasjoner er på (Settings → Screen → Display → Android animations). */
+    /** Androids animasjoner er på (Settings → Screen → Display → Animation speed). */
     fun moves(ctx: Context) = ctx.prefs().getInt("sysAnim", 0) != 2 &&
         (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
 
-    /** «Light up the button»: hvor sterkt det lyser under musa. 1 = som tegnet (Medium). */
+    /** «Button highlight»: hvor sterkt det lyser under musa. 1 = som tegnet (Medium). */
     fun light(ctx: Context) = floatArrayOf(0f, 0.5f, 1f, 1.6f)[ctx.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT).coerceIn(0, 3)]
 
     /** [share] av fargen, resten nesten svart. */

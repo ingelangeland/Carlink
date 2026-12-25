@@ -7,21 +7,21 @@ package no.carlink
 object MenuOrder {
     private fun row(vararg t: String) = t.toList()
     val pages: Map<String, List<List<String>>> = mapOf(
-        "Brightness" to listOf(row("Automatic brightness", "Dim in tunnels"), row("Day level", "Night level"), row("Start to dim before sunset", "Full light after sunrise"),
-            row("Evening (day to night)", "Morning (night to day)"), row("Dusk and dawn")),
-        "Look" to listOf(row("Look", "Cover dimming"), row("Icon size", "Battery and weather"),
+        "Brightness" to listOf(row("Automatic brightness", "Dim in tunnels"), row("Daytime brightness", "Night brightness"), row("Evening dimming starts", "Morning full brightness"),
+            row("Evening dimming curve", "Morning brightening curve"), row("Twilight length")),
+        "Look" to listOf(row("Theme", "Album cover dimming"), row("Top icon size", "Battery and weather size"),
             // Det samme valget heter noe annet i Classic, der det ikke gjelder skiltet
-            row("Icon background", "Battery, weather and sign background", "Battery and weather background"), row("Icon colours")),
-        "Pointer" to listOf(row("Smart magnet", "Strength"), row("Dot as mouse pointer", "Fast response"), row("Snap to buttons", "Light up the button"),
-            row("Make up for the sideways clicks", "Up and down"), row("Sound over buttons", "Sound volume"), row("Tone")),
-        "Car buttons" to listOf(row("Home closes all windows", "Menu is Back outside the home screen"), row("Menu button – one press", "Home button – one press"),
+            row("Top icon background", "Battery, weather and sign background", "Battery and weather background"), row("Top icon colours")),
+        "Pointer" to listOf(row("Smart magnet", "Strength"), row("Pointer size", "Faster pointer"), row("Snap to buttons", "Button highlight"),
+            row("Sideways notch correction", "Up/down direction"), row("Button sound", "Button sound volume"), row("Button sound tone")),
+        "Car buttons" to listOf(row("Home closes all windows", "Menu button goes back"), row("Menu button – one press", "Home button – one press"),
             row("Menu button – two presses", "Home button – two presses"), row("Menu button – hold", "Home button – hold"),
-            row("Car's own system only when you ask for it", "Hold the scroll button to keep scrolling"), row("Pause music when the car's sound is off", "Joystick steps")),
-        "Speed limit" to listOf(row("Show the speed limit", "Road data"), row("Position", "Size"), row("Red speed when too fast", "Turns red at")),
-        "Car screen" to listOf(row("Start picture", "Car's start screen"), row("Climate pop-up", "Open-door warning"), row("Car pictures from the phone", "Car screen side panel"),
-            row("CarLink is the only home screen")),
-        "Connection" to listOf(row("Phone"), row("Fast Wi-Fi start", "Reset the measured Wi-Fi times"), row("Make the screen visible for Bluetooth", "Bluetooth settings"),
-            row("Restart the connection", "Block the car screen maker's server"), row("Demo mode")),
+            row("Lexus screen only on request", "Hold to keep scrolling"), row("Pause music on mute", "Steps per joystick push")),
+        "Speed limit" to listOf(row("Speed limit sign", "Saved road data"), row("Sign position", "Sign size"), row("Speeding warning", "Warning starts at")),
+        "Car screen" to listOf(row("Start-up picture", "Car's own start-up screen"), row("Climate pop-up", "Door warning style"), row("My car pictures", "Car's side panel"),
+            row("Hide car's home screen")),
+        "Connection" to listOf(row("Phone"), row("Faster Wi-Fi connection", "Reset Wi-Fi learning"), row("Pair new Bluetooth phone", "Bluetooth settings"),
+            row("Reconnect phone", "Block tracking by screen maker"), row("Demo mode")),
     )
 
     /** Radene på siden [page] som [titles] (i rekkefølgen fra koden) skal stå i, som plasser i [titles]. Null = siden har ingen egen rekkefølge. */

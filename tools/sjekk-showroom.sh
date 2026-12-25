@@ -17,11 +17,11 @@ least 'menu glide Joystick · Pointer → Joystick \(back\):' 1 "tilbake til Joy
 least 'menu glide Joystick → Settings \(back\):' 1 "tilbake til kategoriene"
 least 'menu glide Joystick → Joystick · Learning:' 1 "to raske trykk åpnet Learning"
 # Valgene i menyen, valgt med ett trykk på raden og ett i vinduet
-least 'ui: Light up the button: High' 1 "lyset på knappene valgt på slideren"
+least 'ui: Button highlight: High' 1 "lyset på knappene valgt på slideren"
 least 'ui: back → the choice closed' 1 "Tilbake lukket valgvinduet"
-least 'ui: Size of text and buttons: Large' 1 "tekststørrelsen valgt på slideren"
-least 'ui: Look: Classic' 1 "utseendet byttet med ett trykk på raden"
-n=$(count 'ui: Sound over buttons'); if [ "$n" = 0 ]; then echo "  OK   Tilbake endret ingenting"; else echo "  FEIL Tilbake endret lyden: $n"; ok=0; fi
+least 'ui: Text and button size: Large' 1 "tekststørrelsen valgt på slideren"
+least 'ui: Theme: Classic' 1 "utseendet byttet med ett trykk på raden"
+n=$(count 'ui: Button sound'); if [ "$n" = 0 ]; then echo "  OK   Tilbake endret ingenting"; else echo "  FEIL Tilbake endret lyden: $n"; ok=0; fi
 n=$(count 'caught WARN'); if [ "$n" = 0 ]; then echo "  OK   feil fanget: 0"; else echo "  FEIL feil fanget: $n"; ok=0; fi
 # I ro skal Showroom ikke tegne mer enn Classic (noen få bilder av tilfeldige grunner er lov: 1 i sekundet)
 if [ -z "$RC" ] || [ -z "$RS" ]; then echo "  FEIL bilder tegnet i ro: ikke målt"; ok=0

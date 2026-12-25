@@ -22,7 +22,7 @@ adb shell 'input tap 610 250; input tap 610 250'
 back; sleep 1; back; sleep 1
 page SCREEN Look;                    shot 28f-showroom-utseende 3
 page SCREEN Brightness;              shot 28g-showroom-lysstyrke 3
-# Valgvinduet: slider (Light up the button, High) som lukker seg selv etter 2 s, og linjer (Sound over buttons) som lukkes med Tilbake uten å
+# Valgvinduet: slider (Button highlight, High) som lukker seg selv etter 2 s, og linjer (Button sound) som lukkes med Tilbake uten å
 # endre noe. (Ikke lysstyrken: den bruker root, som emulatoren ikke har)
 page JOYSTICK Pointer; sleep 3
 adb shell input tap 1400 340;        shot 28t-showroom-valg-slider 2

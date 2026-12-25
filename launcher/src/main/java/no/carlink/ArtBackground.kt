@@ -75,7 +75,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         applyScrim(Ambient.theme.value)
     }
 
-    /** Cover dimming (Settings → Screen → Look). */
+    /** Album cover dimming (Settings → Screen → Look). */
     private fun applyDim() {
         val v = CarLook.coverDim(context)
         dimmer.setBackgroundColor((CoverRules.overBack(v) * 256).toInt() shl 24)

@@ -37,7 +37,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     var isOpen = false
         private set
-    /** Dekker hele skjermen selv om den bare demper (Phone menu: Full screen). */
+    /** Dekker hele skjermen selv om den bare demper (Phone menu size: Full screen). */
     protected open val coversAll get() = false
 
     /** Selve innholdet (panelet) som toner inn/ut. Settes av subklassen. */
