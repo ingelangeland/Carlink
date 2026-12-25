@@ -1,7 +1,7 @@
 # Utseendet «Showroom» (D7) – fasit for byggingen (PLAN 2.27)
 
 Valgt og låst av eieren 25. des. 2026 («Behold D7 som den er», «Ja, lås det»). Ingenting er bygget eller prøvd på bilskjermen.
-Bygges etter de andre punktene på lista. Bildene og kilden ligger bare på PC-en: `bilokt-resultat/forslag/utseende/runde3/`
+Flyttet fram av eieren samme dag: bygges nå på `bil-showroom` og tas med i bilturen for 3.11.0. Bildene og kilden ligger bare på PC-en: `bilokt-resultat/forslag/utseende/runde3/`
 (prøvesider `D7-prov-menyen.html` og `D7-prov-hjemmeskjermen.html`, kilde i `kilde/`).
 
 ## Rammen
