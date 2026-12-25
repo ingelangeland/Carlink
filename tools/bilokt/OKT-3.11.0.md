@@ -61,6 +61,8 @@ Bare det som er endret siden 0dcc0d1. Eieren bruker joysticken. Installer `CarLi
 | R9 | Én vanlig bilstart | av i 2 min, på | som før: hjemmeskjerm, musa, musikk |
 | R10 | Kjøretur med magneten av | kjører, sender logg | ingen feil i loggen, ingen tall verre enn 3.10.0 |
 
+**Resultat 25. des. 21:07–21:26:** R1–R4 og R6–R8 bestått (loggen `logg-r*.txt`). R5: ikonene vokser; eieren vil heller velge fast størrelse på pekeren (PLAN 2.32) og på ikonene (2.33).
+
 Ikke prøvd i bil når dette er gjort: samtalevinduet, meldingskortet, Legg på i en ekte samtale. Si det før eieren svarer ja.
 
 ## Merknader
