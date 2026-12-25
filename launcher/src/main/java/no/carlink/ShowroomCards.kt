@@ -78,7 +78,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         while (i < list.size) {
             if (list[i].kind is ShowPage.Note) { val c = card(list[i], 36f, y, 2 * COL + GAP_X); out += c; y += c.h + GAP_Y; i++; continue }
             val a = card(list[i], 36f, y, COL); out += a
-            val b = list.getOrNull(i + 1)?.takeIf { it.kind !is ShowPage.Note }?.let { card(it, 36f + COL + GAP_X, y, COL) }
+            val b = list.getOrNull(i + 1)?.takeIf { it.kind !is ShowPage.Note && !it.first }?.let { card(it, 36f + COL + GAP_X, y, COL) }
             b?.let { out += it }
             y += max(a.h, b?.h ?: 0f) + GAP_Y
             i += if (b == null) 1 else 2

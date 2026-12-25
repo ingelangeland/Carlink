@@ -185,8 +185,21 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         fillPage()
     }
 
-    /** Innholdet på siden [current]/[sub], likt i begge utseendene. */
+    /** Innholdet på siden [current]/[sub], likt i begge utseendene, i rekkefølgen fra [MenuOrder]. */
     private fun fillPage() {
+        val from = page.childCount
+        fillRows()
+        val name = sub ?: current.label; val out = into
+        if (out != null) {
+            val all = out.cards.toList()
+            MenuOrder.rows(name, all.map { it.title })?.let { rows -> out.cards.clear(); for (r in rows) r.forEachIndexed { i, c -> all[c].first = i == 0; out.cards += all[c] } }
+        } else {
+            val all = (from until page.childCount).map { page.getChildAt(it) }
+            MenuOrder.rows(name, all.map { it.tag as? String ?: "" })?.let { rows -> page.removeViews(from, all.size); rows.flatten().forEach { page.addView(all[it]) } }
+        }
+    }
+
+    private fun fillRows() {
         when (current) {
             Group.MUSIC -> music()
             Group.MAP -> map()
@@ -355,7 +368,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             }
             "Car buttons" -> {
                 toggle("Car's own system only when you ask for it", "The scroll button scrolls instead of opening the car's own system. " +
-                    "Open it with a button set to «Car's own system» below (Home twice as standard) – the reversing camera works as before",
+                    "Open it with a button set to «Car's own system» above (Home twice as standard) – the reversing camera works as before",
                     JoyMouseService.homeOnly(context)) {
                     context.prefs().edit().putBoolean("carHomeOnly", it).apply()
                     if (it) host.joyMouseChanged(context.prefs().getBoolean("joyMouse", false))
@@ -465,20 +478,13 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     }
                     // Kvelden: lyset fra dag (oppe) til natt (nede) i løpet av tiden over
                     choice(PickWay.LINES, "Evening (day to night)", "How the light goes down during that time",
-                        Brightness.curves.toList(), Brightness.curve(context),
-                        curve = { c -> { t -> 1 - Brightness.shapeOf(c, t) } }) {
+                        LightCurve.names, Brightness.curve(context), curve = { c -> { t -> 1 - LightCurve.shape(c, t) } }) {
                         context.prefs().edit().putInt("brightCurve", it).apply(); Brightness.tick(context)
                     }
-                    // Morgenen: bare der det gjør en forskjell. Valgene heter det som faktisk skjer om morgenen.
-                    val c = Brightness.curve(context)
-                    if (c == 1 || c == 2) {
-                        val opts = listOf(false, true)   // false = som før (kvelden baklengs), true = samme som kvelden
-                        choice(PickWay.SWAP, "Morning (night to day)", "How the light comes back around sunrise",
-                            opts.map { Brightness.curves[Brightness.dawnCurve(c, it)] },
-                            if (Brightness.dawnSame(context)) 1 else 0,
-                            curve = { i -> { t -> Brightness.shapeOf(Brightness.dawnCurve(c, opts[i]), t) } }) {
-                            context.prefs().edit().putBoolean("brightDawnSame", opts[it]).apply(); Brightness.tick(context)
-                        }
+                    // Morgenen: fra natt (nede) til dag (oppe)
+                    choice(PickWay.LINES, "Morning (night to day)", "How the light comes back around sunrise",
+                        LightCurve.names, Brightness.dawnCurve(context), curve = { c -> { t -> LightCurve.shape(c, t) } }) {
+                        context.prefs().edit().putInt(Brightness.DAWN_CURVE, it).apply(); Brightness.tick(context)
                     }
                     toggle("Dim in tunnels", "Uses the tunnel list from the Norwegian road database and the phone's GPS: " +
                         "dims just before the tunnel and all the way through long tunnels. Needs the phone; without it only the sun and the clock decide",
@@ -614,10 +620,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             CarNotifs.on(context)) { p.edit().putBoolean("notifShow", it).apply() }
         toggle("Notification pop-up", "A small card at the top when a new notification or message comes. The screen isn't dimmed",
             CarNotifs.popupOn(context)) { p.edit().putBoolean("notifPopup", it).apply() }
-        val hiddenApps = CarNotifs.hidden(context)
-        if (hiddenApps.isNotEmpty()) action("Hidden notification apps (${hiddenApps.size})", "Hidden with «Hide» in the notification list. Tap to show them all again") {
-            CarNotifs.showAll(context); refresh()
-        }
         choice(PickWay.SWAP, "Phone menu", "Favourites, recent calls and messages. The call window is always a pop-up. On the steering wheel, Hang up opens and closes the phone menu when you are not in a call",
             listOf("Pop-up", "Full screen"), if (CarPhone.fullOn(context)) 1 else 0) { p.edit().putBoolean("phoneUiFull", it == 1).apply() }
         toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
@@ -625,6 +627,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             JoyMouseService.phoneBlock(context)) { p.edit().putBoolean("phoneBlock", it).apply() }
         if (PhoneCache.exists(context)) action("Saved contacts and messages", "Kept encrypted on this screen and only readable while your phone is connected. Tap to delete them (the phone sends them again)") {
             askDelete("Delete the saved contacts and messages?", "The phone sends them again when it is connected") { CarPhone.clearSaved(context); refresh() }
+        }
+        // Sist, så den ikke skyver parene over når den dukker opp
+        val hiddenApps = CarNotifs.hidden(context)
+        if (hiddenApps.isNotEmpty()) action("Hidden notification apps (${hiddenApps.size})", "Hidden with «Hide» in the notification list. Tap to show them all again") {
+            CarNotifs.showAll(context); refresh()
         }
     }
 
@@ -665,7 +672,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
     private fun card(title: String, text: String?, kind: ShowPage.Kind): Boolean { val p = into ?: return false; p.cards += ShowPage.Card(title, text, kind); return true }
     private fun note(text: String, color: Int) = card(text, null, ShowPage.Note(color))
 
-    private fun rowBox(): LinearLayout = LinearLayout(context).apply {
+    private fun rowBox(title: String): LinearLayout = LinearLayout(context).apply {
+        tag = title
         orientation = LinearLayout.VERTICAL
         setPadding(0, 12.dp, 0, 12.dp)
         page.addView(this, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -679,7 +687,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     private fun toggle(title: String, sub: String?, value: Boolean, set: (Boolean) -> Unit) {
         if (card(title, sub, ShowPage.Switch(value) { set(!value); build() })) return
-        val r = rowBox()
+        val r = rowBox(title)
         val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         line.addView(texts(title, sub), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         line.addView(switchView(value), LinearLayout.LayoutParams(52.dp, 30.dp).apply { leftMargin = 16.dp })
@@ -697,7 +705,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
     private fun choice(way: PickWay, title: String, sub: String?, options: List<String>, selected: Int,
                        curve: ((Int) -> ((Double) -> Double))? = null, pick: (Int) -> Unit) {
         if (card(title, sub, ShowPage.Choice(way, options, selected, curve) { AppLog.i("ui", "$title: ${options[it]}"); pick(it); build() })) return
-        val r = rowBox()
+        val r = rowBox(title)
         r.addView(texts(title, sub))
         val chips = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 0) }
         val darkText = ColorUtils.calculateLuminance(theme.accent) > 0.5
@@ -739,7 +747,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             if (!magnet.on) notUsed()
             return
         }
-        val r = rowBox()
+        val r = rowBox("Strength")
         r.addView(texts("Strength", help))
         val value = context.label("${magnet.strength} %", 16f, C.TEXT, true).apply { gravity = Gravity.CENTER }
         val bar = SeekBar(context).apply {
@@ -813,7 +821,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     private fun action(title: String, sub: String?, run: () -> Unit) {
         if (card(title, sub, ShowPage.Go(run))) return
-        val r = rowBox()
+        val r = rowBox(title)
         val line = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         line.addView(texts(title, sub), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         line.addView(TextView(context).apply { text = "›"; textSize = 26f; setTextColor(0xB3FFFFFF.toInt()) })

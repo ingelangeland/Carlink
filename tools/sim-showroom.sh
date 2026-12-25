@@ -25,7 +25,7 @@ page SCREEN Brightness;              shot 28g-showroom-lysstyrke 3
 # Valgvinduet: slider (Light up the button, High) som lukker seg selv etter 2 s, og linjer (Sound over buttons) som lukkes med Tilbake uten å
 # endre noe. (Ikke lysstyrken: den bruker root, som emulatoren ikke har)
 page JOYSTICK Pointer; sleep 3
-adb shell input tap 490 340;         shot 28t-showroom-valg-slider 2
+adb shell input tap 1400 340;        shot 28t-showroom-valg-slider 2
 adb shell input tap 1533 400;        shot 28u-showroom-valg-slider-valgt 1
 sleep 4
 adb shell input tap 490 610;         shot 28v-showroom-valg-linjer 2

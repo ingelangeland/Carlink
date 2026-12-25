@@ -38,6 +38,8 @@ class ShowPage {
     class Card(val title: String, val text: String?, val kind: Kind) {
         /** Gjelder ikke nå: grå, og kan ikke trykkes på. */
         var off = false
+        /** Begynner på en ny rad (til venstre). */
+        var first = false
     }
     sealed interface Kind
     class Switch(val on: Boolean, val flip: () -> Unit) : Kind
