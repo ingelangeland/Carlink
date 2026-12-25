@@ -24,7 +24,7 @@ Etter hver installering: ingen tvungen stopp, og se etter en **ny** linje «mous
 | 12 | Kjøretur med den magneten eieren valgte | kjører som vanlig, sender logg etterpå | treffer lettere, ingen feil trykk |
 
 ## Showroom (2.27), etter punkt 7, parkert (ca. 15 min)
-Før S1 legger koordinatoren `menu-car` og `logo` fra `bilokt-resultat\showroom-bilder\` i appens `files/carviews/` (samme eier og rettigheter som
+Før S1 legger koordinatoren `menu-car.img` og `logo.img` fra `bilokt-resultat\showroom-bilder\` i appens `files/carviews/` (samme eier og rettigheter som
 filene som ligger der; dørbildene røres ikke). Eieren skal **ikke** sende dem fra telefonen: 3.10.0 der ville erstattet dørbildet.
 
 | # | Hva | Eier gjør | Godt nok |
