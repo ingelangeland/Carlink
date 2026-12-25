@@ -172,20 +172,31 @@ class Shine(private val color: Int, private val a: Float = 0.4f) : Drawable() {
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Raden som er valgt: lys nedenfra i fargen fra coveret, og en lys strek under. */
+/**
+ * Raden som er valgt: lys nedenfra i fargen fra coveret, og en lys strek under. Tegnes som én avrundet flate med fargeovergang, ikke som et
+ * strukket bilde klippet til formen: det siste fikk grafikken i Android 14-emulatoren til å krasje på 160 dpi (labkjøring 51808687173).
+ */
 class Chosen(private val radius: Float) : Drawable() {
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint()
-    private val clip = android.graphics.Path()
     private val box = RectF()
-    override fun onBoundsChange(b: android.graphics.Rect) { box.set(b); clip.reset(); clip.addRoundRect(box, radius, radius, android.graphics.Path.Direction.CW) }
-    override fun draw(c: Canvas) {
-        val b = bounds; val w = b.width().toFloat(); val a = Ambient.theme.value.accent
-        c.save(); c.clipPath(clip)
-        Showroom.spot(c, b.left + w * 0.3f, b.bottom.toFloat(), w * 0.74f, b.height() * 1.1f, a, 0.6f)
-        c.restore()
-        line.shader = LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f, intArrayOf(0x00FFFFFF, Showroom.WHITE, Showroom.mix(a, 0.7f, Showroom.WHITE), a and 0xFFFFFF),
+    private var made = 0
+    override fun onBoundsChange(b: android.graphics.Rect) { box.set(b); glow.shader = null }
+    /** Overgangene lages på nytt bare når raden får ny størrelse eller sangen ny farge. */
+    private fun make(a: Int) {
+        made = a
+        val w = box.width(); val white = Showroom.WHITE
+        glow.shader = RadialGradient(0f, 0f, 1f, Showroom.alpha(a, 0.6f), a and 0xFFFFFF, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setScale(max(1f, w * 0.74f), max(1f, box.height() * 1.1f)); postTranslate(box.left + w * 0.3f, box.bottom) })
+        }
+        line.shader = LinearGradient(box.left, 0f, box.right, 0f, intArrayOf(0x00FFFFFF, white, Showroom.mix(a, 0.7f, white), a and 0xFFFFFF),
             floatArrayOf(0f, 0.26f, 0.45f, 0.92f), Shader.TileMode.CLAMP)
-        c.drawRect(b.left.toFloat(), b.bottom - 2 * Ui.density, b.right.toFloat(), b.bottom.toFloat(), line)
+    }
+    override fun draw(c: Canvas) {
+        val a = Ambient.theme.value.accent
+        if (glow.shader == null || made != a) make(a)
+        c.drawRoundRect(box, radius, radius, glow)
+        c.drawRect(box.left, box.bottom - 2 * Ui.density, box.right, box.bottom, line)
     }
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}
