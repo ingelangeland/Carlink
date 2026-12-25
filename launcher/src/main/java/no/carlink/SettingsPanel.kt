@@ -27,7 +27,7 @@ import kotlin.math.min
  */
 @SuppressLint("ViewConstructor")
 class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
-    GlassOverlay(ctx, blurTarget, floor = if (Look.showroom(ctx)) Showroom.menuFloor() else null) {
+    GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroom(ctx)) Showroom.menuFloor() else null) {
 
     /** Det menyen trenger fra hjemmeskjermen. */
     interface Host {
@@ -78,7 +78,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
     private var into: ShowPage? = null
     /** Der menyen skal åpnes i Showroom neste gang (en bestemt side); ellers begynner den alltid med kategoriene. */
     private var openAt: List<Int>? = null
-    private val room = if (Look.showroom(ctx)) ShowroomMenu(ctx, Pages()) else null
+    private val room = if (CarLook.showroom(ctx)) ShowroomMenu(ctx, Pages()) else null
 
     init {
         if (room != null) addView(room, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) else buildFrame(ctx)
@@ -402,17 +402,17 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             "Look" -> {
                 val p = context.prefs()
                 choice("Look", "Classic is the look CarLink has had until now. Showroom has a dark floor and floating icons",
-                    Look.entries.map { it.label }, Look.of(context).ordinal) {
-                    p.edit().putString(Look.KEY, Look.entries[it].name).apply(); host.lookChanged()
+                    CarLook.entries.map { it.label }, CarLook.of(context).ordinal) {
+                    p.edit().putString(CarLook.KEY, CarLook.entries[it].name).apply(); host.lookChanged()
                 }
                 // Gjelder bare Showroom, og vises bare der
                 into?.let { page ->
                     page.cards += ShowPage.Card("Cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",
-                        ShowPage.Slide(Look.COVER_DIM_MAX, Look.COVER_DIM_STEP, Look.coverDim(context)) { v -> p.edit().putInt(Look.COVER_DIM, v).apply() })
+                        ShowPage.Slide(CarLook.COVER_DIM_MAX, CarLook.COVER_DIM_STEP, CarLook.coverDim(context)) { v -> p.edit().putInt(CarLook.COVER_DIM, v).apply() })
                     choice("Icon colours", "The icons at the top of the home screen. The app logos keep their colours",
-                        Look.iconColours, if (Look.whiteIcons(context)) 1 else 0) { p.edit().putInt(Look.ICON_COLOURS, it).apply() }
+                        CarLook.iconColours, if (CarLook.whiteIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_COLOURS, it).apply() }
                     choice("Icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
-                        Look.iconBackgrounds, if (Look.outlineIcons(context)) 1 else 0) { p.edit().putInt(Look.ICON_BACKGROUND, it).apply() }
+                        CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
                 }
             }
             "Brightness" -> {

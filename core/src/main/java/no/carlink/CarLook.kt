@@ -6,7 +6,7 @@ import android.content.Context
  * Utseendet på bilskjermen (Settings → Screen → Look, PLAN 2.27). Én lagret verdi, og bare dette stedet svarer på hvilket som gjelder.
  * En skjerm bygges med det utseendet som gjelder da; byttes det, bygges CarLink på nytt (ReceiverActivity), så bare det valgte ligger i minnet.
  */
-enum class Look(val label: String) {
+enum class CarLook(val label: String) {
     CLASSIC("Classic"), SHOWROOM("Showroom");
 
     companion object {

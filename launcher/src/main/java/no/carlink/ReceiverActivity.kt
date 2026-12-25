@@ -295,7 +295,7 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
         Perf.step("views")
-        AppLog.i("look", "look: ${Look.of(this).label}")
+        AppLog.i("look", "look: ${CarLook.of(this).label}")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -547,8 +547,8 @@ class ReceiverActivity : AppCompatActivity() {
         }
         // Simuleringen: utseendet (CLASSIC eller SHOWROOM). Bygges på nytt som når det byttes i Settings
         if (DemoFeeder.active && i.hasExtra("look")) AppLog.mirror = true
-        if (DemoFeeder.active && i.hasExtra("look") && Look.read(i.getStringExtra("look")) != Look.of(this)) {
-            prefs().edit().putString(Look.KEY, Look.read(i.getStringExtra("look")).name).apply()
+        if (DemoFeeder.active && i.hasExtra("look") && CarLook.read(i.getStringExtra("look")) != CarLook.of(this)) {
+            prefs().edit().putString(CarLook.KEY, CarLook.read(i.getStringExtra("look")).name).apply()
             setIntent(i); recreate(); return
         }
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)

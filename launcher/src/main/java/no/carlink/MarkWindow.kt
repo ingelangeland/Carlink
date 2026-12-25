@@ -44,7 +44,7 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
     private var steppedAt = -1_000_000L
     private var k = 1f
     /** Utseendet vinduet ble åpnet med. */
-    private var look = Look.CLASSIC
+    private var look = CarLook.CLASSIC
 
     val isOpen get() = root != null
     /** Når trykket som åpnet vinduet kom fra bilen. */
@@ -73,8 +73,8 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
                 return true        // trykk mellom flisene gjør ingenting
             }
         }
-        look = Look.of(ctx)
-        if (look == Look.SHOWROOM) v.background = Showroom.roomFloor() else v.setBackgroundColor(0xED080A0E.toInt())
+        look = CarLook.of(ctx)
+        if (look == CarLook.SHOWROOM) v.background = Showroom.roomFloor() else v.setBackgroundColor(0xED080A0E.toInt())
         session = s
         fill(v, s)
         v.alpha = 0f
@@ -155,7 +155,7 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
     private fun fill(root: FrameLayout, s: MarkSession) {
         root.removeAllViews()
         val f = s.function
-        if (look == Look.SHOWROOM) {
+        if (look == CarLook.SHOWROOM) {
             root.addView(ShowroomMark(ctx, k, s, { drawable(it) }, { fn -> s.pick(fn); steppedAt = SystemClock.elapsedRealtime(); fill(root, s); restart() },
                 { choose(it) }, { back() }, { close(MarkSession.End.CLOSE) }), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
             timeline = Timeline(ctx, f?.let { ShowroomMark.color(it) } ?: Ambient.theme.value.accent, k, fading = true).also { root.put(it, 36, 154, 1848, 6) }

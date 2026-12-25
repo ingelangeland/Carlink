@@ -37,13 +37,13 @@ import kotlin.math.min
  *  - øverst: velg om apper åpnes i fullskjerm, høyre tredjedel, delt skjerm eller vindu
  */
 @SuppressLint("ViewConstructor")
-class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget, floor = if (Look.showroom(ctx)) Showroom.roomFloor() else null) {
+class AppDrawer(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroom(ctx)) Showroom.roomFloor() else null) {
     private companion object { const val PREBUILD_AFTER_MS = 3_000L; const val ROW_EVERY_MS = 60L }
 
 
     private val panel = LinearLayout(ctx)
     /** Utseendet Showroom: samme apper, rekkefølge og valg, tegnet i [ShowroomApps]. */
-    private val room = if (Look.showroom(ctx)) ShowroomApps(ctx, { openApp(it, Launch.defaultMode(context)) }, { v, a -> appMenu(v, a) }, { hintText() }) else null
+    private val room = if (CarLook.showroom(ctx)) ShowroomApps(ctx, { openApp(it, Launch.defaultMode(context)) }, { v, a -> appMenu(v, a) }, { hintText() }) else null
     override val body: View get() = room ?: panel
     private val modeRow = LinearLayout(ctx)
     private val hint = ctx.label("", 12f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER }
