@@ -355,7 +355,11 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         t.addView(LinearLayout(context).apply {
             orientation = VERTICAL
             addView(avatar(p.name, 40), LayoutParams(40.dp, 40.dp))
-            addView(context.label(p.name, if (sr && UiScale.factor(context) > 1.2f) 13f else 15f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, 8.dp, 0, 0) })
+            addView(context.label(p.name, 15f, Color.WHITE, true).apply {
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, 8.dp, 0, 0)
+                // Største tekst: litt mindre navn, så det får plass, men flisen er like høy som i Classic
+                if (sr && UiScale.factor(context) > 1.2f) { measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); minHeight = measuredHeight; textSize = 15f }
+            })
             addView(context.label(p.type.ifBlank { "Phone" }, 13f, Color.WHITE).apply { maxLines = 1 })
             t.grows(getChildAt(0), getChildAt(1), getChildAt(2))
         })

@@ -100,12 +100,14 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
     /** Under rygging: en smal stripe øverst, uten å gjøre skjermen mørkere, så ryggekameraet er fritt. Står til du er ferdig. */
     private fun showStrip(added: () -> Unit) {
         hideView(now = true)
+        val sr = CarLook.showroom(ctx)
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(22.dp, 10.dp, 26.dp, 10.dp)
-            background = rounded(Ambient.alpha(Ambient.deep(Ambient.theme.value.dark), 0xF2), 24, 0x8CFFFFFF.toInt())
+            background = rounded(if (sr) 0xF20A0A0C.toInt() else Ambient.alpha(Ambient.deep(Ambient.theme.value.dark), 0xF2), 24, 0x8CFFFFFF.toInt())
             addView(View(ctx).apply { background = rounded(DoorCarView.ACCENT, 6) }, LinearLayout.LayoutParams(12.dp, 12.dp).apply { rightMargin = 14.dp })
-            addView(ctx.plainLabel(Doors.names(wanted).joinToString(" · ") + " open", 19f, Color.WHITE, true).apply { maxLines = 1 })
+            val open = Doors.names(wanted).joinToString(" · ") + " open"
+            addView((if (sr) ShowroomWindow.label(ctx, open, 19f, Color.WHITE, true) else ctx.plainLabel(open, 19f, Color.WHITE, true)).apply { maxLines = 1 })
             setOnClickListener { hide() }
         }
         bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
