@@ -364,7 +364,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
         /** Hvor langt den har vokst, 0–1. */
         var grown = 0f
         override var under = false
-            set(v) { if (field != v) { field = v; pane.invalidate() } }
+            set(v) { if (field != v) { field = v; pane.invalidate(); pane.stirred(this, false) } }
         val wanted get() = if (under || isPressed) 1f else 0f
         val eased get() = 1 - (1 - grown) * (1 - grown)
         override fun onHoverChanged(hovered: Boolean) {
@@ -378,7 +378,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
         }
         /** Android legger selve trykket i kø; går ikke det, utføres det med en gang (View.onTouchEvent). */
         override fun post(r: Runnable) = if (letGo) false else super.post(r)
-        override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) pane.invalidate() }
+        override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) { pane.invalidate(); pane.stirred(this, false) } }
     }
 
     /** Ny knapp. Står det en med samme navn på samme sted fra før (siden er bare tegnet på nytt), fortsetter den der den var. */
@@ -400,6 +400,9 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
 
     /** Knappene har flyttet seg uten ny layout (rulling, linjen som går til toppen). */
     fun shifted() { movedAt = android.os.SystemClock.uptimeMillis(); Hover.changed() }
+
+    /** Knappen vokser eller krymper: det som er tegnet for den et annet sted enn i [paint], må tegnes på nytt nå, eller i neste bilde ([next]). */
+    internal open fun stirred(h: Hot, next: Boolean) {}
 
     /** Bare det som kan trykkes nå, skal kunne treffes. */
     fun live(on: Boolean) = hots.forEach { it.visibility = if (on) VISIBLE else GONE }
@@ -441,7 +444,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
             val to = h.wanted
             if (h.grown == to) continue
             h.grown = if (to > h.grown) min(to, h.grown + by) else max(to, h.grown - by)
-            if (h.grown != to) more = true
+            if (h.grown != to) { more = true; stirred(h, true) }
         }
         if (more) postInvalidateOnAnimation()
     }

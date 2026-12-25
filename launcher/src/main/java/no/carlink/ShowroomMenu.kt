@@ -113,17 +113,20 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         const val LABEL = 198f; const val LABEL_SUB = 201f
         /** Feltet med «‹ Joystick · Pointer», med plass til at teksten sklir. */
         const val CRUMB_FROM = 50f; const val CRUMB_TALL = 122f
+        /** Kanten på en liste som er lengre enn skjermen, mykes så mye øverst og nederst. */
+        const val EDGE = 26f; const val EDGE_LOW = 10f
     }
 
     /** Linjen og innstillingene på ett nivå, eller valgene for én innstilling ([choice]). */
     private inner class Level(val at: Int, var page: ShowPage, val color: Int, val choice: ShowroomChoice? = null) {
         val row: Row? = page.subs.takeIf { it.isNotEmpty() }?.let { Row(context, it, at, color) }
-        val cards = ShowroomCards(context, color, f) { c, k -> choose(c, k) }
+        val cards = ShowroomCards(context, color, f, if (row == null) TOP else TOP + row.tall + 22f) { c, k -> choose(c, k) }
         val scroll: Scroller? = if (at == 0 || choice != null) null else Scroller(context, cards)
         /** Det som kommer inn under linjen. */
         val content: View? get() = scroll ?: choice
         val rise get() = (row?.tall ?: ROW) + 80f
-        val cardsTop get() = if (row == null) TOP else TOP + row.tall + 22f
+        /** Hvor langt listen er rullet, i punkter på tegningen. */
+        val scrolled get() = (scroll?.scrollY ?: 0) / k
     }
 
     init {
@@ -227,36 +230,42 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     /** Alt som kan trykkes, settes der det skal stå i målet. */
     private fun arrange() {
-        val line = lineAt(); val goal = slide.goal.toFloat()
+        val line = lineAt(); val goal = slide.goal.toFloat(); val y = levels.getOrNull(slide.goal)?.scrolled ?: 0f
         for (v in levels) {
             val here = v.at == slide.goal; val above = v.at == line
             v.row?.apply {
-                translationY = slide.y(v.at, v.rise, depthOf(v, goal)).coerceAtLeast(-2 * v.rise) * k
+                // Det som står over listen, følger med når den er rullet
+                translationY = (slide.y(v.at, v.rise, depthOf(v, goal)).coerceAtLeast(-2 * v.rise) - y) * k
                 chosen = if (v.at < slide.goal) slide.path[v.at] else -1
                 strip = above
-                live(here || above)
+                live((here || above) && MenuList.line(y, above) > 0f)
                 shifted()
             }
             v.scroll?.apply { cards.live(here); cards.shifted() }
             v.choice?.apply { live(here); shifted() }
         }
         leaving?.apply { row?.live(false); scroll?.cards?.live(false); choice?.live(false) }
-        crumbs.arrange()
+        crumbs.arrange(y)
     }
+    /** Listen er rullet. */
+    private fun rolled() { if (!gliding) { arrange(); apply() } }
 
     private fun apply() {
+        val y = slide.scrolled({ levels.getOrNull(it)?.scrolled ?: 0f }, leaving?.scrolled ?: 0f); val end = levels.getOrNull(slide.goal)?.scrolled ?: 0f
         for (v in levels) {
             val now = slide.y(v.at, v.rise)
             // Byttes det i linjen øverst, kommer bare det nye innholdet inn; linjen selv rører seg ikke
             val new = v.at == slide.goal; val up = if (new) slide.newY() else 0f; val a = if (new) slide.newAlpha() else 1f
             v.row?.apply {
                 val d = depthOf(v, slide.depth)
-                off = (slide.y(v.at, v.rise, d) - slide.y(v.at, v.rise, depthOf(v, slide.goal.toFloat())) + up) * k
+                off = (slide.y(v.at, v.rise, d) - slide.y(v.at, v.rise, depthOf(v, slide.goal.toFloat())) + up - (y - end)) * k
                 fade(slide.alpha(v.at, d) * a); quiet = v.at - d < -0.5f
+                alpha = MenuList.line(y, quiet)
             }
             v.content?.apply { moved((now + up) * k); fade(slide.cardsAlpha(v.at) * a) }
         }
         leaving?.apply { row?.fade(slide.oldAlpha()); content?.fade(slide.oldAlpha()) }
+        crumbs.rolled = y
         crumbs.invalidate()
         invalidate()
     }
@@ -320,6 +329,32 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         arrange(); apply()
     }
 
+    /** Et drag som begynner på en av knappene over eller ved siden av listen, ruller den også: joysticken drar der musa står. */
+    private var grip: MotionEvent? = null
+    private var dragged: Scroller? = null
+    private val slop = android.view.ViewConfiguration.get(ctx).scaledTouchSlop
+    private fun onLine(x: Float, y: Float) = (levels.mapNotNull { it.row } + crumbs).any { p ->
+        p.hots.any { h -> h.visibility == VISIBLE && x - p.left - p.translationX in h.left.toFloat()..h.right.toFloat() && y - p.top - p.translationY - h.translationY in h.top.toFloat()..h.bottom.toFloat() }
+    }
+    private fun drag(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                dragged = null; grip?.recycle()
+                grip = if (question == null && levels.getOrNull(slide.goal)?.scroll?.long == true && onLine(e.x, e.y)) MotionEvent.obtain(e) else null
+            }
+            MotionEvent.ACTION_MOVE -> grip?.let { g ->
+                if (dragged == null && kotlin.math.abs(e.y - g.y) > slop) {
+                    dragged = levels.getOrNull(slide.goal)?.scroll
+                    val stop = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }; super.dispatchTouchEvent(stop); stop.recycle()
+                    dragged?.onTouchEvent(g)
+                }
+                dragged?.onTouchEvent(e)
+            }
+            else -> { dragged?.onTouchEvent(e); grip?.recycle(); grip = null; if (dragged != null) { dragged = null; return true } }
+        }
+        return dragged != null
+    }
+
     /** Fingeren eller musa trykker mens det glir: gjør det ferdig først, og la trykket treffe det som da står der. */
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (e.actionMasked == MotionEvent.ACTION_DOWN) {
@@ -329,7 +364,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
                 layout(left, top, right, bottom)
             }
         }
-        return super.dispatchTouchEvent(e)
+        return drag(e) || super.dispatchTouchEvent(e)
     }
 
     private fun View.moved(by: Float) { (this as Gliding).off = by }
@@ -351,7 +386,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         levels.forEach { v ->
             v.row?.k = k; v.cards.k = k; v.choice?.let { it.k = k; fit(it, pw, ph / k) }
             v.row?.let { fit(it, pw, it.tall + OVER + BELOW) }
-            v.scroll?.let { it.setFadingEdgeLength((24 * k).toInt()); fit(it, pw, ph / k - v.cardsTop + ShowroomCards.LEAD) }
+            v.scroll?.let { it.setFadingEdgeLength((EDGE * k).toInt()); fit(it, pw, ph / k) }
         }
         crumbs.k = k; fit(crumbs, pw, CRUMB_TALL)
         question?.let { it.k = k; fit(it, pw, ph / k) }
@@ -360,7 +395,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         fun put(v: View, y: Float) { val p = (y * k).roundToInt(); v.layout(0, p, v.measuredWidth, p + v.measuredHeight) }
-        levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.scroll?.let { put(it, v.cardsTop - ShowroomCards.LEAD) }; v.choice?.let { put(it, 0f) } }
+        levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.scroll?.let { put(it, 0f) }; v.choice?.let { put(it, 0f) } }
         put(crumbs, CRUMB_FROM)
         question?.let { put(it, 0f) }
         if (changed) { arrange(); apply() }
@@ -381,7 +416,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     }
 
     override fun drawChild(c: Canvas, v: View, time: Long): Boolean {
-        if (v === crumbs) { c.save(); c.scale(k, k); c.drawRect(0f, 0f, width / k, LID, lid); c.restore() }
+        if (v === crumbs && crumbs.rolled < LID) { lid.alpha = ((1 - crumbs.rolled / LID) * 255).toInt(); c.save(); c.scale(k, k); c.drawRect(0f, 0f, width / k, LID, lid); c.restore() }
         val off = (v as? Gliding)?.off ?: 0f
         if (off == 0f) return super.drawChild(c, v, time).also { if (slide.switching && v is Row && v.strip) underline(c, v) }
         c.save(); c.translate(0f, off)
@@ -504,6 +539,9 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         var chosen = -1
             set(v) { if (field != v) { field = v; invalidate() } }
 
+        /** Navnene og lyset kan tones som de er, uten et ekstra bilde for hver gang listen flytter seg. */
+        override fun hasOverlappingRendering() = false
+
         private val top = level == 0
         private val n = if (top) subs.size else max(subs.size, 2)
         private val pitch = (1848f + 18f) / n
@@ -585,11 +623,16 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         private val mark = Showroom.text(52f * f); private val small = Showroom.text(21f * f, Showroom.SUB, Showroom.plain)
         private val back = hot("Back", 36f, 79f - CRUMB_FROM, 324f, 149f - CRUMB_FROM) { this@ShowroomMenu.back() }
 
+        /** Så langt er listen under rullet: stien følger med, og toner ut. */
+        var rolled = 0f
+
         init { atOnce = true }
 
-        fun arrange() {
-            back.visibility = if (slide.goal > 0) VISIBLE else GONE
-            if (slide.goal > 0) move(back, 36f, 79f - CRUMB_FROM, 36f + max(288f, widthOf(names()) + 24f), 149f - CRUMB_FROM)
+        fun arrange(y: Float) {
+            back.visibility = if (slide.goal > 0 && MenuList.path(y) > 0f) VISIBLE else GONE
+            back.translationY = -y * k
+            val right = 36f + if (slide.goal > 0) max(288f, widthOf(names()) + 24f) else 288f
+            if (back.box.right != right) move(back, 36f, 79f - CRUMB_FROM, right, 149f - CRUMB_FROM) else shifted()
             invalidate()
         }
         private fun before(n: List<String>) = n.dropLast(1).joinToString(" · ") + " ·"
@@ -598,8 +641,8 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         override fun paint(c: Canvas) {
             val all = slide.path.mapIndexed { i, key -> nameOf(i, key) }
             for (i in 0..all.size) {
-                val a = slide.crumbAlpha(i); if (a <= 0f) continue
-                val y = 111f - CRUMB_FROM + (i - slide.depth) * 34f
+                val a = slide.crumbAlpha(i) * MenuList.path(rolled); if (a <= 0f) continue
+                val y = 111f - CRUMB_FROM + (i - slide.depth) * 34f - rolled
                 if (i == 0) {
                     val x = put(c, h1, "Settings", 36f, y + 1f, Showroom.WHITE, a) + 20f
                     put(c, small, TextUtils.ellipsize(status, small, Showroom.W - x - 36f, TextUtils.TruncateAt.END).toString(), x, y, Showroom.SUB, a)
@@ -639,6 +682,9 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isVerticalFadingEdgeEnabled = true
             addView(cards, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); cards.shifted() }
+        override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); cards.scrolled = t / k; cards.shifted(); rolled() }
+        val long get() = cards.height > height
+        /** Mykt når det er mer nedover, og smalere enn øverst. */
+        override fun getBottomFadingEdgeStrength() = ((cards.height - height - scrollY) / (EDGE_LOW * k)).coerceIn(0f, 1f) * EDGE_LOW / EDGE
     }
 }

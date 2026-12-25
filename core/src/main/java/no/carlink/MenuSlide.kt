@@ -89,6 +89,13 @@ class MenuSlide {
     /** Streken under navnet, på vei fra det gamle valget (0) til det nye (1). */
     fun underline() = if (switching) ease(t) else 1f
 
+    /** Hvor langt det over listen er rullet: [of] = hvor langt siden på hvert nivå er rullet, [gone] = det samme for den som byttes ut. Jevnt fra side til side. */
+    fun scrolled(of: (Int) -> Float, gone: Float): Float {
+        var s = gone * (1 - underline())
+        for (l in 0..keys.size) { val y = of(l); if (y != 0f) s += y * if (switching) (if (l == goal) underline() else 0f) else (1 - abs(depth - l)).coerceIn(0f, 1f) }
+        return s
+    }
+
     fun carAlpha() = (1 - depth * 3.2f).coerceIn(0f, 1f)
     fun crumbAlpha(i: Int) = (1 - abs(i - depth) * 6).coerceIn(0f, 1f)
 }

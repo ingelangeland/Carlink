@@ -11,7 +11,7 @@ import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
 import android.text.Layout
 import android.text.StaticLayout
-import android.text.TextPaint
+import android.view.View
 import android.widget.SeekBar
 import androidx.core.graphics.ColorUtils
 import no.carlink.Showroom.widest
@@ -23,18 +23,22 @@ import kotlin.math.roundToInt
 /**
  * Innstillingene på en side i Showroom-menyen: to kolonner uten rammer, med en tynn lysstrek under hver. Høyden følger teksten, så ingenting
  * kuttes når skriften er stor. Et flervalg er en rolig rad med det valgte til høyre; [choose] åpner valgene. [f] = tekststørrelsen (1 = som tegnet).
+ * Listen begynner [top] nede på skjermen og dekker hele høyden. Hver rad er tegnet for seg ([Face]), så en rad på vei ut av skjermen kan tones
+ * uten at noe tegnes på nytt mens listen rulles.
  */
 @SuppressLint("ViewConstructor")
-class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, private val choose: (ShowPage.Card, ShowPage.Choice) -> Unit) : HotPane(ctx) {
+class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, private val top: Float, private val choose: (ShowPage.Card, ShowPage.Choice) -> Unit) : HotPane(ctx) {
     companion object {
-        /** Så mye av flaten er over den første raden (det som vokser, skal ikke kuttes). */
-        const val LEAD = 6f
-        private const val COL = 915f; private const val GAP_X = 18f; private const val GAP_Y = 16f
+        private const val COL = 915f; private const val GAP_X = 18f
+        /** Så mye plass har raden rundt seg til lyset og det som vokser. */
+        private const val ROUND = 36f
         private const val L = 32f; private const val R = 28f; private const val PAD = 10f; private const val MARK = 34f; private const val MID = 22f
         private const val SW = 92f; private const val SH = 50f
     }
 
-    private inner class Card(val c: ShowPage.Card, val x: Float, val y: Float, val w: Float) {
+    private inner class Card(val c: ShowPage.Card, val x: Float, val w: Float) {
+        var y = 0f
+        var face: Face? = null
         val dim = if (c.off) 0.5f else 1f
         val title: StaticLayout
         val text: StaticLayout?
@@ -63,6 +67,15 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         val textH get() = title.height + (text?.let { it.height + 2f } ?: 0f)
     }
 
+    /** Det som synes av én rad. */
+    private inner class Face(val d: Card) : View(context) {
+        val box = RectF(d.x - ROUND, d.y - ROUND, d.x + d.w + ROUND, d.y + d.h + ROUND)
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+        /** Bryteren og glideren har noe oppå noe annet, og må tones som ett bilde. Tekst kan tones som den er. */
+        override fun hasOverlappingRendering() = d.c.kind is ShowPage.Switch || d.c.kind is ShowPage.Slide
+        override fun onDraw(c: Canvas) { c.scale(k, k); c.translate(-box.left, -box.top); paint(c, d) }
+    }
+
     private var cards: List<Card> = emptyList()
     private var tall = 0f
     private val stepText = Showroom.text(42f * f)
@@ -72,20 +85,27 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
 
     fun set(list: List<ShowPage.Card>) {
         clearHots()
-        cards.forEach { c -> c.bar?.let { removeView(it) } }
-        val out = ArrayList<Card>(list.size)
-        var y = LEAD; var i = 0
+        cards.forEach { c -> c.bar?.let { removeView(it) }; removeView(c.face) }
+        val rows = ArrayList<List<Card>>(); var i = 0
         while (i < list.size) {
-            if (list[i].kind is ShowPage.Note) { val c = card(list[i], 36f, y, 2 * COL + GAP_X); out += c; y += c.h + GAP_Y; i++; continue }
-            val a = card(list[i], 36f, y, COL); out += a
-            val b = list.getOrNull(i + 1)?.takeIf { it.kind !is ShowPage.Note && !it.first }?.let { card(it, 36f + COL + GAP_X, y, COL) }
-            b?.let { out += it }
-            y += max(a.h, b?.h ?: 0f) + GAP_Y
+            if (list[i].kind is ShowPage.Note) { rows += listOf(Card(list[i], 36f, 2 * COL + GAP_X)); i++; continue }
+            val b = list.getOrNull(i + 1)?.takeIf { it.kind !is ShowPage.Note && !it.first }
+            rows += listOfNotNull(Card(list[i], 36f, COL), b?.let { Card(it, 36f + COL + GAP_X, COL) })
             i += if (b == null) 1 else 2
         }
-        cards = out; tall = y + 14f
+        val plan = MenuList.place(rows.map { r -> r.map { item(it) } }, top, Showroom.H)
+        rows.forEachIndexed { n, r -> r.forEachIndexed { m, c -> put(c, plan.y[n], plan.tall[n][m]); c.face = Face(c).also { addView(it) } } }
+        cards = rows.flatten(); tall = plan.end
+        clear()
         requestLayout(); invalidate()
     }
+
+    /** Hvor langt listen er rullet. Radene som er delvis utenfor skjermen, tones. */
+    var scrolled = 0f
+        set(v) { if (field != v) { field = v; clear() } }
+    private fun clear() = cards.forEach { c -> c.face?.alpha = MenuList.clear(c.y, c.y + c.h, scrolled, Showroom.H) }
+
+    override fun stirred(h: Hot, next: Boolean) { cards.firstOrNull { it.hot === h || it.less === h || it.more === h }?.face?.let { if (next) it.postInvalidateOnAnimation() else it.invalidate() } }
 
     /** ⇄ i raden: to piler, hver sin vei. */
     private val both = Path().apply {
@@ -95,11 +115,21 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
     private val swap = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
     private fun swaps(k: ShowPage.Choice) = k.way == PickWay.SWAP && k.options.size == 2
 
-    private fun card(c: ShowPage.Card, x: Float, y: Float, w: Float) = Card(c, x, y, w).apply {
+    /** Høyden raden vil ha. */
+    private fun item(d: Card): MenuList.Item = d.run {
+        val name = title.height.toFloat()
+        when (c.kind) {
+            is ShowPage.Note -> MenuList.Item(textH + 2 * PAD, textH + 2 * PAD, textH, name, PAD)
+            is ShowPage.Slide -> { val need = PAD + textH + MID + chipH + PAD; val h = max(206f, need); MenuList.Item(h, h, textH, name, PAD + (h - need) / 4) }
+            else -> { val inside = max(textH, value?.height?.toFloat() ?: 0f); MenuList.Item(max(118f, inside + 2 * PAD + 8f), inside, textH, name) }
+        }
+    }
+
+    private fun put(d: Card, y: Float, h: Float) = d.run {
+        this.y = y; this.h = h; textY = item(d).textAt(h)
         when (val k = c.kind) {
-            is ShowPage.Note -> { h = textH + 2 * PAD; textY = PAD }
+            is ShowPage.Note -> Unit
             is ShowPage.Switch, is ShowPage.Go, is ShowPage.Choice -> {
-                h = max(118f, max(textH, value?.height?.toFloat() ?: 0f) + 2 * PAD + 8f); textY = (h - textH) / 2
                 if (!c.off) hot = hot(c.title, x, y, x + w, y + h) {
                     when {
                         k is ShowPage.Switch -> k.flip()
@@ -110,11 +140,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
                 }
             }
             is ShowPage.Slide -> {
-                val need = PAD + textH + MID + chipH + PAD
-                h = max(206f, need)
-                val slack = (h - need) / 4
-                textY = PAD + slack
-                val t = y + h - PAD - slack - chipH
+                val t = y + h - textY - chipH
                 // Minst like stor trykkflate som − og + har i Classic
                 val pm = max(100f, 64f * dpPoint)
                 minus.set(x + L, t, x + L + pm, t + chipH)
@@ -134,7 +160,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
                             override fun onStopTrackingTouch(s: SeekBar) {}
                             override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
                                 if (p * k.step == k.value) return
-                                k.value = p * k.step; k.set(k.value); this@ShowroomCards.invalidate()
+                                k.value = p * k.step; k.set(k.value); face?.invalidate()
                             }
                         })
                         this@ShowroomCards.addView(this)
@@ -149,14 +175,16 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
 
     private fun step(c: Card, by: Int) { val s = c.c.kind as ShowPage.Slide; c.bar?.progress = (s.value + by).coerceIn(0, s.max) / s.step }
 
-    override fun placeOthers() = cards.forEach { c -> c.bar?.let { place(it, c.track) } }
+    override fun placeOthers() = cards.forEach { c -> c.bar?.let { place(it, c.track) }; c.face?.let { place(it, it.box) } }
 
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), ceil(tall * k).toInt())
 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
 
-    override fun paint(c: Canvas) = cards.forEach { d ->
+    /** Radene tegner seg selv ([Face]). */
+    override fun paint(c: Canvas) = Unit
+    private fun paint(c: Canvas, d: Card) {
         val kind = d.c.kind
         val h = d.hot?.eased ?: 0f
         // Navnet vokser litt og lyser; forklaringen står stille
