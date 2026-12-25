@@ -4,7 +4,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 **Sist oppdatert:** 25. des. 2026.
 
 ## Ute hos eieren
-3.10.0 (bygg 375), lagt ut 23. des. På bilskjermen fra 24. des. 09:49, loggen uten feil. **Bil-økt 25. des., parkert del ferdig 18:25.** 3.11.0-beta-showroom ligger på skjermen med Showroom valgt og magneten av. Godkjent: pause, dørvindu, «Noe er feil», Showroom, revers, tre bilstarter (2.23 bevist). Ikke godkjent: magneten (1.17, nytt forslag klart). **Neste:** eierens ja til rettingsrunden 2.30, kjøretur med logg, ny testversjon, så ja til utgivelse.
+3.10.0 (bygg 375), lagt ut 23. des. På bilskjermen fra 24. des. 09:49, loggen uten feil. **Bil-økt 25. des., parkert del ferdig 18:25.** 3.11.0-beta-showroom ligger på skjermen med Showroom valgt og magneten av. Godkjent: pause, dørvindu, «Noe er feil», Showroom, revers, tre bilstarter (2.23 bevist). Ikke godkjent: magneten (1.17, nytt forslag klart). **Pågår:** rettingsrunden 2.30 hos `showroom-1-meny` (`bil-3110-rett`, ingen push før jeg har lest), forslag til ryddigere menyer 2.31 hos `nytt-utseende`. **Neste:** kjøretur med logg, ny testversjon, eierens valg av menyforslag, så ja til utgivelse.
 
 ## Neste: 3.11.0 – innholdet er bestemt («vi holder planen du har lagt»)
 | # | Del | PLAN | Gren | Status |
