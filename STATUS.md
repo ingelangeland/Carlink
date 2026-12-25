@@ -19,7 +19,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 | 8 | Bil-økt → eierens ja → ut | – | – | ☐ **neste**: `tools/bilokt/OKT-3.11.0.md` |
 
 Ikke med: musikksiden med kart (2.26, tegning låst: `musikk-knapper-6.png`), den bygges etter kartprøven i bilen.
-Nye ønsker føres i PLAN til versjonen etter.
+Nye ønsker føres i PLAN til versjonen etter. I gang utenom 3.11.0: fire designforslag til nytt utseende (2.27), egen chat, bare tegninger.
 
 ## Prøves i bilen med 3.11.0
 Hele rekkefølgen står i `tools/bilokt/OKT-3.11.0.md` (kartprøven først). Telefonen beholder 3.10.0.
