@@ -50,11 +50,12 @@ message, and a file size was misread – both from concluding too early).
 **Nothing gets lost:** every finding, idea and open question goes into PLAN.md the same day, with its real status.
 
 **Who does what (owner, 23 Dec 2026):** the owner talks only with the coordinating chat («App rebuild fra scratch»). It keeps PLAN.md, HANDOVER.md
-and this file, decides the order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes. Each optimisation has its
-own chat, which works on its own `bil-…` branch, never edits the plan or publishes, and reports back (proven / likely / not tested). One chat has one
-sub-task and gets no other when it is done, only corrections to its own work; two share a chat only when they clearly belong together, and the
-coordinator says why. The parts of an area are tested together before a car session. Two chats never
-change the same files, only one builds at a time, and only one uses adb. At the end a separate chat searches for bugs and only lists them.
+and this file, decides the order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes. A task goes to the existing chat whose earlier work is closest (owner,
+25 Dec 2026; list in PLAN «Hvem gjør hva»), no new chats. The chat works on a `bil-…` branch, never edits the plan or publishes, and reports back
+(proven / likely / not tested). It gets a full assignment each time and reads this file again first: long chats forget. Two chats never
+change the same files, only one builds at a time, and only one uses adb.
+**FINAL (owner, 25 Dec 2026):** only when the owner says the FINAL version is to be made, one new chat tests everything and goes through the whole
+project; it lists faults and changes nothing. Then the coordinator does the last review itself, checks the findings, and explains the result to the owner.
 **What a chat must show before its work is accepted:** (1) the cause or need, with evidence and times; (2) the advantage, with numbers before and
 after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, all simulations green; (5) the way
 back; (6) proven / likely / not tested, kept apart. The coordinator reads the diff and sends it back if anything is missing or unclear. An
@@ -70,7 +71,9 @@ unexplained result counts as an error until it is explained. When in doubt: stop
 **Simpler rounds (owner, 25 Dec 2026: «jeg tro vi jobber for tungvindt og at ting tare mye lenger tid en det trenge», yes to this the same day).
 Where this differs from the rules above, this applies:**
 - Parts that build on each other are made by the same chat, one after the other, without waiting for GitHub in between.
-- PC tests (core tests, lint, build) on the way; one full simulation when everything is gathered. The coordinator reads the diff once and gathers the corrections.
+- Each function is built and tested on the PC by itself (core tests, lint, build; only what the change can affect). When the whole of it is done, e.g. the
+  whole new look, it is pushed once and tested on GitHub. The assignment says which tests, how many times, and what is good enough. The coordinator reads the diff once and gathers the corrections.
+- «vi må huske å jobbe effektivt men kontrollert uten feil hele veien» (owner, 25 Dec 2026): faster means fewer rounds, never fewer checks of what changed.
 - A fault in a check or test script alone holds nothing back: it is corrected together with the next push.
 - Small faults in the look go on the list and are corrected together after the owner has seen it in the car.
 - What can affect start-up, mouse, music, memory, calls or the reversing camera still stops the work until it is explained. Nothing is published without the

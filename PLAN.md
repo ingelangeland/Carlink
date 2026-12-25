@@ -25,7 +25,22 @@ ned (i HANDOVER) og vises med måling eller test.
 - ☐ Lagt til av eieren 23. des. kl. 16.20: ☑ tilbake etter rygging (2.19: `bil-rygging` 9a370b2) · ☑ kort for nye meldinger (2.20: `bil-meldingskort` 626db86) · ☑ pilen bort når navigeringen slutter (2.21: `bil-pilboks` c7e07f7)
 - Til versjonen etter (eier 23. des.: «ja, vent med den»): slå sammen hjelpeprogrammene (1.6) og lese bilsignalene ett sted (1.5)
 
-**Én chat om gangen** (eier 23. des. kl. 16.30: «sekvensvis slik at tokens ikke blir brukt opp med en gang»). Eier 23. des. («ja»): neste chat starter når den forrige har lastet opp og testene på PC-en er grønne; feiler noe på GitHub, rettes det før flere starter; PC-en bygger én ting om gangen; koordinatoren leser hver endring før den blir med. Kø: 1) ☑ etter rygging (2.19) · 2) ☑ musa tilbake (1.14: `bil-mus3` a8a7770) · 3) ☑ pilen bort (2.21) · 4) ☑ kort for meldinger (2.20) · 5) ☑ oppstarten (2.1) · 6) ◐ samle, teste, bil-økt (`bil-3100` 8a45cf8: alle åtte delene er slått sammen, 225 tester og alle simuleringene grønne 23. des. kl. 19:06, kjøring 51398349052; `3.10.0-beta-samlet` klar, bil-økta står i `tools/bilokt/OKT-3100.md`) · 7) smart magnet (1.17, etter 3.10.0). Koordinatoren sier fra når det er neste sin tur.
+**Én chat om gangen** (eier 23. des. kl. 16.30: «sekvensvis slik at tokens ikke blir brukt opp med en gang»). PC-en bygger én ting om gangen; koordinatoren leser hver endring før den blir med. Endret av eieren 25. des.: hver funksjon bygges og testes på PC-en, og hele funksjonen testes på GitHub én gang til slutt; vi venter ikke på GitHub mellom delene (`CLAUDE.md` «Simpler rounds»). Kø: 1) ☑ etter rygging (2.19) · 2) ☑ musa tilbake (1.14: `bil-mus3` a8a7770) · 3) ☑ pilen bort (2.21) · 4) ☑ kort for meldinger (2.20) · 5) ☑ oppstarten (2.1) · 6) ◐ samle, teste, bil-økt (`bil-3100` 8a45cf8: alle åtte delene er slått sammen, 225 tester og alle simuleringene grønne 23. des. kl. 19:06, kjøring 51398349052; `3.10.0-beta-samlet` klar, bil-økta står i `tools/bilokt/OKT-3100.md`) · 7) smart magnet (1.17, etter 3.10.0). Koordinatoren sier fra når det er neste sin tur.
+
+**Hvem gjør hva** (eier 25. des.: den chatten som ligger nærmest tidligere arbeid, ingen nye chatter før FINAL):
+
+| Oppgave | Chat |
+|---|---|
+| Resten av Showroom (2.27), småfeilene på hjemmeskjermen (2.28) | `showroom-1-meny` |
+| Nye tegninger | `nytt-utseende` |
+| Musikksiden med Maps (2.26) | `kartvindu` |
+| Mus og magnet (1.7, 1.17) | `smart-magnet` |
+| Oppsummering per tur (2.15) | `noe-er-feil` |
+| Wi-Fi (2.1c, 2.1d, 2.1f), systemlinjer (2.14), paringskode (2.5) | `systemlinjer` |
+| Oppstart, animasjoner, minne (2.7, 2.8, 3.3); spillelister og tom kø (2.1x, 2.1y, 2.1æ) | `raskere-oppstart` |
+| Bilsignaler på ett sted (1.5, 1.6) | `etter-rygging` |
+| Fartsskilt (2.2, 2.12) og navigasjonsboksen | `pilboks` |
+| Meldinger og varsler | `varsel-blink` |
 
 **Veien dit:** hver del lest av koordinatoren og grønn for seg → samlet i `bil-3100`, alle tester og simuleringer på nytt → testversjon `3.10.0-beta-samlet` → én kort bil-økt → eierens ja → ut. Er én del ikke klar eller god nok, tas den ut, og resten går videre.
 
@@ -126,7 +141,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 ## 3. Etter de seks – ny full gjennomgang
 | # | Punkt | Status |
 |---|---|---|
-| 3.1 | **Her testes alt samlet, også det som ikke er endret** (eier 25. des.: «dette skal tas til slutt når vi tar full gjennomgang»). Full gjennomgang og måling som ved 3.0; før inn område for område i `OPTIMIZED.md` (mus, lys, fartsskilt, tilkobling, musikk, telefon) | ☐ |
+| 3.1 | **FINAL – startes bare når eieren sier det** (25. des.): én ny chat tester alt og går gjennom hele prosjektet, lister feil og endrer ingenting; de rettes av chatten som ligger nærmest. Koordinatoren tar siste gjennomgang selv og forklarer resultatet for eieren. **Her testes alt samlet, også det som ikke er endret** (eier 25. des.: «dette skal tas til slutt når vi tar full gjennomgang»). Full gjennomgang og måling som ved 3.0; før inn område for område i `OPTIMIZED.md` (mus, lys, fartsskilt, tilkobling, musikk, telefon) | ☐ |
 | 3.2 | Telefonappen og Diagnose gjennomgått like grundig som bilskjermen, flere tester der | ☐ |
 | 3.3 | Minnebruken (CarLink 150–190 MB) – egen gjennomgang | ☐ |
 | 3.4 | Flere tester fra bil-opptak: samtaler, tunneler, lange turer, kald vinterstart | ☐ |
