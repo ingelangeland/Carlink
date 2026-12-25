@@ -109,6 +109,10 @@ performance or smoothness on screen.
   send `SCREEN_ON`/`SCREEN_OFF` on the head unit, so CarLink can listen for that instead of waiting for a window event.
   The head unit's clock jumps back about 3 minutes at car start: never calculate time from log times across a start.
 
+### 2026-12-25 – new look «Showroom» drawn and locked (PLAN 2.27)
+- Drawings only, no app code. The owner chose D7 and spoke directly with the design chat; every choice is in `UTSEENDE-SHOWROOM.md`. Classic stays the default and unchanged.
+- Four small faults on today's home screen with large settings were found in the code on the way (PLAN 2.28), to be fixed after 3.11.0.
+
 ### 2026-12-24 – evening of 23 Dec towards 3.11.0
 - Accepted: small fixes (`bil-3110-smaa`), map trial for the car (`bil-kartvindu-lab`, never merged), «Something is wrong» (`bil-noe-er-feil` 90b33f3).
 - Smart magnet: owner wants both ways as choices plus a strength slider. Built into the app on `bil-magnet-app`. Its own replay job failed three times

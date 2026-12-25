@@ -1,7 +1,7 @@
 # Status nå – leses først, skrives på nytt hver gang noe endrer seg
 
 Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista), bakgrunnen i HANDOVER.md.
-**Sist oppdatert:** 24. des. 2026, natt.
+**Sist oppdatert:** 25. des. 2026.
 
 ## Ute hos eieren
 3.10.0 (bygg 375), lagt ut 23. des. Ikke bekreftet installert. Når eieren sier det: les loggen, bekreft i HANDOVER.
@@ -19,14 +19,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 | 8 | Bil-økt → eierens ja → ut | – | – | ☐ **neste**: `tools/bilokt/OKT-3.11.0.md` |
 
 Ikke med: musikksiden med kart (2.26, tegning låst: `musikk-knapper-6.png`), den bygges etter kartprøven i bilen.
-Nye ønsker føres i PLAN til versjonen etter. Nytt utseende (2.27) er ferdig valgt (D7), ikke bygget.
+Nye ønsker føres i PLAN til versjonen etter. Nytt utseende «Showroom» (2.27) er tegnet og låst, ikke bygget: `UTSEENDE-SHOWROOM.md`. Småfeil på dagens hjemmeskjerm: 2.28.
 
 ## Prøves i bilen med 3.11.0
 Hele rekkefølgen står i `tools/bilokt/OKT-3.11.0.md` (kartprøven først). Telefonen beholder 3.10.0.
 Veien tilbake: `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Venter på eieren
-Bil-økt når det passer («i bilen»). Nytt utseende (2.27): **D7 er låst av eieren 25. des.** Telefon, notifikasjoner og meldinger tegnes om til midtstilte vinduer som i dag (D7b), og hjemmeskjermen får D7-look med samme layout (D7h); begge er valgt av eieren (bilder `D7j-*`). Demping med glider og alle dagens valg er tegnet; venter på ja til navn («Classic»/«Showroom») og standard 30 %. Gjenstår: menyen med største tekst, nylige apper. Fire småfeil på dagens hjemmeskjerm: PLAN 2.28. Bilbildet lastes opp fra telefonen som dørbildene, aldri i repoet. Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
+Bil-økt når det passer («i bilen»).
 
 ## Må ikke glemmes
 - Målet med magneten er å treffe med blikket på veien, og den skal være roligere enn Fast response. Off = dagens mus, helt likt.
