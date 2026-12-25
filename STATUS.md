@@ -19,14 +19,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 | 8 | Bil-økt → eierens ja → ut | – | – | ☐ **neste**: `tools/bilokt/OKT-3.11.0.md` |
 
 Ikke med: musikksiden med kart (2.26, tegning låst: `musikk-knapper-6.png`), den bygges etter kartprøven i bilen.
-Nye ønsker føres i PLAN til versjonen etter. I gang utenom 3.11.0: fire designforslag til nytt utseende (2.27), egen chat, bare tegninger.
+Nye ønsker føres i PLAN til versjonen etter. Nytt utseende (2.27) er ferdig valgt (D7), ikke bygget.
 
 ## Prøves i bilen med 3.11.0
 Hele rekkefølgen står i `tools/bilokt/OKT-3.11.0.md` (kartprøven først). Telefonen beholder 3.10.0.
 Veien tilbake: `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Venter på eieren
-Bil-økt når det passer («i bilen»). Nytt utseende (2.27): D Scenelys er valgt som utgangspunkt; D1 skandinavisk, D2 amerikansk, D3 fri stil og D4 (dagens D) er vist eieren. En variant til tegnes nå etter eierens eget bilde, med kategorier som sklir opp. Så velger eieren. Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
+Bil-økt når det passer («i bilen»). Nytt utseende (2.27): **D7 er låst av eieren 25. des.** Bilbildet lastes opp fra telefonen som dørbildene, aldri i repoet. Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
 
 ## Må ikke glemmes
 - Målet med magneten er å treffe med blikket på veien, og den skal være roligere enn Fast response. Off = dagens mus, helt likt.
