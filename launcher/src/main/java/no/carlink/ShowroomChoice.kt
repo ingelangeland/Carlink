@@ -55,6 +55,9 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
     private val r = RectF()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
+    /** Så langt ned går innholdet, med plass til lyset. Flaten er ikke høyere enn det. */
+    fun bottom() = min(Showroom.H, hots.maxOf { it.box.bottom } + 30f)
+
     /** Et nytt valg imens flytter tiden. */
     private val closer = Runnable { if (state.due(SystemClock.uptimeMillis())) later() }
 

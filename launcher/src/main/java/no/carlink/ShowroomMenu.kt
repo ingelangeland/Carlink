@@ -244,9 +244,10 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         val color = if (l == 0) 0 else Showroom.groupColors[slide.path[0]]
         val v = Level(l, page, color, choice)
         levels.add(l, v)
-        v.scroll?.let { addView(it, indexOfChild(crumbs)); v.cards.set(page.cards) }
+        // Innholdet ligger under alle linjene: listen dekker hele høyden, og ville ellers tatt trykkene på linjen øverst
+        v.scroll?.let { addView(it, 0); v.cards.set(page.cards) }
+        choice?.let { addView(it, 0) }
         v.row?.let { addView(it, indexOfChild(crumbs)) }
-        choice?.let { addView(it, indexOfChild(crumbs)) }
         if (question != null) behind(true)
     }
 
@@ -316,8 +317,11 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         if (!Showroom.moves(context) || !isShown) { slide.finish(); settle(); return }
         gliding = true
         arrange()
+        // Bare det som synes et sted på veien, trenger plass i grafikkminnet
+        val top = min(slide.depth, slide.goal.toFloat())
         levels.forEach { v ->
-            v.line?.begin(); v.content?.begin(); v.content?.visibility = VISIBLE; v.line?.visibility = VISIBLE
+            if (depthOf(v, top) - v.at < 2) v.line?.let { it.begin(); it.visibility = VISIBLE }
+            if (top - v.at < 1) v.content?.let { it.begin(); it.visibility = VISIBLE }
         }
         leaving?.apply { line?.begin(); content?.begin() }
         apply()
@@ -326,8 +330,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         first = ViewTreeObserver.OnPreDrawListener {
             dropFirst()
             val t0 = android.os.SystemClock.uptimeMillis()
-            levels.forEach { v -> v.line?.buildLayer(); v.content?.buildLayer() }
-            leaving?.apply { line?.buildLayer(); content?.buildLayer() }
+            levels.forEach { v -> v.line?.build(); v.content?.build() }
+            leaving?.apply { line?.build(); content?.build() }
             run(what, android.os.SystemClock.uptimeMillis() - t0)
             true
         }.also { viewTreeObserver.addOnPreDrawListener(it) }
@@ -418,6 +422,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         if (layerType == LAYER_TYPE_HARDWARE) setLayerPaint(glass)
     }
     private fun View.begin() = setLayerType(LAYER_TYPE_HARDWARE, (this as Gliding).glass)
+    private fun View.build() { if (layerType == LAYER_TYPE_HARDWARE) buildLayer() }
     private fun View.end() { moved(0f); setLayerType(LAYER_TYPE_NONE, null) }
 
     // ---------------------------------------------------------------- plassering og tegning
@@ -427,13 +432,13 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         setMeasuredDimension(pw, ph)
         k = Showroom.scale(pw, ph)
         levels.forEach { v ->
-            v.row?.k = k; v.cards.k = k; v.choice?.let { it.k = k; fit(it, pw, ph / k) }
+            v.row?.k = k; v.cards.k = k; v.choice?.let { it.k = k; fit(it, pw, it.bottom()) }
             v.row?.let { fit(it, pw, it.tall + OVER + BELOW) }
             v.scroll?.let { it.setFadingEdgeLength((EDGE * k).toInt()); fit(it, pw, ph / k) }
             if (side) {
                 // Hver kolonne og side er bare så bred som den må være: mindre å flytte og tone under en glidning
                 v.line?.let { it.k = k; fit(it, ((it.wide + 2 * AIR) * k).roundToInt(), ph / k) }
-                (v.content)?.let { fit(it, pw - x(v.left), ph / k) }
+                v.scroll?.let { fit(it, pw - x(v.left), ph / k) }; v.choice?.let { fit(it, pw - x(v.left), it.bottom()) }
             }
         }
         crumbs.k = k; fit(crumbs, pw, CRUMB_TALL)
