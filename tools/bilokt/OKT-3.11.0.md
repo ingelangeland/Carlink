@@ -35,7 +35,7 @@ filene som ligger der; dørbildene røres ikke). Eieren skal **ikke** sende dem 
 | S4 | Magneten i Showroom med den måten eieren valgte i punkt 7 | ti trykk | like god som i Classic |
 | S5 | Cover dimming 0 / 30 / 100, Icon colours, Icon background | velger det som er best | endres med en gang, lett å lese på lyst cover |
 | S6 | Musikk av, eller sang uten cover | setter på en slik sang | logoen kommer etter ca. 3 s, coveret tilbake med neste sang |
-| S7 | Telefonmenyen (ingen ringer), notifikasjoner, en dør, All apps, nylige apper | åpner og lukker | riktig stil, skiltet dempes ikke, ingen blink |
+| S7 | Telefonmenyen (ingen ringer): også **meldinger i full skjerm**, og ett trykk på en kontakt og en notifikasjon (valgt rad); så en dør, All apps, nylige apper | åpner og lukker | riktig stil, skiltet dempes ikke, ingen blink |
 | S8 | Rett i revers med Showroom på | setter i R | kameraet alene, ingenting av CarLink oppå |
 | S9 | Tilbake til Classic, og valgt utseende på igjen | velger | Classic som før. Punkt 8–12 kjøres med det eieren vil bruke |
 
