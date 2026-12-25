@@ -172,21 +172,12 @@ class Shine(private val color: Int, private val a: Float = 0.4f) : Drawable() {
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT
 }
 
-/** Raden som er valgt: lys nedenfra i fargen fra coveret, og en lys strek under. */
+/**
+ * Raden som er valgt: lys nedenfra i fargen fra coveret, og en lys strek under. Tegnes med ferdige former uten farge, som resten av lyset.
+ * Klippeform og fargeoverganger rett på skjermen er unngått her: med dem krasjet grafikken i Android 14-emulatoren på 160 dpi (labkjøring 51808687173).
+ */
 class Chosen(private val radius: Float) : Drawable() {
-    private val line = Paint()
-    private val clip = android.graphics.Path()
-    private val box = RectF()
-    override fun onBoundsChange(b: android.graphics.Rect) { box.set(b); clip.reset(); clip.addRoundRect(box, radius, radius, android.graphics.Path.Direction.CW) }
-    override fun draw(c: Canvas) {
-        val b = bounds; val w = b.width().toFloat(); val a = Ambient.theme.value.accent
-        c.save(); c.clipPath(clip)
-        Showroom.spot(c, b.left + w * 0.3f, b.bottom.toFloat(), w * 0.74f, b.height() * 1.1f, a, 0.6f)
-        c.restore()
-        line.shader = LinearGradient(b.left.toFloat(), 0f, b.right.toFloat(), 0f, intArrayOf(0x00FFFFFF, Showroom.WHITE, Showroom.mix(a, 0.7f, Showroom.WHITE), a and 0xFFFFFF),
-            floatArrayOf(0f, 0.26f, 0.45f, 0.92f), Shader.TileMode.CLAMP)
-        c.drawRect(b.left.toFloat(), b.bottom - 2 * Ui.density, b.right.toFloat(), b.bottom.toFloat(), line)
-    }
+    override fun draw(c: Canvas) = Showroom.chosenRow(c, bounds, radius, Ambient.theme.value.accent)
     override fun setAlpha(alpha: Int) {}
     override fun setColorFilter(f: ColorFilter?) {}
     @Deprecated("Deprecated in Java") override fun getOpacity() = PixelFormat.TRANSLUCENT

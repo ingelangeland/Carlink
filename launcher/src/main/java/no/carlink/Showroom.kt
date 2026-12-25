@@ -159,6 +159,46 @@ object Showroom {
         c.drawBitmap(b, null, dst, brush)
     }
 
+    /** Den valgte raden: skinnet nedenfra, ferdig klippet til den avrundede formen (én gang per størrelse), og streken nederst. */
+    fun chosenRow(c: Canvas, r: Rect, radius: Float, color: Int) {
+        if (r.isEmpty) return
+        val w = r.width(); val h = r.height()
+        val key = "c$w,$h,$radius"
+        val b = shapes.get(key) ?: Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8).also { bmp ->
+            val light = RadialGradient(0f, 0f, 1f, 0xFF000000.toInt(), 0, Shader.TileMode.CLAMP)
+            light.setLocalMatrix(android.graphics.Matrix().apply { setScale(w * 0.74f, h * 1.1f); postTranslate(w * 0.3f, h.toFloat()) })
+            Canvas(bmp).drawRoundRect(RectF(0f, 0f, w.toFloat(), h.toFloat()), radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = light })
+            shapes.put(key, bmp)
+        }
+        brush.color = alpha(color, 0.6f); dst.set(r)
+        c.drawBitmap(b, null, dst, brush)
+        dst.set(r.left.toFloat(), r.bottom - (2 * Ui.density).roundToInt().toFloat(), r.right.toFloat(), r.bottom.toFloat())
+        brush.color = alpha(color, 1f); c.drawBitmap(chosenLine.first, null, dst, brush)
+        brush.color = WHITE; c.drawBitmap(chosenLine.second, null, dst, brush)
+    }
+    /**
+     * Streken: hvit fra venstre, over i fargen (30 % hvitt igjen fra 45 %) og borte ved 92 %. Fargen ligger underst og det hvite oppå;
+     * hvor tett hvert lag er, er regnet ut så de to til sammen gir akkurat den overgangen.
+     */
+    private val chosenLine: Pair<Bitmap, Bitmap> by lazy {
+        val under = Bitmap.createBitmap(256, 1, Bitmap.Config.ALPHA_8); val over = Bitmap.createBitmap(256, 1, Bitmap.Config.ALPHA_8)
+        val cu = Canvas(under); val co = Canvas(over); val p = Paint()
+        for (i in 0 until 256) {
+            val t = (i + 0.5f) / 256
+            val all: Float; val white: Float                    // hvor tett streken er, og hvor mye av den som er hvitt
+            when {
+                t < 0.26f -> { all = t / 0.26f; white = 1f }
+                t < 0.45f -> { all = 1f; white = 1 - 0.7f * (t - 0.26f) / 0.19f }
+                t < 0.92f -> { all = 1 - (t - 0.45f) / 0.47f; white = 0.3f }
+                else -> { all = 0f; white = 0f }
+            }
+            val top = all * white
+            fun dot(c: Canvas, a: Float) { p.color = alpha(0, a); c.drawRect(i.toFloat(), 0f, i + 1f, 1f, p) }
+            dot(co, top); if (top < 1f) dot(cu, all * (1 - white) / (1 - top))
+        }
+        under to over
+    }
+
     /** Skinnet rundt et navn under musa: lages første gang, i halv oppløsning. ([x], [y]) = hjørnet til [t]. */
     fun halo(c: Canvas, t: StaticLayout, x: Float, y: Float, color: Int, a: Float) {
         if (a <= 0f) return
