@@ -476,7 +476,8 @@ object Hover {
 
     /** Musa er på ruta [t] (null = ingen). Gir true når Showroom viser det selv. Kalles for hvert bilde mens musa beveger seg. */
     fun take(t: Rect?): Boolean {
-        if (t == null) { last = null; at.set(null); return false }
+        if (t == null) { last = null; rest(); return false }
+        dot?.let { keep.chosen(android.os.SystemClock.uptimeMillis(), it.midX, it.midY) }
         if (panes.isEmpty() && singles.isEmpty()) return false
         if (t == last) return answer
         val h = find(t)
@@ -501,6 +502,22 @@ object Hover {
     }
     /** Noe er åpnet eller lukket: det musa sto på, gjelder ikke før musa er funnet på nytt. */
     fun forget() { last = null; at.set(null) }
+
+    private val keep = HoverKeep()
+    /** Slipp det prikken sto på, om den ikke skal holdes. Holdes den, sees det etter igjen: musa kan stoppe her, og da kommer det ikke flere bilder. */
+    private fun rest() {
+        val d = dot; d?.removeCallbacks(again)
+        if (at.now == null) return
+        if (holds()) d?.postDelayed(again, 60) else at.set(null)
+    }
+    private val again = Runnable { if (last == null) rest() }
+    /** Musa har ikke valgt noe nå (den går fort). Er prikken fortsatt inne på det den sto på? */
+    private fun holds(): Boolean {
+        val v = at.now as? View ?: return false; val d = dot ?: return false
+        val inside = v.isShown && v.windowVisibility == View.VISIBLE && v.getGlobalVisibleRect(r) && run {
+            v.rootView.getLocationOnScreen(loc); r.offset(loc[0], loc[1]); r.contains(d.midX.toInt(), d.midY.toInt()) }
+        return keep.keep(android.os.SystemClock.uptimeMillis(), d.midX, d.midY, inside)
+    }
 
     private fun find(t: Rect): Target? {
         for (p in panes) {

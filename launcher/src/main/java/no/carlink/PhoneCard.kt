@@ -249,7 +249,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         if (m == Mode.MESSAGES) { CarPhone.readAll(); conv = openAt; openAt?.let { messenger = CarPhone.isMessenger(it) } } else if (m == Mode.NOTIFS) { CarNotifs.readAll(); openNotif = null }
         else if (CarPhone.allowed.value) CarPhone.requestBook()
         typed = ""; scrolls.clear()
-        build()
+        opening = true; build(); opening = false
     }
 
     // ------------------------------------------------------------------ oppbygging
@@ -264,7 +264,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         buildTabs()
         header()
         disarm()
-        content.removeAllViews(); list = null; listHead = null; typedView = null; callTyped = null
+        content.removeAllViews(); lazy?.release(); lazy = null; threadView = null; list = null; listHead = null; typedView = null; callTyped = null
         val box = LinearLayout(context).apply { orientation = HORIZONTAL }
         content.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, contentH))
         if (mode == Mode.NOTIFS) { notifs(box); return }
@@ -311,7 +311,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 gravity = Gravity.CENTER; setPadding(14.dp, 0, 14.dp, 0); visibility = GONE
                 setOnClickListener { sv.smoothScrollTo(0, 0) }
             }
-            sv.setOnScrollChangeListener { _, _, y, _, _ -> scrolls[key] = y; top.visibility = if (y > 60.dp) VISIBLE else GONE; if (sr) Hover.changed() }
+            sv.setOnScrollChangeListener { _, _, y, _, _ -> scrolls[key] = y; top.visibility = if (y > 60.dp) VISIBLE else GONE
+                lazy?.takeIf { it.parent === inner }?.scrolled(y); if (sr) Hover.changed() }
             scrolls[key]?.takeIf { it > 0 }?.let { y -> sv.post { sv.scrollTo(0, y) } }
             addView(FrameLayout(context).apply {
                 addView(sv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -494,18 +495,26 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             val built = android.os.SystemClock.uptimeMillis() - t0
             val ch = android.view.Choreographer.getInstance()
             ch.postFrameCallback { ch.postFrameCallback {
-                AppLog.i("perf", "messages: built in $built ms (${CarPhone.msgs.value.size} messages, $lastConvs conversations, $lastBubbles bubbles), " +
+                AppLog.i("perf", "messages: built in $built ms (${CarPhone.msgs.value.size} messages, $lastConvs conversations, ${lazy?.childCount ?: 0} rows made, $lastBubbles bubbles), " +
                     "on screen after ${android.os.SystemClock.uptimeMillis() - t0} ms")
             } }
         }
     }
     private var perfLogs = 0
-    private var rowsGen = 0
+    /** Kortet åpnes nå (det toner inn). */
+    private var opening = false
+    /** Samtalelista, og radene i den: en samtale som ikke er endret, beholder raden sin når lista bygges på nytt. */
+    private var lazy: LazyRows? = null
+    private class Row(val c: CarPhone.Conv, val time: String, val view: LinearLayout)
+    private var rows = HashMap<String, Row>()
+    private var rowH = 0
+    private var threadView: View? = null
     private var lastConvs = 0
     private var lastBubbles = 0
 
     private fun messagesInner(box: LinearLayout) {
         val all = CarPhone.convs()
+        if (all.isEmpty()) rows.clear()
         val convs = all.filter { CarPhone.isMessenger(it.key) == messenger }
         if (all.isEmpty() && !CarPhone.allowed.value) {
             box.note("Not allowed on the phone yet. In CarLink Sender on the phone, tap «Calls and messages in the car» while CarLink is connected."); return
@@ -526,30 +535,48 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         lastConvs = convs.size
         val chosen = convs.firstOrNull { it.key == conv } ?: convs.first()
         conv = chosen.key
-        // De som får plass på skjermen først, resten 8 om gangen i de neste bildene: lista kommer opp med en gang (bil-økten
-        // 20. desember: 56 samtaler tok 170–280 ms å bygge før noe ble vist). Står lista rullet ned, bygges alt med en gang som før.
-        val first = if ((scrolls["$mode/$tab/$messenger/list"] ?: 0) > 0) convs.size else 12
-        convs.take(first).forEach { c -> left.convRow(c, c.key == chosen.key) }
-        if (convs.size > first) {
-            val gen = ++rowsGen
-            var next = first
-            val ch = android.view.Choreographer.getInstance()
-            fun more() {
-                if (gen != rowsGen || !left.isAttachedToWindow) return
-                convs.subList(next, minOf(next + 8, convs.size)).forEach { c -> left.convRow(c, c.key == chosen.key) }
-                next += 8
-                if (next < convs.size) ch.postFrameCallback { left.post { more() } }
-            }
-            ch.postFrameCallback { left.post { more() } }
+        // Bare radene du ser, resten når du ruller (LazyRows). Når kortet åpnes, kommer de første fire i det første bildet og resten i de to neste,
+        // mens det toner inn; ellers alle med en gang. Et trykk på en samtale bytter bare samtalen, ikke lista.
+        val old = rows; rows = HashMap()
+        fun row(i: Int): LinearLayout {
+            val c = convs[i]; val t = time(c.last.at)
+            val r = (old[c.key]?.takeIf { it.c == c && it.time == t } ?: Row(c, t, convRow(c, t))).also { rows[c.key] = it }.view
+            if (c.key == conv) r.background = chosenRow() else if (r.tag == true) r.background = line()
+            r.tag = c.key == conv
+            return r
+        }
+        if (rowH == 0) rowH = row(0).run { measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)); measuredHeight }
+        val at = scrolls["$mode/$tab/$messenger/list"] ?: 0
+        val sv = left.parent as ScrollView
+        lazy = LazyRows(context, convs.size, rowH, contentH) { i -> rows[convs[i].key]?.view ?: row(i) }.also {
+            left.addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            it.start(sv, at, if (opening) 4 else convs.size)
         }
         box.divider()
-        box.addView(thread(chosen), LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f).apply { topMargin = 12.dp })
+        threadView = thread(chosen)
+        box.addView(threadView, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f).apply { topMargin = 12.dp })
         callSlot?.let { slot -> if (chosen.number.isNotBlank()) slot.addView(threadCall(chosen), FrameLayout.LayoutParams(40.dp, 40.dp)) }
     }
 
-    private fun LinearLayout.convRow(c: CarPhone.Conv, on: Boolean) {
-        val r = row()
-        if (on) r.background = selected()
+    private var chosenTint: (() -> Unit)? = null
+    private fun chosenRow(): Drawable { chosenTint?.let { tinted.remove(it) }; val n = tinted.size; return selected().also { chosenTint = tinted.getOrNull(n) } }
+
+    /** En annen samtale velges: raden markeres og samtalen til høyre byttes. Lista og plassen i den røres ikke. */
+    private fun pick(c: CarPhone.Conv) {
+        val box = threadView?.parent as? LinearLayout ?: run { conv = c.key; build(); return }
+        disarm()
+        rows[conv]?.view?.let { it.background = line(); it.tag = false }
+        conv = c.key
+        rows[c.key]?.view?.let { it.background = chosenRow(); it.tag = true }
+        val i = box.indexOfChild(threadView)
+        box.removeViewAt(i)
+        threadView = thread(c)
+        box.addView(threadView, i, LayoutParams(0, LayoutParams.MATCH_PARENT, 1.3f).apply { topMargin = 12.dp })
+        callSlot?.let { slot -> slot.removeAllViews(); if (c.number.isNotBlank()) slot.addView(threadCall(c), FrameLayout.LayoutParams(40.dp, 40.dp)) }
+    }
+
+    private fun convRow(c: CarPhone.Conv, at: String): LinearLayout {
+        val r = newRow()
         r.addView(avatar(c.title, 40), LayoutParams(40.dp, 40.dp).apply { rightMargin = 12.dp })
         r.addView(LinearLayout(context).apply {
             orientation = VERTICAL
@@ -558,7 +585,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 addView(context.label(c.title.ifBlank { "Unknown" }, 17f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
                     LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
                 r.grows(r.getChildAt(0), getChildAt(0))
-                addView(context.label(time(c.last.at), 12f, Color.WHITE), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 8.dp })
+                addView(context.label(at, 12f, Color.WHITE), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 8.dp })
             })
             addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -568,7 +595,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 if (c.unread) addView(View(context).apply { background = rounded(GREEN, 5) }, LayoutParams(10.dp, 10.dp).apply { leftMargin = 8.dp })
             })
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-        r.setOnClickListener { if (conv != c.key) { conv = c.key; build() } }
+        r.setOnClickListener { if (conv != c.key) pick(c) }
+        return r
     }
 
     /** Hvor meldingen kommer fra (WhatsApp, Messenger …). SMS har ikke noe merke. */
@@ -743,11 +771,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     }
     private fun selected(): Drawable = if (sr) Chosen(15.dp.toFloat()).also { d -> tinted += { d.invalidateSelf() } } else rounded(0x33FFFFFF, 16)
 
-    private fun LinearLayout.row(): LinearLayout = (if (sr) GrowRow(context) else LinearLayout(context)).also { r ->
+    private fun LinearLayout.row(): LinearLayout = newRow().also { addView(it, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)) }
+
+    private fun newRow(): LinearLayout = (if (sr) GrowRow(context) else LinearLayout(context)).also { r ->
         r.orientation = HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL
         r.setPadding(10.dp, 9.dp, 10.dp, 9.dp)
         r.background = line()
-        addView(r, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
 
     /** Grønn rund telefonknapp – skjult til raden eller kortet er markert. */

@@ -68,6 +68,10 @@ internal class DotView(ctx: Context) : View(ctx) {
     private var room = 0
     private var colour: Job? = null
 
+    /** Midten av prikken på skjermen. */
+    val midX get() = translationX + width / 2f
+    val midY get() = translationY + height / 2f
+
     init { refresh() }
 
     fun refresh() {
