@@ -344,7 +344,8 @@ class ReceiverActivity : AppCompatActivity() {
                 action = { SetupGuide.openNotificationAccess(this) }))
         }
         handleIntent(intent)
-        if (backToLook) { backToLook = false; settings.showPage("SCREEN", "Look"); settings.open() }
+        // Etter at hjemmeskjermen er lagt ut: Classic trenger den til det uskarpe bildet bak menyen
+        if (backToLook) { backToLook = false; settings.post { settings.showPage("SCREEN", "Look"); settings.open() } }
         Perf.step("connection and first page")
     }
 

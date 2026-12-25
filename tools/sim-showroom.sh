@@ -58,7 +58,7 @@ memory() {
   at --es look $1 --es show home; sleep 3
   adb shell am force-stop no.carlink.launcher; sleep 1
   at --es show home; sleep 8
-  page JOYSTICK Pointer; sleep 3; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-meny.txt"
+  page JOYSTICK Pointer; for i in 1 2 3; do sleep 3; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-meny-$i.txt"; done
   at --es show drawer; sleep 4; at --es show home; sleep 5
   for i in 1 2 3; do sleep 2; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-$i.txt"; done
 }
@@ -67,6 +67,7 @@ pss() { grep -hm1 "TOTAL PSS\|^ *TOTAL " "$1" | grep -oE '[0-9]+' | head -1; }
 {
   echo "Minne, Classic og Showroom (PSS i kB, samme vei fra ny start):"
   for l in CLASSIC SHOWROOM; do
-    echo "  $l: hjemme etterpå $(for i in 1 2 3; do pss "$OUT/minne-$l-$i.txt"; done | sort -n | sed -n 2p), med menyen åpen $(pss "$OUT/minne-$l-meny.txt")"
+    mid() { for i in 1 2 3; do pss "$OUT/minne-$l$1-$i.txt"; done | sort -n | sed -n 2p; }
+    echo "  $l: hjemme etterpå $(mid ""), med menyen åpen $(mid -meny)"
   done
 } > "$OUT/minne-utseende.txt"

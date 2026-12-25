@@ -75,6 +75,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         cover(false)                           // en annen meny kan ha satt bakgrunnen på pause
         if (oldAndroid && !dimOnly && floor == null) snapshotBehind()
         visibility = VISIBLE
+        hideBehind(true)
         onOpening()
         openCount++; Ambient.overlayOpen = true
         animateTo(1f, 160)
@@ -85,7 +86,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         isOpen = false
         onClosing()
         openCount = (openCount - 1).coerceAtLeast(0); Ambient.overlayOpen = openCount > 0
-        cover(false)
+        cover(false); hideBehind(false)
         if (immediate) { anim?.cancel(); setProgress(0f); visibility = INVISIBLE; frost.setImageDrawable(null); onClosed(); return }
         animateTo(0f, 130)
     }
@@ -108,6 +109,14 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
             })
             start()
         }
+    }
+
+    /**
+     * Bak et tett gulv kan ingenting ses eller trykkes: da skal det heller ikke stå i knappelisten musa henter. Ellers lyste den opp knapper på
+     * hjemmeskjermen bak menyen (simuleringen 25. desember).
+     */
+    private fun hideBehind(on: Boolean) {
+        if (floor != null) blurTarget.importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun cover(on: Boolean) { (blurTarget as? CoverableFrame)?.covered = on }

@@ -384,6 +384,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         val tall: Float
 
         init {
+            atOnce = true
             // Navnene får den størrelsen som er valgt, så lenge alle får plass på én linje i kolonnen sin (også når de vokser)
             val want = (if (top) 30f else 36f) * f
             val room = if (top) pitch - 10f else wide - 34f - 20f
@@ -447,6 +448,8 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         private val h1 = Showroom.text(46f * f); private val b = Showroom.text(33f * f); private val em = Showroom.text(33f * f, Showroom.QUIET, Showroom.narrowPlain)
         private val mark = Showroom.text(52f * f); private val small = Showroom.text(21f * f, Showroom.SUB, Showroom.plain)
         private val back = hot("Back", 36f, 79f - CRUMB_FROM, 324f, 149f - CRUMB_FROM) { this@ShowroomMenu.back() }
+
+        init { atOnce = true }
 
         fun arrange() {
             back.visibility = if (slide.goal > 0) VISIBLE else GONE

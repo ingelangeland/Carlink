@@ -331,6 +331,8 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     val hots = ArrayList<Hot>()
     /** Trykk på flaten mellom knappene stopper her (ellers går de videre til det som ligger bak). */
     protected var swallow = false
+    /** Trykket utføres i det fingeren slippes, ikke like etterpå: det neste trykket skal treffe det som da står der, også når begge ligger i kø. */
+    protected var atOnce = false
     /** Da knappene sist flyttet seg: musa kan ha gamle plasser et øyeblikk etterpå (se [Hover]). */
     var movedAt = 0L; private set
     private var steppedAt = 0L
@@ -352,6 +354,13 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
             super.onHoverChanged(hovered)
             if (!Hover.mouse(context)) Hover.point(if (hovered) this else null, this)
         }
+        private var letGo = false
+        override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+            letGo = pane.atOnce && e.actionMasked == android.view.MotionEvent.ACTION_UP
+            return try { super.onTouchEvent(e) } finally { letGo = false }
+        }
+        /** Android legger selve trykket i kø; går ikke det, utføres det med en gang (View.onTouchEvent). */
+        override fun post(r: Runnable) = if (letGo) false else super.post(r)
         override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) pane.invalidate() }
     }
 
