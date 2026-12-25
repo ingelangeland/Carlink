@@ -56,3 +56,4 @@ Tegninger, bare på PC-en: `bilokt-resultat/forslag/menyer/C-*.png`. Gjelder bar
 - Av/på er bryter som før. Cover dimming og andre glidende verdier beholder dagens slider med − og +.
 - Tilbake, Meny og et trykk utenfor lukker vinduet uten å endre noe. Et valg tar høyst ett trykk mer enn før.
 - Største tekst: `C-storst-*.png`. Ingen kuttet tekst.
+- **Flyttes fra Screen → Display til Screen → Look, i begge utseender (eierens ja 25. des.):** «Battery and weather» og «Battery, weather and sign background» (i Classic «Battery and weather background»), den siste ved siden av «Icon background». Lagrede valg beholdes.
