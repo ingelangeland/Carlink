@@ -20,6 +20,7 @@ import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.animation.LinearInterpolator
 import android.widget.ScrollView
 import androidx.core.content.res.ResourcesCompat
@@ -76,6 +77,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     private val crumbs = Crumbs(ctx)
     private var gliding = false
     private var anim: ValueAnimator? = null
+    private var first: ViewTreeObserver.OnPreDrawListener? = null
     private var frames: SlideFrames? = null
     private var car: Bitmap? = null
     private var carTop = 0f
@@ -219,7 +221,21 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             v.row?.begin(); v.scroll?.begin(); v.scroll?.visibility = VISIBLE; v.row?.visibility = VISIBLE
         }
         apply()
-        frames = Perf.slideStart(what)
+        // Den nye siden tegnes helt ferdig i sitt grafikklag i det første bildet, og først da begynner tiden å gå. Ellers ble det bildet
+        // langt, og glidningen hoppet over like mye som det tok.
+        first = ViewTreeObserver.OnPreDrawListener {
+            dropFirst()
+            val t0 = android.os.SystemClock.uptimeMillis()
+            levels.forEach { v -> v.row?.buildLayer(); v.scroll?.buildLayer() }
+            run(what, android.os.SystemClock.uptimeMillis() - t0)
+            true
+        }.also { viewTreeObserver.addOnPreDrawListener(it) }
+        invalidate()
+    }
+    private fun dropFirst() { first?.let { viewTreeObserver.removeOnPreDrawListener(it) }; first = null }
+
+    private fun run(what: String, builtMs: Long) {
+        frames = Perf.slideStart(what, builtMs)
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = MenuSlide.MS
             interpolator = LinearInterpolator()      // myk start og stopp ligger i MenuSlide.ease
@@ -233,6 +249,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     private fun stop() {
         if (!gliding) return
         gliding = false
+        dropFirst()
         anim?.apply { removeAllListeners(); removeAllUpdateListeners(); cancel() }
         anim = null
         slide.finish()

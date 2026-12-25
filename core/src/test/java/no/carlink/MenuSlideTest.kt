@@ -69,10 +69,11 @@ class MenuSlideTest {
     }
 
     @Test fun framesInTheLog() {
-        val s = SlideFrames("Settings → Joystick", 1000)
+        val s = SlideFrames("Settings → Joystick", 1000, 90)
         s.add(900, 500)                    // før glidningen: telles ikke
-        s.add(1000, 40); s.add(1017, 12); s.add(1034, 18)
+        s.add(1000, 40, longArrayOf(1, 2, 3, 4, 30)); s.add(1000, 40)   // samme bilde meldt to ganger
+        s.add(1017, 12); s.add(1034, 18)
         s.end(1420); s.add(1500, 300)      // etter: telles ikke
-        assertEquals("menu glide Settings → Joystick: 3 pictures in 420 ms, longest 40 ms (no. 1), 2 late (over 17 ms), 1 over 34 ms", s.line())
+        assertEquals("menu glide Settings → Joystick: drawn in 90 ms, 3 pictures in 420 ms, longest 40 ms (no. 1: wait 1, layout 2, draw 3, upload 4, gpu 30), 2 late (over 17 ms), 1 over 34 ms", s.line())
     }
 }

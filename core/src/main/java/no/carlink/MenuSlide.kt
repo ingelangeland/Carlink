@@ -71,24 +71,33 @@ object HotPick {
 }
 
 /** Hvor jevnt én glidning gikk, til loggen: Androids egne tider for bildene som ble tegnet imens. */
-class SlideFrames(private val what: String, private val startMs: Long) {
+class SlideFrames(private val what: String, private val startMs: Long, private val builtMs: Long = 0) {
+    private var lastVsync = Long.MIN_VALUE; private var parts: LongArray? = null
     @Volatile private var endMs = Long.MAX_VALUE
     private var count = 0; private var late = 0; private var slow = 0; private var longest = 0L; private var longestNo = 0
 
     fun end(ms: Long) { endMs = ms }
 
-    /** [vsyncMs] = da bildet skulle begynt, [totalMs] = til det var ferdig. Bilder utenfor glidningen telles ikke. */
-    @Synchronized fun add(vsyncMs: Long, totalMs: Long) {
-        if (vsyncMs < startMs - 17 || vsyncMs > endMs) return
+    /**
+     * [vsyncMs] = da bildet skulle begynt, [totalMs] = til det var ferdig, [parts] = hva tiden gikk til ([PARTS]). Bilder utenfor glidningen
+     * telles ikke, og heller ikke et bilde som meldes to ganger (Android 14 gjør det).
+     */
+    @Synchronized fun add(vsyncMs: Long, totalMs: Long, parts: LongArray? = null) {
+        if (vsyncMs < startMs - 17 || vsyncMs > endMs || vsyncMs == lastVsync) return
+        lastVsync = vsyncMs
         count++
         if (totalMs > LATE_MS) late++
         if (totalMs > SLOW_MS) slow++
-        if (totalMs > longest) { longest = totalMs; longestNo = count }
+        if (totalMs > longest) { longest = totalMs; longestNo = count; this.parts = parts }
     }
 
-    /** «longest … (no. 1)» = det første bildet, der siden bygges. */
-    @Synchronized fun line() = "menu glide $what: $count pictures in ${endMs - startMs} ms, longest $longest ms (no. $longestNo), " +
+    /** «drawn in …» = den nye siden tegnet ferdig før glidningen begynte. */
+    @Synchronized fun line() = "menu glide $what: drawn in $builtMs ms, $count pictures in ${endMs - startMs} ms, longest $longest ms (no. $longestNo" +
+        (parts?.let { p -> ": " + PARTS.indices.joinToString(", ") { "${PARTS[it]} ${p.getOrElse(it) { 0 }}" } } ?: "") + "), " +
         "$late late (over $LATE_MS ms), $slow over $SLOW_MS ms"
 
-    companion object { const val LATE_MS = 17L; const val SLOW_MS = 34L }
+    companion object { const val LATE_MS = 17L; const val SLOW_MS = 34L
+        /** Android sine egne deler av et bilde, i rekkefølgen de skjer. */
+        val PARTS = listOf("wait", "layout", "draw", "upload", "gpu")
+    }
 }

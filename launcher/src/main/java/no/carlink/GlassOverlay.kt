@@ -28,6 +28,8 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     companion object {
         private var openCount = 0
+        /** De åpne flatene med tett gulv (se [hideBehind]). */
+        private val floors = ArrayList<GlassOverlay>(2)
     }
 
     var isOpen = false
@@ -91,6 +93,12 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         animateTo(0f, 130)
     }
 
+    /** Tatt av skjermen mens den er åpen (utseendet eller tekststørrelsen byttes i menyen): regn den som lukket, ellers sto lydbølgen stille etterpå. */
+    override fun onDetachedFromWindow() {
+        close(immediate = true)
+        super.onDetachedFromWindow()
+    }
+
     private fun animateTo(target: Float, ms: Long) {
         anim?.cancel()
         // Innholdet animeres som ett ferdig bilde (grafikklag) i stedet for å tegnes på nytt hvert bilde
@@ -116,7 +124,11 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
      * hjemmeskjermen bak menyen (simuleringen 25. desember).
      */
     private fun hideBehind(on: Boolean) {
-        if (floor != null) blurTarget.importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        if (floor == null) return
+        floors.remove(this); if (on) floors.add(this)
+        // Ligger det en annen flate med gulv der ennå, er alt bak fortsatt skjult
+        blurTarget.importantForAccessibility =
+            if (floors.any { it.blurTarget === blurTarget }) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun cover(on: Boolean) { (blurTarget as? CoverableFrame)?.covered = on }

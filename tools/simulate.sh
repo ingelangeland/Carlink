@@ -349,4 +349,7 @@ adb logcat -d > "$OUT/logcat.txt"
 cat "$OUT/RAPPORT-$SIM$TAG.txt"
 tail -400 "$OUT/logcat-stream.txt" > "$OUT/LOGG-SISTE-$SIM$TAG.txt" 2>/dev/null
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q carlink; then echo "KRASJ FUNNET" > "$OUT/KRASJ-$SIM$TAG.txt"; fi
+# Helt til slutt (adb startes på nytt): CarLinks egne linjer om veidata, så en rød tunneltest kan forklares. Bare i emulatoren
+adb root > /dev/null 2>&1; timeout 30 "$ADB_BIN" wait-for-device
+adb shell 'cat /data/data/no.carlink.launcher/files/logs/*' 2>/dev/null | grep -aiE "download|could not check|road data" | head -60 > "$OUT/veidata-$SIM$TAG.txt"
 exit 0

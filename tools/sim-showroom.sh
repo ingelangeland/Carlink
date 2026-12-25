@@ -46,10 +46,16 @@ at --es show home; at --es show drawer
 marked;                              shot 28s-showroom-storst-noe-er-feil 4
 sleep 14
 at --ef uiscale 1.0 --es show home; sleep 5
+# Tekststørrelsen velges i menyen (Large, og tilbake): hjemmeskjermen bygges på nytt, og lydbølgen skal gå etterpå
+page SCREEN Display; sleep 3; adb shell input tap 604 294
+                                     shot 29c-tekst-valgt-i-menyen 6
+at --es show home;                   shot 29d-hjem-etter-tekstvalg 4
+at --ef uiscale 1.0 --es show home; sleep 5
 # Byttes i menyen: samme side skal stå der etterpå, i det andre utseendet
 page SCREEN Look; sleep 3; adb shell input tap 278 300
                                      shot 29a-byttet-til-classic 6
 at --es show home;                   shot 29b-classic-igjen 4
+adb shell screencap -p /data/local/tmp/b.png; adb pull /data/local/tmp/b.png "$OUT/$SIM$TAG-29b-classic-igjen-2.png" > /dev/null
 
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-showroom.txt"     # det kontrollen av Showroom ser på
 
@@ -68,6 +74,9 @@ pss() { grep -hm1 "TOTAL PSS\|^ *TOTAL " "$1" | grep -oE '[0-9]+' | head -1; }
   echo "Minne, Classic og Showroom (PSS i kB, samme vei fra ny start):"
   for l in CLASSIC SHOWROOM; do
     mid() { for i in 1 2 3; do pss "$OUT/minne-$l$1-$i.txt"; done | sort -n | sed -n 2p; }
-    echo "  $l: hjemme etterpå $(mid ""), med menyen åpen $(mid -meny)"
+    # Midterste måling med menyen åpen, delt opp (Androids «App Summary»)
+    part() { for i in 1 2 3; do grep -m1 "^ *$1:" "$OUT/minne-$l-meny-$i.txt" | grep -oE '[0-9]+' | head -1; done | sort -n | sed -n 2p; }
+    echo "  $l: hjemme etterpå $(mid ""), med menyen åpen $(mid -meny) (grafikk $(part Graphics), native $(part "Native Heap"), java $(part "Java Heap"), kode $(part Code))"
+    echo "       hver måling med menyen åpen: $(for i in 1 2 3; do pss "$OUT/minne-$l-meny-$i.txt"; done | paste -sd' ')"
   done
 } > "$OUT/minne-utseende.txt"
