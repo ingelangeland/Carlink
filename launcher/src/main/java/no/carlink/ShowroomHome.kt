@@ -60,11 +60,13 @@ abstract class HomePiece(ctx: Context) : View(ctx), Hover.Target {
 class HomeIcon(ctx: Context, private val res: Int, private val share: Float, private val color: Int, private val music: Boolean = false) : HomePiece(ctx) {
     companion object {
         private const val WHITE = 0xFFEEF2F8.toInt()
-        /** Så mye ikonene øverst og All apps vokser: til 1,6 (eier, 25. desember 2026). Forrige og neste som før. */
-        private const val GROW = 0.6f; private const val GROW_MUSIC = 0.25f
+        private const val GROW_MUSIC = 0.25f
     }
 
-    private val by = if (music) GROW_MUSIC else GROW
+    /** Størrelsen på ikonene øverst og All apps, og hvor mye de vokser under musa. Knappen får målene sine av HomeView. */
+    var size = IconSize.NORMAL
+        set(s) { if (field != s) { field = s; pic = null; tail = null; invalidate() } }
+    private val by get() = if (music) GROW_MUSIC else size.grow
     /** Musa er på et ikon som er mindre enn prikken: da er prikken liten, så ikonet synes ([DotView]). */
     override val slim get() = !music
 
@@ -92,7 +94,7 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
 
     /** Ikonet med glans, og skygge eller tynn, mørk kant rundt. Lages litt større, så det er skarpt også når det har vokst. */
     private fun make(g: Float) {
-        val s = if (music) 1.2f else 1 + GROW; val n = (g * s).roundToInt().coerceAtLeast(1); val m = (n * 0.2f).roundToInt()
+        val s = if (music) 1.2f else 1 + by; val n = (g * s).roundToInt().coerceAtLeast(1); val m = (n * 0.2f).roundToInt()
         val icon = ResourcesCompat.getDrawable(resources, res, null)!!.mutate()
         fun shape(col: Int) = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { b -> icon.setBounds(0, 0, n, n); icon.colorFilter = PorterDuffColorFilter(col, PorterDuff.Mode.SRC_IN); icon.draw(Canvas(b)) }
         val face = shape(if (white) WHITE else color)
@@ -129,9 +131,9 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
             tail?.let { d.set(x - g / 2, y + g / 2 + g * 0.15f, x + g / 2, y + g / 2 + g * 0.57f); c.drawBitmap(it, null, d, p) }
             d.set(x - g / 2 - margin, y - g / 2 - margin, x + g / 2 + margin, y + g / 2 + margin); c.drawBitmap(pic!!, null, d, p)
             if (badge > 0) {
-                val r = 10 * Ui.density; val cx = width - r; val cy = r
+                val r = 10 * size.part * Ui.density; val cx = width - r; val cy = r
                 c.drawCircle(cx, cy, r, red)
-                num.textSize = 12 * Ui.density
+                num.textSize = 12 * size.part * Ui.density
                 val t = if (badge > 9) "9+" else "$badge"; c.drawText(t, cx - num.measureText(t) / 2, cy + num.base(), num)
             }
         }

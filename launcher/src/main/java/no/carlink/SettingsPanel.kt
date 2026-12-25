@@ -329,8 +329,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     context.prefs().edit().putBoolean("joyInvertY", it == 1).apply()
                 }
                 choice(PickWay.LINES, "Dot as mouse pointer", "Highly visible dot in the cover color",
-                    PointerRoot.Size.entries.map { it.label }, PointerRoot.size(context).ordinal) {
-                    PointerRoot.setSize(context, PointerRoot.Size.entries[it]); host.pointerChanged()
+                    DotSize.entries.map { it.label }, PointerRoot.size(context).ordinal) {
+                    PointerRoot.setSize(context, DotSize.entries[it]); host.pointerChanged()
                 }
                 choice(PickWay.LINES, "Sound over buttons", "A soft sound when the dot moves onto something you can tap",
                     HoverSound.Sound.entries.map { it.label }, HoverSound.sound(context).ordinal) { HoverSound.set(context, s = HoverSound.Sound.entries[it]) }
@@ -413,15 +413,15 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 into?.let { page ->
                     page.cards += ShowPage.Card("Cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",
                         ShowPage.Slide(CarLook.COVER_DIM_MAX, CarLook.COVER_DIM_STEP, CarLook.coverDim(context)) { v -> p.edit().putInt(CarLook.COVER_DIM, v).apply() })
-                    choice(PickWay.SWAP, "Icon colours", "The icons at the top of the home screen. The app logos keep their colours",
-                        CarLook.iconColours, if (CarLook.whiteIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_COLOURS, it).apply() }
+                    choice(PickWay.SLIDER, "Icon size", "The icons at the top of the home screen",
+                        IconSize.entries.map { it.label }, IconSize.read(p.getInt(IconSize.KEY, 0)).ordinal) { p.edit().putInt(IconSize.KEY, it).apply() }
                 }
                 choice(PickWay.SLIDER, "Battery and weather", "At the top right of the home screen",
                     listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
                     context.prefs().edit().putInt("topStatusSize", it).apply()
                 }
-                if (into != null) choice(PickWay.SWAP, "Icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
-                    CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
+                if (into != null) choice(PickWay.SWAP, "Icon colours", "The icons at the top of the home screen. The app logos keep their colours",
+                    CarLook.iconColours, if (CarLook.whiteIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_COLOURS, it).apply() }
                 // I Showroom gjelder valget også fartsskiltet og farten
                 val sign = CarLook.showroom(context)
                 choice(PickWay.SWAP, if (sign) "Battery, weather and sign background" else "Battery and weather background",
@@ -429,6 +429,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
                     context.prefs().edit().putInt("topStatusStyle", it).apply()
                 }
+                if (into != null) choice(PickWay.SWAP, "Icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
+                    CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
             }
             "Brightness" -> {
                 val b = Brightness.enabled(context)

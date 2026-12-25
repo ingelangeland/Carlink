@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no.carlink.launcher.R
 import no.carlink.label as plainLabel
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -80,6 +81,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (k?.startsWith("speed") == true) placeSign()
         if (k?.startsWith("phoneUi") == true || k == "notifShow") placePhoneButtons()
         if (k == "topStatusSize") sizeTopStatus()
+        if (sr && k == IconSize.KEY) { sizeIcons(); placeAppsButton() }
         if (k == "topStatusStyle") protectTopRight(Ambient.theme.value, Ambient.topRightNeed.value)
         if (sr && (k == CarLook.ICON_COLOURS || k == CarLook.ICON_BACKGROUND || k == CarLook.COVER_DIM)) {
             icons.forEach { it.restyle() }; favPills.forEach { it.invalidate() }; updateShades()
@@ -188,6 +190,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() })
         mids.addView(roundIcon(R.drawable.ic_recent, 44, 0xFFFF6FAE) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_power, 44, 0xFFFF7A62) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        if (sr) sizeIcons()
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         // Høyre: fart + vær
         top.addView(speedTv)
@@ -200,7 +203,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
         val align = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignTop() }
         top.addOnLayoutChangeListener(align); mids.addOnLayoutChangeListener(align)
-        col.addView(topFrame, lp(MATCH, 56.dp))
+        col.addView(topFrame, lp(MATCH, TOP_DP.dp))
 
         // ---------- midten
         val mid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 14.dp) }
@@ -555,6 +558,21 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
     }
 
+    /** Showroom: valgt størrelse på snarveiene. Mellomrommene minker like mye som knappene vokser, så ikonene står på samme sted. */
+    private fun sizeIcons() {
+        val size = IconSize.read(context.prefs().getInt(IconSize.KEY, 0)); val s = size.dp(IconSize.SMALL).dp
+        for (i in 0 until shortcuts.childCount) (shortcuts.getChildAt(i) as? HomeIcon)?.let { v ->
+            v.size = size
+            v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply {
+                width = s; height = min(s, TOP_DP.dp)
+                if (leftMargin != 0) leftMargin = iconGap(s)
+                if (rightMargin != 0) rightMargin = iconGap(s)
+            }
+        }
+        (appsBtn as? HomeIcon)?.size = size
+    }
+    private fun iconGap(button: Int) = IconSize.SMALL.dp + (IconSize.STEP - IconSize.SMALL).dp - button
+
     /** Snarveiene midt på skjermen, og fart, batteri og vær midt på høyden av snarveiene – uansett valgt størrelse. */
     private fun alignTop() {
         val frame = topBar.parent as? View ?: return
@@ -581,11 +599,19 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         (appsBtn.parent as? android.view.ViewGroup)?.removeView(appsBtn)
         if (byShortcuts) {
             val p = (44 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
-            shortcuts.addView(appsBtn, shortcuts.indexOfChild(quickFirst), lp(44.dp, 44.dp).apply { rightMargin = 14.dp })
+            shortcuts.addView(appsBtn, shortcuts.indexOfChild(quickFirst), appsLp(IconSize.SMALL).apply { rightMargin = iconGap(width) })
         } else {
             val p = (52 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
-            topBar.addView(appsBtn, 0, lp(52.dp, 52.dp))
+            topBar.addView(appsBtn, 0, appsLp(IconSize.APPS))
         }
+        // Telefonstatusen blir stående når All apps er større
+        val dot = statusDot.layoutParams as LinearLayout.LayoutParams; val left = 18.dp + if (byShortcuts) 0 else IconSize.APPS.dp - appsBtn.layoutParams.width
+        if (dot.leftMargin != left) { dot.leftMargin = left; statusDot.layoutParams = dot }
+    }
+
+    private fun appsLp(base: Int): LinearLayout.LayoutParams {
+        val s = ((appsBtn as? HomeIcon)?.size ?: IconSize.NORMAL).dp(base).dp
+        return LinearLayout.LayoutParams(s, min(s, TOP_DP.dp))
     }
 
     /** Mål fra kanten av hjemmeskjermen til skiltet når det står helt oppe. */
@@ -787,6 +813,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private fun TextView.shadow() = apply { setShadowLayer(10f, 0f, 2f, 0x99000000.toInt()) }
 
     companion object {
+        /** Høyden på toppstripen. */
+        private const val TOP_DP = 56
         val STATUS_SIZES = floatArrayOf(1f, 1.2f, 1.4f)
         /** 0 = myk mørk flate bak, 1 = tynn mørk kant rundt tegnene. */
         fun statusStyle(ctx: Context) = ctx.prefs().getInt("topStatusStyle", 0).coerceIn(0, 1)

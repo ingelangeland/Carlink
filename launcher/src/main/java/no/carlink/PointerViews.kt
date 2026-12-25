@@ -5,6 +5,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.view.View
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 // Musepekerens to lag over alle apper, flyttet ut av JoyMouseService i 3.1.3 (oppdeling R2b) – uendret.
@@ -51,20 +56,22 @@ internal class GlowView(ctx: Context) : View(ctx) {
     }
 }
 
-/** Samme prikk som i CarLink: mørk kant, hvit ring og coverfargen – større over knapper. */
+/** Samme prikk som i CarLink: mørk kant, hvit ring og coverfargen – med hvit kjerne over knapper. Størrelsen er fast ([DotSize]). */
 internal class DotView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var hot = false
     private var down = false
     /** Over et lite ikon i Showroom: en liten hvit prikk, så ikonet synes. [Hover] sier fra. */
     private var slim = false
-    private var sizePx = 26.dp
+    private var size = DotSize.NORMAL
+    /** Så bred den største kan bli. Flaten er like stor uansett, så midten alltid er på samme sted. */
+    private var room = 0
+    private var colour: Job? = null
 
     init { refresh() }
 
     fun refresh() {
-        val s = PointerRoot.size(context)
-        sizePx = (if (s == PointerRoot.Size.OFF) PointerRoot.Size.NORMAL.dp else s.dp).dp
+        size = PointerRoot.size(context); room = (DotSize.DP.dp * DotSize.XLARGE.part).toInt()
         requestLayout(); invalidate()
     }
 
@@ -74,18 +81,21 @@ internal class DotView(ctx: Context) : View(ctx) {
 
     override fun setPressed(pressed: Boolean) { setPressed2(pressed) }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); Hover.dot(this, true) }
-    override fun onDetachedFromWindow() { Hover.dot(this, false); slim = false; super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow(); Hover.dot(this, true)
+        // Nytt cover: ny farge med en gang, med én tegning, også når prikken står stille
+        colour = CoroutineScope(Dispatchers.Main.immediate).launch { Ambient.accentTo.drop(1).collect { invalidate() } }
+    }
+    override fun onDetachedFromWindow() { colour?.cancel(); colour = null; Hover.dot(this, false); slim = false; super.onDetachedFromWindow() }
 
-    override fun onMeasure(w: Int, h: Int) { val s = (sizePx * 1.4f).toInt(); setMeasuredDimension(s, s) }
+    override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(room, room) }
 
     override fun onDraw(c: Canvas) {
-        if (slim) { drawSlim(c); return }
-        val full = width / 2f
-        var r = if (hot) full else full / 1.4f
+        if (slim && size.slimOverIcons) { drawSlim(c); return }
+        var r = width / 2f / DotSize.XLARGE.part * size.part
         if (down) r *= 0.82f
         val cx = width / 2f; val cy = height / 2f
-        val accent = Ambient.theme.value.accent
+        val accent = Ambient.accentTo.value
         p.color = 0x66000000; c.drawCircle(cx, cy, r, p)
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r - 2.dp, p)
         p.color = accent or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 5.dp, p)
@@ -98,6 +108,6 @@ internal class DotView(ctx: Context) : View(ctx) {
         val r = (if (down) 6.5f else 4.3f) * u
         p.color = 0xCC000000.toInt(); c.drawCircle(cx, cy, r + 1.2f * u, p)
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r, p)
-        if (down) { p.color = Ambient.theme.value.accent or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 2f * u, p) }
+        if (down) { p.color = Ambient.accentTo.value or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 2f * u, p) }
     }
 }

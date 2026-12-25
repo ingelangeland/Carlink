@@ -31,6 +31,8 @@ object Ambient {
     val DEFAULT = Theme(C.ACCENT, 0xFF121722.toInt())
     val theme = MutableStateFlow(DEFAULT)
     val accent = MutableStateFlow(C.ACCENT)
+    /** Fargen [accent] er på vei til. Endres én gang per cover, med en gang (musepekeren). */
+    val accentTo = MutableStateFlow(C.ACCENT)
 
     /**
      * Hvor mye hjelp teksten øverst til høyre (fart og vær) trenger for å være lesbar, 0–1.

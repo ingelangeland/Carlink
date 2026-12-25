@@ -12,17 +12,14 @@ import android.widget.FrameLayout
 
 /**
  * Øverste lag i launcheren. Bytter den lille musepilen ut med en stor, godt synlig prikk
- * (i coverfargen) som vokser litt når den står over noe som kan trykkes.
- * Gjelder joystick/mus i CarLink. Valg: Normal / Stor / Ekstra stor / Av.
+ * (i coverfargen), med hvit kjerne når den står over noe som kan trykkes. Størrelsen er fast ([DotSize]).
+ * Gjelder joystick/mus i CarLink.
  */
 class PointerRoot(ctx: Context) : FrameLayout(ctx) {
 
-    enum class Size(val label: String, val dp: Int) { NORMAL("Normal", 26), LARGE("Large", 38), XLARGE("Extra large", 54), OFF("Off", 0) }
-
     companion object {
-        fun size(ctx: Context): Size =
-            runCatching { Size.valueOf(ctx.prefs().getString("pointer", "NORMAL")!!) }.getOrDefault(Size.NORMAL)
-        fun setSize(ctx: Context, s: Size) = ctx.prefs().edit().putString("pointer", s.name).apply()
+        fun size(ctx: Context) = DotSize.read(ctx.prefs().getString("pointer", null))
+        fun setSize(ctx: Context, s: DotSize) = ctx.prefs().edit().putString("pointer", s.name).apply()
     }
 
     private var plain: PointerIcon? = null
@@ -33,13 +30,13 @@ class PointerRoot(ctx: Context) : FrameLayout(ctx) {
     fun refresh(color: Int = accent) {
         accent = color
         val s = size(context)
-        if (s == Size.OFF) { plain = null; hot = null; return }
-        plain = icon(s.dp, color, false)
-        hot = icon((s.dp * 1.35f).toInt(), color, true)
+        if (s == DotSize.OFF) { plain = null; hot = null; return }
+        val px = (DotSize.DP.dp * s.part).toInt()
+        plain = icon(px, color, false)
+        hot = icon(px, color, true)
     }
 
-    private fun icon(sizeDp: Int, color: Int, ring: Boolean): PointerIcon {
-        val px = sizeDp.dp
+    private fun icon(px: Int, color: Int, ring: Boolean): PointerIcon {
         val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
         val c = Canvas(b); val r = px / 2f
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -61,7 +58,7 @@ class PointerRoot(ctx: Context) : FrameLayout(ctx) {
     private val focusListener = android.view.ViewTreeObserver.OnGlobalFocusChangeListener { _, new ->
         val v = new?.takeIf { isDescendant(it) && it !== this }
         val mouse = JoyMouseService.running() && context.prefs().getBoolean("joyMouse", false)
-        if (!mouse && v != null && v !== focusedView && size(context) != Size.OFF) HoverSound.play(context)
+        if (!mouse && v != null && v !== focusedView && size(context) != DotSize.OFF) HoverSound.play(context)
         focusedView = v
         invalidate()
     }

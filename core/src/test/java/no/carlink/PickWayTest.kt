@@ -13,7 +13,7 @@ class PickWayTest {
         "Position" to LINES, "Size" to SLIDER, "Turns red at" to SLIDER,
         "Smart magnet" to LINES, "Snap to buttons" to SLIDER, "Light up the button" to SLIDER, "Up and down" to SWAP, "Dot as mouse pointer" to LINES,
         "Sound over buttons" to LINES, "Tone" to SWAP, "Sound volume" to SLIDER, "Joystick steps" to SWAP,
-        "Look" to SWAP, "Icon colours" to SWAP, "Battery and weather" to SLIDER, "Icon background" to SWAP, "Battery, weather and sign background" to SWAP,
+        "Look" to SWAP, "Icon colours" to SWAP, "Icon size" to SLIDER, "Battery and weather" to SLIDER, "Icon background" to SWAP, "Battery, weather and sign background" to SWAP,
         "Day level" to SLIDER_TURNED, "Night level" to SLIDER_TURNED, "Dusk and dawn" to SLIDER, "Start to dim before sunset" to SLIDER,
         "Full light after sunrise" to SLIDER, "Evening (day to night)" to LINES, "Morning (night to day)" to SWAP,
         "Start picture" to SLIDER, "Car's start screen" to SLIDER, "Climate pop-up" to SWAP, "Open-door warning" to SWAP, "Car screen side panel" to SWAP,

@@ -193,7 +193,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         pending = null; toFloor = true
         fade?.let { fade = null; it.cancel(); fadeStep(1f) }
         Ambient.coverLight.value = null; Ambient.topRightNeed.value = 0f
-        if (floorAt >= 1f) { themeAnim?.cancel(); Ambient.theme.value = Showroom.FLOOR; Ambient.accent.value = Showroom.FLOOR.accent }
+        if (floorAt >= 1f) { themeAnim?.cancel(); Ambient.theme.value = Showroom.FLOOR; Ambient.accent.value = Showroom.FLOOR.accent; Ambient.accentTo.value = Showroom.FLOOR.accent }
         else { animateTheme(Showroom.FLOOR); floorTo(1f) }
     }
 
@@ -347,7 +347,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     /** Glir over til nye farger i stedet for å hoppe. */
     private fun animateTheme(target: Ambient.Theme) {
-        themeAnim?.cancel()
+        themeAnim?.cancel(); Ambient.accentTo.value = target.accent
         val from = Ambient.theme.value
         themeAnim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = FADE_MS
