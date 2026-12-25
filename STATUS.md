@@ -16,8 +16,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 | 5 | Hjemmeskjermen kommer selv ved bilstart | 2.23 | `bil-hjem-start` 79e2795 | ☑ godtatt 24. des., alt grønt (51541071958). Ekte bilmelding prøves først i bilen |
 | 6 | Rulleknappene stopper ved raske trykk | 1.16 | – | ☑ var alt rettet og ute i 3.10.0 |
 | 7 | Sette sammen, alle tester, testversjon | – | `bil-3110` 79e2795 (1 + 3 + 4 + 5) | ☑ 295 tester, lint 0, alle simuleringer grønne. `bilokt-resultat/CarLink-beta-samlet.apk` = 3.11.0-beta-samlet |
-| 8 | Showroom inn i testversjonen (eier 25. des.): 1 meny/All apps/«What is wrong?» → 2 hjemmeskjermen → 3 vinduene | 2.27 | `bil-showroom` fra `bil-3110` | ◐ del 1 godkjent (73f4102). **Del 2 og 3 lages nå samlet av samme chat**, én push og én full simulering til slutt (enklere arbeidsmåte, eierens ja 25. des.). Lydbølgekontrollen: årsaken er funnet (testskriptet bygde hjemmeskjermen to ganger på 0,1 s, ikke en feil i appen); rettes i samme push. I bilen: mål ventetiden før Pointer glir («drawn in»). Fasit: `UTSEENDE-SHOWROOM.md` |
-| 9 | Bil-økt → eierens ja → ut | – | – | ☐ etter 8: `tools/bilokt/OKT-3.11.0.md` + punkter for Showroom. Reserve uten Showroom: `CarLink-beta-samlet.apk` |
+| 8 | Showroom inn i testversjonen (eier 25. des.): 1 meny/All apps/«What is wrong?» → 2 hjemmeskjermen → 3 vinduene | 2.27 | `bil-showroom` fra `bil-3110` | ◐ **alt er bygget (8cb5489), diffen lest.** Full simulering går (51800122145). Én feil rettes i samme runde: samtalevinduet og meldingskortet beholdt gammelt utseende etter bytte. Så: se bildene, bygg `3.11.0-beta-showroom`. Fasit: `UTSEENDE-SHOWROOM.md` |
+| 9 | Bil-økt → eierens ja → ut | – | – | ☐ etter 8: `tools/bilokt/OKT-3.11.0.md` (Showroom-punktene S1–S9 er med). Bilbildet og logoen: `bilokt-resultat/showroom-bilder/`. Reserve uten Showroom: `CarLink-beta-samlet.apk` |
 
 Ikke med: musikksiden med kart (2.26, tegning låst: `musikk-knapper-6.png`), den bygges etter kartprøven i bilen.
 Nye ønsker føres i PLAN til versjonen etter. Nytt utseende «Showroom» (2.27) er tegnet og låst: `UTSEENDE-SHOWROOM.md`. Småfeil på dagens hjemmeskjerm: 2.28.

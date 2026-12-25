@@ -1,7 +1,8 @@
 # Bil-økt 3.11.0 – sjekkliste (24. desember 2026)
 
-Kjøres av koordinatoren; eieren gjør det som står i «Eier gjør». Parkert, motoren i gang, PC-en på telefonens hotspot. Ca. 35 min + kjøretur.
-Telefonen beholder 3.10.0. Apper i `bilokt-resultat\`: `CarLink-beta-kartvindu.apk`, `CarLink-beta-samlet.apk` (3.11.0-beta-samlet, `bil-3110` 79e2795),
+Kjøres av koordinatoren; eieren gjør det som står i «Eier gjør». Parkert, motoren i gang, PC-en på telefonens hotspot. Ca. 50 min + kjøretur.
+Telefonen beholder 3.10.0. Apper i `bilokt-resultat\`: `CarLink-beta-kartvindu.apk`, `CarLink-beta-showroom.apk` (3.11.0-beta-showroom, `bil-showroom`),
+reserve uten Showroom: `CarLink-beta-samlet.apk` (`bil-3110` 79e2795),
 `CarLink-3.10.0-publisert.apk` (veien tilbake). Alle har bygg 375: `adb install -r -d`.
 **Eieren 25. des.: «vi teste allt utenom ting som har med samtale og sms».** Ingen ringer, ingen SMS sendes. Resten tas i rekkefølge.
 Etter hver installering: ingen tvungen stopp, og se etter en **ny** linje «mouse service connected» før neste steg.
@@ -10,7 +11,7 @@ Etter hver installering: ingen tvungen stopp, og se etter en **ny** linje «mous
 |---|---|---|---|
 | 0 | Finn skjermen, les versjon, ta vare på loggen (3.10.0) | sier «i bilen» | 3.10.0 på begge |
 | 1 | Kartprøven: `tools/kartlab/SJEKKLISTE-KART.md` på `bil-kartvindu-lab`. Mangler skjermen egenskapen i punkt 0 der: hopp over | drar og zoomer i kartet | se lista |
-| 2 | Installer `CarLink-beta-samlet.apk` | – | musa virker, versjonen er 3.11.0-beta-samlet |
+| 2 | Installer `CarLink-beta-showroom.apk` | – | musa virker, versjonen er 3.11.0-beta-showroom, utseendet er Classic og helt som før |
 | 3 | Pause huskes (2.1ø): pause, vent 15 s, CarLink startes på nytt | setter på pause | musikken er stille etterpå |
 | 4 | Blink (2.18) i dørvinduet, og i telefonmenyen når den likevel åpnes i punkt 5. **Samtalevinduet: utelatt** | åpner og lukker en dør | ingen blink når de lukkes |
 | 5 | «Noe er feil» (2.13): ti dobbelttrykk på Legg på, noen langsomme (ca. 0,6 s) | trykker, velger, lukker også med Meny | valget kommer hver gang; ett trykk virker som før |
@@ -22,6 +23,26 @@ Etter hver installering: ingen tvungen stopp, og se etter en **ny** linje «mous
 | 11 | Les loggen: `screen on:`, `showing CarLink`, `smart magnet … cost`, `mark:`-linjer, `perf:`, feil fanget, minne mot 3.10.0 | – | 0 feil, ingen tall verre |
 | 12 | Kjøretur med den magneten eieren valgte | kjører som vanlig, sender logg etterpå | treffer lettere, ingen feil trykk |
 
+## Showroom (2.27), etter punkt 7, parkert (ca. 15 min)
+Før S1 legger koordinatoren `menu-car` og `logo` fra `bilokt-resultat\showroom-bilder\` i appens `files/carviews/` (samme eier og rettigheter som
+filene som ligger der; dørbildene røres ikke). Eieren skal **ikke** sende dem fra telefonen: 3.10.0 der ville erstattet dørbildet.
+
+| # | Hva | Eier gjør | Godt nok |
+|---|---|---|---|
+| S1 | Settings → Screen → Look → Showroom | velger selv | samme side står der etterpå, lydbølgen går, bilen vises i menyen |
+| S2 | Menyen: Joystick → Pointer → tilbake, flere ganger, også to raske trykk | bruker joysticken | glir jevnt, ingen merkbar venting. Logg: `menu glide …`, «drawn in» og «late» |
+| S3 | Hjemmeskjermen: musa over ikoner, favoritter og musikk-knapper | sier om det er lett å se og treffe | vokser, naboer står stille, ingen feil trykk |
+| S4 | Magneten i Showroom med den måten eieren valgte i punkt 7 | ti trykk | like god som i Classic |
+| S5 | Cover dimming 0 / 30 / 100, Icon colours, Icon background | velger det som er best | endres med en gang, lett å lese på lyst cover |
+| S6 | Musikk av, eller sang uten cover | setter på en slik sang | logoen kommer etter ca. 3 s, coveret tilbake med neste sang |
+| S7 | Telefonmenyen (ingen ringer), notifikasjoner, en dør, All apps, nylige apper | åpner og lukker | riktig stil, skiltet dempes ikke, ingen blink |
+| S8 | Rett i revers med Showroom på | setter i R | kameraet alene, ingenting av CarLink oppå |
+| S9 | Tilbake til Classic, og valgt utseende på igjen | velger | Classic som før. Punkt 8–12 kjøres med det eieren vil bruke |
+
+- Samtalevinduet og meldingskortet i Showroom prøves ikke her (eierens valg). Si det før eieren svarer ja.
+- Mål: minne og bilder i ro i begge utseender. Er noe dårlig i Showroom, kan 3.11.0 gå ut uten: bruk reserven.
+
+## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
 - Punkt 8: skjermens klokke hopper ca. 3 min tilbake ved start. Bruk CarLinks egne tellere, ikke klokkeslettene. Ta hele systemloggen straks etterpå.
 - Punkt 8 er første prøve med ekte bilmelding: emulatoren hopper over det kravet.
