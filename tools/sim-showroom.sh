@@ -22,6 +22,14 @@ adb shell 'input tap 610 250; input tap 610 250'
 back; sleep 1; back; sleep 1
 page SCREEN Look;                    shot 28f-showroom-utseende 3
 page SCREEN Brightness;              shot 28g-showroom-lysstyrke 3
+# Valgvinduet: slider (Light up the button, High) som lukker seg selv etter 2 s, og linjer (Sound over buttons) som lukkes med Tilbake uten å
+# endre noe. (Ikke lysstyrken: den bruker root, som emulatoren ikke har)
+page JOYSTICK Pointer; sleep 3
+adb shell input tap 490 340;         shot 28t-showroom-valg-slider 2
+adb shell input tap 1533 400;        shot 28u-showroom-valg-slider-valgt 1
+sleep 4
+adb shell input tap 490 610;         shot 28v-showroom-valg-linjer 2
+back;                                shot 28w-showroom-valg-tilbake 2
 page JOYSTICK 'Car buttons';         shot 28h-showroom-bilknapper 3
 adb shell input swipe 1200 600 1200 200 600
                                      shot 28i-showroom-bilknapper-rullet 2
@@ -85,7 +93,7 @@ at --es show recents;                      shot 31o-nylige-apper 3
 plain
 # Tekststørrelsen velges i menyen (Large): hjemmeskjermen bygges på nytt, og lydbølgen skal gå etterpå. Må stå før «uiscale» under: det
 # ønsket leses igjen ved hver ombygging, og satte størrelsen rett tilbake (to ombygginger på 0,1 s, 25. desember)
-page SCREEN Display; sleep 3; adb shell input tap 604 294
+page SCREEN Display; sleep 3; adb shell input tap 490 209; sleep 2; adb shell input tap 1150 400
                                      shot 29c-tekst-valgt-i-menyen 6
 at --es show home;                   shot 29d-hjem-etter-tekstvalg 4
 # Største tekst
@@ -107,7 +115,7 @@ at --es show recents;                shot 33h-nylige-apper 3
 plain
 at --ef uiscale 1.0 --es show home; sleep 5
 # Byttes i menyen: samme side skal stå der etterpå, i det andre utseendet
-page SCREEN Look; sleep 3; adb shell input tap 278 300
+page SCREEN Look; sleep 3; adb shell input tap 490 209
                                      shot 29a-byttet-til-classic 6
 at --es show home;                   shot 29b-classic-igjen 4
 adb shell screencap -p /data/local/tmp/b.png; adb pull /data/local/tmp/b.png "$OUT/$SIM$TAG-29b-classic-igjen-2.png" > /dev/null

@@ -5,12 +5,15 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.ColorDrawable
+import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.widget.SeekBar
+import androidx.core.graphics.ColorUtils
 import no.carlink.Showroom.widest
 import kotlin.math.ceil
 import kotlin.math.max
@@ -19,16 +22,16 @@ import kotlin.math.roundToInt
 
 /**
  * Innstillingene på en side i Showroom-menyen: to kolonner uten rammer, med en tynn lysstrek under hver. Høyden følger teksten, så ingenting
- * kuttes når skriften er stor, og mange valg går over flere linjer. [f] = tekststørrelsen (1 = som tegnet).
+ * kuttes når skriften er stor. Et flervalg er en rolig rad med det valgte til høyre; [choose] åpner valgvinduet. [f] = tekststørrelsen (1 = som tegnet).
  */
 @SuppressLint("ViewConstructor")
-class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) : HotPane(ctx) {
+class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, private val choose: (ShowPage.Card, ShowPage.Choice) -> Unit) : HotPane(ctx) {
     companion object {
         /** Så mye av flaten er over den første raden (det som vokser, skal ikke kuttes). */
         const val LEAD = 6f
         private const val COL = 915f; private const val GAP_X = 18f; private const val GAP_Y = 16f
-        private const val L = 32f; private const val R = 28f; private const val PAD = 10f; private const val MID = 22f
-        private const val SW = 92f; private const val SH = 50f; private const val CHIP_GAP = 12f
+        private const val L = 32f; private const val R = 28f; private const val PAD = 10f; private const val MARK = 34f; private const val MID = 22f
+        private const val SW = 92f; private const val SH = 50f
     }
 
     private inner class Card(val c: ShowPage.Card, val x: Float, val y: Float, val w: Float) {
@@ -38,7 +41,8 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) 
         var h = 0f
         var textY = 0f
         var hot: Hot? = null
-        val chips = ArrayList<Pair<RectF, Hot?>>()
+        /** Det som er valgt, til høyre i raden. */
+        var value: StaticLayout? = null
         var less: Hot? = null; var more: Hot? = null
         val minus = RectF(); val plus = RectF(); val track = RectF()
         var bar: SeekBar? = null
@@ -47,7 +51,11 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) 
 
         init {
             val k = c.kind
-            val inner = w - L - R - when (k) { is ShowPage.Switch -> SW + MID; is ShowPage.Go -> 20f * f + MID; else -> 0f }
+            if (k is ShowPage.Choice) k.options.getOrNull(k.selected)?.let { v ->
+                val p = Showroom.text(30f * f, Showroom.alpha(ColorUtils.blendARGB(Showroom.WHITE, color, 0.55f), dim))
+                value = Showroom.layout(v, p, min(ceil(p.measureText(v)) + 1f, (w - L - R) * 0.46f), align = Layout.Alignment.ALIGN_OPPOSITE)
+            }
+            val inner = w - L - R - when (k) { is ShowPage.Choice -> (value?.let { it.width + 20f } ?: 0f) + MARK * f + 30f; is ShowPage.Switch -> SW + MID; is ShowPage.Go -> 20f * f + MID; else -> 0f }
             if (k is ShowPage.Note) { titlePaint.typeface = Showroom.plain; titlePaint.textSize = 21f * f; titlePaint.color = k.color }
             title = Showroom.layout(c.title, titlePaint, inner, if (k is ShowPage.Note) 1.3f else 0f)
             text = c.text?.takeIf { it.isNotBlank() }?.let { Showroom.layout(it, textPaint, inner, 1.25f) }
@@ -57,7 +65,6 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) 
 
     private var cards: List<Card> = emptyList()
     private var tall = 0f
-    private val chipText = Showroom.text(29f * f)
     private val stepText = Showroom.text(42f * f)
     private val percent = Showroom.text(38f * f)
     private val arrow = Showroom.text(46f * f, color)
@@ -80,32 +87,26 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) 
         requestLayout(); invalidate()
     }
 
+    /** ⇄ i raden: to piler, hver sin vei. */
+    private val both = Path().apply {
+        moveTo(3f, 8f); lineTo(20f, 8f); moveTo(15.5f, 3.5f); lineTo(20f, 8f); lineTo(15.5f, 12.5f)
+        moveTo(21f, 16f); lineTo(4f, 16f); moveTo(8.5f, 11.5f); lineTo(4f, 16f); lineTo(8.5f, 20.5f)
+    }
+    private val swap = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+    private fun swaps(k: ShowPage.Choice) = k.way == PickWay.SWAP && k.options.size == 2
+
     private fun card(c: ShowPage.Card, x: Float, y: Float, w: Float) = Card(c, x, y, w).apply {
         when (val k = c.kind) {
             is ShowPage.Note -> { h = textH + 2 * PAD; textY = PAD }
-            is ShowPage.Switch, is ShowPage.Go -> {
-                h = max(118f, textH + 2 * PAD + 8f); textY = (h - textH) / 2
-                if (!c.off) hot = hot(c.title, x, y, x + w, y + h) { if (k is ShowPage.Switch) k.flip() else (k as ShowPage.Go).run() }
-            }
-            is ShowPage.Choice -> {
-                val room = w - L - R
-                val icon = k.curve != null
-                val widest = k.options.maxOf { chipText.measureText(it) } + 40f + if (icon) 46f * f + 12f else 0f
-                // Så få linjer som mulig, og like brede knapper
-                var lines = 1
-                while (lines < k.options.size && ceil(k.options.size / lines.toFloat()).let { it * widest + (it - 1) * CHIP_GAP } > room) lines++
-                val per = ceil(k.options.size / lines.toFloat()).toInt()
-                val cw = (room - (per - 1) * CHIP_GAP) / per
-                val chipsH = lines * chipH + (lines - 1) * CHIP_GAP
-                val need = PAD + textH + MID + chipsH + PAD
-                h = max(206f, need)
-                val slack = (h - need) / 4
-                textY = PAD + slack
-                val top = y + h - PAD - slack - chipsH
-                k.options.forEachIndexed { i, o ->
-                    val l = x + L + i % per * (cw + CHIP_GAP); val t = top + i / per * (chipH + CHIP_GAP)
-                    val b = RectF(l, t, l + cw, t + chipH)
-                    chips += b to if (c.off) null else hot("${c.title}: $o", b.left, b.top, b.right, b.bottom) { if (i != k.selected) k.pick(i) }
+            is ShowPage.Switch, is ShowPage.Go, is ShowPage.Choice -> {
+                h = max(118f, max(textH, value?.height?.toFloat() ?: 0f) + 2 * PAD + 8f); textY = (h - textH) / 2
+                if (!c.off) hot = hot(c.title, x, y, x + w, y + h) {
+                    when {
+                        k is ShowPage.Switch -> k.flip()
+                        k is ShowPage.Go -> k.run()
+                        k is ShowPage.Choice && swaps(k) -> k.pick(PickState.other(k.selected))
+                        k is ShowPage.Choice -> choose(c, k)
+                    }
                 }
             }
             is ShowPage.Slide -> {
@@ -171,14 +172,12 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float) 
             is ShowPage.Switch -> switch(c, d.x + d.w - R - SW, d.y + d.h / 2, kind.on, d.dim)
             is ShowPage.Go -> c.drawText("›", d.x + d.w - R - arrow.measureText("›"), d.y + d.h / 2 + 46f * f * 0.24f, arrow)
             is ShowPage.Choice -> {
-                val order = d.chips.indices.sortedBy { d.chips[it].second?.eased ?: 0f }       // den som vokser, ligger øverst
-                if (d.dim < 1f) c.saveLayerAlpha(d.x, d.y - 10f, d.x + d.w, d.y + d.h + 10f, 128)
-                order.forEach { i ->
-                    val (r, hot) = d.chips[i]
-                    val icon = kind.curve?.let { CurveIcon(it(i), Showroom.WHITE, 1.4375f * f) }
-                    Showroom.button(c, r, kind.options[i], chipText, i == kind.selected, color, hot?.eased ?: 0f, light, icon = icon)
-                }
-                if (d.dim < 1f) c.restore()
+                val x = d.x + d.w - R; val y = d.y + d.h / 2
+                d.value?.let { v -> c.save(); c.translate(x - MARK * f - 20f - v.width, y - v.height / 2f); v.draw(c); c.restore() }
+                arrow.alpha = (255 * d.dim).toInt()
+                if (swaps(kind)) { swap.color = arrow.color; c.save(); c.translate(x - MARK * f, y - MARK * f / 2); c.scale(MARK * f / 24f, MARK * f / 24f); c.drawPath(both, swap); c.restore() }
+                else c.drawText("›", x - arrow.measureText("›"), y + 46f * f * 0.24f, arrow)
+                arrow.alpha = 255
             }
             is ShowPage.Slide -> {
                 if (d.dim < 1f) c.saveLayerAlpha(d.x, d.y - 10f, d.x + d.w, d.y + d.h + 10f, 128)

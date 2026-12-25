@@ -42,7 +42,7 @@ class ShowPage {
     sealed interface Kind
     class Switch(val on: Boolean, val flip: () -> Unit) : Kind
     class Go(val run: () -> Unit) : Kind
-    class Choice(val options: List<String>, val selected: Int, val curve: ((Int) -> ((Double) -> Double))?, val pick: (Int) -> Unit) : Kind
+    class Choice(val way: PickWay, val options: List<String>, val selected: Int, val curve: ((Int) -> ((Double) -> Double))?, val pick: (Int) -> Unit) : Kind
     class Slide(val max: Int, val step: Int, var value: Int, val set: (Int) -> Unit) : Kind
     /** Bare tekst ([Card.title]). */
     class Note(val color: Int) : Kind
@@ -81,6 +81,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     /** Størrelsen på teksten (Settings → Screen → Display → Size of text and buttons). 1 = som tegnet. */
     private val f = UiScale.factor(ctx)
     private val crumbs = Crumbs(ctx)
+    private var pick: ShowroomPick? = null
     private var gliding = false
     private var anim: ValueAnimator? = null
     private var first: ViewTreeObserver.OnPreDrawListener? = null
@@ -109,7 +110,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     /** Linjen og innstillingene på ett nivå. */
     private inner class Level(val at: Int, var page: ShowPage, val color: Int) {
         val row: Row? = page.subs.takeIf { it.isNotEmpty() }?.let { Row(context, it, at, color) }
-        val cards = ShowroomCards(context, color, f)
+        val cards = ShowroomCards(context, color, f) { c, k -> choose(c, k) }
         val scroll: Scroller? = if (at == 0) null else Scroller(context, cards)
         val rise get() = (row?.tall ?: ROW) + 80f
         val cardsTop get() = if (row == null) TOP else TOP + row.tall + 22f
@@ -126,6 +127,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     /** Vis menyen her, uten glidning. */
     fun show(path: List<Int>) {
+        dropPick()
         stop()
         slide.jump(path)
         for (l in levels.size - 1 downTo 0) drop(l)
@@ -189,6 +191,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         levels.add(l, v)
         v.scroll?.let { addView(it, indexOfChild(crumbs)); v.cards.set(page.cards) }
         v.row?.let { addView(it, indexOfChild(crumbs)) }
+        if (pick != null) behind(true)
     }
 
     private fun drop(l: Int) = remove(levels.removeAt(l))
@@ -319,6 +322,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             v.scroll?.let { it.setFadingEdgeLength((24 * k).toInt()); fit(it, pw, ph / k - v.cardsTop + ShowroomCards.LEAD) }
         }
         crumbs.k = k; fit(crumbs, pw, CRUMB_TALL)
+        forPicks { it.k = k; fit(it, pw, ph / k) }
     }
     private fun fit(v: View, w: Int, h: Float) = v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((h * k).roundToInt(), MeasureSpec.EXACTLY))
 
@@ -326,6 +330,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         fun put(v: View, y: Float) { val p = (y * k).roundToInt(); v.layout(0, p, v.measuredWidth, p + v.measuredHeight) }
         levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.scroll?.let { put(it, v.cardsTop - ShowroomCards.LEAD) } }
         put(crumbs, CRUMB_FROM)
+        forPicks { put(it, 0f) }
         if (changed) { arrange(); apply() }
     }
 
@@ -358,6 +363,49 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         r.streak(c, underFrom + (r.chosen - underFrom) * t, ColorUtils.blendARGB(r.colorOf(underFrom), r.colorOf(r.chosen), t))
         c.restore()
     }
+
+    // ---------------------------------------------------------------- valgvinduet
+
+    private fun choose(c: ShowPage.Card, k: ShowPage.Choice) = open(c.title, c.text, k.options, PickState(k.way, k.options.size, k.selected), k.curve, k.pick)
+
+    /** Et spørsmål med store svar, i det samme vinduet. Lukkes i det samme det er svart; [answer] får ingenting når det lukkes uten svar. */
+    fun ask(question: String, text: String, answers: List<String>, answer: (Int) -> Unit) =
+        open(question, text, answers, PickState(PickWay.LINES, answers.size, -1), null) { pick?.leave(); answer(it) }
+
+    private fun open(title: String, text: String?, options: List<String>, state: PickState, curve: ((Int) -> ((Double) -> Double))?, picked: (Int) -> Unit) {
+        dropPick(); stop()
+        val color = levels.getOrNull(slide.goal)?.color ?: return
+        val w = ShowroomPick(context, title, text, options, state, curve, color, f, picked) { closed() }
+        pick = w
+        addView(w)
+        behind(true)
+        if (Showroom.moves(context)) { w.alpha = 0f; w.animate().alpha(1f).setDuration(160).withLayer() }
+    }
+
+    /** Vinduet er lukket: det som ligger bak, kan trykkes igjen med en gang, og vinduet toner ut. */
+    private fun closed() {
+        val w = pick ?: return
+        pick = null
+        behind(false)
+        if (Showroom.moves(context) && isShown) w.animate().alpha(0f).setDuration(130).withLayer().withEndAction { removeView(w) } else removeView(w)
+    }
+
+    /** Lukk valgvinduet uten å endre noe. Gir false når det ikke er noe. */
+    fun closePick(): Boolean { val w = pick ?: return false; w.leave(); return true }
+
+    /** Bort uten å tone: menyen lukkes, eller skjermen er borte. */
+    private fun dropPick() { pick?.leave(); forPicks { it.animate().cancel() }; for (i in childCount - 1 downTo 0) if (getChildAt(i) is ShowroomPick) removeViewAt(i) }
+    private inline fun forPicks(run: (ShowroomPick) -> Unit) { for (i in 0 until childCount) (getChildAt(i) as? ShowroomPick)?.let(run) }
+
+    /** Musa skal bare finne knappene i vinduet, ikke dem bak det. */
+    private fun behind(on: Boolean) {
+        for (i in 0 until childCount) getChildAt(i).let {
+            if (it !is ShowroomPick) it.importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        }
+    }
+
+    /** Bilen er slått av, eller en annen app er fremme: vinduet skal ikke stå der når skjermen kommer tilbake. */
+    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility != VISIBLE) dropPick() }
 
     // ---------------------------------------------------------------- bilen (bildet fra telefonen)
 
@@ -396,6 +444,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     /** Menyen er lukket: slipp sidene, bilen og ikonene. */
     fun release() {
+        dropPick()
         stop()
         for (l in levels.size - 1 downTo 0) drop(l)
         slide.jump(emptyList())

@@ -148,6 +148,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     /** Tilbake (eier, 20. desember 2026): fra en undermeny ett nivå opp, som «‹» øverst. Gir false når det ikke er noe å gå tilbake til. */
     fun back(): Boolean {
+        if (room?.closePick() == true) { AppLog.i("ui", "back → the choice closed"); return true }
         if (room != null) return room.back().also { if (it) AppLog.i("ui", "back → settings ${if (room.depth == 0) "categories" else current.label}") }
         val s = sub ?: return false
         sub = null; build()
@@ -235,11 +236,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             action("Reset what it has learned about music apps", null) { LocalResume.resetLearning(context); refresh() }
         }
         val buf = intArrayOf(300, 600, 1000, 1500, 2500)
-        choice("Audio buffer (audio over Wi-Fi)", "A larger buffer gives fewer glitches but slightly slower response",
+        choice(PickWay.SLIDER, "Audio buffer (audio over Wi-Fi)", "A larger buffer gives fewer glitches but slightly slower response",
             listOf("0.3 s", "0.6 s", "1 s", "1.5 s", "2.5 s"), buf.indexOf(context.prefs().getInt("audioBufferMs", 600)).coerceAtLeast(0)) {
             context.prefs().edit().putInt("audioBufferMs", buf[it]).apply()
         }
-        choice("Sound wave", null, listOf("Wave", "Capsules", "Song line"),
+        choice(PickWay.LINES, "Sound wave", null, listOf("Wave", "Capsules", "Song line"),
             VisualizerView.saved(context).ordinal) {
             context.prefs().edit().putString("vizStyle", VisualizerView.Style.entries[it].name).apply()
             VisualizerView.styleChanged(context)
@@ -259,18 +260,18 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 toggle("Show the speed limit", "From the Norwegian road database and the phone's GPS. The sign turns grey when CarLink isn't sure which road you are on",
                     on) { p.edit().putBoolean("speedSign", it).apply(); post { refresh() } }
                 if (on) {
-                    choice("Position", "Top left: in the corner; the apps button moves next to the settings button. Above the favourites: at the top, between the phone status and the shortcut buttons. " +
+                    choice(PickWay.LINES, "Position", "Top left: in the corner; the apps button moves next to the settings button. Above the favourites: at the top, between the phone status and the shortcut buttons. " +
                         "Instead of the weather: top right corner, the weather moves one step to the left",
                         listOf("Top right", "Above the favourites", "Instead of the weather", "Top left"), SpeedSignView.position(context).coerceIn(0, 3)) {
                         p.edit().putInt("speedSignPos", it).apply()
                     }
-                    choice("Size", null, SpeedSignView.sizes.map { "${(it * 100).toInt()} %" }, SpeedSignView.sizeIndex(context)) {
+                    choice(PickWay.SLIDER, "Size", null, SpeedSignView.sizes.map { "${(it * 100).toInt()} %" }, SpeedSignView.sizeIndex(context)) {
                         p.edit().putInt("speedSignSize", it).apply()
                     }
                     toggle("Red speed when too fast", "Your speed under the sign turns red above the limit", SpeedSignView.warnOn(context)) {
                         p.edit().putBoolean("speedWarn", it).apply(); post { refresh() }
                     }
-                    if (SpeedSignView.warnOn(context)) choice("Turns red at", null, SpeedSignView.margins.map { if (it == 0) "The limit" else "+$it km/h" },
+                    if (SpeedSignView.warnOn(context)) choice(PickWay.SLIDER, "Turns red at", null, SpeedSignView.margins.map { if (it == 0) "The limit" else "+$it km/h" },
                         SpeedSignView.margins.indexOf(SpeedSignView.margin(context)).coerceAtLeast(0)) {
                         p.edit().putInt("speedWarnMargin", SpeedSignView.margins[it]).apply()
                     }
@@ -298,7 +299,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 val magnet = MagnetPointer.inUse(context.prefs().getInt(MagnetPointer.WAY, 0),
                     context.prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
                 // Skjult til en bedre utgave er godkjent (MagnetPointer.trial): bare simuleringen ser det
-                if (MagnetPointer.trial) choice("Smart magnet", "The dot works out which button you are heading for and slides onto it. " +
+                if (MagnetPointer.trial) choice(PickWay.LINES, "Smart magnet", "The dot works out which button you are heading for and slides onto it. " +
                     "Glide: a small push goes to the next button that way. Nearest: the button closest to the dot pulls it in",
                     listOf("Off", "Glide", "Nearest"), when (magnet.way) { null -> 0; SmartMagnet.Way.NEXT -> 1; SmartMagnet.Way.NEAREST -> 2 }) {
                     context.prefs().edit().putInt(MagnetPointer.WAY, it).apply()
@@ -310,32 +311,32 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     AppLog.i("joystick", "fast response ${if (it) "on" else "off"}")
                 }
                 if (magnet.on) notUsed()
-                choice("Snap to buttons", if (magnet.on) NOT_USED else "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
+                choice(PickWay.SLIDER, "Snap to buttons", if (magnet.on) NOT_USED else "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
                     listOf("Off", "Light", "Strong"), context.prefs().getInt("joySnap", 1)) {
                     context.prefs().edit().putInt("joySnap", it).apply()
                 }
                 if (magnet.on) notUsed()
                 if (magnet.on || context.prefs().getInt("joySnap", 1) != 0) {
-                    choice("Light up the button", "Shows which button a press will hit",
+                    choice(PickWay.SLIDER, "Light up the button", "Shows which button a press will hit",
                         listOf("Off", "Low", "Medium", "High"), context.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT)) {
                         context.prefs().edit().putInt(JoyMouseService.GLOW, it).apply()
                     }
                 }
                 toggle("Make up for the sideways clicks", "The joystick clicks into fixed steps from side to side. This makes it easier to hit what lies between them",
                     context.prefs().getBoolean("joyClicks", true)) { context.prefs().edit().putBoolean("joyClicks", it).apply() }
-                choice("Up and down", "Flip if the dot moves the wrong way vertically",
+                choice(PickWay.SWAP, "Up and down", "Flip if the dot moves the wrong way vertically",
                     listOf("Normal", "Inverted"), if (context.prefs().getBoolean("joyInvertY", false)) 1 else 0) {
                     context.prefs().edit().putBoolean("joyInvertY", it == 1).apply()
                 }
-                choice("Dot as mouse pointer", "Highly visible dot in the cover color",
+                choice(PickWay.LINES, "Dot as mouse pointer", "Highly visible dot in the cover color",
                     PointerRoot.Size.entries.map { it.label }, PointerRoot.size(context).ordinal) {
                     PointerRoot.setSize(context, PointerRoot.Size.entries[it]); host.pointerChanged()
                 }
-                choice("Sound over buttons", "A soft sound when the dot moves onto something you can tap",
+                choice(PickWay.LINES, "Sound over buttons", "A soft sound when the dot moves onto something you can tap",
                     HoverSound.Sound.entries.map { it.label }, HoverSound.sound(context).ordinal) { HoverSound.set(context, s = HoverSound.Sound.entries[it]) }
                 if (HoverSound.sound(context) != HoverSound.Sound.OFF) {
-                    choice("Tone", null, HoverSound.Tone.entries.map { it.label }, HoverSound.tone(context).ordinal) { HoverSound.set(context, t = HoverSound.Tone.entries[it]) }
-                    choice("Sound volume", null, HoverSound.Level.entries.map { it.label }, HoverSound.level(context).ordinal) { HoverSound.set(context, l = HoverSound.Level.entries[it]) }
+                    choice(PickWay.SWAP, "Tone", null, HoverSound.Tone.entries.map { it.label }, HoverSound.tone(context).ordinal) { HoverSound.set(context, t = HoverSound.Tone.entries[it]) }
+                    choice(PickWay.SLIDER, "Sound volume", null, HoverSound.Level.entries.map { it.label }, HoverSound.level(context).ordinal) { HoverSound.set(context, l = HoverSound.Level.entries[it]) }
                 }
             }
             "Learning" -> {
@@ -380,7 +381,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     val v = MenuButton.get(context, p)
                     action(p.title, MenuButton.label(context, v) + if (v != p.default) "  ·  standard: ${MenuButton.label(context, p.default)}" else "") { pickMenuAction(p) }
                 }
-                if (!mouse) choice("Joystick steps", "The car sends several signals per push – «One per push» moves one item at a time",
+                if (!mouse) choice(PickWay.SWAP, "Joystick steps", "The car sends several signals per push – «One per push» moves one item at a time",
                     listOf("One per push", "Every signal"), if (context.prefs().getBoolean("joyCollapse", true)) 0 else 1) {
                     context.prefs().edit().putBoolean("joyCollapse", it == 0).apply()
                 }
@@ -404,18 +405,29 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             }
             "Look" -> {
                 val p = context.prefs()
-                choice("Look", "Classic is the look CarLink has had until now. Showroom has a dark floor and floating icons",
+                choice(PickWay.SWAP, "Look", "Classic is the look CarLink has had until now. Showroom has a dark floor and floating icons",
                     CarLook.entries.map { it.label }, CarLook.of(context).ordinal) {
                     p.edit().putString(CarLook.KEY, CarLook.entries[it].name).apply(); host.lookChanged()
                 }
-                // Gjelder bare Showroom, og vises bare der
+                // Tre av valgene gjelder bare Showroom, og vises bare der. Batteri og vær flyttet hit fra Display (eier, 25. desember 2026)
                 into?.let { page ->
                     page.cards += ShowPage.Card("Cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",
                         ShowPage.Slide(CarLook.COVER_DIM_MAX, CarLook.COVER_DIM_STEP, CarLook.coverDim(context)) { v -> p.edit().putInt(CarLook.COVER_DIM, v).apply() })
-                    choice("Icon colours", "The icons at the top of the home screen. The app logos keep their colours",
+                    choice(PickWay.SWAP, "Icon colours", "The icons at the top of the home screen. The app logos keep their colours",
                         CarLook.iconColours, if (CarLook.whiteIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_COLOURS, it).apply() }
-                    choice("Icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
-                        CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
+                }
+                choice(PickWay.SLIDER, "Battery and weather", "At the top right of the home screen",
+                    listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
+                    context.prefs().edit().putInt("topStatusSize", it).apply()
+                }
+                if (into != null) choice(PickWay.SWAP, "Icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
+                    CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
+                // I Showroom gjelder valget også fartsskiltet og farten
+                val sign = CarLook.showroom(context)
+                choice(PickWay.SWAP, if (sign) "Battery, weather and sign background" else "Battery and weather background",
+                    if (sign) "Makes them and the speed easy to read on every cover" else "Makes them easy to read on every cover",
+                    listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
+                    context.prefs().edit().putInt("topStatusStyle", it).apply()
                 }
             }
             "Brightness" -> {
@@ -428,29 +440,29 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 }
                 if (b) {
                     val day = intArrayOf(100, 90, 80, 70, 60, 50)
-                    choice("Day level", null, day.map { "$it %" }, day.indexOf(Brightness.dayLevel(context)).let { if (it < 0) 1 else it }) {
+                    choice(PickWay.SLIDER_TURNED, "Day level", null, day.map { "$it %" }, day.indexOf(Brightness.dayLevel(context)).let { if (it < 0) 1 else it }) {
                         context.prefs().edit().putInt("brightDay", day[it]).apply(); Brightness.preview(context, day[it])
                     }
                     val night = intArrayOf(50, 40, 30, 20, 15, 10, 5, 4, 3, 2, 1)
-                    choice("Night level", null, night.map { "$it %" }, night.indexOf(Brightness.nightLevel(context)).let { if (it < 0) 4 else it }) {
+                    choice(PickWay.SLIDER_TURNED, "Night level", null, night.map { "$it %" }, night.indexOf(Brightness.nightLevel(context)).let { if (it < 0) 4 else it }) {
                         context.prefs().edit().putInt("brightNight", night[it]).apply(); Brightness.preview(context, night[it])
                     }
                     val after = intArrayOf(30, 45, 60, 75, 90, 120)
-                    choice("Dusk and dawn", "The night level is reached this long after sunset, and the light starts to come back this long before sunrise",
+                    choice(PickWay.SLIDER, "Dusk and dawn", "The night level is reached this long after sunset, and the light starts to come back this long before sunrise",
                         after.map { "$it min" }, after.indexOf(Brightness.nightAfter(context)).let { if (it < 0) 0 else it }) {
                         context.prefs().edit().putInt("brightNightAfter", after[it]).apply(); Brightness.tick(context)
                     }
                     val shift = intArrayOf(0, 15, 30, 45, 60, 90, 120)
-                    choice("Start to dim before sunset", "How long before sunset the light starts to go down",
+                    choice(PickWay.SLIDER, "Start to dim before sunset", "How long before sunset the light starts to go down",
                         shift.map { if (it == 0) "At sunset" else "$it min" }, shift.indexOf(Brightness.beforeSunset(context)).coerceAtLeast(0)) {
                         context.prefs().edit().putInt("brightBeforeSunset", shift[it]).apply(); Brightness.tick(context)
                     }
-                    choice("Full light after sunrise", "How long after sunrise the day level is back",
+                    choice(PickWay.SLIDER, "Full light after sunrise", "How long after sunrise the day level is back",
                         shift.map { if (it == 0) "At sunrise" else "$it min" }, shift.indexOf(Brightness.afterSunrise(context)).coerceAtLeast(0)) {
                         context.prefs().edit().putInt("brightAfterSunrise", shift[it]).apply(); Brightness.tick(context)
                     }
                     // Kvelden: lyset fra dag (oppe) til natt (nede) i løpet av tiden over
-                    choice("Evening (day to night)", "How the light goes down during that time",
+                    choice(PickWay.LINES, "Evening (day to night)", "How the light goes down during that time",
                         Brightness.curves.toList(), Brightness.curve(context),
                         curve = { c -> { t -> 1 - Brightness.shapeOf(c, t) } }) {
                         context.prefs().edit().putInt("brightCurve", it).apply(); Brightness.tick(context)
@@ -459,7 +471,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     val c = Brightness.curve(context)
                     if (c == 1 || c == 2) {
                         val opts = listOf(false, true)   // false = som før (kvelden baklengs), true = samme som kvelden
-                        choice("Morning (night to day)", "How the light comes back around sunrise",
+                        choice(PickWay.SWAP, "Morning (night to day)", "How the light comes back around sunrise",
                             opts.map { Brightness.curves[Brightness.dawnCurve(c, it)] },
                             if (Brightness.dawnSame(context)) 1 else 0,
                             curve = { i -> { t -> Brightness.shapeOf(Brightness.dawnCurve(c, opts[i]), t) } }) {
@@ -474,25 +486,26 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 }
             }
             "Car screen" -> {
-                choice("Start picture", "Your own picture (shared from the phone with «oppstart» in its name) over the whole screen when the car is switched on, this long after the screen lights up",
+                choice(PickWay.SLIDER, "Start picture", "Your own picture (shared from the phone with «oppstart» in its name) over the whole screen when the car is switched on, this long after the screen lights up",
                     StartPicture.choices.map { if (it == 0) "Off" else "$it s" }, StartPicture.choices.indexOf(StartPicture.seconds(context)).let { if (it < 0) 2 else it }) {
                     context.prefs().edit().putInt("startPicSecs", StartPicture.choices[it]).apply()
                 }
-                choice("Car's start screen", "When the car is switched on, show the car's own start screen this long before CarLink",
+                choice(PickWay.SLIDER, "Car's start screen", "When the car is switched on, show the car's own start screen this long before CarLink",
                     CarIntro.choices.map { if (it == 0) "Off" else "$it s" }, CarIntro.choices.indexOf(CarIntro.seconds(context)).let { if (it < 0) 0 else it }) {
                     context.prefs().edit().putInt("introSecs", CarIntro.choices[it]).apply()
                 }
                 // Bilskjermens eget klimapanel (dukker opp ved endringer i klimaanlegget). Dør-varselet er en egen innstilling og røres ikke.
                 val airOn = runCatching { android.provider.Settings.System.getInt(context.contentResolver, "SETTING_FACTORY_AIR") }.getOrDefault(1) != 0
-                choice("Climate pop-up", "The car screen's own climate panel",
+                choice(PickWay.SWAP, "Climate pop-up", "The car screen's own climate panel",
                     listOf("Show", "Hide"), if (airOn) 0 else 1) {
                     val v = if (it == 0) 1 else 0
                     AppLog.i("app", "climate pop-up ${if (v == 1) "shown" else "hidden"}")
-                    Thread { Root.run("settings put system SETTING_FACTORY_AIR $v") }.start()
+                    // Raden i Showroom viser det som er lagret, og det er det først når kommandoen er ferdig
+                    Thread { Root.run("settings put system SETTING_FACTORY_AIR $v"); if (room != null) post { refresh() } }.start()
                 }
                 toggle("CarLink is the only home screen", "The car screen's own home screen never shows. It still comes back by itself if CarLink stops working",
                     SystemFix.homesAway(context)) { context.prefs().edit().putBoolean("replaceFactoryHome", it).apply() }
-                choice("Open-door warning", "CarLink: your own car in the middle of the screen. The car screen's own warning and climate panel are then turned off",
+                choice(PickWay.SWAP, "Open-door warning", "CarLink: your own car in the middle of the screen. The car screen's own warning and climate panel are then turned off",
                     listOf("CarLink", "Car screen's own"), if (Doors.on(context)) 0 else 1) {
                     context.prefs().edit().putBoolean("doorCard", it == 0).apply()
                     if (it == 1) Doors.original(context, true)
@@ -502,39 +515,28 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     askDelete("Delete the car pictures?", "To get them back, send them from the phone again") { CarViews.clear(context); refresh() }
                 }
                 else action("Car pictures from the phone", "Share two PNG pictures of your car (from the side, and one with «bak» in its name from behind) to «Send to car» on the phone") {}
-                choice("Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
+                choice(PickWay.SWAP, "Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
                     listOf("Show", "Hide"), if (context.prefs().getBoolean("hideSidePanel", false)) 1 else 0) {
                     SystemFix.sidePanel(context, it == 0)
                 }
             }
             "Display" -> {
-                choice("Size of text and buttons", null, UiScale.labels.toList(),
+                choice(PickWay.SLIDER, "Size of text and buttons", null, UiScale.labels.toList(),
                     UiScale.factors.indexOfFirst { it == UiScale.factor(context) }.coerceAtLeast(1)) {
                     context.prefs().edit().putFloat("uiScale", UiScale.factors[it]).apply(); host.uiScaleChanged()
-                }
-                choice("Battery and weather", "At the top right of the home screen",
-                    listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
-                    context.prefs().edit().putInt("topStatusSize", it).apply()
-                }
-                // I Showroom gjelder valget også fartsskiltet og farten
-                val sign = CarLook.showroom(context)
-                choice(if (sign) "Battery, weather and sign background" else "Battery and weather background",
-                    if (sign) "Makes them and the speed easy to read on every cover" else "Makes them easy to read on every cover",
-                    listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
-                    context.prefs().edit().putInt("topStatusStyle", it).apply()
                 }
                 // Skjermtastaturet i alle apper (eier, 12. desember)
                 val kbs = Keyboards.installed(context)
                 if (kbs.isNotEmpty()) {
                     val want = Keyboards.wanted(context)
-                    choice("On-screen keyboard", "Used when you type in any app. Traditional T9 types with the number keys, like an old phone",
+                    choice(PickWay.LINES, "On-screen keyboard", "Used when you type in any app. Traditional T9 types with the number keys, like an old phone",
                         kbs.map { it.label }, kbs.indexOfFirst { it.id == want }) { Keyboards.choose(context, kbs[it].id) }
                 }
-                choice("Android animations", "Speed of opening apps and switching screens in the whole system",
+                choice(PickWay.SLIDER, "Android animations", "Speed of opening apps and switching screens in the whole system",
                     listOf("Normal", "Fast", "Off"), context.prefs().getInt("sysAnim", 0)) {
                     context.prefs().edit().putInt("sysAnim", it).apply(); host.systemAnimationsChanged(it)
                 }
-                choice("Status and navigation bars", "Hidden in every app: drag down from the top edge (hold the joystick down) to show them – they hide again by themselves",
+                choice(PickWay.SWAP, "Status and navigation bars", "Hidden in every app: drag down from the top edge (hold the joystick down) to show them – they hide again by themselves",
                     listOf("Hide automatically", "Always show"), if (context.prefs().getBoolean("showBars", false)) 1 else 0) {
                     context.prefs().edit().putBoolean("showBars", it == 1).apply(); host.systemBarsChanged()
                 }
@@ -614,7 +616,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         if (hiddenApps.isNotEmpty()) action("Hidden notification apps (${hiddenApps.size})", "Hidden with «Hide» in the notification list. Tap to show them all again") {
             CarNotifs.showAll(context); refresh()
         }
-        choice("Phone menu", "Favourites, recent calls and messages. The call window is always a pop-up. On the steering wheel, Hang up opens and closes the phone menu when you are not in a call",
+        choice(PickWay.SWAP, "Phone menu", "Favourites, recent calls and messages. The call window is always a pop-up. On the steering wheel, Hang up opens and closes the phone menu when you are not in a call",
             listOf("Pop-up", "Full screen"), if (CarPhone.fullOn(context)) 1 else 0) { p.edit().putBoolean("phoneUiFull", it == 1).apply() }
         toggle("Keep the car screen's phone app away", "Answering or hanging up on the steering wheel doesn't open it, and when the call is over " +
             "you get back what was on the screen. You can still open it yourself",
@@ -689,10 +691,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             LayoutParams(24.dp, 24.dp, Gravity.CENTER_VERTICAL or if (on) Gravity.END else Gravity.START).apply { setMargins(3.dp, 0, 3.dp, 0) })
     }
 
-    /** [curve]: valgfri liten kurve foran hvert valg – lysnivået (0 = mørkt, 1 = lyst) over tid (0–1). */
-    private fun choice(title: String, sub: String?, options: List<String>, selected: Int,
+    /** [way]: hvordan det velges i Showroom. [curve]: valgfri liten kurve foran hvert valg – lysnivået (0 = mørkt, 1 = lyst) over tid (0–1). */
+    private fun choice(way: PickWay, title: String, sub: String?, options: List<String>, selected: Int,
                        curve: ((Int) -> ((Double) -> Double))? = null, pick: (Int) -> Unit) {
-        if (card(title, sub, ShowPage.Choice(options, selected, curve) { pick(it); build() })) return
+        if (card(title, sub, ShowPage.Choice(way, options, selected, curve) { AppLog.i("ui", "$title: ${options[it]}"); pick(it); build() })) return
         val r = rowBox()
         r.addView(texts(title, sub))
         val chips = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 0) }
@@ -771,6 +773,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
      * et trykk utenfor gjør det samme. Knappene er store nok til å treffes med joysticken.
      */
     private fun askDelete(question: String, text: String, delete: () -> Unit) {
+        if (room != null) {
+            room.ask(question, text, listOf("Cancel", "Delete")) { AppLog.i("ui", "$question ${if (it == 1) "Delete" else "Cancel"}"); if (it == 1) delete() }
+            return
+        }
         val d = android.app.AlertDialog.Builder(context).setTitle(question).setMessage(text)
             .setPositiveButton("Delete") { _, _ -> AppLog.i("ui", "$question Delete"); delete() }
             .setNegativeButton("Cancel") { _, _ -> AppLog.i("ui", "$question Cancel") }
