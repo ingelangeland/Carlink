@@ -22,7 +22,11 @@ EFF=$(awk -v h="$H" -v w="$W" -v s="$DENS" 'BEGIN{m=(h<w)?h:w; if (m*160/s > 600
 dp() { awk -v d="$1" -v s="$EFF" 'BEGIN{printf "%d", d*s/160}'; }
 shot() {
   sleep "$2"
-  if ! alive; then echo "EMULATOREN SVARER IKKE (ved $1)" | tee -a "$OUT/EMULATOR-$SIM$TAG.txt"; return; fi
+  if ! alive; then
+    # Første gang: hva skjedde med emulatoren på maskinen den kjører på?
+    [ -f "$OUT/EMULATOR-$SIM$TAG.txt" ] || { echo "emulatorprosesser: $(pgrep -c qemu)"; free -m; sudo -n dmesg 2>/dev/null | grep -iE "out of memory|killed process|segfault" | tail -5; } > "$OUT/EMULATOR-$SIM$TAG.txt"
+    echo "EMULATOREN SVARER IKKE (ved $1)" | tee -a "$OUT/EMULATOR-$SIM$TAG.txt"; return
+  fi
   adb exec-out screencap -p > "$OUT/$SIM$TAG-$1.png"; echo "skjermbilde $SIM$TAG-$1"
 }
 EXTRA="${EXTRA:-}"
@@ -339,7 +343,7 @@ adb logcat -d > "$OUT/logcat.txt"
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
   [ -f "$OUT/hjem-start.txt" ] && { echo; cat "$OUT/hjem-start.txt"; }
-  echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
+  echo; bash tools/sjekk-meldingskort.sh "$CLASSIC" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
   [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$CLASSIC" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
   [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-SHOWROOM.txt"; echo; cat "$OUT/minne-utseende.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6

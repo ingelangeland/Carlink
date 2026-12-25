@@ -261,7 +261,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             setPadding((14 + BAR_FEATHER).dp, (10 + BAR_FEATHER).dp, (22 + BAR_FEATHER).dp, (10 + BAR_FEATHER).dp)
         }
         glass += Glass(bar, 0xBF, 40, soft = true, featherDp = BAR_FEATHER).also { if (sr) barGlass = it }
-        if (sr) ShowroomWindow.open(col, bar, top, right, favGrid)
+        if (sr) ShowroomWindow.open(this, col, bar, top, right, favGrid)          // [this]: skiltet kan ligge rett i hjemmeskjermen
         bar.addView(ctrl(R.drawable.ic_prev, 46) { Hub.mediaCommand("prev") })
         playBtn.apply {
             setImageResource(R.drawable.ic_play)
@@ -605,6 +605,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             val want = if (pos == 2) w + 6.dp else 0
             if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }
         }
+        if (sr) fitStatus(if (pos == 3 && shortcuts.width > 0) xIn(shortcuts) - signSide - w - 52.dp else Int.MAX_VALUE)
         // Showroom: telefonstatusen får en tredel av plassen mellom skiltet og knappene til venstre for seg (fra skiltet til prikken er det 24 dp i Classic)
         val apart = if (sr && pos == 3 && shortcuts.width > 0)
             CoverRules.statusGap(xIn(shortcuts) - signSide - w - 18.dp - statusTv.width, 24.dp, 28.dp) - 24.dp else 0
@@ -625,6 +626,14 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val room = (leftCol.height - clockCard.bottom + FEATHER.dp).coerceAtLeast(0)
         clockCard.translationY = if (pos == 3 && ultraWide) (bottom - clockTop).coerceIn(0, room).toFloat() else 0f
         if (sr) post { updateShades() }
+    }
+
+    private val statusPx = statusTv.textSize
+    /** Showroom, største tekst med skiltet til venstre: telefonstatusen blir litt mindre i stedet for å gå inn i knappene. */
+    private fun fitStatus(room: Int) {
+        val p = android.text.TextPaint(statusTv.paint).apply { textSize = statusPx }
+        val px = statusPx * (room / p.measureText(statusTv.text.toString()).coerceAtLeast(1f)).coerceIn(0.7f, 1f)
+        if (kotlin.math.abs(statusTv.textSize - px) > 0.5f) statusTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
     }
 
     private fun xIn(v: View): Int { val a = IntArray(2); val b = IntArray(2); v.getLocationInWindow(a); getLocationInWindow(b); return a[0] - b[0] }
