@@ -99,7 +99,7 @@ at --es show home; at --es show drawer
 marked;                              shot 28s-showroom-storst-noe-er-feil 4
 sleep 14
 plain;                               shot 32a-storst-hjem 3
-home --ei signsize 5 --ei topstatus 2 --es song light; at --es show nav
+home --ei signpos 0 --ei signsize 5 --ei topstatus 2 --es song light; at --es show nav
                                      shot 32b-storst-hjem-alt-stort 3
 home --ei signsize 2 --ei signpos 3; shot 32c-storst-hjem-skilt-3 2
 plain; windows 33
