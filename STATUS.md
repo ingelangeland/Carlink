@@ -20,14 +20,14 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 | 2.35 | Meldinger åpner lettere, ting vokser færre ganger | c1a1788 |
 | 2.36 | Nye navn på 59 valg | 4d0c38d |
 
-1. ☐ Eieren ser bildene av størrelsene og sier ja (`bilokt-resultat/rett-3110/E…`, `F…`).
-2. ☐ «PUSH» til chatten for 4d0c38d, full simulering, se bildene fra Android 9.
+1. ◐ Eieren har sett bildene: pekeren er grei, men Small skal være helt fylt uten hvitt punkt. `showroom-1-meny` lager det som en femte commit.
+2. ☐ Les den, svar «PUSH» for den nøyaktige commiten, full simulering, se bildene fra Android 9.
 3. ☐ Ny testversjon på skjermen, kort bilprøve av bare det nye (tabellen over), og kjøretur med logg (R10).
 4. ☐ Eierens ja → VERSION 3.11.0, flett til `main`, gi ut. Si først hva som ikke er prøvd i bil: samtalevinduet, meldingskortet og Legg på i en ekte samtale.
 
 ## Venter på eieren
-- Ja til størrelsene (punkt 1).
-- Classic-menyen med utseendet fra Showroom (2.37): V1 vindu eller V2 hele skjermen. Haster ikke, bygges etter 3.11.0.
+- Ingenting før 3.11.0 er klar for en ny bilprøve.
+- Classic-menyen (2.37) tegnes på nytt hos `nytt-utseende`: samme tre som Showroom, men mot høyre og med de samme bevegelsene. Vises til eieren når den er klar. Bygges etter 3.11.0.
 
 ## Etter 3.11.0
 Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), Classic-menyen (2.37), musikksiden med kart (2.26, tegning låst) og
