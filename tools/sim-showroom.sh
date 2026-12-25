@@ -36,6 +36,53 @@ at --ei glow 2 --ei dotx 1 --ei doty 1 --es show drawer
 marked;                              shot 28l-showroom-noe-er-feil 4
 adb shell input tap 260 250;         shot 28m-showroom-noe-er-feil-skilt 1
 sleep 14
+# Hjemmeskjermen: mørkt og lyst cover, hvert valg, uten cover, uten musikk og på pause
+home() { at "$@" --es show home; }
+plain() { home --ei coverdim 30 --ei iconcolour 0 --ei iconback 0 --ei signpos 0 --ei signsize 2 --ei topstatus 1 --ei topstyle 0 --es song dark; }
+plain;                               shot 30a-hjem-morkt 3
+home --ei coverdim 0;                shot 30b-hjem-morkt-0 1
+home --ei coverdim 100;              shot 30c-hjem-morkt-100 1
+home --ei coverdim 30 --es song light; shot 30d-hjem-lyst 3
+home --ei coverdim 0;                shot 30e-hjem-lyst-0 1
+home --ei coverdim 100;              shot 30f-hjem-lyst-100 1
+home --ei coverdim 0 --ei iconcolour 1 --ei iconback 1 --ei topstyle 1 --ei topstatus 2
+                                     shot 30g-hjem-lyst-hvite-ikoner-kant 1
+home --ei coverdim 30 --ei iconcolour 0 --ei iconback 0 --ei topstyle 0 --ei topstatus 0
+                                     shot 30h-hjem-liten-status 1
+for p in 1 2 3; do home --ei topstatus 1 --ei signpos $p --ei signsize 2; shot 30i-hjem-skilt-$p 1; done
+home --ei signpos 0 --ei signsize 5; shot 30j-hjem-stort-skilt 1
+at --es show nav;                    shot 30k-hjem-pilboks-stort-skilt 2
+plain; at --es show nav;             shot 30l-hjem-pilboks 3
+home --es song pause;                shot 30m-hjem-pause 2
+home --es song nocover;              shot 30n-hjem-uten-cover 6
+home --es song none;                 shot 30o-hjem-uten-musikk 5
+# Vinduene, over mørkt og lyst cover
+windows() { # <bokstav først i navnet>
+  at --es show calls;                      shot $1a-telefon 2
+  at --es show contacts --es t9 527;       shot $1b-kontakter 2
+  at --es show messages;                   shot $1c-meldinger 2
+  at --es show notifs;                     shot $1d-notifikasjoner 2
+  home; adb shell am start -W -n "$L" --ez demo true --es phonedemo ring --es show home $EXTRA > /dev/null
+                                           shot $1e-samtale 2
+  home; sleep 1; adb shell am start -W -n "$L" --ez demo true --es phonedemo message --es show home $EXTRA > /dev/null
+                                           shot $1f-meldingskort 3
+  sleep 6; home --ez mousedemo true --ei doordemo 80
+                                           shot $1g-dorer 3
+  home --ei doordemo 0
+}
+plain; windows 31
+home --ei doordemo 136 --ez doorrev true;  shot 31h-dor-rygging 3
+home --ei doordemo 0 --ez doorrev false --es song light
+at --es show calls;                        shot 31i-telefon-lyst 2
+at --ez phonefull true --es show calls;    shot 31j-telefon-hel 2
+at --es show contacts --es t9 527;         shot 31k-kontakter-hel 2
+at --es show messages;                     shot 31l-meldinger-hel 2
+at --es show notifs;                       shot 31m-notifikasjoner-hel 2
+home --ez phonefull false; at --ez phonewindow true --es show home
+                                           shot 31n-telefonkort-over-app 4
+adb shell input tap 20 700; sleep 1
+at --es show recents;                      shot 31o-nylige-apper 3
+plain
 # Tekststørrelsen velges i menyen (Large): hjemmeskjermen bygges på nytt, og lydbølgen skal gå etterpå. Må stå før «uiscale» under: det
 # ønsket leses igjen ved hver ombygging, og satte størrelsen rett tilbake (to ombygginger på 0,1 s, 25. desember)
 page SCREEN Display; sleep 3; adb shell input tap 604 294
@@ -51,6 +98,13 @@ at --es show home; at --es show drawer
                                      shot 28r-showroom-storst-oversikt 4
 marked;                              shot 28s-showroom-storst-noe-er-feil 4
 sleep 14
+plain;                               shot 32a-storst-hjem 3
+home --ei signsize 5 --ei topstatus 2 --es song light; at --es show nav
+                                     shot 32b-storst-hjem-alt-stort 3
+home --ei signsize 2 --ei signpos 3; shot 32c-storst-hjem-skilt-3 2
+plain; windows 33
+at --es show recents;                shot 33h-nylige-apper 3
+plain
 at --ef uiscale 1.0 --es show home; sleep 5
 # Byttes i menyen: samme side skal stå der etterpå, i det andre utseendet
 page SCREEN Look; sleep 3; adb shell input tap 278 300
@@ -66,6 +120,10 @@ memory() {
   at --es look $1 --es show home; sleep 3
   adb shell am force-stop no.carlink.launcher; sleep 1
   at --es show home; sleep 8
+  # I ro (musikken på pause, musa stille): ingenting skal tegnes på nytt
+  at --es song pause --es show home; sleep 5; adb shell dumpsys gfxinfo no.carlink.launcher reset > /dev/null
+  sleep 10; adb shell dumpsys gfxinfo no.carlink.launcher | grep -m1 "Total frames rendered" | grep -oE '[0-9]+' > "$OUT/ro-$1.txt"
+  at --es song dark --es show home; sleep 1
   page JOYSTICK Pointer; for i in 1 2 3; do sleep 3; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-meny-$i.txt"; done
   at --es show drawer; sleep 4; at --es show home; sleep 5
   for i in 1 2 3; do sleep 2; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-$i.txt"; done
@@ -81,4 +139,5 @@ pss() { grep -hm1 "TOTAL PSS\|^ *TOTAL " "$1" | grep -oE '[0-9]+' | head -1; }
     echo "  $l: hjemme etterpå $(mid ""), med menyen åpen $(mid -meny) (grafikk $(part Graphics), native $(part "Native Heap"), java $(part "Java Heap"), kode $(part Code))"
     echo "       hver måling med menyen åpen: $(for i in 1 2 3; do pss "$OUT/minne-$l-meny-$i.txt"; done | paste -sd' ')"
   done
+  echo "Bilder tegnet på 10 s i ro (musikk på pause, musa stille): Classic $(cat "$OUT/ro-CLASSIC.txt"), Showroom $(cat "$OUT/ro-SHOWROOM.txt")"
 } > "$OUT/minne-utseende.txt"

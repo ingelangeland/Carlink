@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Simuleringen: utseendet «Showroom» (tools/sim-showroom.sh).
-#   sjekk-showroom.sh <systemlogg> <feilfil>
+#   sjekk-showroom.sh <systemlogg> <feilfil> <bilder tegnet i ro, Classic> <det samme, Showroom>
 # Feilfila lages bare når noe er galt, og gjør da bygget rødt.
 LOG="$1"; BAD="$2"; ok=1
+RC=$(cat "$3" 2>/dev/null); RS=$(cat "$4" 2>/dev/null)
 # Bare det som er skrevet etter at Showroom ble valgt første gang
 L=$(grep -a 'CarLinkApp' "$LOG" 2>/dev/null | sed -n '/look: Showroom/,$p')
 count() { echo "$L" | grep -cE "$1"; }
@@ -16,6 +17,9 @@ least 'menu glide Joystick · Pointer → Joystick \(back\):' 1 "tilbake til Joy
 least 'menu glide Joystick → Settings \(back\):' 1 "tilbake til kategoriene"
 least 'menu glide Joystick → Joystick · Learning:' 1 "to raske trykk åpnet Learning"
 n=$(count 'caught WARN'); if [ "$n" = 0 ]; then echo "  OK   feil fanget: 0"; else echo "  FEIL feil fanget: $n"; ok=0; fi
+# I ro skal Showroom ikke tegne mer enn Classic (noen få bilder av tilfeldige grunner er lov: 1 i sekundet)
+if [ -z "$RC" ] || [ -z "$RS" ]; then echo "  FEIL bilder tegnet i ro: ikke målt"; ok=0
+elif [ "$RS" -le $((RC + 10)) ]; then echo "  OK   bilder tegnet i ro på 10 s: $RS (Classic $RC)"; else echo "  FEIL bilder tegnet i ro på 10 s: $RS (Classic $RC)"; ok=0; fi
 echo "$L" | grep -E 'look: |menu glide|caught WARN' | sed -E 's/^.*CarLinkApp(\([ 0-9]*\))?: /    | /' | head -40
 [ "$ok" = 1 ] || echo "SHOWROOM FEILET" > "$BAD"
 exit 0

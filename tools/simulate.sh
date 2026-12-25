@@ -341,7 +341,7 @@ adb logcat -d > "$OUT/logcat.txt"
   [ -f "$OUT/hjem-start.txt" ] && { echo; cat "$OUT/hjem-start.txt"; }
   echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
   [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$CLASSIC" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
-  [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; echo; cat "$OUT/minne-utseende.txt"; }
+  [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-SHOWROOM.txt"; echo; cat "$OUT/minne-utseende.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null

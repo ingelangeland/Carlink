@@ -552,6 +552,10 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putString(CarLook.KEY, CarLook.read(i.getStringExtra("look")).name).apply()
             setIntent(i); recreate(); return
         }
+        // Simuleringen: valgene for hjemmeskjermen i Showroom, og hva slags cover som vises
+        if (DemoFeeder.active) for ((extra, key) in listOf("coverdim" to CarLook.COVER_DIM, "iconcolour" to CarLook.ICON_COLOURS, "iconback" to CarLook.ICON_BACKGROUND))
+            if (i.hasExtra(extra)) prefs().edit().putInt(key, i.getIntExtra(extra, 0)).apply()
+        if (DemoFeeder.active && i.hasExtra("song")) DemoFeeder.songDemo(i.getStringExtra("song").orEmpty())
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
