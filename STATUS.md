@@ -26,7 +26,7 @@ Hele rekkefølgen står i `tools/bilokt/OKT-3.11.0.md` (kartprøven først). Tel
 Veien tilbake: `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Venter på eieren
-Bil-økt når det passer («i bilen»). Valg av look for det nye utseendet: A, B, C eller D (2.27). Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
+Bil-økt når det passer («i bilen»). Nytt utseende (2.27): D Scenelys er valgt som utgangspunkt; tre tøffere varianter tegnes (skandinavisk, amerikansk, fri stil), dagens D er den fjerde. Så velger eieren blant de fire. Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
 
 ## Må ikke glemmes
 - Målet med magneten er å treffe med blikket på veien, og den skal være roligere enn Fast response. Off = dagens mus, helt likt.
