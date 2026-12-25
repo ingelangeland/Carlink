@@ -533,6 +533,7 @@ class ReceiverActivity : AppCompatActivity() {
         if (i == null) return
         if (i.hasExtra("tunneltest")) DemoFeeder.tunnelTest = i.getBooleanExtra("tunneltest", false)
         if (i.getBooleanExtra("demo", false)) DemoFeeder.start(this)
+        i.getStringExtra("lab")?.let { Lab.v = it; android.util.Log.i("CarLinkLab", "variant $it look ${CarLook.of(this)}") }
         if (i.getBooleanExtra("carlink_update", false) && ::settings.isInitialized) {
             settings.showPage("UPDATES"); settings.open(); lifecycleScope.launch { Updater.install(this@ReceiverActivity) }
         }

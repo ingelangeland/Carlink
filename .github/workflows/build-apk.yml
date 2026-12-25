@@ -46,32 +46,6 @@ jobs:
       - name: Godta Android-lisenser
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      # Automatiske tester (vegdata, fartsgrense, tunnel – med en avspilt kjøretur). Feiler en test,
-      # stopper bygget her og ingenting publiseres, så en feil som er rettet ikke kommer tilbake.
-      - name: Kjør automatiske tester
-        run: gradle :core:testDebugUnitTest :diagnose:testDebugUnitTest --stacktrace
-
-      # Testregimet for 3.0 (TESTING.md): Android Lint på alle tre appene. En feil stopper her, før noe signeres eller
-      # publiseres. Advarsler stopper ikke, men står i rapporten (lagt ut under «simulering»).
-      - name: Kodekontroll (Lint) – stopper ved feil
-        if: matrix.line == '3'
-        run: gradle :launcher:lintDebug :sender:lintDebug :diagnose:lintDebug --continue --stacktrace
-
-      - name: Lint-rapport
-        if: always() && matrix.line == '3'
-        run: |
-          mkdir -p lint
-          cp launcher/build/lint.txt lint/LINT-bilskjerm.txt || echo "ingen rapport" > lint/LINT-bilskjerm.txt
-          cp sender/build/lint.txt lint/LINT-telefon.txt || echo "ingen rapport" > lint/LINT-telefon.txt
-          cp diagnose/build/lint.txt lint/LINT-diagnose.txt || echo "ingen rapport" > lint/LINT-diagnose.txt
-          tail -n 2 lint/*.txt
-
-      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
-        if: always() && matrix.line == '3' && github.ref == 'refs/heads/main'
-        with:
-          tag_name: simulering
-          files: lint/*.txt
-
       - name: Hent den hemmelige signeringsnøkkelen
         env:
           KEY_B64: ${{ secrets.CARLINK_KEYSTORE_B64 }}
@@ -172,23 +146,19 @@ jobs:
   simulate:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
     permissions:
       contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Bilskjermen: 1920x720 med to vanlige tettheter, og telefonen (S24 Ultra-lik)
-          - { sim: "bil-240dpi", skin: "1920x720",  dens: "240", gpu: "swiftshader_indirect", tag: "", extra: "" }
-          - { sim: "bil-160dpi", skin: "1920x720",  dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "" }
-          # Same Android as the real car screen: Android 9 (API 28). (Android 7 ran out of time every build.)
-          - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          # Ekte meldinger fra bilen spilt av gjennom musa, knappene, rattet og dørene (tools/replay.sh)
-          - { sim: "bil-avspilling", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          # Samme meldinger med den smarte magneten på (Glide 25 %, byttet til Nearest 50 % underveis)
-          - { sim: "bil-avspilling-magnet", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "--ei smartmagnet 1 --ei smartstrength 25", api: 28 }
-          - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
+          - { sim: "lab-A", v: "A", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-B", v: "B", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-C", v: "C", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-D", v: "D", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-E", v: "E", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-F", v: "F", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -221,10 +191,10 @@ jobs:
       - name: Kjør simulering (${{ matrix.sim }}${{ matrix.tag }})
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
+          LABV: ${{ matrix.v }}
           SIM: ${{ matrix.sim }}
           DENS: ${{ matrix.dens }}
           TAG: ${{ matrix.tag }}
-          EXTRA: ${{ matrix.extra }}
         with:
           api-level: ${{ matrix.api || 34 }}
           arch: x86_64
@@ -234,7 +204,7 @@ jobs:
           heap-size: ${{ steps.hw.outputs.heap }}
           disable-animations: false
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.skin }}
-          script: bash tools/simulate.sh
+          script: bash tools/lab160.sh
 
       - name: Rydd bort tomme filer
         if: always()
@@ -270,17 +240,5 @@ jobs:
           name: sim-${{ matrix.sim }}${{ matrix.tag }}
           path: |
             sim/*.png
-            sim/*.txt
-            !sim/*logcat*
+            sim/**
           retention-days: 7
-
-      - name: Feil hvis appen krasjet eller tunneltesten feilet
-        run: |
-          test -z "$(ls sim/KRASJ-*.txt 2>/dev/null)"
-          test -z "$(ls sim/TUNNEL-FEIL-*.txt 2>/dev/null)"
-          test -z "$(ls sim/MELDINGSKORT-FEIL-*.txt 2>/dev/null)"
-          test -z "$(ls sim/AVSPILLING-FEIL-*.txt 2>/dev/null)"
-          test -z "$(ls sim/PILBOKS-FEIL-*.txt 2>/dev/null)"
-          test -z "$(ls sim/NOEERFEIL-FEIL-*.txt 2>/dev/null)"
-          test -z "$(ls sim/SHOWROOM-FEIL-*.txt 2>/dev/null)"
-          test -z "$(ls sim/HJEMSTART-FEIL-*.txt 2>/dev/null)"

@@ -70,7 +70,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     /** En knapp med tekst: [classic] er bakgrunnen i Classic, [plate] i Showroom. */
     private fun press(text: String, sp: Float, classic: Drawable?, plate: Plate): TextView =
-        if (sr) ShowroomWindow.button(context, text, sp, plate).also { b -> if (plate.accent) tinted += { b.invalidate() } } else plainLabel(text, sp).apply { background = classic }
+        if (sr) ShowroomWindow.button(context, text, sp, plate).also { b -> if (Lab.v == "E" && mode == Mode.MESSAGES) b.growth.plate = null; if (plate.accent) tinted += { b.invalidate() } } else plainLabel(text, sp).apply { background = classic }
     private fun plainLabel(text: String, sp: Float) = context.plainLabel(text, sp, Color.WHITE, true)
     /** Det som har fargen fra coveret, og skal følge den når sangen byttes. */
     private val tinted = ArrayList<() -> Unit>()
@@ -549,7 +549,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private fun LinearLayout.convRow(c: CarPhone.Conv, on: Boolean) {
         val r = row()
-        if (on) r.background = selected()
+        if (on && Lab.v != "C") r.background = selected()
         r.addView(avatar(c.title, 40), LayoutParams(40.dp, 40.dp).apply { rightMargin = 12.dp })
         r.addView(LinearLayout(context).apply {
             orientation = VERTICAL
@@ -585,7 +585,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             val b = GrowBox(context, 0.1f)
             val pad = 9.dp
             b.addView(callButton(40).apply { visibility = VISIBLE; background = null; setPadding(pad, pad, pad, pad) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-            call = b; green = { b.growth.plate = if (it) Plate.green(15f) else Plate.grey(15f) }
+            call = b; green = { b.growth.plate = if (Lab.v == "E") null else if (it) Plate.green(15f) else Plate.grey(15f) }
         } else { call = callButton(40).apply { visibility = VISIBLE }; green = { call.background = rounded(if (it) CALL_GREEN else TILE, 20) } }
         green(false)
         var asking = false
@@ -624,7 +624,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 if (!m.me && m.from.isNotBlank() && m.from != c.title) addView(context.label(m.from, 12f, Color.WHITE, true).apply { setPadding(6.dp, 0, 6.dp, 1.dp) })
                 addView(context.label(m.text, 16f, Color.WHITE).apply {
                     setPadding(14.dp, 9.dp, 14.dp, 9.dp); maxWidth = (cardW * 0.42f).toInt()
-                    background = if (sr) (if (m.me) ShowroomWindow.fill(0xFF1B7D4A.toInt(), 0xFF0F5631.toInt(), 17) else ShowroomWindow.fill(Showroom.GREY_TOP, 0xFF2A2C32.toInt(), 17))
+                    background = if (sr && Lab.v == "D") null else if (sr) (if (m.me) ShowroomWindow.fill(0xFF1B7D4A.toInt(), 0xFF0F5631.toInt(), 17) else ShowroomWindow.fill(Showroom.GREY_TOP, 0xFF2A2C32.toInt(), 17))
                         else rounded(if (m.me) 0xFF23784F.toInt() else 0x2DFFFFFF, 18)
                 }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 addView(context.label(time(m.at, clockOnly = true), 11f, Color.WHITE).apply { setPadding(6.dp, 2.dp, 6.dp, 0) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
