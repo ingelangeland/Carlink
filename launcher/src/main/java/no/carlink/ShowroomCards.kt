@@ -23,18 +23,21 @@ import kotlin.math.roundToInt
 /**
  * Innstillingene på en side i Showroom-menyen: to kolonner uten rammer, med en tynn lysstrek under hver. Høyden følger teksten, så ingenting
  * kuttes når skriften er stor. Et flervalg er en rolig rad med det valgte til høyre; [choose] åpner valgene. [f] = tekststørrelsen (1 = som tegnet).
+ * [wide] = bredden på innholdet, som begynner i x = 36 på flaten; [one] = bare én kolonne.
  * Listen begynner [top] nede på skjermen og dekker hele høyden. Hver rad er tegnet for seg ([Face]), så en rad på vei ut av skjermen kan tones
  * uten at noe tegnes på nytt mens listen rulles.
  */
 @SuppressLint("ViewConstructor")
-class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, private val top: Float, private val choose: (ShowPage.Card, ShowPage.Choice) -> Unit) : HotPane(ctx) {
+class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, private val top: Float, private val wide: Float, private val one: Boolean, private val choose: (ShowPage.Card, ShowPage.Choice) -> Unit) : HotPane(ctx) {
     companion object {
-        private const val COL = 915f; private const val GAP_X = 18f
+        private const val GAP_X = 18f
         /** Så mye plass har raden rundt seg til lyset og det som vokser. */
         private const val ROUND = 36f
         private const val L = 32f; private const val R = 28f; private const val PAD = 10f; private const val MARK = 34f; private const val MID = 22f
         private const val SW = 92f; private const val SH = 50f
     }
+
+    private val col = if (one) wide else (wide - GAP_X) / 2
 
     private inner class Card(val c: ShowPage.Card, val x: Float, val w: Float) {
         var y = 0f
@@ -88,9 +91,9 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         cards.forEach { c -> c.bar?.let { removeView(it) }; removeView(c.face) }
         val rows = ArrayList<List<Card>>(); var i = 0
         while (i < list.size) {
-            if (list[i].kind is ShowPage.Note) { rows += listOf(Card(list[i], 36f, 2 * COL + GAP_X)); i++; continue }
-            val b = list.getOrNull(i + 1)?.takeIf { it.kind !is ShowPage.Note && !it.first }
-            rows += listOfNotNull(Card(list[i], 36f, COL), b?.let { Card(it, 36f + COL + GAP_X, COL) })
+            if (list[i].kind is ShowPage.Note) { rows += listOf(Card(list[i], 36f, wide)); i++; continue }
+            val b = list.getOrNull(i + 1)?.takeIf { !one && it.kind !is ShowPage.Note && !it.first }
+            rows += listOfNotNull(Card(list[i], 36f, col), b?.let { Card(it, 36f + col + GAP_X, col) })
             i += if (b == null) 1 else 2
         }
         val plan = MenuList.place(rows.map { r -> r.map { item(it) } }, top, Showroom.H)
@@ -113,7 +116,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         moveTo(21f, 16f); lineTo(4f, 16f); moveTo(8.5f, 11.5f); lineTo(4f, 16f); lineTo(8.5f, 20.5f)
     }
     private val swap = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2.2f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
-    private fun swaps(k: ShowPage.Choice) = k.way == PickWay.SWAP && k.options.size == 2
+    private fun swaps(k: ShowPage.Choice) = k.swaps
 
     /** Høyden raden vil ha. */
     private fun item(d: Card): MenuList.Item = d.run {

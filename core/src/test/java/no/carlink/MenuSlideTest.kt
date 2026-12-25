@@ -156,4 +156,22 @@ class MenuSlideTest {
         s.end(1420); s.add(1500, 300)      // etter: telles ikke
         assertEquals("menu glide Settings → Joystick: drawn in 90 ms, 3 pictures in 420 ms, longest 40 ms (no. 1: wait 1, layout 2, draw 3, upload 4, gpu 30), 2 late (over 17 ms), 1 over 34 ms", s.line())
     }
+
+    /** Mot høyre: kolonnen med de andre innstillingene synes først når den er nesten framme, og er helt klar når valgene står. */
+    @Test fun theColumnOfTheOtherSettings() {
+        val m = MenuSlide(); m.jump(listOf(3, 0)); assertEquals("innstillingene vises", 0f, m.columnAlpha(2), 0f)
+        m.press(2, 4, PickState(PickWay.LINES, 4, 0)); var last = 0f
+        for (i in 0..100) { m.at(i / 100f); val a = m.columnAlpha(2); if (m.passed(2) < 0.42f) assertEquals(0f, a, 0f); assertTrue(a >= last); last = a }
+        assertEquals(1f, last, 0f); assertEquals("kolonnen før er borte", 0f, m.alpha(1), 0f)
+        // Rett til en annen innstilling: kolonnen står
+        m.press(2, 6, PickState(PickWay.SLIDER, 6, 1)); assertTrue(m.switching); assertEquals(listOf(3, 0, 6), m.path)
+        for (i in 0..100) { m.at(i / 100f); assertEquals(1f, m.columnAlpha(2), 0f) }
+        m.back(); m.at(1f); assertEquals(0f, m.columnAlpha(2), 0f)
+    }
+
+    /** Streken er svakest midt mellom to navn, og hel når den er framme. */
+    @Test fun theStreakIsFaintOnTheWay() {
+        val m = MenuSlide(); m.jump(listOf(3, 0)); assertEquals(1f, m.streakAlpha(), 0f); m.press(1, 2); assertEquals(1f, m.streakAlpha(), 0.001f)
+        m.at(0.5f); assertEquals(0.2f, m.streakAlpha(), 0.001f); m.at(1f); assertEquals(1f, m.streakAlpha(), 0f)
+    }
 }

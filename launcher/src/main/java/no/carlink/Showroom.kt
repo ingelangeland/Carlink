@@ -199,7 +199,8 @@ object Showroom {
     class Pic(private val icon: Bitmap, private val mirror: Bitmap?, val size: Float, private val gap: Float, private val tail: Float) {
         private val p = Paint(Paint.FILTER_BITMAP_FLAG)
         private val d = RectF()
-        fun draw(c: Canvas, x: Float, y: Float) {
+        fun draw(c: Canvas, x: Float, y: Float, a: Float = 1f) {
+            p.alpha = (a * 255).roundToInt()
             d.set(x, y, x + size, y + size); c.drawBitmap(icon, null, d, p)
             mirror?.let { d.set(x, y + size + gap, x + size, y + size + gap + tail); c.drawBitmap(it, null, d, p) }
         }
@@ -210,7 +211,7 @@ object Showroom {
 
     /**
      * [color] = null: ikonet beholder fargene sine. [px] = punkter på skjermen per punkt på tegningen; bildet lages litt større, så det er
-     * skarpt også når det vokser under musa.
+     * skarpt også når det vokser under musa. [tail] = 0: ingen speiling.
      */
     fun pic(d: Drawable, size: Float, color: Int?, gloss: Gloss?, px: Float, gap: Float = 14f, tail: Float = 48f, strength: Float = 0.26f): Pic {
         val n = max(1, (size * px * 1.18f).roundToInt())
@@ -224,7 +225,7 @@ object Showroom {
                     floatArrayOf(0f, gloss.at, 1f), Shader.TileMode.CLAMP)
             })
         }
-        return Pic(icon, mirror(n, tail / size, strength) { it.drawBitmap(icon, 0f, 0f, null) }, size, gap, tail)
+        return Pic(icon, if (tail > 0f) mirror(n, tail / size, strength) { it.drawBitmap(icon, 0f, 0f, null) } else null, size, gap, tail)
     }
 
     /** Speilingen under noe som er [n] × [n]: de nederste [share], opp ned, og tonet ut nedover. */
@@ -405,7 +406,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     internal open fun stirred(h: Hot, next: Boolean) {}
 
     /** Bare det som kan trykkes nå, skal kunne treffes. */
-    fun live(on: Boolean) = hots.forEach { it.visibility = if (on) VISIBLE else GONE }
+    open fun live(on: Boolean) = hots.forEach { it.visibility = if (on) VISIBLE else GONE }
 
     /** Andre felt på flaten (glideren). */
     protected open fun placeOthers() {}

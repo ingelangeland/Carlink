@@ -5,7 +5,7 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Menyen i Showroom som en stabel av nivåer: 0 = kategoriene, så underkategoriene, innstillingene og til slutt valgene for én innstilling. [depth] er hvor dypt man er akkurat nå
+ * Menyen (Showroom og den nye i Classic) som en stabel av nivåer: 0 = kategoriene, så underkategoriene, innstillingene og til slutt valgene for én innstilling. [depth] er hvor dypt man er akkurat nå
  * (2,4 = på vei), og alt på skjermen regnes ut fra den. [goal] er der man skal, og knappene står alltid der de skal stå i [goal].
  * Et nytt trykk eller Tilbake mens det glir, gjør først glidningen ferdig, så trykket gjelder det som da vises.
  */
@@ -95,6 +95,14 @@ class MenuSlide {
         for (l in 0..keys.size) { val y = of(l); if (y != 0f) s += y * if (switching) (if (l == goal) underline() else 0f) else (1 - abs(depth - l)).coerceIn(0f, 1f) }
         return s
     }
+
+    // ---- Menyen mot høyre (Classic): som over, men linjene ligger ved siden av hverandre
+    /** Hvor langt linjen på [level] er kommet fra hovedplassen (0) til den smale plassen (1). */
+    fun passed(level: Int) = (depth - level).coerceIn(0f, 1f)
+    /** Kolonnen med de andre innstillingene på siden: vises først når den er framme på den smale plassen. */
+    fun columnAlpha(level: Int) = alpha(level) * ((passed(level) - 0.42f) / 0.45f).coerceIn(0f, 1f)
+    /** Streken dempes mens den flytter seg over navnene. */
+    fun streakAlpha() = if (switching) 1 - 0.8f * kotlin.math.sin(Math.PI.toFloat() * underline()) else 1f
 
     fun carAlpha() = (1 - depth * 3.2f).coerceIn(0f, 1f)
     fun crumbAlpha(i: Int) = (1 - abs(i - depth) * 6).coerceIn(0f, 1f)
