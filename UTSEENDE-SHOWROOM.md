@@ -46,3 +46,13 @@ Flyttet fram av eieren samme dag: bygges nå på `bil-showroom` og tas med i bil
 - Menyen og vinduene med største tekst. Nylige apper. Kontakter, meldinger og notifikasjoner i full skjerm.
 - Åpnet varsel med Remove/Hide er tegnet, men ikke godkjent særskilt.
 - Bilskjermen, sollys og mørke, andre covere enn to, tresifret fartsgrense, grått skilt.
+
+## Menysidene: forslag C (eieren valgte det 25. des. 2026)
+Tegninger, bare på PC-en: `bilokt-resultat/forslag/menyer/C-*.png`. Gjelder bare Showroom. Fasiten for ryddighet er Joystick → Car buttons.
+- **Alle flervalg blir en rolig rad:** tittel og forklaring til venstre, det som er valgt til høyre i kategoriens farge. Ingen fylte knapper på siden.
+- **To muligheter** (tegnet ⇄): ett trykk bytter rett på raden.
+- **Flere muligheter uten rekkefølge** (pil): et trykk åpner et vindu midt på skjermen med store linjer; den valgte har hake og farge.
+- **Muligheter i rekkefølge** (prosent, minutter, størrelse): vinduet har én bred slider med alle verdiene over; et trykk på en verdi velger den.
+- Av/på er bryter som før. Cover dimming og andre glidende verdier beholder dagens slider med − og +.
+- Tilbake, Meny og et trykk utenfor lukker vinduet uten å endre noe. Et valg tar høyst ett trykk mer enn før.
+- Største tekst: `C-storst-*.png`. Ingen kuttet tekst.
