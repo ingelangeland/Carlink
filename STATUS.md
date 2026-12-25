@@ -26,7 +26,7 @@ Hele rekkefølgen står i `tools/bilokt/OKT-3.11.0.md` (kartprøven først). Tel
 Veien tilbake: `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Venter på eieren
-Bil-økt når det passer («i bilen»). Nytt utseende (2.27): **D7 er låst av eieren 25. des.** Telefon, notifikasjoner og meldinger tegnes om til midtstilte vinduer som i dag (D7b), og hjemmeskjermen får D7-look med samme layout (D7h); begge er valgt av eieren (bilder `D7j-*`). Gjenstår i tegningen: demping av coveret med glider, menyen med største tekst, nylige apper. Bilbildet lastes opp fra telefonen som dørbildene, aldri i repoet. Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
+Bil-økt når det passer («i bilen»). Nytt utseende (2.27): **D7 er låst av eieren 25. des.** Telefon, notifikasjoner og meldinger tegnes om til midtstilte vinduer som i dag (D7b), og hjemmeskjermen får D7-look med samme layout (D7h); begge er valgt av eieren (bilder `D7j-*`). Demping med glider og alle dagens valg er tegnet; venter på ja til navn («Classic»/«Showroom») og standard 30 %. Gjenstår: menyen med største tekst, nylige apper. Fire småfeil på dagens hjemmeskjerm: PLAN 2.28. Bilbildet lastes opp fra telefonen som dørbildene, aldri i repoet. Det blir et valg under Screen ved siden av dagens layout, og bygges etter de andre punktene på lista.
 
 ## Må ikke glemmes
 - Målet med magneten er å treffe med blikket på veien, og den skal være roligere enn Fast response. Off = dagens mus, helt likt.
