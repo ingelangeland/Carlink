@@ -10,6 +10,9 @@ enum class DotSize(val label: String, /** Ganger den minste. */ val part: Float)
     /** Over de små ikonene på hjemmeskjermen blir de større til en liten hvit prikk, så ikonet synes. Den minste er liten nok fra før. */
     val slimOverIcons get() = part > 1f
 
+    /** Over en knapp får de større et hvitt punkt i midten. Den minste er helt fylt og lik overalt (eier, 25. desember). Off er som den minste. */
+    val coreOverButtons get() = part > 1f
+
     companion object {
         const val DP = 26
         fun read(stored: String?) = entries.firstOrNull { it.name == stored } ?: NORMAL

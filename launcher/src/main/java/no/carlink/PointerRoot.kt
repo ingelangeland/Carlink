@@ -12,7 +12,7 @@ import android.widget.FrameLayout
 
 /**
  * Øverste lag i launcheren. Bytter den lille musepilen ut med en stor, godt synlig prikk
- * (i coverfargen), med hvit kjerne når den står over noe som kan trykkes. Størrelsen er fast ([DotSize]).
+ * (i coverfargen). Medium og Large får et hvitt punkt i midten når den står over noe som kan trykkes. Størrelsen er fast ([DotSize]).
  * Gjelder joystick/mus i CarLink.
  */
 class PointerRoot(ctx: Context) : FrameLayout(ctx) {
@@ -26,14 +26,14 @@ class PointerRoot(ctx: Context) : FrameLayout(ctx) {
     private var hot: PointerIcon? = null
     private var accent = C.ACCENT
 
-    /** Lages på nytt bare når fargen eller størrelsen endres (to små bilder). */
+    /** Lages på nytt bare når fargen eller størrelsen endres (ett eller to små bilder). */
     fun refresh(color: Int = accent) {
         accent = color
         val s = size(context)
         if (s == DotSize.OFF) { plain = null; hot = null; return }
         val px = (DotSize.DP.dp * s.part).toInt()
         plain = icon(px, color, false)
-        hot = icon(px, color, true)
+        hot = if (s.coreOverButtons) icon(px, color, true) else plain
     }
 
     private fun icon(px: Int, color: Int, ring: Boolean): PointerIcon {
@@ -43,7 +43,7 @@ class PointerRoot(ctx: Context) : FrameLayout(ctx) {
         p.color = 0x66000000; c.drawCircle(r, r, r, p)                                // mørk kant: synlig på lys bakgrunn
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(r, r, r - 2.dp, p)                 // hvit ring: synlig på mørk bakgrunn
         p.color = color or 0xFF000000.toInt(); c.drawCircle(r, r, r - 5.dp, p)       // fylt med coverfargen
-        if (ring) { p.color = 0xFFFFFFFF.toInt(); c.drawCircle(r, r, r * 0.22f, p) }   // over en knapp: hvit kjerne
+        if (ring) { p.color = 0xFFFFFFFF.toInt(); c.drawCircle(r, r, r * 0.22f, p) }   // over en knapp: hvitt punkt
         return PointerIcon.create(b, r, r)
     }
 

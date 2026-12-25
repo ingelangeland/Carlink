@@ -20,6 +20,9 @@ class DotSizeTest {
 
     @Test fun theLittleDotOnlyForTheLargerOnes() = assertEquals(listOf(false, true, true, false), DotSize.entries.map { it.slimOverIcons })
 
+    /** Small (og joystick-prikken når valget er Off) er helt fylt, også over knapper. */
+    @Test fun theSmallestIsTheSameEverywhere() = assertEquals(listOf(false, true, true, false), DotSize.entries.map { it.coreOverButtons })
+
     @Test fun iconSizes() {
         assertEquals("iconSize", IconSize.KEY)
         assertEquals(listOf(44, 51, 57), IconSize.entries.map { it.dp(IconSize.SMALL) }); assertEquals(listOf(52, 60, 68), IconSize.entries.map { it.dp(IconSize.APPS) })

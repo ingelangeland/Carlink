@@ -56,7 +56,7 @@ internal class GlowView(ctx: Context) : View(ctx) {
     }
 }
 
-/** Samme prikk som i CarLink: mørk kant, hvit ring og coverfargen – med hvit kjerne over knapper. Størrelsen er fast ([DotSize]). */
+/** Samme prikk som i CarLink: mørk kant, hvit ring og coverfargen. Medium og Large får et hvitt punkt i midten over knapper, Small er lik overalt. Størrelsen er fast ([DotSize]). */
 internal class DotView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var hot = false
@@ -79,7 +79,7 @@ internal class DotView(ctx: Context) : View(ctx) {
         requestLayout(); invalidate()
     }
 
-    fun setHot(h: Boolean) { if (h != hot) { hot = h; invalidate() } }
+    fun setHot(h: Boolean) { if (h != hot) { hot = h; if (size.coreOverButtons) invalidate() } }
     fun setSlim(s: Boolean) { if (s != slim) { slim = s; invalidate() } }
     fun setPressed2(d: Boolean) { if (d != down) { down = d; invalidate() } }
 
@@ -103,7 +103,7 @@ internal class DotView(ctx: Context) : View(ctx) {
         p.color = 0x66000000; c.drawCircle(cx, cy, r, p)
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r - 2.dp, p)
         p.color = accent or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 5.dp, p)
-        if (hot) { p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r * 0.22f, p) }
+        if (hot && size.coreOverButtons) { p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r * 0.22f, p) }
     }
 
     /** Ca. 14 punkter i bilen, med mørk kant. Trykkes det, blir den større og får coverets farge inni. */
