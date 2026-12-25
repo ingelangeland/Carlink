@@ -23,12 +23,12 @@ import kotlin.math.min
  * gjennomsiktige flater. Grupper til venstre, valg (brytere og valgknapper) til høyre.
  * Store trykkflater, så det er lett å bruke med joystick på avstand.
  *
- * Utseendet Showroom (Settings → Screen → Look) viser de samme sidene i [ShowroomMenu]: funksjonene under (music, map, …) beskriver sidene
+ * Utseendet Showroom, og Classic med «Menu style» på New (Settings → Screen → Look), viser de samme sidene i [ShowroomMenu]: funksjonene under (music, map, …) beskriver sidene
  * for begge, og [into] er siden som da fylles ut i stedet for at det lages rader her.
  */
 @SuppressLint("ViewConstructor")
 class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
-    GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroom(ctx)) Showroom.menuFloor() else null) {
+    GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroom(ctx)) Showroom.menuFloor() else if (CarLook.newMenu(ctx)) android.graphics.drawable.ColorDrawable(0xFF000000.toInt()) else null) {
 
     /** Det menyen trenger fra hjemmeskjermen. */
     interface Host {
@@ -79,7 +79,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
     private var into: ShowPage? = null
     /** Der menyen skal åpnes i Showroom neste gang (en bestemt side); ellers begynner den alltid med kategoriene. */
     private var openAt: List<Int>? = null
-    private val room = if (CarLook.showroom(ctx)) ShowroomMenu(ctx, Pages()) else null
+    private val room = if (CarLook.showroom(ctx)) ShowroomMenu(ctx, Pages()) else if (CarLook.newMenu(ctx)) ShowroomMenu(ctx, Pages(), side = true) else null
 
     init {
         if (room != null) addView(room, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)) else buildFrame(ctx)
@@ -425,8 +425,13 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     CarLook.entries.map { it.label }, CarLook.of(context).ordinal) {
                     p.edit().putString(CarLook.KEY, CarLook.entries[it].name).apply(); host.lookChanged()
                 }
-                // Tre av valgene gjelder bare Showroom, og vises bare der. Batteri og vær flyttet hit fra Display (eier, 25. desember 2026)
-                into?.let { page ->
+                val sign = CarLook.showroom(context)
+                if (!sign) choice(PickWay.SWAP, "Menu style", "How these settings look. New has the look from Showroom, and opens towards the right",
+                    CarLook.menuStyles, if (CarLook.newMenu(context)) 1 else 0) {
+                    p.edit().putInt(CarLook.MENU_STYLE, it).apply(); host.lookChanged()
+                }
+                // Noen av valgene gjelder bare Showroom, og vises bare der. Batteri og vær flyttet hit fra Display (eier, 25. desember 2026)
+                into?.takeIf { sign }?.let { page ->
                     page.cards += ShowPage.Card("Album cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",
                         ShowPage.Slide(CarLook.COVER_DIM_MAX, CarLook.COVER_DIM_STEP, CarLook.coverDim(context)) { v -> p.edit().putInt(CarLook.COVER_DIM, v).apply() })
                     choice(PickWay.SLIDER, "Top icon size", "The icons at the top of the home screen",
@@ -436,16 +441,15 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
                     context.prefs().edit().putInt("topStatusSize", it).apply()
                 }
-                if (into != null) choice(PickWay.SWAP, "Top icon colours", "The icons at the top of the home screen. The app logos keep their colours",
+                if (sign) choice(PickWay.SWAP, "Top icon colours", "The icons at the top of the home screen. The app logos keep their colours",
                     CarLook.iconColours, if (CarLook.whiteIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_COLOURS, it).apply() }
                 // I Showroom gjelder valget også fartsskiltet og farten
-                val sign = CarLook.showroom(context)
                 choice(PickWay.SWAP, if (sign) "Battery, weather and sign background" else "Battery and weather background",
                     if (sign) "Makes them and the speed easy to read on every cover" else "Makes them easy to read on every cover",
                     listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
                     context.prefs().edit().putInt("topStatusStyle", it).apply()
                 }
-                if (into != null) choice(PickWay.SWAP, "Top icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
+                if (sign) choice(PickWay.SWAP, "Top icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
                     CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
             }
             "Brightness" -> {

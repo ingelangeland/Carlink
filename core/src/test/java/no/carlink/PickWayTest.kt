@@ -13,7 +13,7 @@ class PickWayTest {
         "Sign position" to LINES, "Sign size" to SLIDER, "Warning starts at" to SLIDER,
         "Smart magnet" to LINES, "Snap to buttons" to SLIDER, "Button highlight" to SLIDER, "Up/down direction" to SWAP, "Pointer size" to LINES,
         "Button sound" to LINES, "Button sound tone" to SWAP, "Button sound volume" to SLIDER, "Steps per joystick push" to SWAP,
-        "Theme" to SWAP, "Top icon colours" to SWAP, "Top icon size" to SLIDER, "Battery and weather size" to SLIDER, "Top icon background" to SWAP, "Battery, weather and sign background" to SWAP,
+        "Theme" to SWAP, "Menu style" to SWAP, "Top icon colours" to SWAP, "Top icon size" to SLIDER, "Battery and weather size" to SLIDER, "Top icon background" to SWAP, "Battery, weather and sign background" to SWAP,
         "Daytime brightness" to SLIDER_TURNED, "Night brightness" to SLIDER_TURNED, "Twilight length" to SLIDER, "Evening dimming starts" to SLIDER,
         "Morning full brightness" to SLIDER, "Evening dimming curve" to LINES, "Morning brightening curve" to LINES,
         "Start-up picture" to SLIDER, "Car's own start-up screen" to SLIDER, "Climate pop-up" to SWAP, "Door warning style" to SWAP, "Car's side panel" to SWAP,
@@ -30,6 +30,14 @@ class PickWayTest {
         assertEquals(all.toSortedMap().toString(), found.toSortedMap().toString())
         // Ingen som ikke ble funnet over
         assertEquals(all.size, Regex("""(?<!fun )\bchoice\(""").findAll(source).count())
+    }
+
+    /** Menu style finnes bare i Classic, og det som bare gjelder Showroom, bare der – uansett hvilken meny som vises. */
+    @Test fun showroomChoicesStayInShowroom() {
+        val look = source.substringAfter("\"Look\" -> {").substringBefore("\"Brightness\" -> {").lines()
+        assertTrue(look.single { "\"Menu style\"" in it }.contains("if (!sign) choice("))
+        for (t in listOf("Top icon colours", "Top icon background")) assertTrue(t, look.single { "PickWay.SWAP, \"$t\"" in it }.contains("if (sign) choice("))
+        assertTrue(look[look.indexOfFirst { "\"Album cover dimming\"" in it } - 1].contains("takeIf { sign }"))
     }
 
     /** Batteri og vær står under Look, ikke Display (eier, 25. desember). */

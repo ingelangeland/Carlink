@@ -24,12 +24,16 @@ class MenuOrderTest {
     @Test fun pairsAreNeverSplit() {
         for ((page, pair) in pairs) for (gone in listOf("") + shown(page)) {
             if (gone == pair.first || gone == pair.second) continue
-            val other = if (page == "Look") "Battery and weather background" else ""
-            val r = rows(page, shown(page, gone, other).reversed())
+            val other = if (page == "Look") arrayOf("Battery and weather background", "Menu style") else emptyArray()
+            val r = rows(page, shown(page, gone, *other).reversed())
             assertTrue("$page uten «$gone»: $r", r.contains(listOf(pair.first, pair.second)))
             assertTrue(r.all { it.size <= 2 })
         }
     }
+
+    /** Classic: Menu style står ved siden av Theme, og det som bare gjelder Showroom, er ikke der. */
+    @Test fun menuStyleIsNextToTheme() = assertEquals(listOf(listOf("Theme", "Menu style"), listOf("Battery and weather size"), listOf("Battery and weather background")),
+        rows("Look", listOf("Battery and weather background", "Menu style", "Battery and weather size", "Theme")))
 
     @Test fun nothingIsLost() {
         for (page in MenuOrder.pages.keys) { val t = shown(page) + "Something new"; assertEquals(t.toSet(), rows(page, t).flatten().toSet()); assertEquals(t.size, rows(page, t).flatten().size); assertEquals(listOf("Something new"), rows(page, t).last()) }

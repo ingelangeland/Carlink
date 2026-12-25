@@ -552,6 +552,11 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putString(CarLook.KEY, CarLook.read(i.getStringExtra("look")).name).apply()
             setIntent(i); recreate(); return
         }
+        // Simuleringen: menyen i Classic (0 = Original, 1 = New)
+        if (DemoFeeder.active && i.hasExtra("menustyle") && i.getIntExtra("menustyle", 0) != prefs().getInt(CarLook.MENU_STYLE, 0)) {
+            prefs().edit().putInt(CarLook.MENU_STYLE, i.getIntExtra("menustyle", 0)).apply()
+            setIntent(i); recreate(); return
+        }
         // Simuleringen: valgene for hjemmeskjermen i Showroom, og hva slags cover som vises
         if (DemoFeeder.active) for ((extra, key) in listOf("coverdim" to CarLook.COVER_DIM, "iconcolour" to CarLook.ICON_COLOURS, "iconback" to CarLook.ICON_BACKGROUND))
             if (i.hasExtra(extra)) prefs().edit().putInt(key, i.getIntExtra(extra, 0)).apply()

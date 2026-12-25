@@ -9,7 +9,7 @@ object MenuOrder {
     val pages: Map<String, List<List<String>>> = mapOf(
         "Brightness" to listOf(row("Automatic brightness", "Dim in tunnels"), row("Daytime brightness", "Night brightness"), row("Evening dimming starts", "Morning full brightness"),
             row("Evening dimming curve", "Morning brightening curve"), row("Twilight length")),
-        "Look" to listOf(row("Theme", "Album cover dimming"), row("Top icon size", "Battery and weather size"),
+        "Look" to listOf(row("Theme", "Album cover dimming", "Menu style"), row("Top icon size", "Battery and weather size"),
             // Det samme valget heter noe annet i Classic, der det ikke gjelder skiltet
             row("Top icon background", "Battery, weather and sign background", "Battery and weather background"), row("Top icon colours")),
         "Pointer" to listOf(row("Smart magnet", "Strength"), row("Pointer size", "Faster pointer"), row("Snap to buttons", "Button highlight"),
