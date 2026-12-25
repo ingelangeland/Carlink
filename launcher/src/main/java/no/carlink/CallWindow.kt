@@ -29,7 +29,8 @@ import no.carlink.label as plainLabel
 @Suppress("UNUSED_PARAMETER")
 class CallWindow(service: Context, private val wm: WindowManager, layer: () -> FrameLayout? = { null }) {
     private val ctx = UiScale.wrap(service)
-    private val sr = CarLook.showroom(ctx)
+    /** Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.) */
+    private var sr = CarLook.showroom(ctx)
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     private val main = Handler(Looper.getMainLooper())
@@ -53,6 +54,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         if (hiddenFor == call.state) return false
         // Alt framme: bytt bare innholdet, så vinduet ikke blinker når mer info kommer eller du svarer
         view?.let { box -> fill(box, call); resize(box); updateShade(); return false }
+        sr = CarLook.showroom(ctx)
         val box = LinearLayout(ctx).apply {
             if (sr) ShowroomWindow.open(this)
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -90,6 +92,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
     /** Mørkt felt bak samtalevinduet (større enn vinduet, tonet ut), og demping over resten av skjermen mens det ringer. */
     private inner class Back(private val card: View) : View(ctx) {   // eget kort: [view] er alt null mens feltet toner ut
         init { contentDescription = JoyMouseService.PASSIVE }
+        private val sr = this@CallWindow.sr          // dette feltet kan tone ut mens et nytt vindu bygges
         private val panel = (if (sr) SoftPanel.showroom(EDGE.dp.toFloat()) else SoftPanel(EDGE.dp.toFloat(), peak = 240, glowX = 0.3f, glow = 55)).also { it.callback = this }
         override fun onAttachedToWindow() { super.onAttachedToWindow(); if (sr) SignOver.host(this, true) }
         override fun onDetachedFromWindow() { SignOver.host(this, false); super.onDetachedFromWindow() }

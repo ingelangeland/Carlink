@@ -22,7 +22,8 @@ import no.carlink.label as plainLabel
  */
 class NotifWindow(service: Context, private val wm: WindowManager) {
     private val ctx = UiScale.wrap(service)
-    private val sr = CarLook.showroom(ctx)
+    /** Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.) */
+    private var sr = CarLook.showroom(ctx)
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     private val main = Handler(Looper.getMainLooper())
@@ -41,6 +42,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         shown = n
         main.removeCallbacks(hideLater); main.postDelayed(hideLater, STAY)
         view?.let { box -> fill(box, n); lp?.let { p -> p.width = measure(box); runCatching { wm.updateViewLayout(box, p) } }; return false }
+        sr = CarLook.showroom(ctx)
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp); if (sr) ShowroomWindow.open(this) }
         fill(box, n)
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,

@@ -111,6 +111,9 @@ page SCREEN Look; sleep 3; adb shell input tap 278 300
                                      shot 29a-byttet-til-classic 6
 at --es show home;                   shot 29b-classic-igjen 4
 adb shell screencap -p /data/local/tmp/b.png; adb pull /data/local/tmp/b.png "$OUT/$SIM$TAG-29b-classic-igjen-2.png" > /dev/null
+# Samtalevinduet bygges av musetjenesten, som ikke startes på nytt: det skal også være tilbake i Classic
+at --es phonedemo ring --es show home; shot 29e-classic-samtale 3
+at --es show home; sleep 1
 
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-showroom.txt"     # det kontrollen av Showroom ser på
 SHOWROOM_TIL=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r'); sleep 2      # neste ombygging hører til minnemålingen
