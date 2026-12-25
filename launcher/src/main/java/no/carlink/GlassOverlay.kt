@@ -78,7 +78,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     fun open() {
         if (isOpen) return
-        isOpen = true; opened += this
+        isOpen = true; opened += this; Hover.forget()
         cover(false)                           // en annen meny kan ha satt bakgrunnen på pause
         if (oldAndroid && !dimOnly && floor == null) snapshotBehind()
         visibility = VISIBLE
@@ -90,7 +90,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     fun close(immediate: Boolean = false) {
         if (!isOpen) return
-        isOpen = false; opened -= this
+        isOpen = false; opened -= this; Hover.forget()
         onClosing()
         openCount = (openCount - 1).coerceAtLeast(0); Ambient.overlayOpen = openCount > 0
         cover(false); hideBehind(false)

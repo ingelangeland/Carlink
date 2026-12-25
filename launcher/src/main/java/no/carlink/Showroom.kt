@@ -455,12 +455,17 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
  */
 object Hover {
     /** Noe som viser det selv når musa er på det. */
-    interface Target { var under: Boolean }
+    interface Target {
+        var under: Boolean
+        /** Musa skal være en liten prikk her. */
+        val slim: Boolean get() = false
+    }
 
     internal val panes = LinkedHashSet<HotPane>()
     /** Enkeltknapper på hjemmeskjermen og i vinduene ([Growth]). */
     internal val singles = LinkedHashSet<View>()
-    private var now: Target? = null
+    /** Prikken følger alltid denne: den kan ikke bli stående liten når det den sto på, er borte. */
+    private val at = HoverNow<Target>({ it.slim }, { h, on -> h.under = on })
     private var last: Rect? = null
     private var answer = false
     private val loc = IntArray(2)
@@ -471,11 +476,11 @@ object Hover {
 
     /** Musa er på ruta [t] (null = ingen). Gir true når Showroom viser det selv. Kalles for hvert bilde mens musa beveger seg. */
     fun take(t: Rect?): Boolean {
-        if (t == null) { last = null; set(null); return false }
+        if (t == null) { last = null; at.set(null); return false }
         if (panes.isEmpty() && singles.isEmpty()) return false
         if (t == last) return answer
         val h = find(t)
-        set(h)
+        at.set(h)
         if (h == null && stale(t)) return true          // siden er nettopp byttet eller rullet: riktig plass kommer straks
         last = Rect(t); answer = h != null
         return answer
@@ -485,12 +490,17 @@ object Hover {
     fun changed() { val t = last ?: return; last = null; take(t) }
 
     /** Android sin egen musepeker (uten joysticken som mus). */
-    internal fun point(h: Target?, from: Target) { if (h != null || now === from) set(h) }
-    internal fun gone(p: HotPane) { if ((now as? HotPane.Hot)?.pane === p) set(null) }
-    internal fun gone(v: Target) { if (now === v) { set(null); last = null } }
+    internal fun point(h: Target?, from: Target) { if (h != null || at.now === from) at.set(h) }
+    internal fun gone(p: HotPane) { if ((at.now as? HotPane.Hot)?.pane === p) at.set(null) }
+    internal fun gone(v: Target) { if (at.gone(v)) last = null }
     internal fun mouse(ctx: Context) = JoyMouseService.running() && ctx.prefs().getBoolean("joyMouse", false)
 
-    private fun set(h: Target?) { if (h === now) return; now?.under = false; now = h; h?.under = true }
+    private var dot: DotView? = null
+    internal fun dot(d: DotView, on: Boolean) {
+        if (on) { dot = d; at.dot = d::setSlim } else if (dot === d) { dot = null; at.dot = null }
+    }
+    /** Noe er åpnet eller lukket: det musa sto på, gjelder ikke før musa er funnet på nytt. */
+    fun forget() { last = null; at.set(null) }
 
     private fun find(t: Rect): Target? {
         for (p in panes) {

@@ -56,6 +56,8 @@ internal class DotView(ctx: Context) : View(ctx) {
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private var hot = false
     private var down = false
+    /** Over et lite ikon i Showroom: en liten hvit prikk, så ikonet synes. [Hover] sier fra. */
+    private var slim = false
     private var sizePx = 26.dp
 
     init { refresh() }
@@ -67,13 +69,18 @@ internal class DotView(ctx: Context) : View(ctx) {
     }
 
     fun setHot(h: Boolean) { if (h != hot) { hot = h; invalidate() } }
+    fun setSlim(s: Boolean) { if (s != slim) { slim = s; invalidate() } }
     fun setPressed2(d: Boolean) { if (d != down) { down = d; invalidate() } }
 
     override fun setPressed(pressed: Boolean) { setPressed2(pressed) }
 
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Hover.dot(this, true) }
+    override fun onDetachedFromWindow() { Hover.dot(this, false); slim = false; super.onDetachedFromWindow() }
+
     override fun onMeasure(w: Int, h: Int) { val s = (sizePx * 1.4f).toInt(); setMeasuredDimension(s, s) }
 
     override fun onDraw(c: Canvas) {
+        if (slim) { drawSlim(c); return }
         val full = width / 2f
         var r = if (hot) full else full / 1.4f
         if (down) r *= 0.82f
@@ -83,5 +90,14 @@ internal class DotView(ctx: Context) : View(ctx) {
         p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r - 2.dp, p)
         p.color = accent or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 5.dp, p)
         if (hot) { p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r * 0.22f, p) }
+    }
+
+    /** Ca. 14 punkter i bilen, med mørk kant. Trykkes det, blir den større og får coverets farge inni. */
+    private fun drawSlim(c: Canvas) {
+        val cx = width / 2f; val cy = height / 2f; val u = Ui.density
+        val r = (if (down) 6.5f else 4.3f) * u
+        p.color = 0xCC000000.toInt(); c.drawCircle(cx, cy, r + 1.2f * u, p)
+        p.color = 0xFFFFFFFF.toInt(); c.drawCircle(cx, cy, r, p)
+        if (down) { p.color = Ambient.theme.value.accent or 0xFF000000.toInt(); c.drawCircle(cx, cy, r - 2f * u, p) }
     }
 }

@@ -46,6 +46,9 @@ abstract class HomePiece(ctx: Context) : View(ctx), Hover.Target {
     override fun onAttachedToWindow() { super.onAttachedToWindow(); growth.attached() }
     override fun onDetachedFromWindow() { growth.detached(); super.onDetachedFromWindow() }
 
+    /** En app er åpnet over hjemmeskjermen, eller skjermen er av. */
+    override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); if (v != VISIBLE) Hover.gone(this) }
+
     /** Forstørr rundt midten av ikonet. */
     protected inline fun grown(c: Canvas, by: Float, x: Float, y: Float, body: () -> Unit) {
         c.save(); val s = 1 + by * growth.hot; c.scale(s, s, x, y); body(); c.restore()
@@ -55,7 +58,15 @@ abstract class HomePiece(ctx: Context) : View(ctx), Hover.Target {
 /** Ikonene øverst, All apps, og forrige/neste. [share] = ikonet som andel av knappen. */
 @SuppressLint("ViewConstructor")
 class HomeIcon(ctx: Context, private val res: Int, private val share: Float, private val color: Int, private val music: Boolean = false) : HomePiece(ctx) {
-    companion object { private const val WHITE = 0xFFEEF2F8.toInt() }
+    companion object {
+        private const val WHITE = 0xFFEEF2F8.toInt()
+        /** Så mye ikonene øverst og All apps vokser: til 1,6 (eier, 25. desember 2026). Forrige og neste som før. */
+        private const val GROW = 0.6f; private const val GROW_MUSIC = 0.25f
+    }
+
+    private val by = if (music) GROW_MUSIC else GROW
+    /** Musa er på et ikon som er mindre enn prikken: da er prikken liten, så ikonet synes ([DotView]). */
+    override val slim get() = !music
 
     /** Tallet i det røde merket, 0 = ikke noe merke. */
     var badge = 0
@@ -81,7 +92,7 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
 
     /** Ikonet med glans, og skygge eller tynn, mørk kant rundt. Lages litt større, så det er skarpt også når det har vokst. */
     private fun make(g: Float) {
-        val s = 1.2f; val n = (g * s).roundToInt().coerceAtLeast(1); val m = (n * 0.2f).roundToInt()
+        val s = if (music) 1.2f else 1 + GROW; val n = (g * s).roundToInt().coerceAtLeast(1); val m = (n * 0.2f).roundToInt()
         val icon = ResourcesCompat.getDrawable(resources, res, null)!!.mutate()
         fun shape(col: Int) = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888).also { b -> icon.setBounds(0, 0, n, n); icon.colorFilter = PorterDuffColorFilter(col, PorterDuff.Mode.SRC_IN); icon.draw(Canvas(b)) }
         val face = shape(if (white) WHITE else color)
@@ -112,8 +123,9 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
         if (pic == null) make(g)
         val h = growth.hot; val light = growth.light; val col = if (white) WHITE else color
         if (h > 0f) Showroom.spot(c, x, y, g * 0.95f, g * 0.95f, col, 0.3f * min(1f, h * light))
-        Showroom.floorLight(c, x, y + g * 0.73f, width / 2f, col, h, light, core = g * 0.05f, tall = g * 0.24f)
-        grown(c, 0.25f, x, y) {
+        // Lyset følger kanten av ikonet ned når det vokser, som speilingen gjør
+        Showroom.floorLight(c, x, y + g * (0.73f + if (music) 0f else 0.5f * by * h), width / 2f, col, h, light, core = g * 0.05f, tall = g * 0.24f)
+        grown(c, by, x, y) {
             tail?.let { d.set(x - g / 2, y + g / 2 + g * 0.15f, x + g / 2, y + g / 2 + g * 0.57f); c.drawBitmap(it, null, d, p) }
             d.set(x - g / 2 - margin, y - g / 2 - margin, x + g / 2 + margin, y + g / 2 + margin); c.drawBitmap(pic!!, null, d, p)
             if (badge > 0) {
