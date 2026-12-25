@@ -113,6 +113,14 @@ class MagnetPointer(val w: Float, val h: Float, val choice: Choice, private val 
         private const val SLOW_NS = 1_000_000L
         private val NONE = emptyList<SnapLogic.Box>()
 
+        /**
+         * Ikke godkjent av eieren (25. desember: «de hopper agresivt til tider»): valget er skjult, og et lagret Glide eller Nearest er av til en
+         * bedre utgave finnes. Bare simuleringen slår det på (ReceiverActivity, «smartmagnet»), og bare til CarLink stopper.
+         */
+        @Volatile var trial = false
+        /** Det musa skal bruke nå. */
+        fun inUse(way: Int, strength: Int) = choice(if (trial) way else 0, strength)
+
         /** Lagrede verdier → valg. Noe ukjent er av, og styrken holdes innenfor 0–50 i steg på 5. */
         fun choice(way: Int, strength: Int) = Choice(
             when (way) { 1 -> SmartMagnet.Way.NEXT; 2 -> SmartMagnet.Way.NEAREST; else -> null },

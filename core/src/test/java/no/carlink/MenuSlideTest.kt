@@ -43,12 +43,40 @@ class MenuSlideTest {
     @Test fun lineAtTheTop() {
         val m = MenuSlide()
         m.jump(listOf(2, 0))
-        assertTrue(m.press(1, 2)); assertEquals(listOf(2, 2), m.path); assertEquals(1.45f, m.depth, 0.001f)
+        assertTrue(m.press(1, 2)); assertEquals(listOf(2, 2), m.path); assertEquals(2f, m.depth, 0f)
         m.finish()
         assertTrue("det som alt er valgt = tilbake", m.press(1, 2)); assertEquals(1, m.goal); m.finish()
         assertTrue(m.press(0, 5)); assertEquals(listOf(5), m.path); m.finish()
         assertFalse("en linje som ikke vises", m.press(3, 0)); assertFalse(m.press(-1, 0))
         assertEquals(Triple(listOf(5), 1, 1f), m.state())
+    }
+
+    /** Eieren, 25. desember: linjen kom ned og forsvant igjen ved bytte av kategori. Den skal stå helt stille; bare innholdet byttes. */
+    @Test fun theLineStandsStillWhenSwitching() {
+        for ((path, level) in listOf(listOf(2) to 0, listOf(3, 0) to 1)) {
+            val m = MenuSlide(); m.jump(path)
+            val y = m.y(level, 306f); val a = m.alpha(level)
+            assertTrue(m.press(level, 5)); assertTrue(m.running); assertTrue(m.switching); assertEquals(path.size, m.goal)
+            assertEquals("det gamle vises først", 1f, m.oldAlpha(), 0f); assertEquals(0f, m.newAlpha(), 0f); assertEquals(0f, m.underline(), 0f)
+            var old = 1f; var new = 0f; var line = 0f; var up = MenuSlide.SWITCH_RISE
+            for (i in 0..99) {
+                m.at(i / 100f)
+                assertEquals("linjen står stille", y, m.y(level, 306f), 0f); assertEquals(a, m.alpha(level), 0f)
+                assertEquals("bilen glimter ikke til", 0f, m.carAlpha(), 0f); assertEquals(1f, m.crumbAlpha(m.goal), 0f)
+                assertTrue("aldri fram og tilbake", m.oldAlpha() <= old && m.newAlpha() >= new && m.underline() >= line && m.newY() <= up)
+                old = m.oldAlpha(); new = m.newAlpha(); line = m.underline(); up = m.newY()
+            }
+            m.at(1f); assertFalse(m.running); assertFalse(m.switching)
+            assertEquals(0f, m.oldAlpha(), 0f); assertEquals(1f, m.newAlpha(), 0f); assertEquals(0f, m.newY(), 0f); assertEquals(1f, m.underline(), 0f)
+        }
+    }
+
+    /** Inn til og tilbake fra en kategori er som før. */
+    @Test fun inAndBackStillGlide() {
+        val m = MenuSlide()
+        m.press(0, 2); assertFalse(m.switching); assertEquals(0f, m.depth); assertEquals(1f, m.newAlpha(), 0f); m.at(0.5f); assertEquals(0.5f, m.depth, 0.001f); m.finish()
+        m.press(0, 2); assertFalse("det valgte igjen = tilbake", m.switching); assertEquals(0, m.goal); m.at(0.5f); assertEquals(0.5f, m.depth, 0.001f); m.finish()
+        m.jump(listOf(2)); m.press(0, 4); m.at(0.3f); assertTrue(m.back()); assertFalse("Tilbake midt i byttet", m.switching); m.finish(); assertEquals(0f, m.depth)
     }
 
     @Test fun placesMatchTheDrawing() {

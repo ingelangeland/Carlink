@@ -11,8 +11,8 @@ import kotlin.math.pow
 class MenuSlide {
     companion object {
         const val MS = 420L
-        /** Trykkes en annen kategori i linjen øverst, kommer den nye inn herfra (ikke helt nedenfra). */
-        const val SWITCH_FROM = 0.45f
+        /** Trykkes en annen kategori i linjen øverst, kommer det nye innholdet inn så langt nedenfra. Linjen selv står stille. */
+        const val SWITCH_RISE = 137f
         fun ease(t: Float) = if (t < 0.5f) 4 * t * t * t else 1 - (-2 * t + 2).pow(3) / 2
     }
 
@@ -22,10 +22,13 @@ class MenuSlide {
     var goal = 0; private set
     var depth = 0f; private set
     private var from = 0f
-    val running get() = depth != goal.toFloat() || keys.size > goal
+    /** Et annet valg i linjen øverst: dybden er den samme hele tiden, og bare innholdet under byttes. [t] = hvor langt det har kommet. */
+    var switching = false; private set
+    private var t = 1f
+    val running get() = depth != goal.toFloat() || keys.size > goal || switching
 
     /** Rett til et sted, uten glidning. */
-    fun jump(path: List<Int>) { keys.clear(); keys += path; goal = path.size; depth = goal.toFloat() }
+    fun jump(path: List<Int>) { keys.clear(); keys += path; goal = path.size; depth = goal.toFloat(); switching = false }
 
     /** Trykk på [key] i linje [level]. Det som alt er valgt i linjen øverst = tilbake. Gir false når ingenting skjer. */
     fun press(level: Int, key: Int): Boolean {
@@ -36,7 +39,9 @@ class MenuSlide {
         while (keys.size > level) keys.removeAt(keys.lastIndex)
         keys += key
         goal = level + 1
-        from = level + if (above) SWITCH_FROM else 0f
+        switching = above
+        t = 0f
+        from = if (above) goal.toFloat() else level.toFloat()
         depth = from
         return true
     }
@@ -50,9 +55,9 @@ class MenuSlide {
     }
 
     /** [t] = hvor langt glidningen har kommet i tid, 0–1. */
-    fun at(t: Float) { if (t >= 1f) finish() else depth = from + (goal - from) * ease(t.coerceAtLeast(0f)) }
+    fun at(t: Float) { if (t >= 1f) finish() else { this.t = t.coerceAtLeast(0f); depth = from + (goal - from) * ease(this.t) } }
 
-    fun finish() { depth = goal.toFloat(); while (keys.size > goal) keys.removeAt(keys.lastIndex) }
+    fun finish() { switching = false; t = 1f; depth = goal.toFloat(); while (keys.size > goal) keys.removeAt(keys.lastIndex) }
 
     // ---- Hvor linje [level] er på vei, i forhold til hovedplassen. [rise] = så langt opp en linje går når den blir liggende øverst.
     fun y(level: Int, rise: Float, at: Float = depth): Float { val u = level - at; return if (u < 0) u * rise else u * 250f }
@@ -60,6 +65,14 @@ class MenuSlide {
     fun alpha(level: Int): Float { val u = level - depth; return (if (u > 0) 1 - u * 1.25f else if (u < -1) 2 + u else 1f).coerceIn(0f, 1f) }
     /** Radene med innstillinger er borte før linjen har nådd toppen. */
     fun cardsAlpha(level: Int): Float { val u = level - depth; return (if (u < 0) 1 + u * 2.2f else 1 - u * 1.25f).coerceIn(0f, 1f) }
+
+    // ---- Byttet: det gamle er borte før det nye er helt framme
+    fun oldAlpha() = if (switching) (1 - t / 0.35f).coerceIn(0f, 1f) else 0f
+    fun newAlpha() = if (switching) ((t - 0.3f) / 0.45f).coerceIn(0f, 1f) else 1f
+    fun newY() = if (switching) SWITCH_RISE * (1 - t).pow(3) else 0f
+    /** Streken under navnet, på vei fra det gamle valget (0) til det nye (1). */
+    fun underline() = if (switching) ease(t) else 1f
+
     fun carAlpha() = (1 - depth * 3.2f).coerceIn(0f, 1f)
     fun crumbAlpha(i: Int) = (1 - abs(i - depth) * 6).coerceIn(0f, 1f)
 }

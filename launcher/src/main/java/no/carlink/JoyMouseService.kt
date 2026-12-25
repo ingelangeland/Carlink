@@ -195,7 +195,7 @@ open class JoyMouseService : AccessibilityService() {
         phoneScope?.cancel(); phoneScope = null
         callWindow?.show(null); callWindow = null
         notifWindow?.hide(); notifWindow = null
-        phoneWindow?.close(now = true); phoneWindow = null
+        main.removeCallbacks(phoneLater); phoneWindow?.close(now = true); phoneWindow = null
         markWindow?.close(MarkSession.End.STOPPED, now = true); markWindow = null
         doorWindow?.hide(now = true); doorWindow = null
         uncover()
@@ -616,6 +616,7 @@ open class JoyMouseService : AccessibilityService() {
     /** Scrolleknappen (0x32 opp / 0x33 ned) og Hjem (0x34: 1 ned, 2 holdes, 0 slipp). */
     private fun onCarButton(code: Int, state: Int) {
         if (code == 0x34 && phoneWindow?.isOpen == true) main.post { phoneWindow?.close() }
+        if (state == 1 && (code == 0x34 || code == 0x2a)) main.removeCallbacks(phoneLater)     // Hjem og Meny gjelder det siste du ba om
         val now = SystemClock.elapsedRealtime()
         Hub.userActiveAt = now
         when (code) {
@@ -906,10 +907,27 @@ open class JoyMouseService : AccessibilityService() {
             hangUps.forget()
             return
         }
+        main.removeCallbacks(phoneLater)
         if (hangUpStopped()) { hangUps.forget(); return }
-        val p = hangUps.press(f.at, justAfterCall = f.at - carCallEndedAt < 2500)
+        val afterCall = f.at - carCallEndedAt < 2500
+        val p = hangUps.press(f.at, justAfterCall = afterCall)
         p.gapMs?.let { AppLog.i("buttons", "hang-up pair: $it ms") }
-        if (p.double) { somethingWrong(f, p.gapMs ?: 0); return }
+        when (HangUpMenu.next(false, p.double, phoneMenuShown(), afterCall)) {
+            HangUpMenu.Do.WRONG -> somethingWrong(f, p.gapMs ?: 0)
+            HangUpMenu.Do.TOGGLE -> phoneMenu()
+            HangUpMenu.Do.OPEN_LATER -> if (CarPhone.phoneOn(this)) main.postDelayed(phoneLater, HangUpMenu.left(f.at, SystemClock.elapsedRealtime()))
+            HangUpMenu.Do.NOTHING -> Unit
+        }
+    }
+
+    private fun phoneMenuShown() = phoneWindow?.isOpen == true || ReceiverActivity.front?.phoneMenuOpen == true
+
+    /** Ett trykk på Legg på venter litt før telefonmenyen åpnes: kommer det ett til, er det «Noe er feil» (HangUpMenu). */
+    private val phoneLater = Runnable {
+        if (HangUpMenu.stillOpens(hangUpStopped(), phoneMenuShown(), markWindow?.isOpen == true)) phoneMenu()
+    }
+
+    private fun phoneMenu() {
         val w = phoneWindow
         if (w?.isOpen == true) { w.close(); return }
         if (!CarPhone.phoneOn(this)) return
@@ -1538,7 +1556,7 @@ open class JoyMouseService : AccessibilityService() {
     private val noTargets = Targets(emptyList(), emptyList())
     private var askedAt = 0L
 
-    private fun smartChoice() = MagnetPointer.choice(prefs().getInt(MagnetPointer.WAY, 0), prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
+    private fun smartChoice() = MagnetPointer.inUse(prefs().getInt(MagnetPointer.WAY, 0), prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
 
     /** Slå på, av eller bytt, uten at prikken flytter seg. Aldri midt i et trykk. */
     private val smartSetup: Runnable = object : Runnable {

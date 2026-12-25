@@ -560,6 +560,8 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
         // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
         if (DemoFeeder.active && i.hasExtra("smartmagnet")) AppLog.mirror = true   // så simuleringen ser linja som skrives når magneten slås på
+        // Valget er skjult (MagnetPointer.trial). Fjernes først, så musa ser endringen også når det samme alt er lagret
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) { MagnetPointer.trial = i.getIntExtra("smartmagnet", 0) != 0; prefs().edit().remove(MagnetPointer.WAY).apply() }
         if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
             .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
         if (DemoFeeder.active && i.hasExtra("dotx")) {

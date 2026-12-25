@@ -180,8 +180,8 @@ jobs:
       matrix:
         include:
           # Bilskjermen: 1920x720 med to vanlige tettheter, og telefonen (S24 Ultra-lik)
-          - { sim: "bil-240dpi", skin: "1920x720",  dens: "240", gpu: "swiftshader_indirect", tag: "", extra: "" }
-          - { sim: "bil-160dpi", skin: "1920x720",  dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "" }
+          # (eier 25. desember 2026: bilskjermen testes bare på Android 9, som er det bilen har; telefonen på nyere Android)
+          - { sim: "bil-240dpi", skin: "1920x720",  dens: "240", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Same Android as the real car screen: Android 9 (API 28). (Android 7 ran out of time every build.)
           - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Ekte meldinger fra bilen spilt av gjennom musa, knappene, rattet og dørene (tools/replay.sh)

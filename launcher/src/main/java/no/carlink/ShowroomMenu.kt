@@ -24,6 +24,7 @@ import android.view.ViewTreeObserver
 import android.view.animation.LinearInterpolator
 import android.widget.ScrollView
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.graphics.ColorUtils
 import no.carlink.Showroom.base
 import no.carlink.Showroom.widest
 import kotlin.math.ceil
@@ -71,6 +72,11 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     private val slide = MenuSlide()
     private val levels = ArrayList<Level>()
+    /** Innholdet som er på vei bort mens et annet valg i linjen øverst kommer inn, og navnene det hadde i «‹»-raden. */
+    private var leaving: Level? = null
+    private var leavingNames = emptyList<String>()
+    /** Valget streken under linjen øverst kommer fra. */
+    private var underFrom = -1
     private var k = 1f
     /** Størrelsen på teksten (Settings → Screen → Display → Size of text and buttons). 1 = som tegnet. */
     private val f = UiScale.factor(ctx)
@@ -157,10 +163,12 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         val from = name()
         stop()
         val same = level < slide.goal && slide.path[level] == key
+        val names = names(); val before = slide.path.take(slide.goal)
         if (!slide.press(level, key)) return
         if (same) { moved(); rebuild(); glide("$from → ${name()} (back)"); return }
         moved()
-        for (l in levels.size - 1 downTo level + 1) drop(l)
+        if (slide.switching) { underFrom = before.last(); leavingNames = names; for (l in levels.size - 1 downTo level + 2) drop(l); leaving = levels.removeAt(level + 1) }
+        else for (l in levels.size - 1 downTo level + 1) drop(l)
         add(level + 1)
         glide("$from → ${name()}")
     }
@@ -183,7 +191,8 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         v.row?.let { addView(it, indexOfChild(crumbs)) }
     }
 
-    private fun drop(l: Int) { val v = levels.removeAt(l); v.row?.let { removeView(it) }; v.scroll?.let { removeView(it) } }
+    private fun drop(l: Int) = remove(levels.removeAt(l))
+    private fun remove(v: Level) { v.row?.let { removeView(it) }; v.scroll?.let { removeView(it) } }
 
     // ---------------------------------------------------------------- glidningen
 
@@ -200,15 +209,19 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             }
             v.scroll?.apply { cards.live(here); cards.shifted() }
         }
+        leaving?.apply { row?.live(false); scroll?.cards?.live(false) }
         crumbs.arrange()
     }
 
     private fun apply() {
         for (v in levels) {
             val rest = slide.y(v.at, v.rise, slide.goal.toFloat()); val now = slide.y(v.at, v.rise)
-            v.row?.apply { off = (now - rest) * k; fade(slide.alpha(v.at)); quiet = v.at - slide.depth < -0.5f }
-            v.scroll?.apply { off = now * k; fade(slide.cardsAlpha(v.at)) }
+            // Byttes det i linjen øverst, kommer bare det nye innholdet inn; linjen selv rører seg ikke
+            val new = v.at == slide.goal; val up = if (new) slide.newY() else 0f; val a = if (new) slide.newAlpha() else 1f
+            v.row?.apply { off = (now - rest + up) * k; fade(slide.alpha(v.at) * a); quiet = v.at - slide.depth < -0.5f }
+            v.scroll?.apply { off = (now + up) * k; fade(slide.cardsAlpha(v.at) * a) }
         }
+        leaving?.apply { row?.fade(slide.oldAlpha()); scroll?.fade(slide.oldAlpha()) }
         crumbs.invalidate()
         invalidate()
     }
@@ -220,6 +233,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         levels.forEach { v ->
             v.row?.begin(); v.scroll?.begin(); v.scroll?.visibility = VISIBLE; v.row?.visibility = VISIBLE
         }
+        leaving?.apply { row?.begin(); scroll?.begin() }
         apply()
         // Den nye siden tegnes helt ferdig i sitt grafikklag i det første bildet, og først da begynner tiden å gå. Ellers ble det bildet
         // langt, og glidningen hoppet over like mye som det tok.
@@ -227,6 +241,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             dropFirst()
             val t0 = android.os.SystemClock.uptimeMillis()
             levels.forEach { v -> v.row?.buildLayer(); v.scroll?.buildLayer() }
+            leaving?.apply { row?.buildLayer(); scroll?.buildLayer() }
             run(what, android.os.SystemClock.uptimeMillis() - t0)
             true
         }.also { viewTreeObserver.addOnPreDrawListener(it) }
@@ -260,8 +275,10 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     /** Målet er nådd: bort med det som er borte, og ingenting ligger igjen i grafikklag. */
     private fun settle() {
         for (l in levels.size - 1 downTo slide.goal + 1) drop(l)
+        leaving?.let { remove(it) }; leaving = null
         levels.forEach { v ->
             v.row?.end(); v.scroll?.end()
+            v.row?.invalidate()
             v.row?.visibility = if (v.at >= slide.goal - 1) VISIBLE else INVISIBLE
             v.scroll?.visibility = if (v.at == slide.goal) VISIBLE else INVISIBLE
         }
@@ -329,18 +346,32 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     override fun drawChild(c: Canvas, v: View, time: Long): Boolean {
         if (v === crumbs) { c.save(); c.scale(k, k); c.drawRect(0f, 0f, width / k, LID, lid); c.restore() }
         val off = (v as? Gliding)?.off ?: 0f
-        if (off == 0f) return super.drawChild(c, v, time)
+        if (off == 0f) return super.drawChild(c, v, time).also { if (slide.switching && v is Row && v.strip) underline(c, v) }
         c.save(); c.translate(0f, off)
         return super.drawChild(c, v, time).also { c.restore() }
+    }
+
+    /** Streken på vei fra det gamle valget til det nye. Tegnes her, så linjen selv ikke må tegnes på nytt for hvert bilde. */
+    private fun underline(c: Canvas, r: Row) {
+        c.save(); c.translate(r.left + r.translationX, r.top + r.translationY); c.scale(k, k)
+        val t = slide.underline()
+        r.streak(c, underFrom + (r.chosen - underFrom) * t, ColorUtils.blendARGB(r.colorOf(underFrom), r.colorOf(r.chosen), t))
+        c.restore()
     }
 
     // ---------------------------------------------------------------- bilen (bildet fra telefonen)
 
     private var carWanted = false
+    /** Et eldre bilde som ble ferdig lest etter et nyere, skal ikke vises. */
+    private var carNo = 0
+
+    /** Bildene fra telefonen er endret eller slettet mens menyen er åpen. */
+    fun carChanged() { if (carWanted) { carWanted = false; car = null; invalidate(); loadCar() } }
 
     private fun loadCar() {
         if (carWanted) return
         carWanted = true
+        val no = ++carNo
         val path = CarViews.path(context, CarViews.MENU) ?: return
         Thread({
             val got = runCatching {
@@ -358,7 +389,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             }.logFail("the car in the menu").getOrNull()
             post {
                 val b = got?.first ?: return@post
-                if (carWanted) { car = b; carTop = got.second; invalidate() }
+                if (carWanted && no == carNo) { car = b; carTop = got.second; invalidate() }
             }
         }, "carlink-menu-car").start()
     }
@@ -452,10 +483,15 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             t.draw(c)
             c.restore()
             texts[i]?.let { c.save(); c.translate(l + 186f, OVER + 32f); it.draw(c); c.restore() }
-            if (sel) {
-                val m = l + wide / 2; val u = OVER + tall + 5f
-                Showroom.spot(c, m, u, wide * 0.42f, 9f, col, 0.85f); Showroom.spot(c, m, u, wide * 0.285f, 2.2f, Showroom.WHITE, 1f)
-            }
+            if (sel && !slide.switching) streak(c, i.toFloat(), col)
+        }
+
+        fun colorOf(i: Int) = if (top) Showroom.groupColors[i] else color
+
+        /** Lysstreken under det valgte navnet. [at] = nummeret i linjen; mellom to numre er den på vei fra det ene til det andre. */
+        fun streak(c: Canvas, at: Float, col: Int) {
+            val m = 36f + at * pitch + wide / 2; val u = OVER + tall + 5f
+            Showroom.spot(c, m, u, wide * 0.42f, 9f, col, 0.85f); Showroom.spot(c, m, u, wide * 0.285f, 2.2f, Showroom.WHITE, 1f)
         }
     }
 
@@ -478,7 +514,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         override fun paint(c: Canvas) {
             val all = slide.path.mapIndexed { i, key -> levels.getOrNull(i)?.page?.subs?.getOrNull(key)?.name ?: "" }
             for (i in 0..all.size) {
-                val a = slide.crumbAlpha(i); if (a <= 0f) continue
+                var a = slide.crumbAlpha(i); if (a <= 0f) continue
                 val y = 111f - CRUMB_FROM + (i - slide.depth) * 34f
                 fun put(p: TextPaint, t: String, x: Float, color: Int, dy: Float = 0f): Float { p.color = Showroom.alpha(color, a); c.drawText(t, x, y + p.base() + dy, p); return x + p.measureText(t) }
                 if (i == 0) {
@@ -490,9 +526,14 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
                 val h = back.eased; val grow = 1 + 0.06f * h
                 c.save(); c.scale(grow, grow, 36f, y)
                 Showroom.spot(c, 36f + widthOf(all.take(i)) / 2, y, widthOf(all.take(i)) * 0.75f, 40f * f, color, 0.45f * h * light * a)
-                var x = put(mark, "‹", 36f, color, -4f) + 14f
-                if (i > 1) x = put(em, all[0] + " ·", x, Showroom.QUIET) + 14f
-                put(b, all[i - 1], x, Showroom.WHITE)
+                // Under et bytte: først det gamle navnet ut, så det nye inn. Det som er likt i begge («‹ Joystick ·»), står
+                val old = leaving?.takeIf { slide.oldAlpha() > 0f }
+                val name = if (old != null) leavingNames.last() else all[i - 1]
+                val share = if (old != null) slide.oldAlpha() else if (i == slide.goal) slide.newAlpha() else 1f
+                if (i == 1) a *= share
+                var x = put(mark, "‹", 36f, old?.color ?: color, -4f) + 14f
+                if (i > 1) { x = put(em, all[0] + " ·", x, Showroom.QUIET) + 14f; a *= share }
+                put(b, name, x, Showroom.WHITE)
                 c.restore()
             }
         }

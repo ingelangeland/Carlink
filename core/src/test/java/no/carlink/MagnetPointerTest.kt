@@ -144,6 +144,15 @@ class MagnetPointerTest {
         }
     }
 
+    /** Skjult til en bedre utgave er godkjent: det som er lagret fra før, er av, og musa spør ikke noe annet sted. */
+    @Test fun savedChoiceIsOffWhileHidden() {
+        for (way in 0..3) assertEquals("off", MagnetPointer.inUse(way, 50).label)
+        try { MagnetPointer.trial = true; assertEquals("Glide 25 %", MagnetPointer.inUse(1, 25).label); assertEquals("Nearest 50 %", MagnetPointer.inUse(2, 50).label) } finally { MagnetPointer.trial = false }
+        val src = File(generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "launcher/src/main").isDirectory }, "launcher/src/main/java/no/carlink")
+        assertFalse("musa bruker bare inUse", "MagnetPointer.choice(" in File(src, "JoyMouseService.kt").readText())
+        assertEquals("bare simuleringen slår den på", listOf("ReceiverActivity.kt"), src.listFiles()!!.filter { "MagnetPointer.trial =" in it.readText() }.map { it.name })
+    }
+
     /**
      * Av er musa som før: tas linjene for den smarte magneten bort, skal koden som flytter prikken og trykker, være ord for ord den som var der
      * før den kom (mus-uten-smart.txt). Endres musa med vilje, lages fila på nytt fra den nye koden.

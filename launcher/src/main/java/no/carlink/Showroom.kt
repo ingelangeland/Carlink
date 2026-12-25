@@ -465,6 +465,7 @@ object Hover {
     private var answer = false
     private val loc = IntArray(2)
     private val r = Rect()
+    private val box = Rect()
     /** Så lenge kan musa ha knappenes gamle plasser etter at de flyttet seg. */
     private const val STALE_MS = 700L
 
@@ -500,6 +501,8 @@ object Hover {
         }
         for (v in singles) {
             if (!v.isShown || v.windowVisibility != View.VISIBLE || !v.getGlobalVisibleRect(r)) continue
+            // Et felt som stikker litt utenfor plassen sin (klokken), får musa bare delen innenfor
+            if ((v.parent as? View)?.getGlobalVisibleRect(box) == true && !r.intersect(box)) continue
             v.rootView.getLocationOnScreen(loc); r.offset(loc[0], loc[1])
             // Lister kan ha rullet litt siden musa hentet plassene: den raden som nå står midt i ruta, og er like bred, er den rette
             if (kotlin.math.abs(r.left - t.left) <= 3 && kotlin.math.abs(r.right - t.right) <= 3 &&

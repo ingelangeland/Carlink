@@ -11,13 +11,14 @@ want() { if [ "$1" = "$2" ]; then echo "  OK   $3: $1"; else echo "  FEIL $3: $1
 echo "«Noe er feil» ($MODE):"
 if [ "$MODE" = avspilling ]; then
   # Fire par utenom samtale, ett av dem for tregt. Paret under samtalen skal ikke gjøre noe; paret rett etter
-  # den åpner og lukker telefonmenyen som før, uten vindu
+  # den åpner og lukker telefonmenyen som før, uten vindu. Et raskt par ellers skal aldri vise telefonmenyen (HangUpMenu):
+  # 2 + 2 enkle trykk og 2 rett etter samtalen = 6 (9 før 25. desember, da første trykk i hvert av de tre parene åpnet den)
   want "$(count "$L" 'hang-up pair: [0-9]+ ms')" 4 "par skrevet i loggen"
   want "$(count "$M" 'something is wrong at')" 3 "vinduet åpnet"
   want "$(count "$M" 'not chosen \(closed: Back\)')" 1 "lukket med Meny"
   want "$(count "$M" 'not chosen \(closed: door\)')" 1 "lukket av en dør"
   want "$(count "$M" 'not chosen \(closed by itself\)')" 1 "lukket av seg selv"
-  want "$(count "$L" 'hang-up button, no call')" 9 "ett trykk åpner og lukker telefonmenyen som før"
+  want "$(count "$L" 'hang-up button, no call')" 6 "telefonmenyen åpnet eller lukket, og aldri av et raskt par"
 else
   want "$(count "$M" 'something is wrong at')" 2 "vinduet åpnet"
   want "$(count "$M" ' speed → .* \(chosen after .*position [0-9.-]+, [0-9.-]+')" 1 "fartsskiltet valgt, med sted"

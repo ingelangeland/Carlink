@@ -81,6 +81,31 @@ class HangUpPairs {
     fun forget() { last = null }
 }
 
+/**
+ * Hva et trykk på Legg på gjør uten samtale (eier, 25. desember: telefonmenyen kom fram et øyeblikk før «Noe er feil»). Åpningen venter litt, så
+ * to raske trykk rekker å bli «Noe er feil». Alt annet virker med en gang.
+ */
+object HangUpMenu {
+    /** Raske par i bilen: 119–222 ms. */
+    const val WAIT_MS = 250L
+
+    enum class Do { NOTHING, WRONG, TOGGLE, OPEN_LATER }
+
+    /** [stopped] = samtale, ringing, rett etter, rygging eller bil av. [afterCall] = bilen meldte nettopp at samtalen var slutt. */
+    fun next(stopped: Boolean, double: Boolean, menuOpen: Boolean, afterCall: Boolean) = when {
+        stopped -> Do.NOTHING
+        double -> Do.WRONG
+        menuOpen || afterCall -> Do.TOGGLE
+        else -> Do.OPEN_LATER
+    }
+
+    /** Hvor lenge det er igjen å vente når trykket kom fra bilen ved [at]: sto skjermen fast, er tiden kanskje alt gått. */
+    fun left(at: Long, now: Long) = (WAIT_MS - (now - at)).coerceIn(0, WAIT_MS)
+
+    /** Ventetiden er ute: skal menyen fortsatt åpnes? Ikke når det har begynt å ringe, eller når noe annet alt har åpnet den. */
+    fun stillOpens(stopped: Boolean, menuOpen: Boolean, markOpen: Boolean) = !stopped && !menuOpen && !markOpen
+}
+
 /** Slik var det da det andre trykket kom. Musikken er bare app, spiller/ikke og hvor langt – aldri tittel eller artist. */
 data class MarkFacts(
     val clock: String, val at: Long, val showing: String?, val limit: Int?, val sure: Boolean, val connected: Boolean,

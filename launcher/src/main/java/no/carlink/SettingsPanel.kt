@@ -13,6 +13,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import no.carlink.launcher.R
 import kotlin.math.min
@@ -114,6 +115,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
     override fun onStart(scope: CoroutineScope) {
         super.onStart(scope)
         scope.launch { Hub.status.collect { if (room != null) room.status = it else status.text = it } }
+        if (room != null) scope.launch { CarViews.changed.drop(1).collect { room.carChanged() } }
         // The updates page follows the updater live (checking, downloading, installed …)
         scope.launch { kotlinx.coroutines.flow.combine(Updater.status, Updater.available) { a, b -> a to b }
             .collect { if (isOpen && current == Group.UPDATES) build() } }
@@ -274,7 +276,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     }
                 }
                 action("Road data", RoadData.summary(context) + " · downloaded as you drive and checked for changes. Tap to delete it") {
-                    RoadData.clear(context); refresh()
+                    askDelete("Delete the road data?", "It is downloaded again as you drive") { RoadData.clear(context); refresh() }
                 }
             }
         }
@@ -293,14 +295,15 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 submenu("Tools", "Train the joystick, system report")
             }
             "Pointer" -> {
-                val magnet = MagnetPointer.choice(context.prefs().getInt(MagnetPointer.WAY, 0),
+                val magnet = MagnetPointer.inUse(context.prefs().getInt(MagnetPointer.WAY, 0),
                     context.prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
-                choice("Smart magnet", "The dot works out which button you are heading for and slides onto it. " +
+                // Skjult til en bedre utgave er godkjent (MagnetPointer.trial): bare simuleringen ser det
+                if (MagnetPointer.trial) choice("Smart magnet", "The dot works out which button you are heading for and slides onto it. " +
                     "Glide: a small push goes to the next button that way. Nearest: the button closest to the dot pulls it in",
                     listOf("Off", "Glide", "Nearest"), when (magnet.way) { null -> 0; SmartMagnet.Way.NEXT -> 1; SmartMagnet.Way.NEAREST -> 2 }) {
                     context.prefs().edit().putInt(MagnetPointer.WAY, it).apply()
                 }
-                strength(magnet)
+                if (MagnetPointer.trial) strength(magnet)
                 toggle("Fast response", if (magnet.on) NOT_USED else "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
                     context.prefs().getBoolean(JoyMouseService.FAST, false)) {
                     context.prefs().edit().putBoolean(JoyMouseService.FAST, it).apply()
@@ -495,7 +498,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     if (it == 1) Doors.original(context, true)
                 }
                 if (CarViews.has(context) || CarViews.hasOpen(context) || CarViews.hasTop(context) || CarViews.path(context, CarViews.STARTUP) != null ||
-                    CarViews.path(context, CarViews.MENU) != null || CarViews.path(context, CarViews.LOGO) != null) action("Car pictures from the phone", "Used in the door warning, kept only on this screen. Tap to delete them and use the standard pictures") { CarViews.clear(context); refresh() }
+                    CarViews.path(context, CarViews.MENU) != null || CarViews.path(context, CarViews.LOGO) != null) action("Car pictures from the phone", "Used in the door warning, kept only on this screen. Tap to delete them and use the standard pictures") {
+                    askDelete("Delete the car pictures?", "To get them back, send them from the phone again") { CarViews.clear(context); refresh() }
+                }
                 else action("Car pictures from the phone", "Share two PNG pictures of your car (from the side, and one with «bak» in its name from behind) to «Send to car» on the phone") {}
                 choice("Car screen side panel", "The tab on the edge of the screen from the car screen's own home screen",
                     listOf("Show", "Hide"), if (context.prefs().getBoolean("hideSidePanel", false)) 1 else 0) {
@@ -615,7 +620,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             "you get back what was on the screen. You can still open it yourself",
             JoyMouseService.phoneBlock(context)) { p.edit().putBoolean("phoneBlock", it).apply() }
         if (PhoneCache.exists(context)) action("Saved contacts and messages", "Kept encrypted on this screen and only readable while your phone is connected. Tap to delete them (the phone sends them again)") {
-            CarPhone.clearSaved(context); refresh()
+            askDelete("Delete the saved contacts and messages?", "The phone sends them again when it is connected") { CarPhone.clearSaved(context); refresh() }
         }
     }
 
@@ -759,6 +764,21 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             addView(value, LinearLayout.LayoutParams(72.dp, LinearLayout.LayoutParams.WRAP_CONTENT))
         })
         if (!magnet.on) notUsed()
+    }
+
+    /**
+     * Ingenting slettes med ett trykk (bilbildene forsvant slik i bilen 25. desember). Cancel er det trygge valget: Tilbake, Hjem og
+     * et trykk utenfor gjør det samme. Knappene er store nok til å treffes med joysticken.
+     */
+    private fun askDelete(question: String, text: String, delete: () -> Unit) {
+        val d = android.app.AlertDialog.Builder(context).setTitle(question).setMessage(text)
+            .setPositiveButton("Delete") { _, _ -> AppLog.i("ui", "$question Delete"); delete() }
+            .setNegativeButton("Cancel") { _, _ -> AppLog.i("ui", "$question Cancel") }
+            .show()
+        for (b in listOf(d.getButton(android.app.AlertDialog.BUTTON_POSITIVE), d.getButton(android.app.AlertDialog.BUTTON_NEGATIVE))) {
+            b.minHeight = 56.dp; b.minWidth = 130.dp; b.textSize = 18f
+        }
+        OpenWindows.track(d)
     }
 
     /** Velg hva Meny-knappen skal gjøre: en CarLink-funksjon eller en app. */

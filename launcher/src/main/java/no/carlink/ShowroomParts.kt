@@ -52,14 +52,14 @@ class Growth(private val v: View, private val whole: Float = 0f, private val fro
             val by = if (Showroom.moves(v.context)) (now - at).coerceIn(8, 32) / 140f else 1f
             at = now
             val to = if (under || v.isPressed) 1f else 0f
-            to(if (to > grown) min(to, grown + by) else max(to, grown - by))
+            grow(if (to > grown) min(to, grown + by) else max(to, grown - by))
             if (grown != to) v.postOnAnimation(this)
         }
     }
     fun wake() { v.removeCallbacks(tick); v.postOnAnimation(tick) }
 
-    /** Sett veksten rett til [g]. */
-    fun to(g: Float) {
+    /** Sett veksten rett til [g]. (Het «to»: inni [tick] ble det Kotlins eget «to», som bare lager et par, og ingenting vokste.) */
+    fun grow(g: Float) {
         grown = g; light = Showroom.light(v.context)
         for (p in parts) {
             val s = 1 + p.by * hot
@@ -83,7 +83,7 @@ class Growth(private val v: View, private val whole: Float = 0f, private val fro
     }
 
     fun attached() { Hover.singles += v }
-    fun detached() { Hover.singles -= v; Hover.gone(v as Hover.Target); v.removeCallbacks(tick); under = false; v.removeCallbacks(tick); if (grown != 0f) to(0f) }
+    fun detached() { Hover.singles -= v; Hover.gone(v as Hover.Target); v.removeCallbacks(tick); under = false; v.removeCallbacks(tick); if (grown != 0f) grow(0f) }
     fun hovered(on: Boolean) { if (!Hover.mouse(v.context)) Hover.point(if (on) v as Hover.Target else null, v as Hover.Target) }
 }
 

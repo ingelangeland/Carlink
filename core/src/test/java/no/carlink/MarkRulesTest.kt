@@ -45,6 +45,52 @@ class MarkRulesTest {
         assertEquals(HangUpPairs.Press(null, false), p.press(400))
     }
 
+    /** Trykk på Legg på ved tidene [at], og hva som da skjer på skjermen: «open», «close», «wrong» med tiden. [stopped] = samtale. */
+    private fun wheel(vararg at: Long, stopped: (Long) -> Boolean = { false }, afterCall: (Long) -> Boolean = { false }): List<String> {
+        val pairs = HangUpPairs(); val out = ArrayList<String>(); var open = false; var due: Long? = null; var mark = false
+        fun time(now: Long) { due?.let { if (now >= it) { due = null; if (HangUpMenu.stillOpens(stopped(it), open, mark)) { open = true; out += "open $it" } } } }
+        for (t in at) {
+            time(t); due = null
+            if (stopped(t)) { pairs.forget(); assertEquals(HangUpMenu.Do.NOTHING, HangUpMenu.next(true, true, open, false)); continue }
+            when (HangUpMenu.next(false, pairs.press(t, afterCall(t)).double, open, afterCall(t))) {
+                HangUpMenu.Do.WRONG -> { if (open) { open = false; out += "close $t" }; mark = true; out += "wrong $t" }
+                HangUpMenu.Do.TOGGLE -> { open = !open; out += (if (open) "open $t" else "close $t") }
+                HangUpMenu.Do.OPEN_LATER -> due = t + HangUpMenu.left(t, t)
+                HangUpMenu.Do.NOTHING -> Unit
+            }
+        }
+        time(Long.MAX_VALUE)
+        return out
+    }
+
+    /** De raske parene som ble målt i bilen 25. desember: telefonmenyen vises aldri. */
+    @Test fun fastPairNeverShowsThePhoneMenu() {
+        for (gap in listOf(1L, 119L, 222L, 249L)) assertEquals("$gap ms", listOf("wrong ${1000 + gap}"), wheel(1000, 1000 + gap))
+    }
+
+    @Test fun onePressWaitsAndSlowerPairsWorkAsBefore() {
+        assertEquals(listOf("open 1250"), wheel(1000))
+        assertEquals(listOf("open 1250", "close 1430", "wrong 1430"), wheel(1000, 1430))
+        assertEquals(listOf("open 1250", "close 1600", "wrong 1600"), wheel(1000, 1600))
+        assertEquals("over 0,6 s: et vanlig trykk, og det lukker med en gang", listOf("open 1250", "close 1601"), wheel(1000, 1601))
+        assertEquals("et par og ett til", listOf("open 1250", "close 5000", "open 9250"), wheel(1000, 5000, 9000))
+    }
+
+    /** I en samtale, når det ringer og rett etter: ingenting venter, og ingenting åpnes i ettertid. */
+    @Test fun neverWaitsAroundACall() {
+        assertEquals(HangUpMenu.Do.NOTHING, HangUpMenu.next(true, false, false, false))
+        assertEquals(HangUpMenu.Do.NOTHING, HangUpMenu.next(true, true, true, true))
+        assertEquals(emptyList<String>(), wheel(1000, 1200, 1400, stopped = { true }))
+        assertEquals("det ringer mens åpningen venter", emptyList<String>(), wheel(1000, stopped = { it >= 1100 }))
+        assertEquals("rett etter en samtale: med en gang, som før", listOf("open 1000", "close 1200"), wheel(1000, 1200, afterCall = { true }))
+    }
+
+    @Test fun theWaitCountsFromThePressInTheCar() {
+        assertEquals(250L, HangUpMenu.left(1000, 1000)); assertEquals(150L, HangUpMenu.left(1000, 1100))
+        assertEquals("skjermen sto fast", 0L, HangUpMenu.left(1000, 1800)); assertEquals(250L, HangUpMenu.left(1000, 900))
+        assertFalse(HangUpMenu.stillOpens(false, true, false)); assertFalse(HangUpMenu.stillOpens(false, false, true)); assertTrue(HangUpMenu.stillOpens(false, false, false))
+    }
+
     @Test fun hangUpRightAfterOpeningIsIgnored() {
         assertFalse(MarkRules.hangUpCloses(1000, 1000 + MarkRules.IGNORE_MS - 1))
         assertTrue(MarkRules.hangUpCloses(1000, 1000 + MarkRules.IGNORE_MS))
