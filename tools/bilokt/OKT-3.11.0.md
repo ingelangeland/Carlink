@@ -63,6 +63,20 @@ Bare det som er endret siden 0dcc0d1. Eieren bruker joysticken. Installer `CarLi
 
 **Resultat 25. des. 21:07–21:26:** R1–R4 og R6–R8 bestått (loggen `logg-r*.txt`). R5: ikonene vokser; eieren vil heller velge fast størrelse på pekeren (PLAN 2.32) og på ikonene (2.33). R9 bestått 21:28: hjemmeskjermen sto framme, telefon etter 6,7 s, musikk ca. 10 s etter hjemmeskjermen, musa klar, minne 123 MB hjemme. R10 (kjøretur) gjenstår.
 
+## Kort økt 3: `3.11.0-beta-ferdig` (abf683f på `bil-3110-rett`), parkert, ca. 10 min + kjøretur
+Bare det som er endret siden 5a1308a. Eieren bruker joysticken, én ting om gangen. `CarLink-beta-ferdig.apk` med `adb install -r -d`, ingen tvungen stopp, se etter ny linje
+«mouse service connected». Ta vare på loggen fra beta-rettet først.
+
+| # | Hva | Eier gjør | Godt nok |
+|---|---|---|---|
+| F1 | Pekeren: Joystick → Pointer → Pointer size: Small, Medium, Large | velger, går over ikoner, favoritter og en menyrad | Small er helt fylt og lik overalt. Medium og Large vokser ikke; liten hvit prikk over ikonene øverst. Følger coverfargen ved ny sang |
+| F2 | Screen → Look → Top icon size: Normal, Large, Extra large | velger den som er best | endres med en gang, ikonene står på samme sted, lette å treffe |
+| F3 | Messages: åpne tre ganger, flytt musa med en gang, trykk på en samtale langt nede | åpner, flytter, ruller | musa stopper ikke, ingen tomme rader. Logg: `messages: built in` under 50 ms (før 111–289) |
+| F4 | Klokka, en favoritt og play: skli over i vanlig fart, noen ganger | sklir over | vokser én gang per tur. Ikon øverst og menyrader kan fortsatt vokse to ganger |
+| F5 | Screen → Brightness: Morning brightening curve har fire valg; se over navnene i menyene | leser, velger om ønsket | alt er lett å forstå, ingenting mangler |
+| F6 | Menyen glir: Joystick → Pointer → tilbake, to ganger | trykker | like jevnt som i økt 2. Logg: `menu glide`, «late» (GitHub målte tregere på 240 dpi, trolig maskinen; avgjøres her) |
+| R10 | Kjøretur, så Settings → Updates → Send log to Claude | kjører som vanlig | ingen feil i loggen, ingen tall verre enn 3.10.0 |
+
 Ikke prøvd i bil når dette er gjort: samtalevinduet, meldingskortet, Legg på i en ekte samtale. Si det før eieren svarer ja.
 
 ## Merknader
