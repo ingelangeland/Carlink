@@ -1,10 +1,11 @@
 package no.carlink
 
 import kotlin.math.abs
+import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Menyen i Showroom som en stabel av linjer: 0 = kategoriene, 1 = underkategoriene, 2 = innstillingene. [depth] er hvor dypt man er akkurat nå
+ * Menyen i Showroom som en stabel av nivåer: 0 = kategoriene, så underkategoriene, innstillingene og til slutt valgene for én innstilling. [depth] er hvor dypt man er akkurat nå
  * (2,4 = på vei), og alt på skjermen regnes ut fra den. [goal] er der man skal, og knappene står alltid der de skal stå i [goal].
  * Et nytt trykk eller Tilbake mens det glir, gjør først glidningen ferdig, så trykket gjelder det som da vises.
  */
@@ -27,15 +28,27 @@ class MenuSlide {
     private var t = 1f
     val running get() = depth != goal.toFloat() || keys.size > goal || switching
 
-    /** Rett til et sted, uten glidning. */
-    fun jump(path: List<Int>) { keys.clear(); keys += path; goal = path.size; depth = goal.toFloat(); switching = false }
+    /** Innstillingen som står åpen med valgene sine (alltid det dypeste nivået), eller null. */
+    var choice: PickState? = null; private set
+    /** Går brukeren videre selv, skal menyen ikke gå tilbake av seg selv etterpå. */
+    private fun leave() { choice?.leave(); choice = null }
+    /** Et valg er tatt, og det er tid for å gå tilbake til innstillingene. */
+    fun due(now: Long) = choice?.due(now) ?: false
 
-    /** Trykk på [key] i linje [level]. Det som alt er valgt i linjen øverst = tilbake. Gir false når ingenting skjer. */
-    fun press(level: Int, key: Int): Boolean {
+    /** Rett til et sted, uten glidning. */
+    fun jump(path: List<Int>) { leave(); keys.clear(); keys += path; goal = path.size; depth = goal.toFloat(); switching = false }
+
+    /**
+     * Trykk på [key] i linje [level]. Det som alt er valgt i linjen øverst = ett hakk tilbake. [opens] = det som åpnes, er valgene for en
+     * innstilling. Gir false når ingenting skjer.
+     */
+    fun press(level: Int, key: Int, opens: PickState? = null): Boolean {
         finish()
         if (level < 0 || level > goal) return false
+        leave()
         val above = level < goal
-        if (above && keys[level] == key) { from = depth; goal = level; return true }
+        if (above && keys[level] == key) { from = depth; goal--; return true }
+        choice = opens
         while (keys.size > level) keys.removeAt(keys.lastIndex)
         keys += key
         goal = level + 1
@@ -50,6 +63,7 @@ class MenuSlide {
     fun back(): Boolean {
         finish()
         if (goal == 0) return false
+        leave()
         from = depth; goal--
         return true
     }
@@ -61,8 +75,10 @@ class MenuSlide {
 
     // ---- Hvor linje [level] er på vei, i forhold til hovedplassen. [rise] = så langt opp en linje går når den blir liggende øverst.
     fun y(level: Int, rise: Float, at: Float = depth): Float { val u = level - at; return if (u < 0) u * rise else u * 250f }
+    /** Dybden for en linje som blir liggende øverst også når det kommer flere nivåer uten egen linje ([stays]). */
+    fun depthOf(level: Int, stays: Boolean, at: Float = depth) = if (stays) min(at, level + 1f) else at
     /** Linjen: toner inn nedenfra, og helt ut når den er to nivåer over. */
-    fun alpha(level: Int): Float { val u = level - depth; return (if (u > 0) 1 - u * 1.25f else if (u < -1) 2 + u else 1f).coerceIn(0f, 1f) }
+    fun alpha(level: Int, at: Float = depth): Float { val u = level - at; return (if (u > 0) 1 - u * 1.25f else if (u < -1) 2 + u else 1f).coerceIn(0f, 1f) }
     /** Radene med innstillinger er borte før linjen har nådd toppen. */
     fun cardsAlpha(level: Int): Float { val u = level - depth; return (if (u < 0) 1 + u * 2.2f else 1 - u * 1.25f).coerceIn(0f, 1f) }
 

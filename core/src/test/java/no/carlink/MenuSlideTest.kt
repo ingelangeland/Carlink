@@ -2,6 +2,8 @@ package no.carlink
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,6 +79,56 @@ class MenuSlideTest {
         m.press(0, 2); assertFalse(m.switching); assertEquals(0f, m.depth); assertEquals(1f, m.newAlpha(), 0f); m.at(0.5f); assertEquals(0.5f, m.depth, 0.001f); m.finish()
         m.press(0, 2); assertFalse("det valgte igjen = tilbake", m.switching); assertEquals(0, m.goal); m.at(0.5f); assertEquals(0.5f, m.depth, 0.001f); m.finish()
         m.jump(listOf(2)); m.press(0, 4); m.at(0.3f); assertTrue(m.back()); assertFalse("Tilbake midt i byttet", m.switching); m.finish(); assertEquals(0f, m.depth)
+    }
+
+    private fun pick() = PickState(PickWay.SLIDER, 11, 4)
+
+    /** Kategori → underkategori → innstilling → valgene, og ett hakk tilbake om gangen fra hvert nivå. */
+    @Test fun threeLevelsDownAndUp() {
+        val m = MenuSlide(); val p = pick()
+        assertTrue(m.press(0, 3)); m.at(1f); assertTrue(m.press(1, 0)); m.at(1f); assertNull(m.choice)
+        assertTrue(m.press(2, 5, p)); assertSame(p, m.choice); assertEquals(3, m.goal); m.at(0.5f); assertEquals(2.5f, m.depth, 0.001f); m.at(1f)
+        for (goal in listOf(2, 1, 0)) { assertTrue(m.back()); assertNull(m.choice); assertEquals(goal, m.goal); m.at(1f); assertEquals(listOf(3, 0).take(goal), m.path); assertEquals(goal.toFloat(), m.depth, 0f) }
+        assertFalse(m.back())
+    }
+
+    /** Et trykk midt i glidningen inn til valgene gjør den ferdig først. */
+    @Test fun pressWhileTheChoiceGlidesIn() {
+        val m = MenuSlide(); m.jump(listOf(3, 0)); m.press(2, 5, pick()); m.at(0.3f)
+        assertTrue(m.back()); assertEquals(3f, m.depth, 0f); assertEquals(2, m.goal); m.at(0.2f)
+        assertTrue(m.press(2, 6, pick())); assertEquals(listOf(3, 0, 6), m.path); assertEquals(2f, m.depth, 0f); m.finish(); assertEquals(3f, m.depth, 0f)
+    }
+
+    /** Med et valg åpent: underkategorien som alt er valgt = ett hakk tilbake (ikke to), en annen bytter. */
+    @Test fun theLineAtTheTopWithAChoiceOpen() {
+        val m = MenuSlide(); m.jump(listOf(3, 0)); m.press(2, 5, pick()); m.finish()
+        assertTrue(m.press(1, 0)); assertEquals("ett hakk", 2, m.goal); assertNull(m.choice); m.finish(); assertEquals(listOf(3, 0), m.path)
+        m.press(2, 5, pick()); m.finish()
+        assertTrue(m.press(1, 2)); assertEquals(listOf(3, 2), m.path); assertEquals(2, m.goal); assertTrue(m.switching); assertEquals(2f, m.depth, 0f); assertNull(m.choice)
+    }
+
+    /** Rett fra én innstilling til en annen (Classic): kolonnen står, og bare valgene byttes. */
+    @Test fun fromOneChoiceToAnother() {
+        val m = MenuSlide(); m.jump(listOf(3, 0)); val a = pick(); m.press(2, 5, a); m.finish(); a.press(1, 1000)
+        val b = pick(); assertTrue(m.press(2, 6, b)); assertTrue(m.switching); assertEquals(3, m.goal); assertEquals(3f, m.depth, 0f); assertSame(b, m.choice)
+        assertFalse("den gamle tiden gjelder ikke det nye valget", m.due(Long.MAX_VALUE)); assertNull(a.closesAt)
+    }
+
+    /** Tilbake av seg selv etter et valg, men ikke når brukeren har gått videre. */
+    @Test fun goesBackByItselfUnlessTheUserMovesOn() {
+        fun open() = MenuSlide().apply { jump(listOf(3, 0)); press(2, 5, pick()); finish() }
+        val m = open(); assertFalse("ingenting valgt", m.due(Long.MAX_VALUE)); m.choice!!.press(2, 1000)
+        assertFalse(m.due(2999)); assertTrue(m.due(3000)); m.choice!!.press(3, 2900); assertFalse("regnet fra siste valg", m.due(4899)); assertTrue(m.due(4900))
+        for (go in listOf<(MenuSlide) -> Unit>({ it.back() }, { it.press(1, 0) }, { it.press(1, 2) }, { it.press(2, 7, pick()) }, { it.jump(listOf(1)) })) {
+            val n = open(); val p = n.choice!!; p.press(2, 1000); go(n); assertFalse(n.due(Long.MAX_VALUE)); assertNull(p.closesAt) }
+    }
+
+    /** Underkategoriene blir liggende øverst når valgene kommer inn (Showroom); uten [stays] ville de tonet ut. */
+    @Test fun theLineStaysWhenAChoiceOpens() {
+        val m = MenuSlide(); m.jump(listOf(3, 0)); val y = m.y(1, 306f)
+        m.press(2, 5, pick())
+        for (i in 0..100) { m.at(i / 100f); val d = m.depthOf(1, true); assertEquals(y, m.y(1, 306f, d), 0f); assertEquals(1f, m.alpha(1, d), 0f) }
+        assertEquals(0f, m.alpha(1), 0f); assertEquals(m.depth, m.depthOf(1, false), 0f); assertEquals(0f, m.cardsAlpha(2), 0f); assertEquals(1f, m.cardsAlpha(3), 0f)
     }
 
     @Test fun placesMatchTheDrawing() {

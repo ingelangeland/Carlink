@@ -32,6 +32,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+/** Noe som glir i menyen: det som tegnes, er flyttet [off] fra der det kan treffes, og tonet med [glass]. */
+interface Gliding { var off: Float; val glass: Paint }
+
 /** Én side i menyen, slik SettingsPanel beskriver den: underkategorier og innstillinger. Utseendet bestemmes i [ShowroomMenu]. */
 class ShowPage {
     class Sub(val name: String, val text: String?, val icon: Int)
@@ -55,6 +58,7 @@ class ShowPage {
 
 /**
  * Menyen i Showroom: kategoriene svever over gulvet; trykkes en, sklir linjen opp og toner ut mens underkategoriene kommer inn nedenfra.
+ * Et flervalg er ett nivå til ([ShowroomChoice]): valgene kommer inn på samme måte, og underkategoriene blir liggende øverst.
  * Knappene (det som kan treffes) flyttes til de nye plassene med en gang; bare det som tegnes, glir. Derfor treffer et trykk underveis alltid
  * det som vises når glidningen er gjort ferdig, og musa får aldri plasser som er på vei. Under glidningen er hver linje ett ferdig bilde
  * (grafikklag) som flyttes og tones; ingenting tegnes på nytt.
@@ -83,7 +87,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
     /** Størrelsen på teksten (Settings → Screen → Display → Text and button size). 1 = som tegnet. */
     private val f = UiScale.factor(ctx)
     private val crumbs = Crumbs(ctx)
-    private var pick: ShowroomPick? = null
+    private var question: ShowroomAsk? = null
     private var gliding = false
     private var anim: ValueAnimator? = null
     private var first: ViewTreeObserver.OnPreDrawListener? = null
@@ -96,11 +100,13 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         shader = LinearGradient(0f, 0f, 0f, LID / f.coerceAtLeast(1f), intArrayOf(0xFF000000.toInt(), 0xFF000000.toInt(), 0), floatArrayOf(0f, 0.74f, 1f), Shader.TileMode.CLAMP)
     }
     val depth get() = slide.goal
+    /** Valgene for en innstilling er åpne. */
+    val choosing get() = slide.choice != null
     var status = ""
         set(v) { field = v; crumbs.invalidate() }
 
     private companion object {
-        const val TOP = 150f; const val ROW = 226f; const val LID = 32f
+        const val TOP = 150f; const val WIDE = 1848f; const val ROW = 226f; const val LID = 32f
         /** Så mye plass har linjen over og under seg til lyset og det som vokser. */
         const val OVER = 36f; const val BELOW = 40f
         /** Midten av navnet under ikonet, regnet fra toppen av linjen. */
@@ -109,11 +115,13 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         const val CRUMB_FROM = 50f; const val CRUMB_TALL = 122f
     }
 
-    /** Linjen og innstillingene på ett nivå. */
-    private inner class Level(val at: Int, var page: ShowPage, val color: Int) {
+    /** Linjen og innstillingene på ett nivå, eller valgene for én innstilling ([choice]). */
+    private inner class Level(val at: Int, var page: ShowPage, val color: Int, val choice: ShowroomChoice? = null) {
         val row: Row? = page.subs.takeIf { it.isNotEmpty() }?.let { Row(context, it, at, color) }
         val cards = ShowroomCards(context, color, f) { c, k -> choose(c, k) }
-        val scroll: Scroller? = if (at == 0) null else Scroller(context, cards)
+        val scroll: Scroller? = if (at == 0 || choice != null) null else Scroller(context, cards)
+        /** Det som kommer inn under linjen. */
+        val content: View? get() = scroll ?: choice
         val rise get() = (row?.tall ?: ROW) + 80f
         val cardsTop get() = if (row == null) TOP else TOP + row.tall + 22f
     }
@@ -129,7 +137,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     /** Vis menyen her, uten glidning. */
     fun show(path: List<Int>) {
-        dropPick()
+        dropQuestion()
         stop()
         slide.jump(path)
         for (l in levels.size - 1 downTo 0) drop(l)
@@ -139,10 +147,10 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         loadCar()
     }
 
-    /** Verdiene er endret: hent siden på nytt, uten at noe flytter seg. */
+    /** Verdiene er endret: hent siden på nytt, uten at noe flytter seg. Er valgene for en innstilling åpne, hentes siden når man kommer tilbake til den. */
     fun rebuild() {
         val l = levels.getOrNull(slide.goal) ?: return
-        if (l.at == 0) return
+        if (l.at == 0 || l.choice != null) return
         val page = fetch(l.at)
         if (page.subs.map { it.name + it.text } != l.page.subs.map { it.name + it.text }) {
             // Underkategorier er kommet til eller borte (musa slått av eller på)
@@ -162,71 +170,93 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         return true
     }
 
+    /** Trykk på nummer [key] i linjen på nivå [level]. */
     private fun press(level: Int, key: Int) {
         if (level == 0 && book.outside(key)) return
+        go(level, key, null)
+    }
+
+    /** Valgene for innstillingen [c] på siden som vises. */
+    private fun choose(c: ShowPage.Card, k: ShowPage.Choice) { val l = levels.getOrNull(slide.goal) ?: return; go(l.at, l.page.subs.size + l.page.cards.indexOf(c), c to k) }
+
+    private fun go(level: Int, key: Int, opens: Pair<ShowPage.Card, ShowPage.Choice>?) {
         val from = name()
         stop()
-        val same = level < slide.goal && slide.path[level] == key
-        val names = names(); val before = slide.path.take(slide.goal)
-        if (!slide.press(level, key)) return
-        if (same) { moved(); rebuild(); glide("$from → ${name()} (back)"); return }
+        val names = names(); val before = slide.path.take(slide.goal); val old = slide.goal
+        val state = opens?.second?.let { PickState(it.way, it.options.size, it.selected) }
+        if (!slide.press(level, key, state)) return
         moved()
-        if (slide.switching) { underFrom = before.last(); leavingNames = names; for (l in levels.size - 1 downTo level + 2) drop(l); leaving = levels.removeAt(level + 1) }
-        else for (l in levels.size - 1 downTo level + 1) drop(l)
-        add(level + 1)
+        if (slide.goal < old && before.getOrNull(level) == key) { rebuild(); glide("$from → ${name()} (back)"); return }
+        for (l in levels.size - 1 downTo level + 1) if (slide.switching && l == old) leaving = levels.removeAt(l) else drop(l)
+        if (slide.switching) { underFrom = before[level]; leavingNames = names }
+        add(level + 1, choice = opens?.let { (c, k) -> ShowroomChoice(context, c, k, state!!, Showroom.groupColors[slide.path[0]], f, WIDE) { back() } })
         glide("$from → ${name()}")
     }
 
     /** «Joystick · Pointer», til loggen. */
     private fun name() = names().takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "Settings"
-    private fun names() = slide.path.take(slide.goal).mapIndexed { i, key -> levels.getOrNull(i)?.page?.subs?.getOrNull(key)?.name ?: "" }
+    private fun names() = slide.path.take(slide.goal).mapIndexed { i, key -> nameOf(i, key) }
+    /** Navnet på det som er valgt på nivå [level]: underkategoriene først, så innstillingene. */
+    private fun nameOf(level: Int, key: Int) = levels.getOrNull(level)?.page?.let { p -> p.subs.getOrNull(key)?.name ?: p.cards.getOrNull(key - p.subs.size)?.title } ?: ""
 
     /** Navnet på underkategorien som er valgt i nivå 1, eller null. */
     private fun sub() = slide.path.getOrNull(1)?.let { levels.getOrNull(1)?.page?.subs?.getOrNull(it)?.name }
     private fun fetch(l: Int) = book.page(slide.path[0], if (l > 1) sub() else null)
     private fun moved() = book.moved(slide.path.firstOrNull()?.takeIf { slide.goal > 0 }, if (slide.goal > 1) sub() else null)
 
-    private fun add(l: Int, ready: ShowPage? = null) {
-        val page = ready ?: if (l == 0) ShowPage().apply { subs += book.groups } else fetch(l)
+    private fun add(l: Int, ready: ShowPage? = null, choice: ShowroomChoice? = null) {
+        val page = ready ?: if (choice != null) ShowPage() else if (l == 0) ShowPage().apply { subs += book.groups } else fetch(l)
         val color = if (l == 0) 0 else Showroom.groupColors[slide.path[0]]
-        val v = Level(l, page, color)
+        val v = Level(l, page, color, choice)
         levels.add(l, v)
         v.scroll?.let { addView(it, indexOfChild(crumbs)); v.cards.set(page.cards) }
         v.row?.let { addView(it, indexOfChild(crumbs)) }
-        if (pick != null) behind(true)
+        choice?.let { addView(it, indexOfChild(crumbs)) }
+        if (question != null) behind(true)
     }
 
     private fun drop(l: Int) = remove(levels.removeAt(l))
-    private fun remove(v: Level) { v.row?.let { removeView(it) }; v.scroll?.let { removeView(it) } }
+    private fun remove(v: Level) { v.row?.let { removeView(it) }; v.scroll?.let { removeView(it) }; v.choice?.let { removeView(it) } }
 
     // ---------------------------------------------------------------- glidningen
 
+    /** Linjen som ligger øverst og kan trykkes, når nivået [goal] vises. */
+    private fun lineAt() = (slide.goal - 1 downTo 0).firstOrNull { levels.getOrNull(it)?.row != null } ?: -1
+    /** Dybden linjen på [v] tegnes for: den blir liggende øverst så lenge nivåene under ikke har noen egen linje. */
+    private fun depthOf(v: Level, at: Float) = slide.depthOf(v.at, levels.getOrNull(v.at + 1)?.let { it.row == null } ?: false, at)
+
     /** Alt som kan trykkes, settes der det skal stå i målet. */
     private fun arrange() {
+        val line = lineAt(); val goal = slide.goal.toFloat()
         for (v in levels) {
-            val here = v.at == slide.goal; val above = v.at == slide.goal - 1
+            val here = v.at == slide.goal; val above = v.at == line
             v.row?.apply {
-                translationY = slide.y(v.at, v.rise, slide.goal.toFloat()).coerceAtLeast(-2 * v.rise) * k
+                translationY = slide.y(v.at, v.rise, depthOf(v, goal)).coerceAtLeast(-2 * v.rise) * k
                 chosen = if (v.at < slide.goal) slide.path[v.at] else -1
                 strip = above
                 live(here || above)
                 shifted()
             }
             v.scroll?.apply { cards.live(here); cards.shifted() }
+            v.choice?.apply { live(here); shifted() }
         }
-        leaving?.apply { row?.live(false); scroll?.cards?.live(false) }
+        leaving?.apply { row?.live(false); scroll?.cards?.live(false); choice?.live(false) }
         crumbs.arrange()
     }
 
     private fun apply() {
         for (v in levels) {
-            val rest = slide.y(v.at, v.rise, slide.goal.toFloat()); val now = slide.y(v.at, v.rise)
+            val now = slide.y(v.at, v.rise)
             // Byttes det i linjen øverst, kommer bare det nye innholdet inn; linjen selv rører seg ikke
             val new = v.at == slide.goal; val up = if (new) slide.newY() else 0f; val a = if (new) slide.newAlpha() else 1f
-            v.row?.apply { off = (now - rest + up) * k; fade(slide.alpha(v.at) * a); quiet = v.at - slide.depth < -0.5f }
-            v.scroll?.apply { off = (now + up) * k; fade(slide.cardsAlpha(v.at) * a) }
+            v.row?.apply {
+                val d = depthOf(v, slide.depth)
+                off = (slide.y(v.at, v.rise, d) - slide.y(v.at, v.rise, depthOf(v, slide.goal.toFloat())) + up) * k
+                fade(slide.alpha(v.at, d) * a); quiet = v.at - d < -0.5f
+            }
+            v.content?.apply { moved((now + up) * k); fade(slide.cardsAlpha(v.at) * a) }
         }
-        leaving?.apply { row?.fade(slide.oldAlpha()); scroll?.fade(slide.oldAlpha()) }
+        leaving?.apply { row?.fade(slide.oldAlpha()); content?.fade(slide.oldAlpha()) }
         crumbs.invalidate()
         invalidate()
     }
@@ -236,17 +266,17 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         gliding = true
         arrange()
         levels.forEach { v ->
-            v.row?.begin(); v.scroll?.begin(); v.scroll?.visibility = VISIBLE; v.row?.visibility = VISIBLE
+            v.row?.begin(); v.content?.begin(); v.content?.visibility = VISIBLE; v.row?.visibility = VISIBLE
         }
-        leaving?.apply { row?.begin(); scroll?.begin() }
+        leaving?.apply { row?.begin(); content?.begin() }
         apply()
         // Den nye siden tegnes helt ferdig i sitt grafikklag i det første bildet, og først da begynner tiden å gå. Ellers ble det bildet
         // langt, og glidningen hoppet over like mye som det tok.
         first = ViewTreeObserver.OnPreDrawListener {
             dropFirst()
             val t0 = android.os.SystemClock.uptimeMillis()
-            levels.forEach { v -> v.row?.buildLayer(); v.scroll?.buildLayer() }
-            leaving?.apply { row?.buildLayer(); scroll?.buildLayer() }
+            levels.forEach { v -> v.row?.buildLayer(); v.content?.buildLayer() }
+            leaving?.apply { row?.buildLayer(); content?.buildLayer() }
             run(what, android.os.SystemClock.uptimeMillis() - t0)
             true
         }.also { viewTreeObserver.addOnPreDrawListener(it) }
@@ -282,10 +312,10 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         for (l in levels.size - 1 downTo slide.goal + 1) drop(l)
         leaving?.let { remove(it) }; leaving = null
         levels.forEach { v ->
-            v.row?.end(); v.scroll?.end()
+            v.row?.end(); v.content?.end()
             v.row?.invalidate()
-            v.row?.visibility = if (v.at >= slide.goal - 1) VISIBLE else INVISIBLE
-            v.scroll?.visibility = if (v.at == slide.goal) VISIBLE else INVISIBLE
+            v.row?.visibility = if (v.at == slide.goal || v.at == lineAt()) VISIBLE else INVISIBLE
+            v.content?.visibility = if (v.at == slide.goal) VISIBLE else INVISIBLE
         }
         arrange(); apply()
     }
@@ -302,15 +332,15 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         return super.dispatchTouchEvent(e)
     }
 
-    /** Det som tegnes, er flyttet [off] fra der det kan treffes, og tonet. */
-    private interface Gliding { var off: Float; val glass: Paint }
-    private fun <T> T.fade(a: Float) where T : View, T : Gliding {
+    private fun View.moved(by: Float) { (this as Gliding).off = by }
+    private fun View.fade(a: Float) {
         // Aldri helt borte under en glidning: da ville bildet av siden først blitt laget midt i den
+        val glass = (this as Gliding).glass
         glass.alpha = max(if (gliding) 1 else 0, (a * 255).roundToInt())
         if (layerType == LAYER_TYPE_HARDWARE) setLayerPaint(glass)
     }
-    private fun <T> T.begin() where T : View, T : Gliding = setLayerType(LAYER_TYPE_HARDWARE, glass)
-    private fun <T> T.end() where T : View, T : Gliding { off = 0f; setLayerType(LAYER_TYPE_NONE, null) }
+    private fun View.begin() = setLayerType(LAYER_TYPE_HARDWARE, (this as Gliding).glass)
+    private fun View.end() { moved(0f); setLayerType(LAYER_TYPE_NONE, null) }
 
     // ---------------------------------------------------------------- plassering og tegning
 
@@ -319,20 +349,20 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         setMeasuredDimension(pw, ph)
         k = Showroom.scale(pw, ph)
         levels.forEach { v ->
-            v.row?.k = k; v.cards.k = k
+            v.row?.k = k; v.cards.k = k; v.choice?.let { it.k = k; fit(it, pw, ph / k) }
             v.row?.let { fit(it, pw, it.tall + OVER + BELOW) }
             v.scroll?.let { it.setFadingEdgeLength((24 * k).toInt()); fit(it, pw, ph / k - v.cardsTop + ShowroomCards.LEAD) }
         }
         crumbs.k = k; fit(crumbs, pw, CRUMB_TALL)
-        forPicks { it.k = k; fit(it, pw, ph / k) }
+        question?.let { it.k = k; fit(it, pw, ph / k) }
     }
     private fun fit(v: View, w: Int, h: Float) = v.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec((h * k).roundToInt(), MeasureSpec.EXACTLY))
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         fun put(v: View, y: Float) { val p = (y * k).roundToInt(); v.layout(0, p, v.measuredWidth, p + v.measuredHeight) }
-        levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.scroll?.let { put(it, v.cardsTop - ShowroomCards.LEAD) } }
+        levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.scroll?.let { put(it, v.cardsTop - ShowroomCards.LEAD) }; v.choice?.let { put(it, 0f) } }
         put(crumbs, CRUMB_FROM)
-        forPicks { put(it, 0f) }
+        question?.let { put(it, 0f) }
         if (changed) { arrange(); apply() }
     }
 
@@ -366,48 +396,50 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
         c.restore()
     }
 
-    // ---------------------------------------------------------------- valgvinduet
+    // ---------------------------------------------------------------- spørsmålet før noe slettes
 
-    private fun choose(c: ShowPage.Card, k: ShowPage.Choice) = open(c.title, c.text, k.options, PickState(k.way, k.options.size, k.selected), k.curve, k.pick)
-
-    /** Et spørsmål med store svar, i det samme vinduet. Lukkes i det samme det er svart; [answer] får ingenting når det lukkes uten svar. */
-    fun ask(question: String, text: String, answers: List<String>, answer: (Int) -> Unit) =
-        open(question, text, answers, PickState(PickWay.LINES, answers.size, -1), null) { pick?.leave(); answer(it) }
-
-    private fun open(title: String, text: String?, options: List<String>, state: PickState, curve: ((Int) -> ((Double) -> Double))?, picked: (Int) -> Unit) {
-        dropPick(); stop()
+    /** Et spørsmål med store svar. Lukkes i det samme det er svart; [answer] får ingenting når det lukkes uten svar. */
+    fun ask(text: String, more: String, answers: List<String>, answer: (Int) -> Unit) {
+        dropQuestion(); stop()
         val color = levels.getOrNull(slide.goal)?.color ?: return
-        val w = ShowroomPick(context, title, text, options, state, curve, color, f, picked) { closed() }
-        pick = w
+        val w = ShowroomAsk(context, text, more, answers, color, f, answer) { answered() }
+        question = w
         addView(w)
         behind(true)
         if (Showroom.moves(context)) { w.alpha = 0f; w.animate().alpha(1f).setDuration(160).withLayer() }
     }
 
-    /** Vinduet er lukket: det som ligger bak, kan trykkes igjen med en gang, og vinduet toner ut. */
-    private fun closed() {
-        val w = pick ?: return
-        pick = null
+    /** Spørsmålet er lukket: det som ligger bak, kan trykkes igjen med en gang, og spørsmålet toner ut. */
+    private fun answered() {
+        val w = question ?: return
+        question = null
         behind(false)
         if (Showroom.moves(context) && isShown) w.animate().alpha(0f).setDuration(130).withLayer().withEndAction { removeView(w) } else removeView(w)
     }
 
-    /** Lukk valgvinduet uten å endre noe. Gir false når det ikke er noe. */
-    fun closePick(): Boolean { val w = pick ?: return false; w.leave(); return true }
+    /** Lukk spørsmålet uten å svare. Gir false når det ikke er noe. */
+    fun closeQuestion(): Boolean { val w = question ?: return false; w.leave(); return true }
 
     /** Bort uten å tone: menyen lukkes, eller skjermen er borte. */
-    private fun dropPick() { pick?.leave(); forPicks { it.animate().cancel() }; for (i in childCount - 1 downTo 0) if (getChildAt(i) is ShowroomPick) removeViewAt(i) }
-    private inline fun forPicks(run: (ShowroomPick) -> Unit) { for (i in 0 until childCount) (getChildAt(i) as? ShowroomPick)?.let(run) }
+    private fun dropQuestion() {
+        question?.leave()
+        for (i in childCount - 1 downTo 0) (getChildAt(i) as? ShowroomAsk)?.let { it.animate().cancel(); removeView(it) }
+    }
 
-    /** Musa skal bare finne knappene i vinduet, ikke dem bak det. */
+    /** Musa skal bare finne svarene, ikke knappene bak dem. */
     private fun behind(on: Boolean) {
         for (i in 0 until childCount) getChildAt(i).let {
-            if (it !is ShowroomPick) it.importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            if (it !is ShowroomAsk) it.importantForAccessibility = if (on) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
         }
     }
 
-    /** Bilen er slått av, eller en annen app er fremme: vinduet skal ikke stå der når skjermen kommer tilbake. */
-    override fun onWindowVisibilityChanged(visibility: Int) { super.onWindowVisibilityChanged(visibility); if (visibility != VISIBLE) dropPick() }
+    /** Bilen er slått av, eller en annen app er fremme: menyen skal stå på siden, ikke på et spørsmål eller valgene, når skjermen kommer tilbake. */
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == VISIBLE) return
+        dropQuestion()
+        if (choosing) { stop(); slide.back(); slide.finish(); moved(); rebuild(); settle() }
+    }
 
     // ---------------------------------------------------------------- bilen (bildet fra telefonen)
 
@@ -446,7 +478,7 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
 
     /** Menyen er lukket: slipp sidene, bilen og ikonene. */
     fun release() {
-        dropPick()
+        dropQuestion()
         stop()
         for (l in levels.size - 1 downTo 0) drop(l)
         slide.jump(emptyList())
@@ -560,33 +592,40 @@ class ShowroomMenu(ctx: Context, private val book: Book) : ViewGroup(ctx) {
             if (slide.goal > 0) move(back, 36f, 79f - CRUMB_FROM, 36f + max(288f, widthOf(names()) + 24f), 149f - CRUMB_FROM)
             invalidate()
         }
-        private fun widthOf(n: List<String>) = mark.measureText("‹") + 14f + (if (n.size > 1) em.measureText(n[0] + " ·  ") else 0f) + b.measureText(n.last())
+        private fun before(n: List<String>) = n.dropLast(1).joinToString(" · ") + " ·"
+        private fun widthOf(n: List<String>) = mark.measureText("‹") + 14f + (if (n.size > 1) em.measureText(before(n)) + 14f else 0f) + b.measureText(n.last())
 
         override fun paint(c: Canvas) {
-            val all = slide.path.mapIndexed { i, key -> levels.getOrNull(i)?.page?.subs?.getOrNull(key)?.name ?: "" }
+            val all = slide.path.mapIndexed { i, key -> nameOf(i, key) }
             for (i in 0..all.size) {
-                var a = slide.crumbAlpha(i); if (a <= 0f) continue
+                val a = slide.crumbAlpha(i); if (a <= 0f) continue
                 val y = 111f - CRUMB_FROM + (i - slide.depth) * 34f
-                fun put(p: TextPaint, t: String, x: Float, color: Int, dy: Float = 0f): Float { p.color = Showroom.alpha(color, a); c.drawText(t, x, y + p.base() + dy, p); return x + p.measureText(t) }
                 if (i == 0) {
-                    val x = put(h1, "Settings", 36f, Showroom.WHITE, 1f) + 20f
-                    put(small, TextUtils.ellipsize(status, small, Showroom.W - x - 36f, TextUtils.TruncateAt.END).toString(), x, Showroom.SUB)
+                    val x = put(c, h1, "Settings", 36f, y + 1f, Showroom.WHITE, a) + 20f
+                    put(c, small, TextUtils.ellipsize(status, small, Showroom.W - x - 36f, TextUtils.TruncateAt.END).toString(), x, y, Showroom.SUB, a)
                     continue
                 }
-                val color = levels.getOrNull(1)?.color ?: Showroom.WHITE
-                val h = back.eased; val grow = 1 + 0.06f * h
-                c.save(); c.scale(grow, grow, 36f, y)
-                Showroom.spot(c, 36f + widthOf(all.take(i)) / 2, y, widthOf(all.take(i)) * 0.75f, 40f * f, color, 0.45f * h * light * a)
+                val now = all.take(i); val color = levels.getOrNull(1)?.color ?: Showroom.WHITE; val gone = leaving
                 // Under et bytte: først det gamle navnet ut, så det nye inn. Det som er likt i begge («‹ Joystick ·»), står
-                val old = leaving?.takeIf { slide.oldAlpha() > 0f }
-                val name = if (old != null) leavingNames.last() else all[i - 1]
-                val share = if (old != null) slide.oldAlpha() else if (i == slide.goal) slide.newAlpha() else 1f
-                if (i == 1) a *= share
-                var x = put(mark, "‹", 36f, old?.color ?: color, -4f) + 14f
-                if (i > 1) { x = put(em, all[0] + " ·", x, Showroom.QUIET) + 14f; a *= share }
-                put(b, name, x, Showroom.WHITE)
-                c.restore()
+                if (gone == null || i != slide.goal) path(c, now, y, color, a, a)
+                else if (slide.oldAlpha() > 0f) path(c, leavingNames, y, gone.color, if (same(now)) a else a * slide.oldAlpha(), a * slide.oldAlpha())
+                else path(c, now, y, color, if (same(now)) a else a * slide.newAlpha(), a * slide.newAlpha())
             }
+        }
+        private fun same(n: List<String>) = n.size > 1 && n.size == leavingNames.size && n.dropLast(1) == leavingNames.dropLast(1)
+
+        /** [a] = synligheten til det foran navnet, [last] = til navnet selv. */
+        private fun path(c: Canvas, n: List<String>, y: Float, color: Int, a: Float, last: Float) {
+            val h = back.eased; val grow = 1 + 0.06f * h; val w = widthOf(n)
+            c.save(); c.scale(grow, grow, 36f, y)
+            Showroom.spot(c, 36f + w / 2, y, w * 0.75f, 40f * f, color, 0.45f * h * light * a)
+            var x = put(c, mark, "‹", 36f, y - 4f, color, a) + 14f
+            if (n.size > 1) x = put(c, em, before(n), x, y, Showroom.QUIET, a) + 14f
+            put(c, b, n.last(), x, y, Showroom.WHITE, last)
+            c.restore()
+        }
+        private fun put(c: Canvas, p: TextPaint, t: String, x: Float, y: Float, color: Int, a: Float): Float {
+            p.color = Showroom.alpha(color, a); c.drawText(t, x, y + p.base(), p); return x + p.measureText(t)
         }
     }
 

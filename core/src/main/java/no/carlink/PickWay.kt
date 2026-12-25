@@ -6,9 +6,9 @@ package no.carlink
 enum class PickWay {
     /** To muligheter (⇄): ett trykk på raden bytter. */
     SWAP,
-    /** Flere uten rekkefølge (›): et vindu med store linjer. */
+    /** Flere uten rekkefølge (›): eget nivå med valgene ved siden av eller under hverandre. */
     LINES,
-    /** I rekkefølge, fra minst til mest: et vindu med én bred slider. */
+    /** I rekkefølge, fra minst til mest: eget nivå med én bred slider. */
     SLIDER,
     /** Som [SLIDER], men skrevet fra mest til minst: vises snudd, så mest alltid er til høyre. */
     SLIDER_TURNED;
@@ -17,7 +17,7 @@ enum class PickWay {
 }
 
 /**
- * Ett valgvindu: hva et trykk velger, og når vinduet lukker seg selv. [way] = typen, [count] = antall muligheter, [selected] = den som gjelder
+ * Valgene for én innstilling: hva et trykk velger, og når menyen går tilbake av seg selv. [way] = typen, [count] = antall muligheter, [selected] = den som gjelder
  * (−1 = ingen av dem). Tider i ms.
  */
 class PickState(val way: PickWay, val count: Int, selected: Int) {
@@ -31,7 +31,7 @@ class PickState(val way: PickWay, val count: Int, selected: Int) {
     }
 
     var selected = selected; private set
-    /** Når vinduet skal lukke seg selv. Null = det venter på et trykk. */
+    /** Når menyen skal gå tilbake. Null = den venter på et trykk. */
     var closesAt: Long? = null; private set
 
     /** Muligheten som står på plass [place] (fra venstre, eller ovenfra). */
@@ -48,7 +48,7 @@ class PickState(val way: PickWay, val count: Int, selected: Int) {
         return i
     }
 
-    /** Tilbake, Meny, Hjem eller et trykk utenfor: lukkes nå, og ingenting mer skjer. Det som alt er valgt, står. */
+    /** Brukeren går videre selv (Tilbake, Meny, Hjem, et annet sted i menyen): ingenting mer skjer. Det som alt er valgt, står. */
     fun leave() { closesAt = null }
 
     fun due(now: Long) = closesAt?.let { now >= it } ?: false

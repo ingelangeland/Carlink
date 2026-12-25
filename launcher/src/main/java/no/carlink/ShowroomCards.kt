@@ -22,7 +22,7 @@ import kotlin.math.roundToInt
 
 /**
  * Innstillingene på en side i Showroom-menyen: to kolonner uten rammer, med en tynn lysstrek under hver. Høyden følger teksten, så ingenting
- * kuttes når skriften er stor. Et flervalg er en rolig rad med det valgte til høyre; [choose] åpner valgvinduet. [f] = tekststørrelsen (1 = som tegnet).
+ * kuttes når skriften er stor. Et flervalg er en rolig rad med det valgte til høyre; [choose] åpner valgene. [f] = tekststørrelsen (1 = som tegnet).
  */
 @SuppressLint("ViewConstructor")
 class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, private val choose: (ShowPage.Card, ShowPage.Choice) -> Unit) : HotPane(ctx) {

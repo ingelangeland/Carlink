@@ -148,8 +148,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     /** Tilbake (eier, 20. desember 2026): fra en undermeny ett nivå opp, som «‹» øverst. Gir false når det ikke er noe å gå tilbake til. */
     fun back(): Boolean {
-        if (room?.closePick() == true) { AppLog.i("ui", "back → the choice closed"); return true }
-        if (room != null) return room.back().also { if (it) AppLog.i("ui", "back → settings ${if (room.depth == 0) "categories" else current.label}") }
+        if (room?.closeQuestion() == true) { AppLog.i("ui", "back → the question closed"); return true }
+        if (room != null) {
+            val choice = room.choosing
+            return room.back().also { if (it) AppLog.i("ui", if (choice) "back → the choice closed" else "back → settings ${if (room.depth == 0) "categories" else current.label}") }
+        }
         val s = sub ?: return false
         sub = null; build()
         AppLog.i("ui", "back → settings ${current.label} (from $s)")
