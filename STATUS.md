@@ -26,7 +26,7 @@ Hele rekkefølgen står i `tools/bilokt/OKT-3.11.0.md` (kartprøven først). Tel
 Veien tilbake: `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Venter på eieren
-Bil-økt når det passer («i bilen»).
+Bil-økt når det passer («i bilen»): alt på lista **unntatt samtale og SMS** (eier 25. des.). Samtalevinduet og Legg på i samtale står da som ikke prøvd i bil.
 
 ## Må ikke glemmes
 - Målet med magneten er å treffe med blikket på veien, og den skal være roligere enn Fast response. Off = dagens mus, helt likt.
