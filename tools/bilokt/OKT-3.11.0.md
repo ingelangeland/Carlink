@@ -44,6 +44,25 @@ filene som ligger der; dørbildene røres ikke). Eieren skal **ikke** sende dem 
 - Samtalevinduet og meldingskortet i Showroom prøves ikke her (eierens valg). Si det før eieren svarer ja.
 - Mål: minne og bilder i ro i begge utseender. Er noe dårlig i Showroom, kan 3.11.0 gå ut uten: bruk reserven.
 
+## Kort økt 2: `3.11.0-beta-rettet` (5a1308a på `bil-3110-rett`), parkert, ca. 15 min + kjøretur
+Bare det som er endret siden 0dcc0d1. Eieren bruker joysticken. Installer `CarLink-beta-rettet.apk` med `adb install -r -d`, ingen tvungen stopp, se etter ny linje
+«mouse service connected». Bilbildene ligger der alt (kopi i `bilokt-resultat/okt-3110-20261225/carviews`).
+
+| # | Hva | Eier gjør | Godt nok |
+|---|---|---|---|
+| R1 | Settings: bytt mellom Joystick, Screen og Updates, og mellom Pointer og Car buttons | trykker i linjen øverst | linjen står stille, bare innholdet byttes. Logg: `menu glide`, «late» |
+| R2 | Menysidene (2.31): Display, Look, Brightness, Pointer | leser, åpner et par valg | ryddig, lett å se hva som er valgt |
+| R3 | Slider: Brightness → Night level, prøv to nivåer på rad | velger, venter | lyset følger med, vinduet lukker seg etter ca. 2 s; Tilbake lukker straks |
+| R4 | Ett trykk bytter: Car screen → Climate pop-up til den andre og tilbake | trykker to ganger, med pause mellom | teksten til høyre viser riktig hver gang (krever root, ikke prøvd på PC) |
+| R5 | Ikonene øverst og All apps: musa over, trykk på kartet | holder musa over | vokser, den lille prikken synes, vanlig prikk igjen i Maps og i menyene. Er det røde tallet for stort? |
+| R6 | «Noe er feil»: tre raske dobbelttrykk på Legg på, så ett enkelt | trykker | telefonmenyen vises ikke ved dobbelttrykk; ett trykk åpner den som før |
+| R7 | Car pictures from the phone: velg **Cancel** | åpner, velger Cancel | spørsmålet kommer, bildene er der fortsatt |
+| R8 | Revers mens et valgvindu er åpent | setter i R | kameraet alene, menyen er i orden etterpå |
+| R9 | Én vanlig bilstart | av i 2 min, på | som før: hjemmeskjerm, musa, musikk |
+| R10 | Kjøretur med magneten av | kjører, sender logg | ingen feil i loggen, ingen tall verre enn 3.10.0 |
+
+Ikke prøvd i bil når dette er gjort: samtalevinduet, meldingskortet, Legg på i en ekte samtale. Si det før eieren svarer ja.
+
 ## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
 - Punkt 8: skjermens klokke hopper ca. 3 min tilbake ved start. Bruk CarLinks egne tellere, ikke klokkeslettene. Ta hele systemloggen straks etterpå.
