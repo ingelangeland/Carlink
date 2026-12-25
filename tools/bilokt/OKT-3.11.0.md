@@ -30,6 +30,7 @@ filene som ligger der; dørbildene røres ikke). Eieren skal **ikke** sende dem 
 | # | Hva | Eier gjør | Godt nok |
 |---|---|---|---|
 | S1 | Settings → Screen → Look → Showroom | velger selv | samme side står der etterpå, lydbølgen går, bilen vises i menyen |
+| S1b | **Tidlig, bilen parkert:** meldinger som kort og i full skjerm, ett trykk på en samtale, tre ganger. Bakgrunn: Android 14-emulatoren krasjet her, Android 9 gjorde det ikke | åpner, trykker, lukker | ingen omstart eller svart skjerm. Feiler det: bytt til Classic og ta vare på loggen; hjelper ikke det, legg inn `CarLink-beta-samlet.apk` |
 | S2 | Menyen: Joystick → Pointer → tilbake, flere ganger, også to raske trykk | bruker joysticken | glir jevnt, ingen merkbar venting. Logg: `menu glide …`, «drawn in» og «late» |
 | S3 | Hjemmeskjermen: musa over ikoner, favoritter og musikk-knapper | sier om det er lett å se og treffe | vokser, naboer står stille, ingen feil trykk |
 | S4 | Magneten i Showroom med den måten eieren valgte i punkt 7 | ti trykk | like god som i Classic |

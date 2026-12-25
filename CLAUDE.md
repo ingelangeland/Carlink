@@ -79,6 +79,17 @@ Where this differs from the rules above, this applies:**
 - What can affect start-up, mouse, music, memory, calls or the reversing camera still stops the work until it is explained. Nothing is published without the
   owner's car test and yes.
 
+**Control before GitHub (owner, 25 Dec 2026: «VI SKAL JOBBE EFFEKTIVT OG GJØRE INGEN FEIL NÅR VI BYGGER OG FØR DET GÅR TIL GIT!»; 9 of the last 16
+runs were red, mostly from our own test scripts and an Android version the car does not have). These come before the rules above:**
+1. **No chat pushes before the coordinator has answered «PUSH» for that exact commit.** One «PUSH» is one push. The same goes for lab branches.
+2. To get it, the chat sends: commit, changed files, and the PC results as numbers (core tests, lint, builds). For every new or changed check or
+   script: the result against a log that must pass **and** one that must fail. Anything not run is written as «not run», never left out.
+3. **The car screen is tested on Android 9 (API 28) only**, which is what the car has. The phone app is tested on new Android. A fault seen only on an
+   Android version that app does not run on is written in PLAN and holds nothing back.
+4. A red run: the chat stops and reports which job, the cause with evidence, and app fault / script fault / emulator fault. It starts nothing new.
+5. The first word of a message from the coordinator is START, CHANGE, PUSH or STOP. The newest message replaces the older ones. A chat without a START
+   does nothing, also not its own proposals. If messages cross, the chat stops and asks which one applies.
+
 **Every assignment from the coordinator says (owner, 24 Dec 2026: «tydelige og konstruktive beskjeder til de andre chatene»):**
 (1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and what is only
 assumed; (3) exactly what to make, and what not to touch; (4) which branch to start from; (5) which tests and measurements, how, and the
