@@ -126,7 +126,7 @@ Status: ☐ ikke startet · ◐ i gang / forberedt · ☑ ferdig · ⏸ venter p
 ## 3. Etter de seks – ny full gjennomgang
 | # | Punkt | Status |
 |---|---|---|
-| 3.1 | Full gjennomgang og måling som ved 3.0; før inn område for område i `OPTIMIZED.md` (mus, lys, fartsskilt, tilkobling, musikk, telefon) | ☐ |
+| 3.1 | **Her testes alt samlet, også det som ikke er endret** (eier 25. des.: «dette skal tas til slutt når vi tar full gjennomgang»). Full gjennomgang og måling som ved 3.0; før inn område for område i `OPTIMIZED.md` (mus, lys, fartsskilt, tilkobling, musikk, telefon) | ☐ |
 | 3.2 | Telefonappen og Diagnose gjennomgått like grundig som bilskjermen, flere tester der | ☐ |
 | 3.3 | Minnebruken (CarLink 150–190 MB) – egen gjennomgang | ☐ |
 | 3.4 | Flere tester fra bil-opptak: samtaler, tunneler, lange turer, kald vinterstart | ☐ |

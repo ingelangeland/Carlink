@@ -22,6 +22,9 @@ Claude reads it before changing code.
 
 ## 2. Automatic checks – on every push, before anything is published
 
+**What must be green (owner, 25 Dec 2026):** only the checks for what the change can affect. A red job for something the diff cannot have
+touched is read and explained, but holds nothing back. Everything is tested together in the full review at the end (PLAN 3.1).
+
 All of these run on GitHub. Points 1–5 run in the build job: if one fails, **nothing is published**. The emulator jobs (6–7)
 run *after* the build job has published (found 21 Dec 2026) – a red simulation does not stop that release. So refactors go to a
 branch first (CI builds and simulates there, never publishes) and are merged only when everything is green. (Making publishing

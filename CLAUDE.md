@@ -39,6 +39,11 @@ robustness). No clear advantage → don't make it. If it changes how something b
 diff once more, looking for what could get worse: start-up, mouse, music, memory, no internet, wrong clock, power cut at ACC off.
 **Before it is published, all of this:** tests, lint and every simulation green · measured before and after, and no number worse · the owner
 has tried it in the car and said yes to that version. Never publish because «it is probably fine».
+**Test only what the change can affect (owner, 25 Dec 2026: «vi tester aldrig kode for feil om det ikke er gjort endringer som kan påvirke
+den, dette skal tas til slutt når vi tar full gjennomgang»):** say in the assignment which functions the diff can affect (also through shared
+code), and test those, on the PC and in the car. Never ask the owner to test, or wait for, anything else. «Green» above and below means the
+checks for what the change can affect. The other automatic jobs still run by themselves on GitHub: if one is red, read why; it holds nothing
+back when the diff cannot be the cause. Everything is tested together once, in the full review at the end (PLAN 3.1).
 **Telling the owner:** say what is proven and what is only likely, and what is not tested. Check the code or the log before stating how
 something works. If you were wrong, say so at once and correct PLAN/HANDOVER (22–23 Dec 2026: a delivery report was taken for a chat
 message, and a file size was misread – both from concluding too early).
