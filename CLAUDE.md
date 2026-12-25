@@ -67,6 +67,15 @@ unexplained result counts as an error until it is explained. When in doubt: stop
 - The report is at most one page and comes as soon as the work is done.
 - The coordinator gives the whole assignment at the start, and does not add to it on the way unless the owner asks for it.
 
+**Simpler rounds (owner, 25 Dec 2026: «jeg tro vi jobber for tungvindt og at ting tare mye lenger tid en det trenge», yes to this the same day).
+Where this differs from the rules above, this applies:**
+- Parts that build on each other are made by the same chat, one after the other, without waiting for GitHub in between.
+- PC tests (core tests, lint, build) on the way; one full simulation when everything is gathered. The coordinator reads the diff once and gathers the corrections.
+- A fault in a check or test script alone holds nothing back: it is corrected together with the next push.
+- Small faults in the look go on the list and are corrected together after the owner has seen it in the car.
+- What can affect start-up, mouse, music, memory, calls or the reversing camera still stops the work until it is explained. Nothing is published without the
+  owner's car test and yes.
+
 **Every assignment from the coordinator says (owner, 24 Dec 2026: «tydelige og konstruktive beskjeder til de andre chatene»):**
 (1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and what is only
 assumed; (3) exactly what to make, and what not to touch; (4) which branch to start from; (5) which tests and measurements, how, and the
