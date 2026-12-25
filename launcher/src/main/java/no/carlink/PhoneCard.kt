@@ -741,7 +741,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun line(): Drawable = if (sr) ShowroomWindow.under() else LayerDrawable(arrayOf(ColorDrawable(LINE))).apply {
         setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(0, 1)
     }
-    private fun selected(): Drawable = if (sr) Chosen(15.dp.toFloat()).also { d -> tinted += { d.invalidateSelf() } } else rounded(0x33FFFFFF, 16)
+    private fun selected(): Drawable = if (sr) (if (Lab.v in listOf("J", "K", "L")) ChosenJ(15.dp.toFloat()) else Chosen(15.dp.toFloat())).also { d -> tinted += { d.invalidateSelf() } } else rounded(0x33FFFFFF, 16)
 
     private fun LinearLayout.row(): LinearLayout = (if (sr) GrowRow(context) else LinearLayout(context)).also { r ->
         r.orientation = HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL

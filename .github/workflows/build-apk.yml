@@ -153,12 +153,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sim: "lab-A", v: "A", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
-          - { sim: "lab-B", v: "B", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
-          - { sim: "lab-C", v: "C", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
-          - { sim: "lab-D", v: "D", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
-          - { sim: "lab-E", v: "E", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
-          - { sim: "lab-F", v: "F", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-G", v: "G", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-H", v: "H", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-I", v: "I", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-J", v: "J", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-K", v: "K", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
+          - { sim: "lab-L", v: "L", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
