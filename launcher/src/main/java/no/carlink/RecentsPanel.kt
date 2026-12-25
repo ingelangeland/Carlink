@@ -16,6 +16,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import no.carlink.label as plainLabel
 
 /**
  * Appveksler: åpne apper i et oversiktlig rutenett, i samme glass-stil som app-oversikten.
@@ -23,7 +24,12 @@ import kotlin.math.min
  * Lista over åpne apper hentes fra Android med root (vanlige apper får ikke se den).
  */
 @SuppressLint("ViewConstructor")
-class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget) {
+class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroom(ctx)) Showroom.roomFloor() else null) {
+
+    /** Showroom: appene svever over gulvet uten kort bak, og vokser under musa. Ellers likt. */
+    private val sr = CarLook.showroom(ctx)
+    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): android.widget.TextView =
+        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
 
     private data class Task(val pkg: String, val ids: List<Int>, val label: String, val icon: android.graphics.drawable.Drawable?)
 
@@ -37,7 +43,7 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
     private val empty = ctx.label("No other apps are open", 15f, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.CENTER }
     private val scroll = android.widget.ScrollView(ctx)
     private val rowsBox = LinearLayout(ctx)
-    private val closeAll = ctx.label("Close all", 14f, 0xFFFFFFFF.toInt(), true).apply {
+    private val closeAll = (if (sr) ShowroomWindow.button(ctx, "Close all", 14f, Plate.grey(15f)) else ctx.label("Close all", 14f, 0xFFFFFFFF.toInt(), true)).apply {
         gravity = Gravity.CENTER; setPadding(22.dp, 10.dp, 22.dp, 10.dp)
     }
     private var tasks: List<Task> = emptyList()
@@ -68,6 +74,7 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
         outer.addView(monitor, LinearLayout.LayoutParams(300.dp, LinearLayout.LayoutParams.WRAP_CONTENT).apply { leftMargin = 28.dp })
         monitor.isClickable = true
         monitor.onAppMemory = { m -> appMem = m; memLabels.forEach { (pkg, tv) -> tv.text = memText(pkg) } }
+        if (sr) ShowroomWindow.open(outer, this)          // skyggen rundt kortet; appene klippes fortsatt av listen
         addView(outer, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
 
@@ -82,6 +89,7 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
     private fun memText(pkg: String) = appMem[pkg]?.let { "$it MB" } ?: ""
 
     override fun onTheme(t: Ambient.Theme) {
+        if (sr) { if (monitor.background == null) monitor.background = HomeCard(22.dp.toFloat()); return }
         closeAll.background = rounded(Ambient.alpha(Ambient.deep(t.dark), 0x90), 20, 0x33FFFFFF)
         monitor.background = rounded(Ambient.alpha(Ambient.deep(t.dark), 0x70), 22, 0x26FFFFFF)
     }
@@ -149,10 +157,11 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
     }
 
     private fun tile(t: Task): View = FrameLayout(context).apply {
-        val card = LinearLayout(context).apply {
+        if (sr) ShowroomWindow.open(this)
+        val card = (if (sr) GrowRow(context, 0.1f) else LinearLayout(context)).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = rounded(Ambient.alpha(Ambient.deep(Ambient.theme.value.dark), 0x70), 22, 0x26FFFFFF)
+            background = if (sr) FloorLight() else rounded(Ambient.alpha(Ambient.deep(Ambient.theme.value.dark), 0x70), 22, 0x26FFFFFF)
             addView(ImageView(context).apply { setImageDrawable(t.icon) }, LinearLayout.LayoutParams(64.dp, 64.dp))
             addView(context.label(t.label, 13f, 0xFFFFFFFF.toInt()).apply {
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER
@@ -167,9 +176,9 @@ class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarge
         }
         addView(card, LayoutParams(colW - 18.dp, rowH - 18.dp, Gravity.CENTER))
         // Lukk-kryss oppe til høyre
-        addView(context.label("✕", 15f, 0xFFFFFFFF.toInt(), true).apply {
+        addView((if (sr) ShowroomWindow.button(context, "✕", 13f, Plate.grey(16f), 0.12f) else context.label("✕", 15f, 0xFFFFFFFF.toInt(), true)).apply {
             gravity = Gravity.CENTER
-            background = rounded(0xCC1A1D22.toInt(), 16, 0x44FFFFFF)
+            if (!sr) background = rounded(0xCC1A1D22.toInt(), 16, 0x44FFFFFF)
             setOnClickListener { closeApp(t) }
         }, LayoutParams(32.dp, 32.dp, Gravity.TOP or Gravity.END).apply { topMargin = 2.dp; rightMargin = 2.dp })
     }

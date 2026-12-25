@@ -52,6 +52,9 @@ object Showroom {
     /** Fargen til hver kategori i menyen, i rekkefølgen de står. */
     val groupColors = intArrayOf(PINK, ORANGE, BLUE, VIOLET, TEAL, RED, LIME, SILVER)
 
+    /** Uten cover: faste turkise farger på gulvet. */
+    val FLOOR = Ambient.Theme(0xFF4FC9B8.toInt(), 0xFF0C0D10.toInt(), 0xFFA78CC8.toInt(), 0xFF62DBE2.toInt())
+
     val narrow: Typeface by lazy { Typeface.create("sans-serif-condensed", Typeface.BOLD) }
     val narrowPlain: Typeface by lazy { Typeface.create("sans-serif-condensed", Typeface.NORMAL) }
     val plain: Typeface by lazy { Typeface.create("sans-serif", Typeface.NORMAL) }
@@ -203,7 +206,7 @@ object Showroom {
     }
 
     /** Glansen over ikonene: lys øverst, mørkere nederst. */
-    enum class Gloss(val top: Float, val mid: Float, val at: Float, val low: Float) { MENU(0.9f, 0.1f, 0.62f, 0.2f), ROOM(0.55f, 0.1f, 0.5f, 0.12f) }
+    enum class Gloss(val top: Float, val mid: Float, val at: Float, val low: Float) { HOME(0.78f, 0.12f, 0.6f, 0.12f), MENU(0.9f, 0.1f, 0.62f, 0.2f), ROOM(0.55f, 0.1f, 0.5f, 0.12f) }
 
     /**
      * [color] = null: ikonet beholder fargene sine. [px] = punkter på skjermen per punkt på tegningen; bildet lages litt større, så det er
@@ -240,11 +243,33 @@ object Showroom {
 
     // ---------------------------------------------------------------- knapper
 
+    const val GREY_TOP = 0xFF41444C.toInt(); const val GREY_MID = 0xFF24262B.toInt(); const val GREY_LOW = 0xFF191A1E.toInt()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
     private val shaders = LruCache<String, Shader>(32)
     private fun down(h: Float, vararg s: Pair<Float, Int>): Shader {
         val key = "$h" + s.joinToString("") { ",${it.second}" }
         return shaders.get(key) ?: LinearGradient(0f, 0f, 0f, h, s.map { it.second }.toIntArray(), s.map { it.first }.toFloatArray(), Shader.TileMode.CLAMP).also { shaders.put(key, it) }
+    }
+
+    /**
+     * Flaten til en knapp: farge ovenfra og ned, taklinje og skinn rundt. [warm] = hvor mye av den lysere utgaven (under musa) som vises.
+     * [low] er fargen nederst; med [mid] går den innom den på veien (grå knapper).
+     */
+    fun plate(c: Canvas, r: RectF, radius: Float, top: Int, low: Int, mid: Int? = null, halo: Int = 0, haloA: Float = 0f, warm: Float = 0f, blur: Float = 24f) {
+        halo(c, r, radius, blur, halo, haloA, blur * 0.2f)
+        c.save(); c.translate(r.left, r.top)
+        dst.set(0f, 0f, r.width(), r.height())
+        fill.alpha = 255
+        fill.shader = if (mid == null) down(r.height(), 0f to top, 1f to low) else down(r.height(), 0f to top, 0.6f to mid, 1f to low)
+        c.drawRoundRect(dst, radius, radius, fill)
+        if (warm > 0f) {
+            fill.shader = down(r.height(), 0f to 0xFF686D79.toInt(), 1f to 0xFF3B3E47.toInt()); fill.alpha = (min(1f, warm) * 255).toInt()
+            c.drawRoundRect(dst, radius, radius, fill); fill.alpha = 255
+        }
+        // På små knapper bare over den rette delen av kanten
+        val round = if (r.width() < 8 * radius) radius * 0.7f else 0f
+        if (r.width() > 2.2f * radius) roofLine(c, round, 0f, r.width() - round)
+        c.restore()
     }
 
     /**
@@ -257,20 +282,12 @@ object Showroom {
         val s = 1 + grow * hot
         c.scale(s, s, r.centerX(), r.centerY())
         val share = if (chosen) shareFor(color, 0.58f) else 0f
-        if (chosen) halo(c, r, radius, 24f, color, 0.5f + 0.3f * hot * light, 5f)
-        else if (hot > 0f && light > 1f) halo(c, r, radius, 24f, color, 0.6f * hot * (light - 1))
-        c.translate(r.left, r.top)
-        dst.set(0f, 0f, r.width(), r.height())
-        fill.alpha = 255
-        fill.shader = if (chosen) down(r.height(), 0f to mix(color, share), 1f to mix(color, share * 0.59f))
-            else down(r.height(), 0f to 0xFF41444C.toInt(), 0.6f to 0xFF24262B.toInt(), 1f to 0xFF191A1E.toInt())
-        c.drawRoundRect(dst, radius, radius, fill)
-        val a = min(1f, hot * light)
-        if (a > 0f && !chosen) {
-            fill.shader = down(r.height(), 0f to 0xFF686D79.toInt(), 1f to 0xFF3B3E47.toInt()); fill.alpha = (a * 255).toInt()
-            c.drawRoundRect(dst, radius, radius, fill)
+        if (chosen) plate(c, r, radius, mix(color, share), mix(color, share * 0.59f), halo = color, haloA = 0.5f + 0.3f * hot * light)
+        else {
+            if (hot > 0f && light > 1f) halo(c, r, radius, 24f, color, 0.6f * hot * (light - 1))
+            plate(c, r, radius, GREY_TOP, GREY_LOW, GREY_MID, warm = hot * light)
         }
-        roofLine(c, 0f, 0f, r.width())
+        c.translate(r.left, r.top)
         val iw = icon?.let { it.intrinsicWidth + 12f } ?: 0f
         val x = (r.width() - p.measureText(label) - iw) / 2
         icon?.let { val y = ((r.height() - it.intrinsicHeight) / 2).toInt(); it.setBounds(x.toInt(), y, x.toInt() + it.intrinsicWidth, y + it.intrinsicHeight); it.draw(c) }
@@ -341,12 +358,12 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
 
     init { setWillNotDraw(false) }
 
-    class Hot(ctx: Context, val pane: HotPane, val name: String) : View(ctx) {
+    class Hot(ctx: Context, val pane: HotPane, val name: String) : View(ctx), Hover.Target {
         /** Plassen på tegningen, regnet fra hjørnet av flaten. */
         val box = RectF()
         /** Hvor langt den har vokst, 0–1. */
         var grown = 0f
-        var under = false
+        override var under = false
             set(v) { if (field != v) { field = v; pane.invalidate() } }
         val wanted get() = if (under || isPressed) 1f else 0f
         val eased get() = 1 - (1 - grown) * (1 - grown)
@@ -437,8 +454,13 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
  * og det vanlige lyset tegnes ikke. Alt annet (andre apper, vinduer uten Showroom) lyses opp som i dag. Bare på skjermtråden.
  */
 object Hover {
+    /** Noe som viser det selv når musa er på det. */
+    interface Target { var under: Boolean }
+
     internal val panes = LinkedHashSet<HotPane>()
-    private var now: HotPane.Hot? = null
+    /** Enkeltknapper på hjemmeskjermen og i vinduene ([Growth]). */
+    internal val singles = LinkedHashSet<View>()
+    private var now: Target? = null
     private var last: Rect? = null
     private var answer = false
     private val loc = IntArray(2)
@@ -449,7 +471,7 @@ object Hover {
     /** Musa er på ruta [t] (null = ingen). Gir true når Showroom viser det selv. Kalles for hvert bilde mens musa beveger seg. */
     fun take(t: Rect?): Boolean {
         if (t == null) { last = null; set(null); return false }
-        if (panes.isEmpty()) return false
+        if (panes.isEmpty() && singles.isEmpty()) return false
         if (t == last) return answer
         val h = find(t)
         set(h)
@@ -462,18 +484,26 @@ object Hover {
     fun changed() { val t = last ?: return; last = null; take(t) }
 
     /** Android sin egen musepeker (uten joysticken som mus). */
-    internal fun point(h: HotPane.Hot?, from: HotPane.Hot) { if (h != null || now === from) set(h) }
-    internal fun gone(p: HotPane) { if (now?.pane === p) set(null) }
+    internal fun point(h: Target?, from: Target) { if (h != null || now === from) set(h) }
+    internal fun gone(p: HotPane) { if ((now as? HotPane.Hot)?.pane === p) set(null) }
+    internal fun gone(v: Target) { if (now === v) { set(null); last = null } }
     internal fun mouse(ctx: Context) = JoyMouseService.running() && ctx.prefs().getBoolean("joyMouse", false)
 
-    private fun set(h: HotPane.Hot?) { if (h === now) return; now?.under = false; now = h; h?.under = true }
+    private fun set(h: Target?) { if (h === now) return; now?.under = false; now = h; h?.under = true }
 
-    private fun find(t: Rect): HotPane.Hot? {
+    private fun find(t: Rect): Target? {
         for (p in panes) {
             if (!p.isShown || p.windowVisibility != View.VISIBLE) continue
             p.rootView.getLocationOnScreen(loc)
             for (h in p.hots) if (h.visibility == View.VISIBLE && h.getGlobalVisibleRect(r) &&
                 HotPick.same(intArrayOf(r.left + loc[0], r.top + loc[1], r.right + loc[0], r.bottom + loc[1]), t.left, t.top, t.right, t.bottom)) return h
+        }
+        for (v in singles) {
+            if (!v.isShown || v.windowVisibility != View.VISIBLE || !v.getGlobalVisibleRect(r)) continue
+            v.rootView.getLocationOnScreen(loc); r.offset(loc[0], loc[1])
+            // Lister kan ha rullet litt siden musa hentet plassene: den raden som nå står midt i ruta, og er like bred, er den rette
+            if (kotlin.math.abs(r.left - t.left) <= 3 && kotlin.math.abs(r.right - t.right) <= 3 &&
+                r.contains(t.centerX(), t.centerY()) && t.contains(r.centerX(), r.centerY())) return v as Target
         }
         return null
     }

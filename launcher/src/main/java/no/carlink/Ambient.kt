@@ -38,6 +38,10 @@ object Ambient {
      */
     val topRightNeed = MutableStateFlow(0f)
 
+    /** Bare Showroom: hvor lyst coveret er rundt på hjemmeskjermen (null = ikke noe cover), og hvor mye av gulvet med logoen som vises (0–1). */
+    val coverLight = MutableStateFlow<CoverLight?>(null)
+    val floor = MutableStateFlow(0f)
+
     /**
      * Navigasjon som vises i kortet og i kartet: Google Maps på bilenheten hvis den navigerer
      * (uansett hvordan ruten ble startet), ellers Google Maps på telefonen.

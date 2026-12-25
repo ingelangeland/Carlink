@@ -22,6 +22,13 @@ class FadeEdgeImageView(ctx: Context) : AppCompatImageView(ctx) {
     private val oldPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val oldMatrix = Matrix()
 
+    /** Så mye svart over bildet (Cover dimming i Showroom), 0–1. Følger de tonede kantene. */
+    var dim = 0f
+        set(v) { if (field != v) { field = v; invalidate() } }
+
+    /** Slipp bildet. */
+    fun clear() { shown = null; old = null; imageAlpha = 255; setImageDrawable(null) }
+
     /** Bytt bilde uten overgang (samme motiv i bedre oppløsning). */
     fun replace(b: Bitmap) { shown = b; setImageBitmap(b) }
 
@@ -63,6 +70,7 @@ class FadeEdgeImageView(ctx: Context) : AppCompatImageView(ctx) {
         if (width == 0 || height == 0) return
         old?.let { drawOld(canvas, it) }
         super.onDraw(canvas)
+        if (dim > 0f) canvas.drawColor((dim * 255).toInt() shl 24, PorterDuff.Mode.SRC_ATOP)
         mask.shader = leftShader
         canvas.drawRect(0f, 0f, width * fadeLeft, height.toFloat(), mask)
         val fh = height * fadeBottom

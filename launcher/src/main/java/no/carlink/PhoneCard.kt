@@ -29,6 +29,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import no.carlink.launcher.R
+import no.carlink.label as plainLabel
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -62,6 +63,28 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             it.active && it.mode == Mode.MESSAGES && it.conv == conv && it.isShown && it.windowVisibility == VISIBLE } == true
     }
 
+    /** Utseendet Showroom: samme oppbygging, plasser og oppførsel – bare skriften, knappene og strekene er andre (ShowroomParts.kt). */
+    private val sr = CarLook.showroom(ctx)
+    private val missedRed = if (sr) ShowroomWindow.RED else RED
+    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
+        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
+    /** En knapp med tekst: [classic] er bakgrunnen i Classic, [plate] i Showroom. */
+    private fun press(text: String, sp: Float, classic: Drawable?, plate: Plate): TextView =
+        if (sr) ShowroomWindow.button(context, text, sp, plate).also { b -> if (plate.accent) tinted += { b.invalidate() } } else plainLabel(text, sp).apply { background = classic }
+    private fun plainLabel(text: String, sp: Float) = context.plainLabel(text, sp, Color.WHITE, true)
+    /** Det som har fargen fra coveret, og skal følge den når sangen byttes. */
+    private val tinted = ArrayList<() -> Unit>()
+    private fun tab(on: Boolean, shine: Float = 1f) = if (on) Plate.chosen(15f, shine) else Plate.grey(15f)
+    private fun lineView(upright: Boolean = false) = View(context).apply {
+        if (sr) background = if (upright) ShowroomWindow.upright() else ShowroomWindow.across() else setBackgroundColor(LINE)
+    }
+    /** Under musa vokser bildet og navnet i raden, ikke selve raden. */
+    private fun View.grows(pic: View, vararg text: View) {
+        val g = (this as? GrowRow)?.growth ?: (this as? GrowBox)?.growth ?: return
+        g.part(pic, 0.14f)
+        for (t in text) { g.part(t, 0.07f, fromLeft = true); (t.parent as? android.view.ViewGroup)?.let { ShowroomWindow.open(it) } }
+    }
+
     enum class Mode(val title: String) { MESSAGES("Messages"), CALLS("Phone"), NOTIFS("Notifications") }
     private enum class Tab { FAVOURITES, CONTACTS }
 
@@ -76,7 +99,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private val icon = ImageView(ctx).apply { scaleType = ImageView.ScaleType.CENTER_INSIDE; setPadding(10.dp, 10.dp, 10.dp, 10.dp); setColorFilter(Color.WHITE) }
     private val title = ctx.label("", 22f, Color.WHITE, true)
-    private val sub = ctx.label("", 14f, Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+    private val sub = ctx.label("", 14f, if (sr) Showroom.SUB else Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     /** Toppen: én linje med ikon, tittel og «Connected» – i meldingene også dagen og ringeknappen over samtalen (eier, 13. desember). */
     // Øverst (ikke midtstilt): en midtstilt rad med marg under skyver innholdet opp, og da kuttes toppen av ikonet og knappene
     private val head = LinearLayout(ctx).apply { orientation = HORIZONTAL; gravity = Gravity.TOP; isBaselineAligned = false }
@@ -109,11 +132,13 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         addView(head, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         addView(headLine, LayoutParams(LayoutParams.MATCH_PARENT, 1))
         addView(content, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+        if (sr) { ShowroomWindow.open(this, head, tabs, content); icon.setColorFilter(Showroom.TEAL); icon.setPadding(2.dp, 2.dp, 2.dp, 2.dp); icon.scaleType = ImageView.ScaleType.FIT_CENTER }
     }
 
     /** Ikon midt på teksten, og «Connected: …» på samme linje som tittelen. */
     private fun titleBlock(): View = LinearLayout(context).apply {
         orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+        if (sr) ShowroomWindow.open(this)
         (icon.parent as? android.view.ViewGroup)?.removeView(icon)
         (title.parent as? android.view.ViewGroup)?.removeView(title)
         (sub.parent as? android.view.ViewGroup)?.removeView(sub)
@@ -136,7 +161,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         val gap = 12.dp
         if (mode == Mode.MESSAGES) {
             head.addView(titleBlock(), LayoutParams(0, 40.dp, 1f).apply { bottomMargin = gap })
-            head.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(1, LayoutParams.MATCH_PARENT).apply { leftMargin = 18.dp; rightMargin = 18.dp })
+            head.addView(View(context).apply { setBackgroundColor(if (sr) 0x42FFFFFF else LINE) }, LayoutParams(1, LayoutParams.MATCH_PARENT).apply { leftMargin = 18.dp; rightMargin = 18.dp })
             val right = FrameLayout(context)
             dayHead = context.label("", 16f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxLines = 1 }
             right.addView(dayHead, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply {
@@ -144,10 +169,11 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             val ends = LinearLayout(context).apply { orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             callSlot = FrameLayout(context)
             ends.addView(callSlot, LayoutParams(40.dp, 40.dp))
+            if (sr) ShowroomWindow.open(right, ends, callSlot!!)
             right.addView(ends, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, 40.dp, Gravity.END or Gravity.CENTER_VERTICAL))
             head.addView(right, LayoutParams(0, 40.dp, 1.3f).apply { bottomMargin = gap })
-            headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(0, 1, 1f))
-            headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(1, 1).apply { leftMargin = 18.dp; rightMargin = 18.dp })
+            headLine.addView(lineView(), LayoutParams(0, 1, 1f))
+            headLine.addView(View(context).apply { setBackgroundColor(if (sr) 0x42FFFFFF else LINE) }, LayoutParams(1, 1).apply { leftMargin = 18.dp; rightMargin = 18.dp })
             headLine.addView(View(context), LayoutParams(0, 1, 1.3f))
             (content.layoutParams as? LayoutParams)?.topMargin = 0
         } else {
@@ -155,12 +181,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             (tabs.parent as? android.view.ViewGroup)?.removeView(tabs)
             head.addView(tabs, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
             // Notifikasjoner: «Clear all» der telefonen har fanene
-            if (mode == Mode.NOTIFS && CarNotifs.list.value.isNotEmpty()) head.addView(context.label("Clear all", 16f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER; setPadding(20.dp, 0, 20.dp, 0); background = rounded(0x3CFFFFFF, 20)
+            if (mode == Mode.NOTIFS && CarNotifs.list.value.isNotEmpty()) head.addView(press("Clear all", 16f, rounded(0x3CFFFFFF, 20), Plate.grey(15f)).apply {
+                gravity = Gravity.CENTER; setPadding(20.dp, 0, 20.dp, 0)
                 setOnClickListener { clearAll() }
             }, LayoutParams(LayoutParams.WRAP_CONTENT, 40.dp).apply { rightMargin = 16.dp; bottomMargin = gap })
             // Ingen kryss (eier, 20. desember 2026): kortet lukkes med Hjem, Meny (Tilbake) eller trykk utenfor
-            headLine.addView(View(context).apply { setBackgroundColor(LINE) }, LayoutParams(LayoutParams.MATCH_PARENT, 1))
+            headLine.addView(lineView(), LayoutParams(LayoutParams.MATCH_PARENT, 1))
             (content.layoutParams as? LayoutParams)?.topMargin = gap
         }
     }
@@ -183,6 +209,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     fun disarm() { unask?.invoke(); unask = null; armed = null }
 
     private fun look(t: Ambient.Theme) {
+        if (sr) {
+            background = if (!full) null else background ?: Showroom.menuFloor()
+            if (icon.background == null) icon.background = Shine(Showroom.TEAL)
+            if (isShown) tinted.forEach { it() }
+            return
+        }
         val deep = Ambient.deep(t.dark)
         // Som kort: uten egen bakgrunn – det mørke feltet bak (SoftPanel) tegnes av vinduet rundt, og toner ut mot skjermen
         background = if (full) GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -224,6 +256,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private fun build() {
         if (clearing) return
+        if (sr) post { Hover.changed() }          // radene er nye: finn igjen den musa står på
+        tinted.clear()
         title.text = mode.title
         icon.setImageResource(when (mode) { Mode.CALLS -> R.drawable.ic_phone; Mode.NOTIFS -> R.drawable.ic_bell; else -> R.drawable.ic_sms })
         subtitle()
@@ -247,11 +281,11 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         tabs.removeAllViews()
         if (mode != Mode.CALLS) return
         for ((t, name) in listOf(Tab.FAVOURITES to "★  Favourites", Tab.CONTACTS to "Contacts")) {
-            tabs.addView(context.label(name, 16f, Color.WHITE, true).apply {
+            tabs.addView(press(name, 16f, if (t == tab) rounded(0x3CFFFFFF, 20) else null, tab(t == tab)).apply {
                 gravity = Gravity.CENTER; setPadding(20.dp, 9.dp, 20.dp, 9.dp)
-                background = if (t == tab) rounded(0x3CFFFFFF, 20) else null
+                if (sr) setPadding(20.dp, 0, 20.dp, 0)
                 setOnClickListener { if (tab != t) { tab = t; typed = ""; build() } }
-            }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 6.dp })
+            }, LayoutParams(LayoutParams.WRAP_CONTENT, if (sr) 40.dp else LayoutParams.WRAP_CONTENT).apply { leftMargin = 6.dp })
         }
     }
 
@@ -273,11 +307,11 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 addView(inner)
             }
             // Til toppen
-            val top = context.label("↑  Top", 15f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER; setPadding(14.dp, 0, 14.dp, 0); background = rounded(0x66333333, 18); visibility = GONE
+            val top = press("↑  Top", 15f, rounded(0x66333333, 18), Plate.grey(13f)).apply {
+                gravity = Gravity.CENTER; setPadding(14.dp, 0, 14.dp, 0); visibility = GONE
                 setOnClickListener { sv.smoothScrollTo(0, 0) }
             }
-            sv.setOnScrollChangeListener { _, _, y, _, _ -> scrolls[key] = y; top.visibility = if (y > 60.dp) VISIBLE else GONE }
+            sv.setOnScrollChangeListener { _, _, y, _, _ -> scrolls[key] = y; top.visibility = if (y > 60.dp) VISIBLE else GONE; if (sr) Hover.changed() }
             scrolls[key]?.takeIf { it > 0 }?.let { y -> sv.post { sv.scrollTo(0, y) } }
             addView(FrameLayout(context).apply {
                 addView(sv, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -287,7 +321,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         return h to inner
     }
 
-    private fun LinearLayout.divider() = addView(View(context).apply { setBackgroundColor(LINE) },
+    private fun LinearLayout.divider() = addView(lineView(upright = true),
         LayoutParams(1, LayoutParams.MATCH_PARENT).apply { leftMargin = 18.dp; rightMargin = 18.dp })
 
     // ------------------------------------------------------------------ Favourites
@@ -313,32 +347,34 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     }
 
     /** Én favoritt som kort: bokstav, navn og type. Den grønne telefonen kommer når kortet er markert. */
-    private fun tile(p: CarPhone.Person): View = FrameLayout(context).also { t ->
-        val rest = rounded(TILE, 16)
+    private fun tile(p: CarPhone.Person): View = (if (sr) GrowBox(context) else FrameLayout(context)).also { t ->
+        val rest = if (sr) line() else rounded(TILE, 16)
         t.background = rest
         t.setPadding(10.dp, 10.dp, 10.dp, 10.dp)
         val call = callButton(36)
         t.addView(LinearLayout(context).apply {
             orientation = VERTICAL
             addView(avatar(p.name, 40), LayoutParams(40.dp, 40.dp))
-            addView(context.label(p.name, 15f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, 8.dp, 0, 0) })
+            addView(context.label(p.name, if (sr && UiScale.factor(context) > 1.2f) 13f else 15f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(0, 8.dp, 0, 0) })
             addView(context.label(p.type.ifBlank { "Phone" }, 13f, Color.WHITE).apply { maxLines = 1 })
+            t.grows(getChildAt(0), getChildAt(1), getChildAt(2))
         })
         t.addView(call, FrameLayout.LayoutParams(36.dp, 36.dp, Gravity.TOP or Gravity.END))
-        mark(t, call, p.number, { t.background = rounded(0xFF2A8F4C.toInt(), 16) }, { t.background = rest })
+        mark(t, call, p.number, { t.background = if (sr) ShowroomWindow.fill(0xFF1B8549.toInt(), 0xFF0C4D29.toInt(), 16) else rounded(0xFF2A8F4C.toInt(), 16) }, { t.background = rest })
     }
 
     /** Én rad i siste samtaler: telefon med pil (inn/ut) eller kryss (ubesvart), navn, type og tid. */
     private fun LinearLayout.recent(p: CarPhone.Person) {
         val missed = p.kind == "missed"
         val r = row()
-        r.addView(CallKindIcon(context, p.kind), LayoutParams(34.dp, 34.dp).apply { rightMargin = 12.dp })
+        r.addView(CallKindIcon(context, p.kind, sr), LayoutParams(34.dp, 34.dp).apply { rightMargin = 12.dp })
         r.addView(LinearLayout(context).apply {
             orientation = VERTICAL
-            addView(context.label(p.name, 17f, if (missed) RED else Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
+            addView(context.label(p.name, 17f, if (missed) missedRed else Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END })
             val kind = when (p.kind) { "missed" -> "Missed"; "out" -> "Outgoing"; "in" -> "Incoming"; else -> "" }
             val s = listOf(kind, if (p.at > 0) time(p.at) else "").filter { it.isNotEmpty() }.joinToString(" · ")
-            if (s.isNotEmpty()) addView(context.label(s, 13f, if (missed) RED else Color.WHITE).apply { maxLines = 1 })
+            if (s.isNotEmpty()) addView(context.label(s, 13f, if (missed) missedRed else Color.WHITE).apply { maxLines = 1 })
+            r.grows(r.getChildAt(0), getChildAt(0))
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         val call = callButton(36)
         r.addView(call, LayoutParams(36.dp, 36.dp).apply { leftMargin = 8.dp })
@@ -384,6 +420,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
             val pre = if (p.type.isNotBlank()) "${p.type} · " else ""
             val nh = T9.numberHit(p.number, typed)?.let { (it.first + pre.length)..(it.last + pre.length) }
             addView(context.label(hit(pre + p.number, nh), 13f, Color.WHITE).apply { maxLines = 1 })
+            r.grows(r.getChildAt(0), getChildAt(0))
         }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         val call = callButton(36)
         r.addView(call, LayoutParams(36.dp, 36.dp).apply { leftMargin = 8.dp })
@@ -398,18 +435,20 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private fun keypad(): View = LinearLayout(context).apply {
         orientation = VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+        if (sr) ShowroomWindow.open(this)
         val shown = context.label(typed, 26f, Color.WHITE).apply { maxLines = 1; gravity = Gravity.CENTER_VERTICAL }
         typedView = shown
         addView(LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(shown, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            addView(Backspace(context).apply {
+            if (sr) ShowroomWindow.open(this)
+            addView((if (sr) GrowBox(context, 0.12f).apply { addView(Backspace(context), FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)) } else Backspace(context)).apply {
                 setOnClickListener { if (typed.isNotEmpty()) { typed = typed.dropLast(1); toTop(); fillContacts() } }
                 setOnLongClickListener { typed = ""; toTop(); fillContacts(); true }
             }, LayoutParams(44.dp, 36.dp))
             // Ringer det som er tastet – oppe ved nummeret, så tastene kan fylle hele høyden under (eier, 12. desember)
-            callTyped = context.label("Call", 17f, Color.WHITE, true).apply {
-                gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0); background = rounded(CALL_GREEN, 19)
+            callTyped = press("Call", 17f, rounded(CALL_GREEN, 19), Plate.green(15f)).apply {
+                gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0)
                 visibility = if (typed.isEmpty()) INVISIBLE else VISIBLE
                 setOnClickListener { if (typed.isNotEmpty()) { armed = null; CarPhone.send("dial", typed, typed = true); onClose() } }
             }
@@ -424,10 +463,11 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         keys.chunked(3).forEach { line ->
             addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL
+                if (sr) ShowroomWindow.open(this)
                 line.forEachIndexed { i, (d, letters) ->
-                    addView(LinearLayout(context).apply {
+                    addView((if (sr) GrowRow(context, 0.08f).apply { growth.plate = Plate.grey(15f) } else LinearLayout(context)).apply {
                         orientation = VERTICAL; gravity = Gravity.CENTER
-                        background = rounded(TILE, 29)
+                        if (!sr) background = rounded(TILE, 29)
                         addView(context.label(d, digitSp, Color.WHITE, true).apply { gravity = Gravity.CENTER; includeFontPadding = false })
                         if (letters.isNotEmpty() && showLetters) addView(context.label(letters, lettersSp, Color.WHITE).apply {
                             gravity = Gravity.CENTER; includeFontPadding = false; setPadding(0, 1.dp, 0, 0)
@@ -470,9 +510,9 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
         val (_, left) = box.column(null, 1f, top = 12.dp)
         left.addView(LinearLayout(context).apply {
             orientation = HORIZONTAL
-            for ((m, name) in listOf(false to "SMS", true to "Messenger")) addView(context.label(name, 15f, Color.WHITE, true).apply {
+            if (sr) ShowroomWindow.open(this)
+            for ((m, name) in listOf(false to "SMS", true to "Messenger")) addView(press(name, 15f, if (m == messenger) rounded(0x3CFFFFFF, 18) else null, tab(m == messenger, shine = 0f)).apply {
                 gravity = Gravity.CENTER; setPadding(18.dp, 7.dp, 18.dp, 7.dp)
-                background = if (m == messenger) rounded(0x3CFFFFFF, 18) else null
                 val news = all.any { it.unread && CarPhone.isMessenger(it.key) == m }
                 if (news && m != messenger) text = "$name  •"
                 setOnClickListener { if (messenger != m) { messenger = m; conv = null; build() } }
@@ -513,6 +553,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(context.label(c.title.ifBlank { "Unknown" }, 17f, Color.WHITE, true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END },
                     LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+                r.grows(r.getChildAt(0), getChildAt(0))
                 addView(context.label(time(c.last.at), 12f, Color.WHITE), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 8.dp })
             })
             addView(LinearLayout(context).apply {
@@ -528,19 +569,27 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     /** Hvor meldingen kommer fra (WhatsApp, Messenger …). SMS har ikke noe merke. */
     private fun appChip(app: String) = context.label(app, 11f, Color.WHITE, true).apply {
-        setPadding(7.dp, 1.dp, 7.dp, 1.dp); background = rounded(0x40FFFFFF, 8); maxLines = 1
+        setPadding(7.dp, 1.dp, 7.dp, 1.dp); background = rounded(if (sr) 0xFF4A4E58.toInt() else 0x40FFFFFF, 8); maxLines = 1
     }
 
     /** Meldingene i én samtale, som bobler: dine til høyre i grønt, de andres til venstre. Nyeste nederst. */
     /** Ringeknappen øverst til høyre. Samme regel som i telefonmenyen: første trykk markerer (grønn), neste – eller svarknappen på rattet – ringer. */
     private fun threadCall(c: CarPhone.Conv): View {
-        val call = callButton(40).apply { visibility = VISIBLE; background = rounded(TILE, 20) }
+        val call: View
+        val green: (Boolean) -> Unit
+        if (sr) {
+            val b = GrowBox(context, 0.1f)
+            val pad = 9.dp
+            b.addView(callButton(40).apply { visibility = VISIBLE; background = null; setPadding(pad, pad, pad, pad) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+            call = b; green = { b.growth.plate = if (it) Plate.green(15f) else Plate.grey(15f) }
+        } else { call = callButton(40).apply { visibility = VISIBLE }; green = { call.background = rounded(if (it) CALL_GREEN else TILE, 20) } }
+        green(false)
         var asking = false
         call.setOnClickListener {
             if (asking) { armed = null; CarPhone.send("dial", c.number); onClose(); return@setOnClickListener }
-            unask?.invoke(); asking = true; call.background = rounded(CALL_GREEN, 20)
+            unask?.invoke(); asking = true; green(true)
             armed = { if (asking && active && call.isAttachedToWindow) { armed = null; CarPhone.send("dial", c.number); onClose() } }
-            unask = { asking = false; armed = null; call.background = rounded(TILE, 20) }
+            unask = { asking = false; armed = null; green(false) }
         }
         return call
     }
@@ -571,7 +620,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                 if (!m.me && m.from.isNotBlank() && m.from != c.title) addView(context.label(m.from, 12f, Color.WHITE, true).apply { setPadding(6.dp, 0, 6.dp, 1.dp) })
                 addView(context.label(m.text, 16f, Color.WHITE).apply {
                     setPadding(14.dp, 9.dp, 14.dp, 9.dp); maxWidth = (cardW * 0.42f).toInt()
-                    background = rounded(if (m.me) 0xFF23784F.toInt() else 0x2DFFFFFF, 18)
+                    background = if (sr) (if (m.me) ShowroomWindow.fill(0xFF1B7D4A.toInt(), 0xFF0F5631.toInt(), 17) else ShowroomWindow.fill(Showroom.GREY_TOP, 0xFF2A2C32.toInt(), 17))
+                        else rounded(if (m.me) 0xFF23784F.toInt() else 0x2DFFFFFF, 18)
                 }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
                 addView(context.label(time(m.at, clockOnly = true), 11f, Color.WHITE).apply { setPadding(6.dp, 2.dp, 6.dp, 0) }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
             }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = 6.dp })
@@ -662,15 +712,18 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
                     LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { if (!open) rightMargin = 12.dp })
                 addView(context.label(n.text.replace('\n', if (open) '\n' else ' '), 15f, Color.WHITE).apply { maxLines = if (open) 12 else 1; ellipsize = TextUtils.TruncateAt.END },
                     LayoutParams(if (open) LayoutParams.MATCH_PARENT else 0, LayoutParams.WRAP_CONTENT, if (open) 0f else 1f))
+                if (n.title.isNotBlank()) r.grows(r.getChildAt(0), getChildAt(0)) else r.grows(r.getChildAt(0))
             })
+            if (sr) ShowroomWindow.open(this)
             if (open) addView(LinearLayout(context).apply {
                 orientation = HORIZONTAL
-                addView(context.label("Remove", 14f, Color.WHITE, true).apply {
-                    gravity = Gravity.CENTER; setPadding(16.dp, 7.dp, 16.dp, 7.dp); background = rounded(TILE, 16)
+                if (sr) ShowroomWindow.open(this)
+                addView(press("Remove", 14f, rounded(TILE, 16), Plate.grey(13f)).apply {
+                    gravity = Gravity.CENTER; setPadding(16.dp, 7.dp, 16.dp, 7.dp)
                     setOnClickListener { openNotif = null; CarNotifs.dismiss(n.id) }
                 })
-                addView(context.label("Hide ${n.app}", 14f, Color.WHITE, true).apply {
-                    gravity = Gravity.CENTER; setPadding(16.dp, 7.dp, 16.dp, 7.dp); background = rounded(TILE, 16)
+                addView(press("Hide ${n.app}", 14f, rounded(TILE, 16), Plate.grey(13f)).apply {
+                    gravity = Gravity.CENTER; setPadding(16.dp, 7.dp, 16.dp, 7.dp)
                     setOnClickListener { openNotif = null; CarNotifs.hide(context, n.pkg) }
                 }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { leftMargin = 10.dp })
             }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 8.dp })
@@ -681,12 +734,12 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     // ------------------------------------------------------------------ felles
 
     /** Rad i ro: ingen egen flate, bare en tynn strek under. */
-    private fun line(): Drawable = LayerDrawable(arrayOf(ColorDrawable(LINE))).apply {
+    private fun line(): Drawable = if (sr) ShowroomWindow.under() else LayerDrawable(arrayOf(ColorDrawable(LINE))).apply {
         setLayerGravity(0, Gravity.BOTTOM or Gravity.FILL_HORIZONTAL); setLayerHeight(0, 1)
     }
-    private fun selected(): Drawable = rounded(0x33FFFFFF, 16)
+    private fun selected(): Drawable = if (sr) Chosen(15.dp.toFloat()).also { d -> tinted += { d.invalidateSelf() } } else rounded(0x33FFFFFF, 16)
 
-    private fun LinearLayout.row(): LinearLayout = LinearLayout(context).also { r ->
+    private fun LinearLayout.row(): LinearLayout = (if (sr) GrowRow(context) else LinearLayout(context)).also { r ->
         r.orientation = HORIZONTAL; r.gravity = Gravity.CENTER_VERTICAL
         r.setPadding(10.dp, 9.dp, 10.dp, 9.dp)
         r.background = line()
@@ -697,7 +750,7 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private fun callButton(size: Int) = ImageView(context).apply {
         setImageResource(R.drawable.ic_phone); setColorFilter(Color.WHITE); scaleType = ImageView.ScaleType.CENTER_INSIDE
         val pad = size.dp / 4; setPadding(pad, pad, pad, pad)
-        background = rounded(CALL_GREEN, size / 2); visibility = INVISIBLE
+        background = if (sr) Ball(CALL_GREEN) else rounded(CALL_GREEN, size / 2); visibility = INVISIBLE
     }
 
     /** Første trykk markerer (grønn telefon fram), neste ringer – eller svarknappen på rattet. Bare én markert om gangen. */
@@ -718,7 +771,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
 
     private fun avatar(name: String, size: Int): TextView =
         context.label(name.trim().firstOrNull()?.takeIf { it.isLetter() }?.uppercase() ?: "☎", size * 0.42f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = rounded(tints[Math.floorMod(name.hashCode(), tints.size)], size / 2)
+            val tint = tints[Math.floorMod(name.hashCode(), tints.size)]
+            gravity = Gravity.CENTER; background = if (sr) Ball(tint) else rounded(tint, size / 2)
         }
 
     private fun time(at: Long, clockOnly: Boolean = false): String {
@@ -750,8 +804,8 @@ class PhoneCard(ctx: Context, private val onClose: () -> Unit) : LinearLayout(ct
     private val fmts = HashMap<String, SimpleDateFormat>()
 
     /** Telefonrør i fargen for samtalen, med en liten pil inn (grønn), ut (blå) eller et kryss (rød, ubesvart). */
-    private class CallKindIcon(ctx: Context, private val kind: String) : View(ctx) {
-        private val color = when (kind) { "missed" -> RED; "out" -> BLUE; else -> GREEN }
+    private class CallKindIcon(ctx: Context, private val kind: String, sr: Boolean) : View(ctx) {
+        private val color = when (kind) { "missed" -> if (sr) ShowroomWindow.RED else RED; "out" -> if (sr) ShowroomWindow.BLUE else BLUE; else -> GREEN }
         private val phone = ContextCompat.getDrawable(ctx, R.drawable.ic_phone)?.mutate()?.apply { setTint(color) }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = color; it.style = Paint.Style.STROKE; it.strokeCap = Paint.Cap.ROUND; it.strokeJoin = Paint.Join.ROUND }
         private val path = Path()

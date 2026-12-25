@@ -148,8 +148,12 @@ object CarViews {
         val f = file(ctx, which)
         val tmp = File(f.path + ".tmp"); tmp.writeBytes(bytes); tmp.renameTo(f)
         AppLog.i("app", "car picture saved (${label(which)}, ${o.outWidth}×${o.outHeight})")
+        changed.value++
         return true
     }
 
-    fun clear(ctx: Context) { dir(ctx).deleteRecursively(); AppLog.i("app", "car pictures deleted") }
+    /** Teller opp når bildene endres, så logoen på hjemmeskjermen kommer med en gang den er sendt. */
+    val changed = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    fun clear(ctx: Context) { dir(ctx).deleteRecursively(); changed.value++; AppLog.i("app", "car pictures deleted") }
 }

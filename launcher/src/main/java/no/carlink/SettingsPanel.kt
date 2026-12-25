@@ -511,7 +511,10 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
                     context.prefs().edit().putInt("topStatusSize", it).apply()
                 }
-                choice("Battery and weather background", "Makes them easy to read on every cover",
+                // I Showroom gjelder valget også fartsskiltet og farten
+                val sign = CarLook.showroom(context)
+                choice(if (sign) "Battery, weather and sign background" else "Battery and weather background",
+                    if (sign) "Makes them and the speed easy to read on every cover" else "Makes them easy to read on every cover",
                     listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
                     context.prefs().edit().putInt("topStatusStyle", it).apply()
                 }

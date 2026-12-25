@@ -32,7 +32,7 @@ class PhoneWindow(service: Context, private val wm: WindowManager) {
         val card = PhoneCard(ctx) { close() }
         card.show(m)
         // Mørkt felt bak kortet, større enn kortet og tonet ut mot skjermen (samme stil som dørvarselet)
-        if (!card.full) root.addView(PanelBehind(ctx, card, 100.dp, SoftPanel(100.dp.toFloat(), peak = 240, glowX = 0.35f, glow = 45)),
+        if (!card.full) root.addView(SoftPanel.behindPhone(ctx, card),
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(card, FrameLayout.LayoutParams(card.fit(pt.x, pt.y),
             if (card.full) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))

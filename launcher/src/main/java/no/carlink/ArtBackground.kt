@@ -37,6 +37,11 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     private val drifts = mutableListOf<ObjectAnimator>()
     private var themeAnim: ValueAnimator? = null
 
+    /** Showroom: gulvet ligger over alt det andre når det ikke er noe cover, og coveret kan dempes. Classic har ikke noe av dette. */
+    private val floor: View? = if (CarLook.showroom(ctx)) View(ctx).apply { background = Showroom.menuFloor() } else null
+    private val dimmer = View(ctx)
+    private val dimPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (k == CarLook.COVER_DIM) applyDim() }
+
     // Toning: fra venstre (kort og apper) og nedenfra (musikklinjen) + litt øverst
     private val scrimSide = GradientDrawable().apply { orientation = GradientDrawable.Orientation.LEFT_RIGHT }
     private val scrimVert = GradientDrawable().apply { orientation = GradientDrawable.Orientation.TOP_BOTTOM }
@@ -57,18 +62,34 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             addView(iv, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         }
         // Mørkner det uskarpe laget litt, så det skarpe coveret skiller seg ut
-        addView(View(ctx).apply { setBackgroundColor(0x40000000) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(dimmer.apply { setBackgroundColor(0x40000000) }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         sharp.scaleType = ImageView.ScaleType.CENTER_CROP
         sharp.alpha = 0f
         addView(sharp, LayoutParams(0, 0, Gravity.END or Gravity.CENTER_VERTICAL))
         addView(View(ctx).apply { background = scrimSide }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(View(ctx).apply { background = scrimVert }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (floor != null) {
+            addView(floor, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+            showFloor(1f); Ambient.coverLight.value = null; applyDim()
+        }
         applyScrim(Ambient.theme.value)
+    }
+
+    /** Cover dimming (Settings → Screen → Look). */
+    private fun applyDim() {
+        val v = CarLook.coverDim(context)
+        dimmer.setBackgroundColor((CoverRules.overBack(v) * 256).toInt() shl 24)
+        sharp.dim = CoverRules.overCover(v)
     }
 
     override fun onStart(scope: CoroutineScope) {
         scope.launch { Ambient.media.collect { (m, _) -> Perf.part("cover") { setArt(m?.art, m?.artId ?: 0, m != null) } } }
         scope.launch { Ambient.theme.collect { applyScrim(it) } }
+        if (floor != null) {
+            applyDim()
+            context.prefs().registerOnSharedPreferenceChangeListener(dimPrefs)
+            scope.launch { try { kotlinx.coroutines.awaitCancellation() } finally { context.prefs().unregisterOnSharedPreferenceChangeListener(dimPrefs) } }
+        }
         // Ingen kontinuerlig bevegelse: bakgrunnen tegnes bare når coveret byttes (sparer strøm)
         for (iv in emptyList<View>()) {
             drifts += ObjectAnimator.ofPropertyValuesHolder(
@@ -86,16 +107,18 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     override fun onStop() {
         drifts.forEach { it.cancel() }; drifts.clear()
-        themeAnim?.cancel()
+        if (floor != null) themeAnim?.end() else themeAnim?.cancel()
         // Ventet vi på et cover? Glem sangen, så den vises riktig neste gang
         if (waiting) { removeCallbacks(noCover); waiting = false; lastId = Int.MIN_VALUE }
         // Midt i en overgang: gjør den ferdig med en gang, og ta med det siste coveret
         fade?.end(); fade?.end()
+        floorAnim?.end()
     }
 
     /** Skarpt cover: kvadrat i full høyde (maks 62 % av bredden), helt til høyre. */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        if (floor != null) post { shareLight() }
         val size = minOf(h, (w * 0.62f).toInt())
         post {
             val lp = sharp.layoutParams as LayoutParams
@@ -123,7 +146,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         lastId = id
         removeCallbacks(noCover); waiting = false
         // Musikkappen sender ofte den nye tittelen litt før coveret: behold det gamle så lenge, ellers blir det to overganger på rad
-        if (bmp == null && song && blurShown) { waiting = true; postDelayed(noCover, COVER_WAIT_MS); return }
+        if (CoverRules.back(bmp != null, song, blurShown, waited = false) == CoverRules.Back.KEEP) { waiting = true; postDelayed(noCover, COVER_WAIT_MS); return }
         change(bmp)
     }
 
@@ -131,6 +154,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     private val noCover = Runnable { waiting = false; change(null) }
 
     private fun change(bmp: Bitmap?) {
+        if (bmp == null && floor != null) { toFloor(); return }
         if (bmp == null) {
             // Ingen musikk: vis et stemningsbilde (fiktiv fjord med nordlys) i stedet for tom skjerm
             val ph = placeholder ?: runCatching {
@@ -150,6 +174,50 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     private var placeholder: Bitmap? = null
 
+    // ---- Showroom uten cover: gulvet (logoen på det tegnes av HomeView)
+
+    private var floorAt = 0f
+    private var toFloor = false
+    private var floorAnim: ValueAnimator? = null
+
+    private fun showFloor(p: Float) {
+        val f = floor ?: return
+        floorAt = p; f.alpha = p
+        f.visibility = if (p > 0f) VISIBLE else INVISIBLE
+        // Under et helt tett gulv trengs ingenting tegnet
+        for (i in 0 until childCount) getChildAt(i).let { if (it !== f) it.visibility = if (p < 1f) VISIBLE else INVISIBLE }
+        Ambient.floor.value = p
+    }
+
+    private fun toFloor() {
+        pending = null; toFloor = true
+        fade?.let { fade = null; it.cancel(); fadeStep(1f) }
+        Ambient.coverLight.value = null; Ambient.topRightNeed.value = 0f
+        if (floorAt >= 1f) { themeAnim?.cancel(); Ambient.theme.value = Showroom.FLOOR; Ambient.accent.value = Showroom.FLOOR.accent }
+        else { animateTheme(Showroom.FLOOR); floorTo(1f) }
+    }
+
+    private fun floorTo(to: Float) {
+        if (floor == null) return
+        val running = floorAnim; floorAnim = null; running?.cancel()
+        if (floorAt == to) return
+        val anim = ValueAnimator.ofFloat(floorAt, to).setDuration(FADE_MS)
+        floorAnim = anim
+        anim.addUpdateListener { if (floorAnim === anim) showFloor(it.animatedValue as Float) }
+        anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(animation: android.animation.Animator) {
+                if (floorAnim !== anim) return
+                floorAnim = null; showFloor(to)
+                if (to == 1f) {          // coveret er helt dekket: slipp bildene
+                    for (iv in listOf(a, b)) { iv.alpha = 0f; iv.setImageDrawable(null) }
+                    sharp.alpha = 0f; sharp.clear()
+                    blurShown = false; shownThumb = null; shownWidth = 0
+                }
+            }
+        })
+        anim.start()
+    }
+
     /** Er det et uskarpt bilde på skjermen nå? */
     private var blurShown = false
     private var shownThumb: IntArray? = null
@@ -168,7 +236,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         front = next; blurShown = true
         // Skarpt lag: det nye coveret tones inn over det gamle (første gang: laget tones inn)
         if (first) sharp.replace(cover) else { sharp.alpha = 1f; sharp.next(cover) }
-        fadeStep = { p ->
+        // Showroom, fra gulvet: coveret står ferdig under, og det er gulvet som toner bort ([floorTo])
+        if (first && floor != null) { next.alpha = 1f; sharp.alpha = 1f; fadeStep = {} } else fadeStep = { p ->
             if (first) next.alpha = p else b.alpha = if (next === b) p else 1f - p
             if (first) sharp.alpha = p else sharp.cross(p)
             if (p >= 1f && next === b) a.alpha = 0f
@@ -206,6 +275,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     private fun stopFade() { val f = fade; fade = null; f?.cancel() }
 
     private fun showArt(bmp: Bitmap) {
+        toFloor = false; floorTo(0f)
         // Uskarpt lag: liten versjon holder (og blir ekstra myk på eldre Android uten RenderEffect)
         val bw = if (Build.VERSION.SDK_INT >= 31) 256 else 32
         val blurSrc = Bitmap.createScaledBitmap(bmp, bw, (bw * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
@@ -226,7 +296,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
         val small = Bitmap.createScaledBitmap(bmp, 96, (96 * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
         Ambient.topRightNeed.value = measureTopRight(small)
+        if (floor != null) measureLight(small)
         Palette.from(small).generate { p ->
+            if (toFloor) return@generate          // musikken stoppet imens: gulvet har sine egne farger
             val dominant = p?.getDominantColor(C.ACCENT) ?: C.ACCENT
             val accent = p?.getVibrantColor(p.getLightVibrantColor(p.getLightMutedColor(dominant))) ?: dominant
             val dark = p?.getDarkMutedColor(p.getDarkVibrantColor(dominant)) ?: dominant
@@ -234,6 +306,24 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             val more = Ambient.others(base.accent, p?.swatches.orEmpty().sortedByDescending { it.population * (0.3f + it.hsl[1]) }.map { it.rgb })
             animateTheme(base.copy(second = more.getOrElse(0) { base.second }, third = more.getOrElse(1) { base.third }))
         }
+    }
+
+    /** Showroom: lysheten i hele coveret (24 × 24 ruter), så hjemmeskjermen vet hvor det trengs et mørkt felt. */
+    private fun measureLight(b: Bitmap) {
+        val n = 24; val px = IntArray(n * n)
+        Bitmap.createScaledBitmap(b, n, n, true).getPixels(px, 0, n, 0, 0, n, n)
+        light = FloatArray(n * n) { i ->
+            val c = px[i]; (0.2126f * android.graphics.Color.red(c) + 0.7152f * android.graphics.Color.green(c) + 0.0722f * android.graphics.Color.blue(c)) / 255f
+        }
+        shareLight()
+    }
+    private var light: FloatArray? = null
+
+    private fun shareLight() {
+        val l = light ?: return
+        if (toFloor || width == 0 || height == 0) return
+        val n = 24; val sharpW = minOf(height, (width * 0.62f).toInt()) + SHIFT_DP.dp
+        Ambient.coverLight.value = CoverLight(height / width.toFloat(), sharpW / width.toFloat()) { x, y -> l[(y * (n - 1)).toInt() * n + (x * (n - 1)).toInt()] }
     }
 
     /**

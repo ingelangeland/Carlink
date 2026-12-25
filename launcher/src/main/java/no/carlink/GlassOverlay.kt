@@ -30,10 +30,15 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         private var openCount = 0
         /** De åpne flatene med tett gulv (se [hideBehind]). */
         private val floors = ArrayList<GlassOverlay>(2)
+        private val opened = ArrayList<GlassOverlay>(2)
+        /** Dekker en meny hjemmeskjermen nå? (Da skal skiltet på den heller ikke tegnes oppå dempingen, se [SignOver].) */
+        fun covering() = opened.any { !it.dimOnly || it.coversAll }
     }
 
     var isOpen = false
         private set
+    /** Dekker hele skjermen selv om den bare demper (Phone menu: Full screen). */
+    protected open val coversAll get() = false
 
     /** Selve innholdet (panelet) som toner inn/ut. Settes av subklassen. */
     protected abstract val body: View
@@ -73,7 +78,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     fun open() {
         if (isOpen) return
-        isOpen = true
+        isOpen = true; opened += this
         cover(false)                           // en annen meny kan ha satt bakgrunnen på pause
         if (oldAndroid && !dimOnly && floor == null) snapshotBehind()
         visibility = VISIBLE
@@ -85,7 +90,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     fun close(immediate: Boolean = false) {
         if (!isOpen) return
-        isOpen = false
+        isOpen = false; opened -= this
         onClosing()
         openCount = (openCount - 1).coerceAtLeast(0); Ambient.overlayOpen = openCount > 0
         cover(false); hideBehind(false)

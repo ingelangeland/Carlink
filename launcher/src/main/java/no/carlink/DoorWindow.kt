@@ -21,6 +21,7 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import no.carlink.launcher.R
+import no.carlink.label as plainLabel
 
 /** Dørene slik bilen melder dem: «rxData:a 4 80 XX …», der hver dør har sin bit i XX (bekreftet i loggen 10. desember). */
 object Doors {
@@ -104,7 +105,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
             setPadding(22.dp, 10.dp, 26.dp, 10.dp)
             background = rounded(Ambient.alpha(Ambient.deep(Ambient.theme.value.dark), 0xF2), 24, 0x8CFFFFFF.toInt())
             addView(View(ctx).apply { background = rounded(DoorCarView.ACCENT, 6) }, LinearLayout.LayoutParams(12.dp, 12.dp).apply { rightMargin = 14.dp })
-            addView(ctx.label(Doors.names(wanted).joinToString(" · ") + " open", 19f, Color.WHITE, true).apply { maxLines = 1 })
+            addView(ctx.plainLabel(Doors.names(wanted).joinToString(" · ") + " open", 19f, Color.WHITE, true).apply { maxLines = 1 })
             setOnClickListener { hide() }
         }
         bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
@@ -159,7 +160,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.CENTER }
         // Resten av skjermen blir mørkere, men kartet og musikken går som vanlig, og trykk går rett igjennom.
         // Eget lag (ikke Androids egen demping, som kommer og går brått), så alt kan tone mykt inn og ut sammen.
-        val shade = View(ctx).apply { setBackgroundColor(SoftPanel.DIM); contentDescription = JoyMouseService.PASSIVE }
+        val shade = (if (CarLook.showroom(ctx)) SignShade(ctx) else View(ctx).apply { setBackgroundColor(SoftPanel.DIM) }).apply { contentDescription = JoyMouseService.PASSIVE }
         // Musepekerens lag ligger alltid over hele skjermen: legg varselet der (under prikken). Da slipper Android å opprette og
         // fjerne lag – skjermen kunne blinke når de ble borte (eier, 11. desember). Trykk går da rett igjennom varselet.
         layer()?.let { host ->
@@ -204,10 +205,17 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
 
 /** Teksten i dørvarselet: varsel øverst, et punkt for hvert som er åpent, og hva du skal gjøre. All tekst i full styrke. */
 private object DoorText {
+    /** Showroom: smal, fet skrift og streker som toner ut. */
+    private var sr = false
+    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): android.widget.TextView =
+        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
+
     const val ORANGE = 0xFFFF9632.toInt()
     const val RED = 0xFFFF5046.toInt()
 
     fun build(ctx: Context, mask: Int): LinearLayout {
+        sr = CarLook.showroom(ctx)
+        val red = if (sr) ShowroomWindow.RED else RED
         val doors = Integer.bitCount(mask and (Doors.FL or Doors.FR or Doors.RL or Doors.RR))
         val boot = mask and Doors.BOOT != 0
         val head = "WARNING: " + when {
@@ -223,17 +231,22 @@ private object DoorText {
         val match = LinearLayout.LayoutParams.MATCH_PARENT; val wrap = LinearLayout.LayoutParams.WRAP_CONTENT
         val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         col.addView(warn(ctx, head, 12.5f, true), LinearLayout.LayoutParams(match, wrap).apply { bottomMargin = 8.dp })
+        // Bredden til navnet: spalten i [DoorWindow.fill], uten punktet og «OPEN»
+        val room = ctx.resources.displayMetrics.widthPixels * 0.215f - 30.dp
         names.forEach { n ->
             col.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 setPadding(0, if (big) 6.dp else 4.dp, 0, if (big) 6.dp else 4.dp)
-                addView(View(ctx).apply { background = rounded(RED, 4) }, LinearLayout.LayoutParams(7.dp, 7.dp).apply { rightMargin = 11.dp })
-                addView(ctx.label(n, if (big) 18f else 16f, Color.WHITE).apply { maxLines = 1 }, LinearLayout.LayoutParams(0, wrap, 1f))
-                addView(ctx.label("OPEN", if (big) 14.5f else 13f, RED, true))
+                addView(View(ctx).apply { background = rounded(red, 4) }, LinearLayout.LayoutParams(7.dp, 7.dp).apply { rightMargin = 11.dp })
+                addView(ctx.label(n, if (big) 18f else 16f, Color.WHITE, sr).apply { maxLines = 1; if (sr) ShowroomWindow.fit(this, room - 40.dp) }, LinearLayout.LayoutParams(0, wrap, 1f))
+                addView(ctx.label("OPEN", if (big) 14.5f else 13f, red, true))
             }, LinearLayout.LayoutParams(match, wrap))
-            col.addView(View(ctx).apply { setBackgroundColor(0x2DFFFFFF) }, LinearLayout.LayoutParams(match, 1))
+            col.addView(View(ctx).apply {
+                if (sr) background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xB3FF5A50.toInt(), 0x40FF5A50, 0x00FF5A50))
+                else setBackgroundColor(0x2DFFFFFF)
+            }, LinearLayout.LayoutParams(match, 1))
         }
-        col.addView(warn(ctx, foot, 13f, false), LinearLayout.LayoutParams(match, wrap).apply { topMargin = 12.dp })
+        col.addView(warn(ctx, foot, 13f, sr), LinearLayout.LayoutParams(match, wrap).apply { topMargin = 12.dp })
         return col
     }
 

@@ -13,6 +13,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import no.carlink.label as plainLabel
 
 /**
  * En ny notifikasjon fra telefonen (eier, 13. desember): samme oppsett og sted som samtalevinduet, men en fjerdedel mindre og uten
@@ -21,6 +22,9 @@ import android.widget.TextView
  */
 class NotifWindow(service: Context, private val wm: WindowManager) {
     private val ctx = UiScale.wrap(service)
+    private val sr = CarLook.showroom(ctx)
+    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
+        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     private val main = Handler(Looper.getMainLooper())
     private var view: LinearLayout? = null
     private var back: Back? = null
@@ -37,7 +41,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         shown = n
         main.removeCallbacks(hideLater); main.postDelayed(hideLater, STAY)
         view?.let { box -> fill(box, n); lp?.let { p -> p.width = measure(box); runCatching { wm.updateViewLayout(box, p) } }; return false }
-        val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp) }
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp); if (sr) ShowroomWindow.open(this) }
         fill(box, n)
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -69,7 +73,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
      */
     private inner class Back(private val card: View) : View(ctx) {
         init { contentDescription = JoyMouseService.PASSIVE }
-        private val panel = SoftPanel(EDGE.dp.toFloat(), peak = 235, glowX = 0.3f, glow = 45).also { it.callback = this }
+        private val panel = (if (sr) SoftPanel.showroom(EDGE.dp.toFloat()) else SoftPanel(EDGE.dp.toFloat(), peak = 235, glowX = 0.3f, glow = 45)).also { it.callback = this }
         private val at = IntArray(2); private val me = IntArray(2)
         override fun verifyDrawable(who: android.graphics.drawable.Drawable) = who === panel || super.verifyDrawable(who)
         override fun onDraw(c: Canvas) {
@@ -116,7 +120,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
             setImageBitmap(icon); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             background = rounded(0x33FFFFFF, size / 4); clipToOutline = true; setPadding((6 * S).toInt().dp, (6 * S).toInt().dp, (6 * S).toInt().dp, (6 * S).toInt().dp)
         } else ctx.label(n.app.trim().firstOrNull()?.uppercase() ?: "•", 32f * S, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = rounded(color, size / 2)
+            gravity = Gravity.CENTER; background = if (sr) Ball(color, tight = true) else rounded(color, size / 2)
         }
         box.addView(badge, LinearLayout.LayoutParams(size.dp, size.dp).apply { rightMargin = (22 * S).toInt().dp })
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -141,11 +145,11 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
     private fun line(text: String, sp: Float, bold: Boolean = false) =
         ctx.label(text, sp, Color.WHITE, bold).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = (408 * S).toInt().dp }
 
-    private fun button(text: String, color: Int, click: () -> Unit): TextView = ctx.label(text, 20f * S, Color.WHITE, true).apply {
+    private fun button(text: String, color: Int, click: () -> Unit): TextView = (if (sr) ShowroomWindow.button(ctx, text, 20f * S, Plate.grey(15f)) else ctx.label(text, 20f * S, Color.WHITE, true)).apply {
         gravity = Gravity.CENTER
         minWidth = (128 * S).toInt().dp
         setPadding((30 * S).toInt().dp, (17 * S).toInt().dp, (30 * S).toInt().dp, (17 * S).toInt().dp)
-        background = rounded(color, (28 * S).toInt())
+        if (!sr) background = rounded(color, (28 * S).toInt())
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = (12 * S).toInt().dp }
         setOnClickListener { click() }
     }

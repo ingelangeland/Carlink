@@ -25,6 +25,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import no.carlink.launcher.R
+import no.carlink.label as plainLabel
 import kotlin.math.roundToInt
 
 /**
@@ -51,6 +52,15 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         fun screenOff()
     }
 
+    /** Utseendet Showroom: de samme delene på de samme plassene, tegnet av ShowroomHome.kt. */
+    private val sr = CarLook.showroom(ctx)
+    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
+        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
+
+    private val icons = ArrayList<HomeIcon>()
+    /** Hvor sterke de mørke feltene er nå: hurtigknappene, skiltet, spenning og vær, og så hver favoritt. */
+    private var shades = FloatArray(0)
+
     /** En flate som skal fargelegges etter coveret. */
     private class Glass(
         val view: View, val alpha: Int, val radiusDp: Int,
@@ -61,16 +71,19 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val favGlass = mutableListOf<Glass>()
 
     private val weatherTv = OutlineText(ctx, 0xFFFFFFFF.toInt())
-    private val speedTv = ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
+    private val speedTv: TextView = if (sr) OutlineText(ctx, 0xFFFFFFFF.toInt()).apply { textSize = 15f } else ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
     /** Fartsskiltet (fartsgrense + farten under). Står øverst til høyre eller over favorittene. */
     private val speedSign = SpeedSignView(ctx)
     /** Første hurtigknapp i toppstripen (skiltet «over favorittene» sentreres mellom telefonstatus og denne). */
-    private val quickFirst: View by lazy { roundIcon(R.drawable.ic_tune, 44) { actions.openSettings() } }
+    private val quickFirst: View by lazy { roundIcon(R.drawable.ic_tune, 44, 0xFFD5DDE9) { actions.openSettings() } }
     private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k?.startsWith("speed") == true) placeSign()
         if (k?.startsWith("phoneUi") == true || k == "notifShow") placePhoneButtons()
         if (k == "topStatusSize") sizeTopStatus()
         if (k == "topStatusStyle") protectTopRight(Ambient.theme.value, Ambient.topRightNeed.value)
+        if (sr && (k == CarLook.ICON_COLOURS || k == CarLook.ICON_BACKGROUND || k == CarLook.COVER_DIM)) {
+            icons.forEach { it.restyle() }; favPills.forEach { it.invalidate() }; updateShades()
+        }
     }
     private val voltTv = OutlineText(ctx, 0xFFFFFFFF.toInt()).apply {
         setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_battery, 0, 0, 0)
@@ -81,12 +94,13 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val topBar = LinearLayout(ctx)
     /** Snarveiene midt oppe. Ligger oppå toppstripen, så skillestreken alltid kan stå midt på skjermen. */
     private val shortcuts = LinearLayout(ctx)
-    private val phoneBtn: View by lazy { roundIcon(R.drawable.ic_phone, 44) { actions.openCalls() } }
+    private val iconField = if (sr) HomeField(ctx, shortcuts) else null
+    private val phoneBtn: View by lazy { roundIcon(R.drawable.ic_phone, 44, 0xFF5FE07A) { actions.openCalls() } }
     private val smsBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
     private val smsBtn: View by lazy {
-        FrameLayout(context).apply {
+        if (sr) roundIcon(R.drawable.ic_sms, 44, 0xFF4AA8FF) { actions.openMessages() } else FrameLayout(context).apply {
             clipChildren = false
-            addView(roundIcon(R.drawable.ic_sms, 44) { actions.openMessages() }, FrameLayout.LayoutParams(44.dp, 44.dp))
+            addView(roundIcon(R.drawable.ic_sms, 44, 0) { actions.openMessages() }, FrameLayout.LayoutParams(44.dp, 44.dp))
             addView(smsBadge, FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.TOP or Gravity.END))
         }
     }
@@ -94,9 +108,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val notifBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
     /** Notifikasjoner fra telefonen (eier, 13. desember): rett til høyre for meldinger. */
     private val notifBtn: View by lazy {
-        FrameLayout(context).apply {
+        if (sr) roundIcon(R.drawable.ic_bell, 44, 0xFF2FD6C4) { actions.openNotifs() } else FrameLayout(context).apply {
             clipChildren = false
-            addView(roundIcon(R.drawable.ic_bell, 44) { actions.openNotifs() }, FrameLayout.LayoutParams(44.dp, 44.dp))
+            addView(roundIcon(R.drawable.ic_bell, 44, 0) { actions.openNotifs() }, FrameLayout.LayoutParams(44.dp, 44.dp))
             addView(notifBadge, FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.TOP or Gravity.END))
         }
     }
@@ -107,11 +121,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         smsBtn.visibility = if (CarPhone.smsOn(context)) VISIBLE else GONE
         notifBtn.visibility = if (CarNotifs.on(context)) VISIBLE else GONE
     }
-    private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52) { actions.openApps() } }
+    private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52, 0xFFE4EAF4) { actions.openApps() } }
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
 
-    private val clockCard = LinearLayout(ctx)
+    private val clockCard: LinearLayout = if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else LinearLayout(ctx)
     private val timeTv = TextClock(ctx)
     private val dateTv = TextClock(ctx)
     private var favPills: List<View> = emptyList()
@@ -127,6 +141,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private var ultraWide = false
 
     private val cover = ImageView(ctx)
+    /** Bare i Showroom: kula, det lille coveret og logoen på gulvet. */
+    private val ball = if (sr) HomeBall(ctx) else null
+    private val art = if (sr) HomeCover(ctx) else null
+    private val logo = if (sr) HomeLogo(ctx) else null
+    private var barGlass: Glass? = null
     private val title = ctx.label("", 18f, 0xFFFFFFFF.toInt(), true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }.shadow()
     private val artist = ctx.label("", 14f, 0xC0FFFFFF.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
     private val progress = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
@@ -159,16 +178,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Midten: snarveier
         val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         mids.addView(quickFirst)
-        mids.addView(roundIcon(R.drawable.ic_nav, 44) { actions.openMaps("arrow icon") }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(roundIcon(if (sr) R.drawable.ic_map else R.drawable.ic_nav, 44, 0xFFFFB02E) { actions.openMaps("arrow icon") }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         // Meldinger før telefon (eier, 20. desember 2026: lettere å treffe med joystickens hakk sidelengs).
         // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
         placePhoneButtons()
-        mids.addView(roundIcon(R.drawable.ic_split, 44) { actions.openSplit() })
-        mids.addView(roundIcon(R.drawable.ic_recent, 44) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        mids.addView(roundIcon(R.drawable.ic_power, 44) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() })
+        mids.addView(roundIcon(R.drawable.ic_recent, 44, 0xFFFF6FAE) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(roundIcon(R.drawable.ic_power, 44, 0xFFFF7A62) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         // Høyre: fart + vær
         top.addView(speedTv)
@@ -176,6 +195,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         top.addView(weatherTv, lp(WRAP, WRAP))
         sizeTopStatus()
         val topFrame = FrameLayout(ctx).apply { clipChildren = false }
+        iconField?.let { topFrame.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)); ShowroomWindow.open(shortcuts) }
         topFrame.addView(top, FrameLayout.LayoutParams(MATCH, MATCH))
         topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
         val align = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignTop() }
@@ -205,6 +225,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
                 letterSpacing = 0.03f
                 shadow()
             })
+            if (sr) {
+                timeTv.typeface = Typeface.create("sans-serif-condensed-light", Typeface.NORMAL); timeTv.letterSpacing = 0f
+                dateTv.typeface = Showroom.narrowPlain; dateTv.letterSpacing = 0.01f
+            }
             setOnClickListener { actions.openSettings() }
         }
         glass += Glass(clockCard, 0xB3, 34, soft = true)
@@ -213,11 +237,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         mid.clipChildren = false; mid.clipToPadding = false
         col.clipChildren = false
         left.addView(favGrid, LinearLayout.LayoutParams(MATCH, 0, 1f).apply { topMargin = 12.dp })
-        favGrid.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) post { layoutFavGrid() } }
+        favGrid.addOnLayoutChangeListener { _, _, t, _, b, _, ot, _, ob -> if (b - t != ob - ot) post { layoutFavGrid() } else if (sr) post { updateShades() } }
         mid.addView(left, LinearLayout.LayoutParams(0, MATCH, 0.44f))
 
         // Høyre side står åpen så coveret synes. Under navigasjon vises neste sving her.
         val right = rightCol
+        logo?.let { right.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)) }
         navBox.apply {
             visibility = GONE
             setOnClickListener { actions.openMaps("navigation box") }
@@ -235,7 +260,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             gravity = Gravity.CENTER_VERTICAL
             setPadding((14 + BAR_FEATHER).dp, (10 + BAR_FEATHER).dp, (22 + BAR_FEATHER).dp, (10 + BAR_FEATHER).dp)
         }
-        glass += Glass(bar, 0xBF, 40, soft = true, featherDp = BAR_FEATHER)
+        glass += Glass(bar, 0xBF, 40, soft = true, featherDp = BAR_FEATHER).also { if (sr) barGlass = it }
+        if (sr) ShowroomWindow.open(col, bar, top, right, favGrid)
         bar.addView(ctrl(R.drawable.ic_prev, 46) { Hub.mediaCommand("prev") })
         playBtn.apply {
             setImageResource(R.drawable.ic_play)
@@ -243,7 +269,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             setOnClickListener { Hub.mediaCommand("toggle") }
         }
         glass += Glass(playBtn, 0xFF, 30, solid = true)
-        bar.addView(playBtn, lp(60.dp, 60.dp).apply { leftMargin = 8.dp; rightMargin = 8.dp })
+        ball?.setOnClickListener { Hub.mediaCommand("toggle") }
+        bar.addView(ball ?: playBtn, lp(60.dp, 60.dp).apply { leftMargin = 8.dp; rightMargin = 8.dp })
         bar.addView(ctrl(R.drawable.ic_next, 46) { Hub.mediaCommand("next") })
         cover.apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -252,8 +279,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             clipToOutline = true
             setOnClickListener { actions.openMusic() }
         }
-        bar.addView(cover, lp(54.dp, 54.dp).apply { leftMargin = 20.dp })
-        val txt = LinearLayout(ctx).apply {
+        art?.setOnClickListener { actions.openMusic() }
+        bar.addView(art ?: cover, lp(54.dp, 54.dp).apply { leftMargin = 20.dp })
+        if (sr) { artist.typeface = Showroom.narrowPlain; artist.setTextColor(0xFFE3DDE8.toInt()); artist.textSize = 14.6f }
+        val txt = (if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else LinearLayout(ctx)).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(14.dp, 0, 18.dp, 0)
             addView(sourceTv)
@@ -277,7 +306,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     // ------------------------------------------------------------------ farger fra coveret
 
-    private fun glassBg(t: Ambient.Theme, g: Glass): android.graphics.drawable.Drawable = when {
+    private fun glassBg(t: Ambient.Theme, g: Glass): android.graphics.drawable.Drawable? = when {
+        // Showroom: ingen flater bak knappene. Musikklinja har feltet sitt når den ligger på et cover, ikke på gulvet
+        sr && g.view === navBox -> navBox.background as? HomeCard ?: HomeCard(26.dp.toFloat())
+        sr && g !== barGlass -> null
+        sr -> SoftPanelDrawable(Ambient.alpha(t.dark, (g.alpha * (1 - Ambient.floor.value)).toInt()), g.radiusDp.dp.toFloat(), g.featherDp.dp.toFloat())
         g.solid -> rounded(t.accent, g.radiusDp)
         // Myk flate uten kant: fader ut mot sidene i stedet for å slutte brått
         g.soft -> SoftPanelDrawable(Ambient.alpha(t.dark, g.alpha), g.radiusDp.dp.toFloat(), g.featherDp.dp.toFloat())
@@ -286,7 +319,13 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private fun applyTheme(t: Ambient.Theme) {
         (glass + favGlass).forEach { it.view.background = glassBg(t, it) }
-        accentLine.background = rounded(t.accent, 2)
+        accentLine.background = if (sr) HomeStripe(t.accent) else rounded(t.accent, 2)
+        if (sr) {
+            ball?.accent = t.accent; navBox.arrowColor(t.accent)
+            val d = shadeColor(t); iconField?.shade = d; speedSign.shade = d
+            favPills.forEach { (it as? HomeFavourite)?.shade = d }
+            shadeStatus()
+        }
         progress.progressTintList = ColorStateList.valueOf(t.accent)
         sourceTv.setTextColor(t.accent)
         // Farten i samme hvite farge som batteriet og været (ikke coverets aksentfarge)
@@ -302,6 +341,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
      * bakgrunnen bak teksten er lys eller urolig.
      */
     private fun protectTopRight(t: Ambient.Theme, need: Float) {
+        if (sr) { styleStatus(); updateShades(); return }
         val radius = (3f + 9f * need) * resources.displayMetrics.density
         val alpha = (0x38 + (0xD0 - 0x38) * need).toInt()
         val shadow = Ambient.alpha(Ambient.deep(t.dark), alpha)
@@ -313,6 +353,59 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             SoftPanelDrawable(Ambient.alpha(Ambient.deep(t.dark), 0x58 + (0x38 * need).toInt()), 14f * resources.displayMetrics.density, 7f * resources.displayMetrics.density)
         speedTv.setShadowLayer(radius, 0f, 0f, shadow)
         for (tv in arrayOf(voltTv, weatherTv)) if (outline) tv.setShadowLayer(0f, 0f, 0f, 0) else tv.setShadowLayer(radius, 0f, 0f, shadow)
+    }
+
+    // ------------------------------------------------------------------ Showroom: mørke felt der coveret er lyst
+
+    /** «Battery, weather and sign background»: mørkt felt, eller tynn kant uten felt. Gjelder spenning, vær, skiltet og farten. */
+    private fun styleStatus() {
+        val outline = statusStyle(context) == 1; val u = resources.displayMetrics.density
+        for (tv in arrayOf(speedTv, voltTv, weatherTv)) {
+            (tv as? OutlineText)?.outline = outline
+            if (outline) tv.setShadowLayer(0f, 0f, 0f, 0) else tv.setShadowLayer(3.5f * u, 0f, u, 0xA6000000.toInt())
+        }
+        speedSign.outline = outline
+    }
+
+    private var shadeGoal = FloatArray(0)
+    private var shadeAnim: android.animation.ValueAnimator? = null
+
+    /** Regn ut på nytt (nytt cover, ny demping, noe har flyttet seg). Er det som før, skjer ingenting; ellers tones feltene over. */
+    private fun updateShades() {
+        if (!sr || width == 0 || height == 0) return
+        val light = Ambient.coverLight.value; val dim = CarLook.coverDim(context)
+        fun need(l: Int, t: Int, r: Int, b: Int) = if (light == null) 0f else
+            (CoverRules.field(light.brightest(l / width.toFloat(), t / height.toFloat(), r / width.toFloat(), b / height.toFloat(), dim)) * 50).roundToInt() / 50f
+        fun need(v: View) = xIn(v).let { x -> yIn(v).let { y -> need(x, y, x + v.width, y + v.height) } }
+        val soft = statusStyle(context) != 1
+        val goal = FloatArray(3 + favPills.size)
+        goal[0] = if (CarLook.outlineIcons(context)) 0f else need(shortcuts)
+        goal[1] = if (soft && speedSign.isShown) xIn(speedSign).let { x -> yIn(speedSign).let { y -> need(x, y + speedSign.height * 6 / 10, x + speedSign.width, y + speedSign.height) } } else 0f
+        goal[2] = if (soft) need(weatherTv) else 0f
+        favPills.forEachIndexed { i, v -> if (v.width > 0) xIn(v).let { x -> yIn(v).let { y -> goal[3 + i] = need(x + 12.dp, y, x + minOf(v.width, 205.dp), y + v.height) } } }
+        if (goal.contentEquals(shadeGoal)) return
+        val from = if (shades.size == goal.size) shades.copyOf() else FloatArray(goal.size) { shades.getOrElse(it) { 0f } }
+        shadeGoal = goal
+        shadeAnim?.cancel()
+        shadeAnim = android.animation.ValueAnimator.ofFloat(0f, 1f).setDuration(600).apply {
+            addUpdateListener { a -> val p = a.animatedValue as Float; if (goal === shadeGoal) { shades = FloatArray(goal.size) { from[it] + (goal[it] - from[it]) * p }; putShades() } }
+            start()
+        }
+    }
+
+    private fun putShades() {
+        iconField?.field = shades.getOrElse(0) { 0f }
+        speedSign.field = shades.getOrElse(1) { 0f }
+        favPills.forEachIndexed { i, v -> (v as? HomeFavourite)?.field = shades.getOrElse(3 + i) { 0f } }
+        shadeStatus()
+    }
+
+    private fun shadeColor(t: Ambient.Theme) = androidx.core.graphics.ColorUtils.blendARGB(Ambient.deep(t.dark), 0xFF000000.toInt(), 0.5f)
+
+    private fun shadeStatus() {
+        val a = shades.getOrElse(2) { 0f }; val u = resources.displayMetrics.density
+        for (tv in arrayOf(speedTv, voltTv, weatherTv)) tv.background = if (a <= 0f) null else
+            SoftPanelDrawable(Ambient.alpha(shadeColor(Ambient.theme.value), (0xB8 * a).toInt()), 14f * u, 7f * u)
     }
 
     // ------------------------------------------------------------------ data
@@ -334,6 +427,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             Hub.loc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h"; updateSign() }
         }
         scope.launch { RoadWatch.speed.collect { updateSign() } }
+        if (sr) {
+            scope.launch { CarPhone.unread.collect { n -> (smsBtn as HomeIcon).badge = n } }
+            scope.launch { CarNotifs.unread.collect { n -> (notifBtn as HomeIcon).badge = n } }
+            scope.launch { Ambient.coverLight.collect { updateShades() } }
+            scope.launch { Ambient.floor.collect { barGlass?.let { g -> g.view.background = glassBg(Ambient.theme.value, g) } } }
+            // Logoen viker for neste sving
+            scope.launch { combine(Ambient.floor, Ambient.nav) { f, n -> if (n == null) f else 0f }.collect { logo?.show(it) } }
+            scope.launch { CarViews.changed.collect { logo?.load() } }
+            icons.forEach { it.restyle() }
+        }
         scope.launch { CarPhone.unread.collect { n -> smsBadge.text = if (n > 9) "9+" else "$n"; smsBadge.visibility = if (n > 0) VISIBLE else GONE } }
         scope.launch { CarNotifs.unread.collect { n -> notifBadge.text = if (n > 9) "9+" else "$n"; notifBadge.visibility = if (n > 0) VISIBLE else GONE } }
         scope.launch { Hub.connected.collect { updateSign() } }
@@ -378,6 +481,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         viz.playing = m?.playing == true
         viz.media = m
         playBtn.setImageResource(if (m?.playing == true) R.drawable.ic_pause else R.drawable.ic_play)
+        ball?.playing = m?.playing == true
+        art?.show(m?.art)
         if (m == null) {
             sourceTv.text = ""
             title.text = "No music"
@@ -432,6 +537,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         navBox.keepRight = if (speedSign.parent !== rightCol) 0 else {
             speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED); speedSign.measuredWidth + 6.dp
         }
+        logo?.keepRight = navBox.keepRight
         placeAppsButton()
         post { arrangeSign() }
         updateSign()
@@ -454,7 +560,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val frame = topBar.parent as? View ?: return
         if (frame.width == 0 || shortcuts.width == 0) return
         val tx = frame.width * 0.5f - shortcuts.width * 0.5f
-        if (shortcuts.translationX != tx) { shortcuts.translationX = tx; post { arrangeSign() } }
+        if (shortcuts.translationX != tx) { shortcuts.translationX = tx; iconField?.invalidate(); post { arrangeSign() } }
         val iconMid = shortcuts.top + quickFirst.top + quickFirst.height / 2f
         for (tv in arrayOf(speedTv, voltTv, weatherTv)) {
             if (tv.visibility == GONE || tv.length() == 0 || tv.layout == null) continue
@@ -499,7 +605,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             val want = if (pos == 2) w + 6.dp else 0
             if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }
         }
-        val topPad = if (pos == 3) (signSide + w + 6.dp - 28.dp).coerceAtLeast(0) else 0
+        // Showroom: telefonstatusen får en tredel av plassen mellom skiltet og knappene til venstre for seg (fra skiltet til prikken er det 24 dp i Classic)
+        val apart = if (sr && pos == 3 && shortcuts.width > 0)
+            CoverRules.statusGap(xIn(shortcuts) - signSide - w - 18.dp - statusTv.width, 24.dp, 28.dp) - 24.dp else 0
+        val topPad = if (pos == 3) (signSide + w + 6.dp - 28.dp).coerceAtLeast(0) + apart else 0
         if (topBar.paddingLeft != topPad) topBar.setPadding(topPad, 0, 0, 0)
 
         // Over favorittene: midt mellom telefonstatusen og første hurtigknapp
@@ -515,6 +624,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val clockTop = yIn(leftCol) + clockCard.top + FEATHER.dp
         val room = (leftCol.height - clockCard.bottom + FEATHER.dp).coerceAtLeast(0)
         clockCard.translationY = if (pos == 3 && ultraWide) (bottom - clockTop).coerceIn(0, room).toFloat() else 0f
+        if (sr) post { updateShades() }
     }
 
     private fun xIn(v: View): Int { val a = IntArray(2); val b = IntArray(2); v.getLocationInWindow(a); getLocationInWindow(b); return a[0] - b[0] }
@@ -546,7 +656,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         favPills.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         val shown = if (favGrid.height == 0) favPills else favPills.take(rows * cols)
         shown.chunked(cols).forEach { chunk ->
-            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            val row = (if (sr) HomeFavourites(context) else LinearLayout(context)).apply { orientation = LinearLayout.HORIZONTAL }
             for (i in 0 until cols) {
                 val v = chunk.getOrNull(i) ?: View(context)
                 // Knappene overlapper litt, så fadingen ikke lager store hull mellom dem
@@ -572,6 +682,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val compact = h < 560.dp
         timeTv.textSize = if (compact) 46f else 64f
         dateTv.textSize = if (compact) 14f else 16f
+        if (sr) { timeTv.textSize = if (compact) 47f else 65f; dateTv.textSize = if (compact) 16f else 18f }
         clockCard.setPadding((22 + FEATHER).dp, (if (compact) 8 else 12).dp + FEATHER.dp, (22 + FEATHER).dp, (if (compact) 10 else 16).dp + FEATHER.dp)
     }
 
@@ -615,7 +726,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     // ------------------------------------------------------------------ byggeklosser
 
     private fun favPill(icon: Drawable?, text: String, tintIcon: Boolean, click: () -> Unit, longClick: ((View) -> Unit)?): View =
-        LinearLayout(context).apply {
+        if (sr) HomeFavourite(context, icon, text, tintIcon).apply {
+            setOnClickListener { click() }
+            if (longClick != null) setOnLongClickListener { longClick(it); true }
+        } else LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding((4 + PILL_FEATHER).dp, 0, (10 + PILL_FEATHER).dp, 0)
@@ -634,7 +748,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             favGlass += Glass(this, 0xA6, 24, soft = true, featherDp = PILL_FEATHER)
         }
 
-    private fun roundIcon(res: Int, sizeDp: Int, click: () -> Unit) = ImageView(context).apply {
+    /** [color] gjelder bare Showroom. */
+    private fun roundIcon(res: Int, sizeDp: Int, color: Long, click: () -> Unit): View = if (sr) HomeIcon(context, res, 0.51f, color.toInt()).apply {
+        setOnClickListener { click() }
+        layoutParams = lp(sizeDp.dp, sizeDp.dp)
+        icons += this
+    } else ImageView(context).apply {
         setImageResource(res)
         val p = (sizeDp * 0.26f).toInt().dp
         setPadding(p, p, p, p)
@@ -643,7 +762,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         glass += Glass(this, 0x8C, sizeDp / 2)
     }
 
-    private fun ctrl(res: Int, sizeDp: Int, click: () -> Unit) = ImageView(context).apply {
+    private fun ctrl(res: Int, sizeDp: Int, click: () -> Unit): View = if (sr) HomeIcon(context, res, 0.565f, 0xFFE4EAF4.toInt(), music = true).apply {
+        setOnClickListener { click() }
+        layoutParams = lp(sizeDp.dp, sizeDp.dp)
+        icons += this
+    } else ImageView(context).apply {
         setImageResource(res)
         setPadding(10.dp, 10.dp, 10.dp, 10.dp)
         setOnClickListener { click() }
