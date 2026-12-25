@@ -5,6 +5,7 @@ Telefonen beholder 3.10.0. Apper i `bilokt-resultat\`: `CarLink-beta-kartvindu.a
 reserve uten Showroom: `CarLink-beta-samlet.apk` (`bil-3110` 79e2795),
 `CarLink-3.10.0-publisert.apk` (veien tilbake). Alle har bygg 375: `adb install -r -d`.
 **Eieren 25. des.: «vi teste allt utenom ting som har med samtale og sms».** Ingen ringer, ingen SMS sendes. Resten tas i rekkefølge.
+**Eieren styrer med joysticken, ikke med fingrene** (25. des.): be aldri om fingerdrag eller to fingre. Det som kan gjøres fra PC-en, gjør koordinatoren; eieren får én ting om gangen.
 Etter hver installering: ingen tvungen stopp, og se etter en **ny** linje «mouse service connected» før neste steg.
 
 | # | Hva | Eier gjør | Godt nok |

@@ -4,7 +4,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 **Sist oppdatert:** 25. des. 2026.
 
 ## Ute hos eieren
-3.10.0 (bygg 375), lagt ut 23. des. Ikke bekreftet installert. Når eieren sier det: les loggen, bekreft i HANDOVER.
+3.10.0 (bygg 375), lagt ut 23. des. På bilskjermen fra 24. des. 09:49, loggen uten feil. **Bil-økt 25. des. pågår:** kartprøven ferdig (PLAN 2.26), 3.11.0-beta-showroom lagt inn 17:39.
 
 ## Neste: 3.11.0 – innholdet er bestemt («vi holder planen du har lagt»)
 | # | Del | PLAN | Gren | Status |
