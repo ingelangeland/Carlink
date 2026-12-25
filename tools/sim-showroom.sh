@@ -36,6 +36,11 @@ at --ei glow 2 --ei dotx 1 --ei doty 1 --es show drawer
 marked;                              shot 28l-showroom-noe-er-feil 4
 adb shell input tap 260 250;         shot 28m-showroom-noe-er-feil-skilt 1
 sleep 14
+# Tekststørrelsen velges i menyen (Large): hjemmeskjermen bygges på nytt, og lydbølgen skal gå etterpå. Må stå før «uiscale» under: det
+# ønsket leses igjen ved hver ombygging, og satte størrelsen rett tilbake (to ombygginger på 0,1 s, 25. desember)
+page SCREEN Display; sleep 3; adb shell input tap 604 294
+                                     shot 29c-tekst-valgt-i-menyen 6
+at --es show home;                   shot 29d-hjem-etter-tekstvalg 4
 # Største tekst
 at --ef uiscale 1.3 --es show home; sleep 5
 at --es show menu;                   shot 28n-showroom-storst-meny 4
@@ -47,11 +52,6 @@ at --es show home; at --es show drawer
 marked;                              shot 28s-showroom-storst-noe-er-feil 4
 sleep 14
 at --ef uiscale 1.0 --es show home; sleep 5
-# Tekststørrelsen velges i menyen (Large, og tilbake): hjemmeskjermen bygges på nytt, og lydbølgen skal gå etterpå
-page SCREEN Display; sleep 3; adb shell input tap 604 294
-                                     shot 29c-tekst-valgt-i-menyen 6
-at --es show home;                   shot 29d-hjem-etter-tekstvalg 4
-at --ef uiscale 1.0 --es show home; sleep 5
 # Byttes i menyen: samme side skal stå der etterpå, i det andre utseendet
 page SCREEN Look; sleep 3; adb shell input tap 278 300
                                      shot 29a-byttet-til-classic 6
@@ -59,7 +59,7 @@ at --es show home;                   shot 29b-classic-igjen 4
 adb shell screencap -p /data/local/tmp/b.png; adb pull /data/local/tmp/b.png "$OUT/$SIM$TAG-29b-classic-igjen-2.png" > /dev/null
 
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-showroom.txt"     # det kontrollen av Showroom ser på
-SHOWROOM_TIL=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r')
+SHOWROOM_TIL=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r'); sleep 2      # neste ombygging hører til minnemålingen
 
 # Minnet: samme vei i begge utseender fra ny start. Tre målinger hver, den midterste gjelder
 memory() {

@@ -355,7 +355,7 @@ EGEN=$(mktemp)      # selve loggen legges ikke ved
 for i in 1 2 3 4 5; do adb shell 'cat /data/data/no.carlink.launcher/files/logs/*' 2>/dev/null > "$EGEN"; grep -aq "look: " "$EGEN" && break; sleep 2; done
 grep -aiE "download|could not check|road data" "$EGEN" | head -60 > "$OUT/veidata-$SIM$TAG.txt"
 if [ -n "${SHOWROOM_FRA+x}" ]; then
-  { echo; bash tools/sjekk-lydbolge.sh "$EGEN" "$SHOWROOM_FRA" "$SHOWROOM_TIL" 6 "$OUT/logcat-showroom.txt" "$OUT/lydbolge-$SIM$TAG.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; } | tee -a "$OUT/RAPPORT-$SIM$TAG.txt"
+  { echo; bash tools/sjekk-lydbolge.sh "$EGEN" "$SHOWROOM_FRA" "$SHOWROOM_TIL" 5 "$OUT/logcat-showroom.txt" "$OUT/lydbolge-$SIM$TAG.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; } | tee -a "$OUT/RAPPORT-$SIM$TAG.txt"
 fi
 rm -f "$EGEN"
 exit 0
