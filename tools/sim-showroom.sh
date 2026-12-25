@@ -9,6 +9,7 @@ marked() { at --ez markdemo true --es show home; }
 at --ef uiscale 1.0 --es show home; sleep 4
 at --es look CLASSIC --es show home
 page SCREEN Look;                    shot 27-utseende-classic 3
+SHOWROOM_FRA=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r')          # tidene avgrenser linjene i CarLinks egen logg (sjekk-lydbolge.sh)
 at --es show home; at --es look SHOWROOM --es show home; sleep 5
 # Menyen gjennom sine egne knapper: tre nivåer, og tilbake samme vei
 at --es show menu;                   shot 28a-showroom-meny 4
@@ -58,6 +59,7 @@ at --es show home;                   shot 29b-classic-igjen 4
 adb shell screencap -p /data/local/tmp/b.png; adb pull /data/local/tmp/b.png "$OUT/$SIM$TAG-29b-classic-igjen-2.png" > /dev/null
 
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-showroom.txt"     # det kontrollen av Showroom ser på
+SHOWROOM_TIL=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r')
 
 # Minnet: samme vei i begge utseender fra ny start. Tre målinger hver, den midterste gjelder
 memory() {

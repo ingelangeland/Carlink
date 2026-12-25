@@ -349,7 +349,13 @@ adb logcat -d > "$OUT/logcat.txt"
 cat "$OUT/RAPPORT-$SIM$TAG.txt"
 tail -400 "$OUT/logcat-stream.txt" > "$OUT/LOGG-SISTE-$SIM$TAG.txt" 2>/dev/null
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q carlink; then echo "KRASJ FUNNET" > "$OUT/KRASJ-$SIM$TAG.txt"; fi
-# Helt til slutt (adb startes på nytt): CarLinks egne linjer om veidata, så en rød tunneltest kan forklares. Bare i emulatoren
+# Helt til slutt (adb startes på nytt): CarLinks egen logg. Linjene om veidata tas vare på, så en rød tunneltest kan forklares. Bare i emulatoren
 adb root > /dev/null 2>&1; timeout 30 "$ADB_BIN" wait-for-device
-adb shell 'cat /data/data/no.carlink.launcher/files/logs/*' 2>/dev/null | grep -aiE "download|could not check|road data" | head -60 > "$OUT/veidata-$SIM$TAG.txt"
+EGEN=$(mktemp)      # selve loggen legges ikke ved
+for i in 1 2 3 4 5; do adb shell 'cat /data/data/no.carlink.launcher/files/logs/*' 2>/dev/null > "$EGEN"; grep -aq "look: " "$EGEN" && break; sleep 2; done
+grep -aiE "download|could not check|road data" "$EGEN" | head -60 > "$OUT/veidata-$SIM$TAG.txt"
+if [ -n "${SHOWROOM_FRA+x}" ]; then
+  { echo; bash tools/sjekk-lydbolge.sh "$EGEN" "$SHOWROOM_FRA" "$SHOWROOM_TIL" 6 "$OUT/logcat-showroom.txt" "$OUT/lydbolge-$SIM$TAG.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; } | tee -a "$OUT/RAPPORT-$SIM$TAG.txt"
+fi
+rm -f "$EGEN"
 exit 0
