@@ -7,7 +7,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Utgitt:** 3.10.0 (bygg 375), 23. des. Telefonen har denne.
 - **På bilskjermen siden 26. des. 13:05:** testversjonen 3.11.0-beta-menyer (`bil-menyer` 91b4dfb). Bil-økt 3 pågår: N1–N6 og F1 bestått, F3 målt 59 og 19 ms (før 111–289).
   Fire funn fra eieren skal rettes før utgivelse: PLAN 2.38. F6 bilstart: eieren sier som før, loggen bekrefter det (telefon etter 8,6 s, musikk ca. 13 s etter hjemmeskjermen, musa klar). Gjenstår: N7 minne, F4, F5, kjøretur (R10).
-  Raskere tilbake etter rygging (PLAN 2.39) lages av `etter-rygging` (kameratesten i bilen bestått 26. des. 13:40). 2.38, 2.39 og 2.40 er slått sammen (eierens ja 26. des.): **`bil-3110-samlet` 150df9e**, 386 tester, lint 0. Full test 51958277327 av 78bfd2b var rød på to menysjekker (Snap = Off ga ikke lys, og en skriptfeil); rettet og lest. **Ny full test 51964559398: alle jobber grønne.** **Bil-økt 4 kjørt 26. des. 16:51–17:12:** rygging, svart stripe, ikoner og temaer bestått; `samlet4` ligger i bilen. **Lys og zoom i menyene feilet** (musa brukte gamle plasser, bevist). `showroom-1-meny` har START på rettelsen + lister i stedet for bytting (2.43), fra 150df9e. Så: les, PUSH, full test, ny testversjon. Gjenstår i bilen: menylyset, telefonnavnet (M4), F4, F5, bilstart (M6), kjøretur med logg (R10).
+  Raskere tilbake etter rygging (PLAN 2.39) lages av `etter-rygging` (kameratesten i bilen bestått 26. des. 13:40). 2.38, 2.39 og 2.40 er slått sammen (eierens ja 26. des.): **`bil-3110-samlet` 150df9e**, 386 tester, lint 0. Full test 51958277327 av 78bfd2b var rød på to menysjekker (Snap = Off ga ikke lys, og en skriptfeil); rettet og lest. **Ny full test 51964559398: alle jobber grønne.** **Bil-økt 4 kjørt 26. des. 16:51–17:12:** rygging, svart stripe, ikoner og temaer bestått; `samlet4` ligger i bilen. **Lys og zoom i menyene feilet** (musa brukte gamle plasser, bevist). `showroom-1-meny` har START på rettelsen + lister i stedet for bytting (2.43) + All apps som i Showroom i «Classic, new menu» (2.44), fra 150df9e. Så: les, PUSH, full test, ny testversjon. Gjenstår i bilen: menylyset, telefonnavnet (M4), F4, F5, bilstart (M6), kjøretur med logg (R10).
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Neste: 3.11.0
@@ -32,7 +32,7 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 - Bil-økt 3 når det passer («i bilen»).
 
 ## Etter 3.11.0
-Rygging: enda raskere tilbake (2.41), og kameraet skal stå ved Meny/Hjem i R (2.42, eieren er spurt).
+Rygging: enda raskere tilbake (2.41), og kameraet skal stå ved Meny/Hjem i R (2.42, eieren sa ja).
 Først: korte ned CLAUDE.md (PLAN 4.8, eieren sa ja; vis hva som slås sammen før noe endres).
 Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), musikksiden med kart (2.26, tegning låst) og
 oppsummering per tur (2.15). Deretter spillelister og tom kø, minne, animasjoner, bilsignaler, fartsskilt, paringskode, nøkkelrotasjon trinn 2, småfeil (2.28), FINAL (3.1).
