@@ -41,9 +41,9 @@ for m in ${VEIER:-1:1 0:1 1:0 0:0}; do      # siden fra Android som før : sikri
   at --es show home; sleep 2; at --es show drawer; walk Apps        # rett etter at All apps er åpnet
 done
 shot 36-plasser-med-rettelsene 1
-[ -f tools/lab-musevei.sh ] && . tools/lab-musevei.sh
-
+[ -f tools/lab-musevei.sh ] && 
 { echo "CarLink – musas vei over sidene ($SIM)"; echo; bash tools/sjekk-plasser.sh "$OUT/logcat-stream.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; } | tee "$OUT/RAPPORT-$SIM$TAG.txt"
+. tools/lab-musevei.sh
 tail -400 "$OUT/logcat-stream.txt" > "$OUT/LOGG-SISTE-$SIM$TAG.txt"
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat-stream.txt" | grep -q carlink; then echo "KRASJ FUNNET" > "$OUT/KRASJ-$SIM$TAG.txt"; grep -A30 "FATAL EXCEPTION" "$OUT/logcat-stream.txt" | head -60; fi
 exit 0

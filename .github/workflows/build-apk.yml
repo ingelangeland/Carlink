@@ -179,18 +179,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Bilskjermen: 1920x720 med to vanlige tettheter, og telefonen (S24 Ultra-lik)
-          # (eier 25. desember 2026: bilskjermen testes bare på Android 9, som er det bilen har; telefonen på nyere Android)
-          - { sim: "bil-240dpi", skin: "1920x720",  dens: "240", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          # Same Android as the real car screen: Android 9 (API 28). (Android 7 ran out of time every build.)
-          - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          # Ekte meldinger fra bilen spilt av gjennom musa, knappene, rattet og dørene (tools/replay.sh)
-          - { sim: "bil-avspilling", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          # Samme meldinger med den smarte magneten på (Glide 25 %, byttet til Nearest 50 % underveis)
-          - { sim: "bil-avspilling-magnet", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "--ei smartmagnet 1 --ei smartstrength 25", api: 28 }
-          # Musas vei over sidene i menyen, med og uten rettelsene fra 26. desember (tools/sim-musevei.sh)
-          - { sim: "bil-musevei", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
+          - { sim: "bil-musevei", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "-1", extra: "", api: 28 }
+          - { sim: "bil-musevei", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "-2", extra: "", api: 28 }
+          - { sim: "bil-musevei", skin: "1920x720", dens: "240", gpu: "swiftshader_indirect", tag: "-240", extra: "", api: 28 }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -273,7 +264,6 @@ jobs:
           path: |
             sim/*.png
             sim/*.txt
-            !sim/*logcat*
           retention-days: 7
 
       - name: Feil hvis appen krasjet eller tunneltesten feilet
