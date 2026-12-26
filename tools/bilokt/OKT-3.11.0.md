@@ -89,6 +89,28 @@ Er noe galt med menyene, kan 3.11.0 gå ut uten dem: legg inn reserven og prøv 
 
 Ikke prøvd i bil når dette er gjort: samtalevinduet, meldingskortet, Legg på i en ekte samtale. Si det før eieren svarer ja.
 
+**Resultat 26. des. 13:05–13:42:** N1–N6, F1, F3 (59 og 19 ms) og F6 bestått. F2 og lyset under musa: feil, rettet i PLAN 2.38. N7 (minne), F4, F5 og R10 gjenstår.
+
+## Bil-økt 4: `3.11.0-beta-samlet3` (78bfd2b på `bil-3110-samlet`), parkert, ca. 15 min + kjøretur
+Menyrettingene (2.38), raskere tilbake etter rygging (2.39) og svart stripe over støyen (2.40). Ta vare på loggen først. `CarLink-beta-samlet3.apk` med `adb install -r -d`, ingen
+tvungen stopp, se etter ny linje «mouse service connected». Eieren bruker joysticken, én ting om gangen. Reserve: `CarLink-beta-menyer.apk`.
+**Rygging: bilen står stille, fot på bremsen, fritt rundt bilen, se i speilene.** Mangler kamerabildet én gang: stopp, legg inn reserven, og 2.39 tas ut.
+
+| # | Hva | Eier gjør | Godt nok |
+|---|---|---|---|
+| K1 | R i 5 s, så P. Så det samme med en meny åpen, og fra Maps | setter i R og P | CarLink (eller Maps) kommer raskere, det som sto framme står der igjen. Logg: «out of reverse by the car's own signals», «is showing … ms after» |
+| K2 | **R → P → R raskt, ti ganger** | skifter, ser på kameraet | levende kamera hver gang i R. Logg: «opening the camera», «camera in front … ms», ingen «not in front» |
+| K3 | R → N → D → R med bremsen inne, og bli i R i 10 s | skifter | kameraet står |
+| K4 | Ett trykk på Hjem i R, og en dør åpnet i R | trykker, åpner en dør | kameraet står, hjemmeskjermen kommer etterpå, dørstripen synes |
+| K5 | Stripen øverst | ser på bildet i R og på CarLink etterpå | svart i R, bildet like jevnt som før, ingen svart kant etterpå |
+| M1 | Theme: Classic, Classic med ny meny, Showroom | velger alle tre | én liste, riktig utseende |
+| M2 | Top icons: Round og Floating, i det temaet eieren vil bruke. Floating: Normal, Large, Extra large | går rett hjem etter hvert valg, holder musa på et ikon | ikonet vokser tydelig i alle tre |
+| M3 | Inn i menyen og tilbake uten å flytte musa, og rull med musa i ro | trykker, ruller | det under prikken lyser og vokser |
+| M4 | Telefonnavnet på hovedsiden i innstillingene | ser på det | helt til høyre, på linje med Settings |
+| M5 | Klokka, en favoritt og play: skli over i vanlig fart (F4), og se over navnene (F5) | sklir over, leser | vokser én gang, alt er lett å forstå |
+| M6 | Én vanlig bilstart | av i 2 min, på | hjemmeskjerm, musa, musikk |
+| R10 | Kjøretur, så Settings → Updates → Send log to Claude | kjører som vanlig | ingen feil i loggen, ingen tall verre enn 3.10.0 |
+
 ## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
 - Punkt 8: skjermens klokke hopper ca. 3 min tilbake ved start. Bruk CarLinks egne tellere, ikke klokkeslettene. Ta hele systemloggen straks etterpå.

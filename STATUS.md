@@ -7,7 +7,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Utgitt:** 3.10.0 (bygg 375), 23. des. Telefonen har denne.
 - **På bilskjermen siden 26. des. 13:05:** testversjonen 3.11.0-beta-menyer (`bil-menyer` 91b4dfb). Bil-økt 3 pågår: N1–N6 og F1 bestått, F3 målt 59 og 19 ms (før 111–289).
   Fire funn fra eieren skal rettes før utgivelse: PLAN 2.38. F6 bilstart: eieren sier som før, loggen bekrefter det (telefon etter 8,6 s, musikk ca. 13 s etter hjemmeskjermen, musa klar). Gjenstår: N7 minne, F4, F5, kjøretur (R10).
-  Raskere tilbake etter rygging (PLAN 2.39) lages av `etter-rygging` (kameratesten i bilen bestått 26. des. 13:40). 2.38 er ferdig lokalt (`bil-menyer` 8afc000, lest). `bil-rygging2` 6273e2e er ferdig lokalt og lest. De to grenene passer sammen uten konflikt. Venter på: eierens ja til å sette dem sammen, PUSH, full test, ny testversjon.
+  Raskere tilbake etter rygging (PLAN 2.39) lages av `etter-rygging` (kameratesten i bilen bestått 26. des. 13:40). 2.38, 2.39 og 2.40 er slått sammen (eierens ja 26. des.): **`bil-3110-samlet` 78bfd2b**, 385 tester, lint 0, pushet til full test. Testversjon: `bilokt-resultat/CarLink-beta-samlet3.apk` (bygg 375, sha256 345280ba…). Når testen er grønn og bildene sett: bil-økt 4 (K1–K5, M1–M6, R10) i `tools/bilokt/OKT-3.11.0.md`.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Neste: 3.11.0
