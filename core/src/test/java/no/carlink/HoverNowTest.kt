@@ -32,3 +32,25 @@ class HoverNowTest {
     /** Musa i ro på samme knapp: ingen beskjed, så ingenting tegnes. */
     @Test fun nothingWhenNothingChanged() { h.set(icon); val n = told; repeat(100) { h.set(icon) }; assertEquals(n, told) }
 }
+
+/** Musa kan ha gamle plasser: da gjelder det prikken står på (bil-økt 3, 26. desember). */
+class HoverListTest {
+    @Test fun oldUntilTheMouseHasAskedAfterTheMove() {
+        val l = HoverList(); assertTrue(l.old)
+        l.listed(1000); assertFalse(l.old)
+        l.moved(1200); assertTrue(l.old)
+        l.listed(1100); assertTrue("spurte før knappene flyttet seg", l.old)
+        l.listed(1200); assertTrue(l.old); l.listed(1201); assertFalse(l.old)
+    }
+
+    /** Målene fra bilen: Normal 76, Large 88, Extra large 98 × 97 punkter, alle med samme midte. */
+    @Test fun theSameIconInAnotherSize() {
+        fun box(w: Int, h: Int, x: Int = 660, y: Int = 76) = intArrayOf(x - w / 2, y - h / 2, x + w / 2, y + h / 2)
+        val sizes = listOf(76 to 76, 88 to 88, 98 to 97)
+        for (a in sizes) for (b in sizes) { val o = box(b.first, b.second)
+            assertTrue("$a $b", HotPick.resized(box(a.first, a.second), o[0], o[1], o[2], o[3]))
+            val next = box(b.first, b.second, x = 760); assertFalse(HotPick.resized(box(a.first, a.second), next[0], next[1], next[2], next[3])) }
+        // Et vindu eller en rad med samme midte er ikke ikonet
+        assertFalse(HotPick.resized(box(76, 76), 0, 0, 1320, 152)); assertFalse(HotPick.resized(box(300, 76), 622, 38, 698, 114))
+    }
+}

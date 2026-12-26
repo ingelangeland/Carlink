@@ -112,6 +112,11 @@ class MenuSlide {
 object HotPick {
     fun same(a: IntArray, l: Int, t: Int, r: Int, b: Int, slack: Int = 3) =
         abs(a[0] - l) <= slack && abs(a[1] - t) <= slack && abs(a[2] - r) <= slack && abs(a[3] - b) <= slack
+    /** Samme midte, men litt større eller mindre (høyst halvannen gang). */
+    fun resized(a: IntArray, l: Int, t: Int, r: Int, b: Int): Boolean {
+        val w = a[2] - a[0]; val h = a[3] - a[1]
+        return abs(a[0] + a[2] - l - r) <= 8 && abs(a[1] + a[3] - t - b) <= 8 && w * 2 <= (r - l) * 3 && (r - l) * 2 <= w * 3 && h * 2 <= (b - t) * 3 && (b - t) * 2 <= h * 3
+    }
 }
 
 /** Hvor jevnt én glidning gikk, til loggen: Androids egne tider for bildene som ble tegnet imens. */

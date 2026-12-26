@@ -120,10 +120,10 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
         }
         hots.forEachIndexed { i, h ->
             val on = i == at; val e = h.eased; val cx = x0 + cell * i
-            if (on) { Showroom.spot(c, cx, y, 46f, 46f, color, 0.95f); p.color = Showroom.WHITE; c.drawCircle(cx, y, 20f, p) }
+            if (on) { Showroom.spot(c, cx, y, 46f, 46f, color, 0.95f); p.color = Showroom.WHITE; c.drawCircle(cx, y, 20f + 4f * e, p) }
             else { p.color = 0xFF8B8F99.toInt(); c.drawCircle(cx, y, 5f + 4f * e, p) }
             // Den valgte er størst; den under musa vokser til nesten like stor
-            text(c, options[state.at(i)], cx, y0 + 110f - 27.7f * f, if (on || e > 0.5f) Showroom.WHITE else Showroom.SUB, e, if (on) 0f else 0.15f, if (on) 1.31f else 1f)
+            text(c, options[state.at(i)], cx, y0 + 110f - 27.7f * f, if (on || e > 0.5f) Showroom.WHITE else Showroom.SUB, e, if (on) 0.06f else 0.15f, if (on) 1.31f else 1f)
         }
     }
 

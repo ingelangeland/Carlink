@@ -351,8 +351,6 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     protected var swallow = false
     /** Trykket utføres i det fingeren slippes, ikke like etterpå: det neste trykket skal treffe det som da står der, også når begge ligger i kø. */
     protected var atOnce = false
-    /** Da knappene sist flyttet seg: musa kan ha gamle plasser et øyeblikk etterpå (se [Hover]). */
-    var movedAt = 0L; private set
     private var steppedAt = 0L
     protected var light = 1f; private set
     private var kept: List<Triple<String, RectF, Float>> = emptyList()
@@ -400,7 +398,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     fun move(h: Hot, l: Float, t: Float, r: Float, b: Float) { h.box.set(l, t, r, b); requestLayout() }
 
     /** Knappene har flyttet seg uten ny layout (rulling, linjen som går til toppen). */
-    fun shifted() { movedAt = android.os.SystemClock.uptimeMillis(); Hover.changed() }
+    fun shifted() = Hover.changed()
 
     /** Knappen vokser eller krymper: det som er tegnet for den et annet sted enn i [paint], må tegnes på nytt nå, eller i neste bilde ([next]). */
     internal open fun stirred(h: Hot, next: Boolean) {}
@@ -454,8 +452,9 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
 }
 
 /**
- * Hvilken knapp i Showroom musa er på. Musa (JoyMouseService) finner knappen som før og sier fra til [GlowView]; er den en av våre, vokser den her,
- * og det vanlige lyset tegnes ikke. Alt annet (andre apper, vinduer uten Showroom) lyses opp som i dag. Bare på skjermtråden.
+ * Hvilken knapp musa er på, av dem som vokser under den (Showroom, og menyen i Classic). Musa (JoyMouseService) velger knappen, og sier fra for hvert
+ * bilde mens den går ([take]). Den henter plassene til knappene bare mens den går, og kan derfor ha gamle: en ny side, en rullet liste eller en ny
+ * ikonstørrelse. Da gjelder det prikken står på, som er det et trykk treffer. Bare på skjermtråden.
  */
 object Hover {
     /** Noe som viser det selv når musa er på det. */
@@ -472,27 +471,66 @@ object Hover {
     private val at = HoverNow<Target>({ it.slim }, { h, on -> h.under = on })
     private var last: Rect? = null
     private var answer = false
+    private var askedAt = 0L
     private val loc = IntArray(2)
     private val r = Rect()
     private val box = Rect()
-    /** Så lenge kan musa ha knappenes gamle plasser etter at de flyttet seg. */
-    private const val STALE_MS = 700L
+    private const val AGAIN_MS = 100L
+    /** Så lenge må knappene ha stått stille før det prikken står på, vokser av seg selv. */
+    private const val LOOK_MS = 120L
 
-    /** Musa er på ruta [t] (null = ingen). Gir true når Showroom viser det selv. Kalles for hvert bilde mens musa beveger seg. */
+    private val list = HoverList()
+    /** Musa har hentet plassene på nytt; hentingen begynte [asked]. */
+    fun listed(asked: Long) = list.listed(asked)
+    private fun now() = android.os.SystemClock.uptimeMillis()
+
+    /** Musa er på ruta [t] (null = ingen). Gir true når den vokser. Kalles for hvert bilde mens musa beveger seg. */
     fun take(t: Rect?): Boolean {
+        gone = false
         if (t == null) { last = null; rest(); return false }
-        dot?.let { keep.chosen(android.os.SystemClock.uptimeMillis(), it.midX, it.midY) }
+        dot?.let { keep.chosen(now(), it.midX, it.midY) }
         if (panes.isEmpty() && singles.isEmpty()) return false
-        if (t == last) return answer
-        val h = find(t)
+        // Ble den ikke funnet, kan den være på vei fram (et vindu som åpnes): se etter igjen
+        if (t == last && (answer || now() - askedAt < AGAIN_MS)) return answer
+        val h = find(t) ?: near(t)?.also { late("other size") } ?: if (list.old) landing(t)?.also { late("moved") } else null
         at.set(h)
-        if (h == null && stale(t)) return true          // siden er nettopp byttet eller rullet: riktig plass kommer straks
-        last = Rect(t); answer = h != null
+        last = Rect(t); answer = h != null; askedAt = now()
         return answer
     }
 
+    /** Der et trykk nå ville landet, når musa tror knappen står i [t]. */
+    private fun landing(t: Rect): Target? {
+        val d = dot ?: return null
+        val (x, y) = SnapLogic.land(SnapLogic.Box(t.left.toFloat(), t.top.toFloat(), t.right.toFloat(), t.bottom.toFloat()), d.midX, d.midY)
+        return beneath(x, y)
+    }
+    /** Til loggen, høyst én gang i minuttet: musa hadde gamle plasser, og knappen ble funnet likevel. */
+    private fun late(how: String) { if (toldAt == 0L || now() - toldAt > 60_000) { toldAt = now(); AppLog.i("ui", "the mouse had old places ($how) – the button under it was found anyway") } }
+    private var toldAt = 0L
+
     /** Knappene har flyttet seg: finn på nytt den musa står på. */
-    fun changed() { val t = last ?: return; last = null; take(t) }
+    fun changed() {
+        list.moved(now())
+        last?.let { t -> last = null; find(t)?.let { h -> at.set(h); last = t; answer = true } }
+        if (last == null && !inside(at.now as? View)) at.set(null)
+        look(LOOK_MS)
+    }
+
+    /** Menyen glir i [ms]: ingenting nytt begynner å vokse av seg selv imens (det ville gitt glidningen mer å tegne). */
+    fun hold(ms: Long) { quietTo = now() + ms }
+    fun ready() { quietTo = 0L; changed() }
+    private var quietTo = 0L
+
+    /** Står prikken stille, sier ikke musa fra om noe nytt under den. */
+    private fun look(ms: Long) { dot?.let { it.removeCallbacks(looker); it.postDelayed(looker, max(ms, quietTo - now() + LOOK_MS)) } }
+    private val looker = Runnable {
+        val d = dot
+        if (d != null && !gone && d.alpha > 0f && list.old && (last == null || !answer)) at.set(beneath(d.midX, d.midY)?.also { late("still") })
+    }
+
+    /** Prikken er borte (musa er ikke brukt på en stund). */
+    private var gone = true
+    fun away() { gone = true; last = null; at.set(null) }
 
     /** Android sin egen musepeker (uten joysticken som mus). */
     internal fun point(h: Target?, from: Target) { if (h != null || at.now === from) at.set(h) }
@@ -502,15 +540,17 @@ object Hover {
 
     private var dot: DotView? = null
     internal fun dot(d: DotView, on: Boolean) {
-        if (on) { dot = d; at.dot = d::setSlim } else if (dot === d) { dot = null; at.dot = null }
+        if (on) { dot = d; at.dot = d::setSlim } else { d.removeCallbacks(again); d.removeCallbacks(looker); if (dot === d) { dot = null; at.dot = null } }
     }
     /** Noe er åpnet eller lukket: det musa sto på, gjelder ikke før musa er funnet på nytt. */
-    fun forget() { last = null; at.set(null) }
+    fun forget() { last = null; at.set(null); list.moved(now()); look(2 * LOOK_MS) }
 
     private val keep = HoverKeep()
     /** Slipp det prikken sto på, om den ikke skal holdes. Holdes den, sees det etter igjen: musa kan stoppe her, og da kommer det ikke flere bilder. */
     private fun rest() {
         val d = dot; d?.removeCallbacks(again)
+        // Musa vet ikke hvor knappene står nå: det prikken er inne på, står, og er den på noe nytt, vokser det når prikken stopper
+        if (list.old) { if (!inside(at.now as? View)) at.set(null); look(LOOK_MS); return }
         if (at.now == null) return
         if (holds()) d?.postDelayed(again, 60) else at.set(null)
     }
@@ -518,32 +558,38 @@ object Hover {
     /** Musa har ikke valgt noe nå (den går fort). Er prikken fortsatt inne på det den sto på? */
     private fun holds(): Boolean {
         val v = at.now as? View ?: return false; val d = dot ?: return false
-        val inside = v.isShown && v.windowVisibility == View.VISIBLE && v.getGlobalVisibleRect(r) && run {
-            v.rootView.getLocationOnScreen(loc); r.offset(loc[0], loc[1]); r.contains(d.midX.toInt(), d.midY.toInt()) }
-        return keep.keep(android.os.SystemClock.uptimeMillis(), d.midX, d.midY, inside)
+        return keep.keep(now(), d.midX, d.midY, inside(v))
     }
+    private fun inside(v: View?): Boolean { val d = dot ?: return false; return v != null && place(v) && r.contains(d.midX.toInt(), d.midY.toInt()) }
 
-    private fun find(t: Rect): Target? {
-        for (p in panes) {
-            if (!p.isShown || p.windowVisibility != View.VISIBLE) continue
-            p.rootView.getLocationOnScreen(loc)
-            for (h in p.hots) if (h.visibility == View.VISIBLE && h.getGlobalVisibleRect(r) &&
-                HotPick.same(intArrayOf(r.left + loc[0], r.top + loc[1], r.right + loc[0], r.bottom + loc[1]), t.left, t.top, t.right, t.bottom)) return h
-        }
-        for (v in singles) {
-            if (!v.isShown || v.windowVisibility != View.VISIBLE || !v.getGlobalVisibleRect(r)) continue
-            // Et felt som stikker litt utenfor plassen sin (klokken), får musa bare delen innenfor
-            if ((v.parent as? View)?.getGlobalVisibleRect(box) == true && !r.intersect(box)) continue
-            v.rootView.getLocationOnScreen(loc); r.offset(loc[0], loc[1])
-            // Lister kan ha rullet litt siden musa hentet plassene: den raden som nå står midt i ruta, og er like bred, er den rette
-            if (kotlin.math.abs(r.left - t.left) <= 3 && kotlin.math.abs(r.right - t.right) <= 3 &&
-                r.contains(t.centerX(), t.centerY()) && t.contains(r.centerX(), r.centerY())) return v as Target
-        }
+    /** Der [v] synes på skjermen, i [r]. Gir false når den ikke synes. */
+    private fun place(v: View): Boolean {
+        if (!v.isShown || v.windowVisibility != View.VISIBLE || !v.getGlobalVisibleRect(r)) return false
+        // Et felt som stikker litt utenfor plassen sin (klokken), får musa bare delen innenfor
+        if (v !is HotPane.Hot && (v.parent as? View)?.getGlobalVisibleRect(box) == true && !r.intersect(box)) return false
+        v.rootView.getLocationOnScreen(loc); r.offset(loc[0], loc[1])
+        return true
+    }
+    /** Alt som kan vokse. */
+    private inline fun first(match: (View) -> Boolean): Target? {
+        for (p in panes) if (p.isShown && p.windowVisibility == View.VISIBLE) for (h in p.hots) if (h.visibility == View.VISIBLE && place(h) && match(h)) return h
+        for (v in singles) if (place(v) && match(v)) return v as Target
         return null
     }
 
-    private fun stale(t: Rect): Boolean {
-        val at = android.os.SystemClock.uptimeMillis()
-        return panes.any { it.isShown && at - it.movedAt < STALE_MS && it.getGlobalVisibleRect(r) && r.contains(t.centerX(), t.centerY()) }
+    private fun find(t: Rect): Target? = first { v ->
+        if (v is HotPane.Hot) HotPick.same(intArrayOf(r.left, r.top, r.right, r.bottom), t.left, t.top, t.right, t.bottom)
+        // Lister kan ha rullet litt siden musa hentet plassene: den raden som nå står midt i ruta, og er like bred, er den rette
+        else kotlin.math.abs(r.left - t.left) <= 3 && kotlin.math.abs(r.right - t.right) <= 3 && r.contains(t.centerX(), t.centerY()) && t.contains(r.centerX(), r.centerY())
     }
+
+    /** Den samme knappen i en annen størrelse (Top icon size er endret, og musa har målene fra før). */
+    private fun near(t: Rect): Target? = first { HotPick.resized(intArrayOf(r.left, r.top, r.right, r.bottom), t.left, t.top, t.right, t.bottom) }
+
+    /** Det som ligger på (x, y), og kan trykkes: bare det øverste når noe er åpnet. */
+    private fun beneath(x: Float, y: Float): Target? {
+        val top = GlassOverlay.top()
+        return first { v -> r.contains(x.toInt(), y.toInt()) && v.isClickable && v.isImportantForAccessibility && (top == null || v.rootView !== top.rootView || within(v, top)) }
+    }
+    private fun within(v: View, top: View): Boolean { var p: android.view.ViewParent? = v.parent; while (p != null) { if (p === top) return true; p = p.parent }; return false }
 }

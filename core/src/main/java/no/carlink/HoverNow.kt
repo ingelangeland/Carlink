@@ -49,3 +49,13 @@ class HoverKeep {
         return now - chosenAt < GRACE_MS || inside && now - at < STILL_MS
     }
 }
+
+/** Vet musa hvor knappene står nå? Den henter plassene bare mens den går, og de kan ha flyttet seg siden hentingen begynte. */
+class HoverList {
+    private var movedAt = 0L
+    private var askedAt = -1L
+    fun moved(now: Long) { movedAt = now }
+    /** Musa har fått plassene. Det gjelder da den spurte, ikke da svaret kom. */
+    fun listed(asked: Long) { askedAt = asked }
+    val old get() = askedAt <= movedAt
+}

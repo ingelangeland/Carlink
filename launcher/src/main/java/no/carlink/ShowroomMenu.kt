@@ -316,6 +316,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     private fun glide(what: String) {
         if (!Showroom.moves(context) || !isShown) { slide.finish(); settle(); return }
         gliding = true
+        Hover.hold(MenuSlide.MS)
         arrange()
         // Bare det som synes et sted på veien, trenger plass i grafikkminnet
         val top = min(slide.depth, slide.goal.toFloat())
@@ -359,6 +360,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         anim = null
         slide.finish()
         settle()
+        Hover.ready()
         frames?.let { Perf.slideEnd(it) }; frames = null
     }
 

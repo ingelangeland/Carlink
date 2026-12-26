@@ -1939,10 +1939,11 @@ open class JoyMouseService : AccessibilityService() {
     private fun requestTargets() {
         if (collecting || instance == null) return
         val h = magnet ?: android.os.HandlerThread("carlink-magnet").also { it.start(); magnetThread = it }.let { Handler(it.looper) }.also { magnet = it }
-        collecting = true; askedAt = SystemClock.uptimeMillis()
+        collecting = true; askedAt = SystemClock.uptimeMillis(); val asked = askedAt
         h.post {
             try { tg = collectTargets() } finally { collecting = false }
             main.post {
+                Hover.listed(asked)
                 if (tx >= 0 && !animating && (dot?.alpha ?: 0f) > 0f) {
                     refreshOnly = true; animating = true; Choreographer.getInstance().postFrameCallback(frame)
                 }
