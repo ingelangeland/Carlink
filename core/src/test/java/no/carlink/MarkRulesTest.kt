@@ -53,7 +53,7 @@ class MarkRulesTest {
             time(t); due = null
             if (stopped(t)) { pairs.forget(); assertEquals(HangUpMenu.Do.NOTHING, HangUpMenu.next(true, true, open, false)); continue }
             when (HangUpMenu.next(false, pairs.press(t, afterCall(t)).double, open, afterCall(t))) {
-                HangUpMenu.Do.WRONG -> { if (open) { open = false; out += "close $t" }; mark = true; out += "wrong $t" }
+                HangUpMenu.Do.TWO -> { if (open) { open = false; out += "close $t" }; mark = true; out += "wrong $t" }
                 HangUpMenu.Do.TOGGLE -> { open = !open; out += (if (open) "open $t" else "close $t") }
                 HangUpMenu.Do.OPEN_LATER -> due = t + HangUpMenu.left(t, t)
                 HangUpMenu.Do.NOTHING -> Unit

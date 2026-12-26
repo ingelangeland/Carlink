@@ -16,6 +16,7 @@ object MenuOrder {
             row("Sideways notch correction", "Up/down direction"), row("Button sound", "Button sound volume"), row("Button sound tone")),
         "Car buttons" to listOf(row("Home closes all windows", "Menu button goes back"), row("Menu button – one press", "Home button – one press"),
             row("Menu button – two presses", "Home button – two presses"), row("Menu button – hold", "Home button – hold"),
+            row("Hang up button – two presses", "Hang up button – hold"),
             row("Lexus screen only on request", "Hold to keep scrolling"), row("Pause music on mute", "Steps per joystick push")),
         "Speed limit" to listOf(row("Speed limit sign", "Saved road data"), row("Sign position", "Sign size"), row("Speeding warning", "Warning starts at")),
         "Car screen" to listOf(row("Start-up picture", "Car's own start-up screen"), row("Climate pop-up", "Door warning style"), row("My car pictures", "Car's side panel"),

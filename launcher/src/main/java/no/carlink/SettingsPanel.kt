@@ -799,7 +799,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     /** Det samme valget i den nye menyen: en liste som de andre, og «An app …» åpner en liste med appene. Gir false i den gamle. */
     private fun pickInMenu(p: MenuButton.Press, now: String): Boolean {
-        val keys = MenuButton.functions.keys.toList() + "app"; val app = now.startsWith("app:")
+        val keys = MenuButton.choices(p).keys.toList() + "app"; val app = now.startsWith("app:")
         fun set(v: String) { AppLog.i("ui", "${p.title}: ${MenuButton.label(context, v)}"); MenuButton.set(context, p, v); build() }
         val apps = ShowPage.Inner(keys.lastIndex, "Choose an app") {
             val all = AppCatalog.apps.value
@@ -808,14 +808,14 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             }
         }
         return card(p.title, if (now != p.default) "Standard: ${MenuButton.label(context, p.default)}" else null,
-            ShowPage.Choice(PickWay.LINES, MenuButton.functions.values + "An app …", if (app) keys.lastIndex else keys.indexOf(now), null,
+            ShowPage.Choice(PickWay.LINES, MenuButton.choices(p).values + "An app …", if (app) keys.lastIndex else keys.indexOf(now), null,
                 long = true, value = MenuButton.label(context, now), inner = apps) { set(keys[it]) })
     }
 
     /** Velg hva Meny-knappen skal gjøre: en CarLink-funksjon eller en app. */
     private fun pickMenuAction(p: MenuButton.Press) {
-        val keys = MenuButton.functions.keys.toList() + "app"
-        val names = MenuButton.functions.values.toList() + "An app …"
+        val keys = MenuButton.choices(p).keys.toList() + "app"
+        val names = MenuButton.choices(p).values.toList() + "An app …"
         android.app.AlertDialog.Builder(context).setTitle(p.title)
             .setItems(names.toTypedArray()) { _, i ->
                 if (keys[i] == "app") {
