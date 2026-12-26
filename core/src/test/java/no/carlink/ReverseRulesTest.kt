@@ -311,4 +311,32 @@ class ReverseRulesTest {
         assertFalse(up(ReverseFlow().apply { gear(R); signal(true) }))                                         // CarLink startet på nytt i revers
         val off = inReverse(); off.camera(false); assertTrue(up(off)); off.carSilent(); assertFalse(up(off))   // bilen av i revers
     }
+
+    // ---- Den svarte flaten på vei tilbake (PLAN 2.43)
+    private fun covers(b: ReverseBlack) = b.state == ReverseBlack.State.BLACK || b.state == ReverseBlack.State.FADING
+    private fun black(at: Long) = ReverseBlack().apply { reverse(); ready(); out(); assertTrue(show(at)) }
+
+    @Test fun blackIsGoneTheMomentTheCarSaysReverse() {
+        for (again in listOf(50L, 100L, 200L, 300L, 500L)) {          // CarLink tegnet etter 280 ms, borte etter 480
+            val b = black(0)
+            if (again > 280) assertTrue(b.drawn())
+            if (again > 480) assertTrue(b.away())
+            assertEquals("$again", again <= 480, b.reverse()); assertFalse(covers(b))
+            assertFalse(b.drawn()); assertFalse(b.show(again)); assertFalse(covers(b))      // sene beskjeder tar den ikke fram igjen
+        }
+    }
+
+    @Test fun blackNeverComesUpInReverse() {
+        val b = ReverseBlack(); assertFalse(b.show(0))                          // ikke klar
+        b.reverse(); b.ready(); assertFalse(b.show(0))                          // på vei inn i R
+        b.out(); b.reverse(); assertFalse(b.show(0)); assertFalse(covers(b))    // R igjen før skjermtråden rakk å vise den
+        b.out(); assertTrue(b.show(0)); assertFalse(b.show(10))
+    }
+
+    @Test fun blackNeverLastsLongerThanTheLimit() {
+        val b = black(5000)                                                     // CarLink blir aldri tegnet
+        assertFalse(b.expired(5999)); assertTrue(covers(b)); assertTrue(b.expired(6000)); assertFalse(covers(b))
+        val f = black(5000); assertTrue(f.drawn()); assertTrue(f.expired(6000)); assertFalse(covers(f))          // midt i en toning som henger
+        val g = black(5000); g.away(); assertFalse(g.expired(9000))
+    }
 }

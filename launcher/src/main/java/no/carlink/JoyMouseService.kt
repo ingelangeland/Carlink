@@ -162,6 +162,7 @@ open class JoyMouseService : AccessibilityService() {
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
         noiseCover = NoiseCover(this, wm!!)
+        backCover = BlackCover(this, wm!!, main)
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         notifWindow = NotifWindow(this, wm!!)
         Hub.clockChanged = { main.post { Brightness.tick(this) } }
@@ -197,6 +198,7 @@ open class JoyMouseService : AccessibilityService() {
         markWindow?.close(MarkSession.End.STOPPED, now = true); markWindow = null
         doorWindow?.hide(now = true); doorWindow = null
         noiseCover?.hide(); noiseCover = null
+        backCover?.release(); backCover = null
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
@@ -387,7 +389,7 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide()
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop()
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUps.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -562,7 +564,7 @@ open class JoyMouseService : AccessibilityService() {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
-                        if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); Reversing.known = on; main.post { cameraSays(on) } }
+                        if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); if (on) backCover?.reverse() else backCover?.out(); Reversing.known = on; main.post { cameraSays(on) } }
                         if (l.startsWith("OTHER-HOME")) {
                             AppLog.i("app", "the car screen's own home screen was stopped before it opened (${l.substringAfter("OTHER-HOME").trim()})")
                             main.post {
@@ -814,6 +816,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun showDoors(opened: Int, reversing: Boolean) {
         if (doorMask <= 0 || !Doors.on(this)) return
+        backCover?.away("the door message")
         doorWindow?.show(doorMask, opened, reversing) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } }
     }
 
@@ -885,6 +888,8 @@ open class JoyMouseService : AccessibilityService() {
 
     /** [by]: hva som utløste det, til loggen. */
     private fun reverseDo(d: ReverseFlow.Do, by: String = "the camera program") {
+        // Først av alt: ingenting svart over kameraet
+        if (d == ReverseFlow.Do.BEGIN || d == ReverseFlow.Do.REOPEN || d == ReverseFlow.Do.KEEP) backCover?.reverse()
         Reversing.held = flow.held
         gearRepeats = flow.rescue
         if (d != ReverseFlow.Do.NOTHING) main.removeCallbacks(gearWrong)
@@ -906,10 +911,16 @@ open class JoyMouseService : AccessibilityService() {
             }
         }
         coverNoise()
+        if (d == ReverseFlow.Do.BEGIN || d == ReverseFlow.Do.REOPEN) backCover?.prepare()
+        if (d == ReverseFlow.Do.BACK || d == ReverseFlow.Do.BACK_EARLY) backCover?.drop()      // ble den ikke brukt, trengs den ikke
         if (flow.held) { main.removeCallbacks(heldCheck); main.postDelayed(heldCheck, 1000) }
     }
 
     private var noiseCover: NoiseCover? = null
+    /** Svart fra kameraet slås av til CarLink er tegnet (PLAN 2.43). */
+    @Volatile private var backCover: BlackCover? = null
+    /** Bare når CarLink selv hentes, og ikke når en samtale eller en åpen dør alt vises der: de skal aldri dekkes. */
+    private fun blackUntilCarLink() { if (!callShown && !(doorMask > 0 && Doors.on(this))) backCover?.show() }
     /** Støyen øverst i ryggebildet (PLAN 2.40): spørres når ryggingen eller appen som er framme, endrer seg. */
     private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, currentPkg == CAR_SYSTEM) }
 
@@ -1002,13 +1013,14 @@ open class JoyMouseService : AccessibilityService() {
         val now = SystemClock.elapsedRealtime()
         if (!had && now - reverseBackAt < 1500) return      // samme melding en gang til (en ny rygging skal alltid tilbake)
         reverseBackAt = now; backAskedAt = now; backPkg = packageName
-        if (after == ReverseRules.After.HOME) { AppLog.i("app", "out of reverse → CarLink's home screen (Home was pressed)"); showHome(); return }
+        if (after == ReverseRules.After.HOME) { AppLog.i("app", "out of reverse → CarLink's home screen (Home was pressed)"); blackUntilCarLink(); showHome(); return }
         // Har kameraet ikke meldt seg ennå, er appen som sto der, fortsatt den nåværende
         val before = if (currentPkg == CAR_SYSTEM) beforeCar else currentPkg
         val app = before?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
         if (app != null) backPkg = before
         AppLog.i("app", "out of reverse → ${if (app != null) before else "CarLink"}")
+        if (app == null) blackUntilCarLink()
         runCatching {
             startActivity((app ?: android.content.Intent(this, ReceiverActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
@@ -1232,6 +1244,7 @@ open class JoyMouseService : AccessibilityService() {
         if (!CarNotifs.popupOn(this) || !(if (msg) CarPhone.smsOn(this) else CarNotifs.on(this)) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
         if (markWindow?.isOpen == true) { AppLog.i("phone", "no card: «What is wrong?» is open"); return }
         if (msg && PhoneCard.showing(n.conv)) { AppLog.i("phone", "no message card: the conversation is open"); return }
+        backCover?.away("a message card")
         if (notifWindow?.show(n) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
         if (msg) AppLog.i("phone", if (notifWindow?.showing == true) "message card shown (${n.app}${if (n.more > 0) ", ${n.more} more" else ""})" else "message card could not be shown")
     }
@@ -1241,7 +1254,7 @@ open class JoyMouseService : AccessibilityService() {
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
-        if (call != null) uncover()
+        if (call != null) { uncover(); backCover?.away("the call window") }
         if (call != null && black != null) hideBlack()
         if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
         callWindow?.reversing = Reversing.known
@@ -1595,6 +1608,8 @@ open class JoyMouseService : AccessibilityService() {
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
+            // Rett herfra, ikke via skjermtråden: den kan være opptatt med å tegne CarLink
+            if (g == CarFrames.GEAR_R || r == true && lastSignal != true) backCover?.reverse() else if (!late && (g != 0 || r == false)) backCover?.out()
             if (g != 0 && (g != lastGear || gearRepeats)) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
             if (r != null && r != lastSignal) { lastSignal = if (late && !r) null else r; main.post { if (started) signalSays(r, at, late) } }
         }

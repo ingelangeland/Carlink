@@ -200,3 +200,41 @@ class ReverseTrace {
         return "$g, $s"
     }
 }
+
+/**
+ * Den svarte flaten mellom ryggekameraet og CarLink (eier, 26. desember 2026, PLAN 2.43): når den får vises, og når den må bort. Kalles fra
+ * flere tråder: lesetråden sier R direkte, så flaten er borte selv om skjermtråden er opptatt med å tegne CarLink.
+ */
+class ReverseBlack {
+    enum class State { OFF, READY, BLACK, FADING }
+    @get:Synchronized var state = State.OFF; private set
+    private var inR = false
+    private var shownAt = 0L
+
+    /** Bilen sier R. Gir true når flaten dekker noe nå og må bort straks. */
+    @Synchronized fun reverse(): Boolean { inR = true; return away() }
+    /** Siste ord fra bilen er «ute av R». */
+    @Synchronized fun out() { inR = false }
+    /** Vinduet er laget, usynlig. */
+    @Synchronized fun ready() { if (state == State.OFF) state = State.READY }
+    /** CarLink ber om skjermen nå. false: ikke klar, eller R er alt meldt igjen. */
+    @Synchronized fun show(now: Long): Boolean {
+        if (state != State.READY || inR) return false
+        state = State.BLACK; shownAt = now
+        return true
+    }
+    /** CarLink er tegnet: ton bort. */
+    @Synchronized fun drawn(): Boolean { if (state != State.BLACK) return false; state = State.FADING; return true }
+    /** Tidsgrensen, uansett hva som ellers skjer. */
+    @Synchronized fun expired(now: Long): Boolean = now - shownAt >= MAX_MS && away()
+    /** Bort nå. Gir true når den dekket noe. */
+    @Synchronized fun away(): Boolean { if (!covers) return false; state = State.OFF; return true }
+    /** Vinduet er tatt ned uten å ha vært i bruk. */
+    @Synchronized fun dropped() { state = State.OFF }
+    private val covers get() = state == State.BLACK || state == State.FADING
+
+    companion object {
+        const val MAX_MS = 1000L
+        const val FADE_MS = 200L
+    }
+}
