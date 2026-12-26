@@ -143,6 +143,8 @@ Loggen først. `adb install -r -d`, ingen tvungen stopp, se etter «mouse servic
 | N7 | Zoom i Classic, new menu | klokka, en favoritt, forrige/play/neste | vokser én gang per tur, ser ellers ut som før |
 | R10 | Kjøretur, så Send log to Claude | kjører som vanlig | ingen «SAFETY» uten grunn, ingen tall verre enn 3.10.0 |
 
+**Resultat 26. des. 23:27–23:38:** N1–N3 og N5–N7 bestått, og N4 med dør. Ikke prøvd: N4 fra Maps, og «An app …» i N6 (sett i simuleringen). Gjenstår: R10.
+
 ## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
 - Punkt 8: skjermens klokke hopper ca. 3 min tilbake ved start. Bruk CarLinks egne tellere, ikke klokkeslettene. Ta hele systemloggen straks etterpå.
