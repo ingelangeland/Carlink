@@ -28,7 +28,7 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 
 ## Venter på eieren
 - Kort bil-økt 3 når det passer («i bilen»).
-- Menyene (2.37): eieren sa «Ja, bygg begge» 26. des. Bygges hos `showroom-1-meny` på `bil-menyer`, til versjonen etter 3.11.0.
+- Menyene (2.37) trenger ingenting fra eieren nå: bygget på `bil-menyer` 91b4dfb, lest, «PUSH» gitt 26. des., full simulering følger. Egen bilprøve etter 3.11.0.
 
 ## Etter 3.11.0
 Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), de nye menyene i Classic og Showroom (2.37), musikksiden med kart (2.26, tegning låst) og
