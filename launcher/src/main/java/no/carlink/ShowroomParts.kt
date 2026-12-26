@@ -30,7 +30,8 @@ import kotlin.math.min
  * Veksten til én knapp. Flaten som trykkes står helt stille – bare det som tegnes i den vokser: hele innholdet ([whole]) eller delene i [parts].
  * Ingenting kjører når musa er i ro.
  */
-class Growth(private val v: View, private val whole: Float = 0f, private val fromLeft: Boolean = false) {
+class Growth(private val v: View, private val whole: Float = 0f, private val fromLeft: Boolean = false,
+             /** Får veksten (0–1) i stedet: [v] tegnes da ikke på nytt. */ private val put: ((Float) -> Unit)? = null) {
     private class Part(val v: View, val by: Float, val fromLeft: Boolean)
     private val parts = ArrayList<Part>(2)
     var plate: Plate? = null
@@ -60,6 +61,7 @@ class Growth(private val v: View, private val whole: Float = 0f, private val fro
     /** Sett veksten rett til [g]. (Het «to»: inni [tick] ble det Kotlins eget «to», som bare lager et par, og ingenting vokste.) */
     fun grow(g: Float) {
         grown = g
+        put?.let { it(hot); return }
         for (p in parts) {
             val s = 1 + p.by * hot
             p.v.pivotX = if (p.fromLeft) 0f else p.v.width / 2f; p.v.pivotY = p.v.height / 2f

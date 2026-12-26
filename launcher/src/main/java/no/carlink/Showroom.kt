@@ -98,7 +98,10 @@ object Showroom {
     /** Gulvet i menyen: svart, med et svakt skjær nederst (der bilen står). Tegnet i kode – ikke klippet fra et bilde. */
     fun menuFloor(): Drawable = Floor(intArrayOf(0, 0, 6, 18, 25, 28, 25).map { grey(it) }.toIntArray(), floatArrayOf(0f, 0.83f, 0.865f, 0.895f, 0.93f, 0.965f, 1f))
     /** Gulvet i All apps og «What is wrong?». */
-    fun roomFloor(): Drawable = Floor(intArrayOf(grey(0), grey(0), 0xFF19191B.toInt()), floatArrayOf(0f, 0.45f, 1f))
+    fun roomFloor(): Drawable = Floor(intArrayOf(grey(0), grey(0), ROOM_LOW), floatArrayOf(0f, ROOM_FROM, 1f))
+    private const val ROOM_LOW = 0xFF19191B.toInt(); private const val ROOM_FROM = 0.45f
+    /** Fargen på det gulvet, [y] = 0 øverst og 1 nederst. */
+    fun roomAt(y: Float) = ColorUtils.blendARGB(grey(0), ROOM_LOW, ((y - ROOM_FROM) / (1 - ROOM_FROM)).coerceIn(0f, 1f))
     private fun grey(v: Int) = 0xFF000000.toInt() or (v shl 16) or (v shl 8) or v
 
     private class Floor(private val colors: IntArray, private val at: FloatArray) : Drawable() {
@@ -358,7 +361,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
         /** Hvor langt den har vokst, 0–1. */
         var grown = 0f
         override var under = false
-            set(v) { if (field != v) { field = v; pane.invalidate(); pane.stirred(this, false) } }
+            set(v) { if (field != v) { field = v; pane.woken(this) } }
         val wanted get() = if (under || isPressed) 1f else 0f
         val eased get() = 1 - (1 - grown) * (1 - grown)
         override fun onHoverChanged(hovered: Boolean) {
@@ -372,7 +375,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
         }
         /** Android legger selve trykket i kø; går ikke det, utføres det med en gang (View.onTouchEvent). */
         override fun post(r: Runnable) = if (letGo) false else super.post(r)
-        override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) { pane.invalidate(); pane.stirred(this, false) } }
+        override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) { pane.woken(this) } }
     }
 
     /** Ny knapp. Står det en med samme navn på samme sted fra før (siden er bare tegnet på nytt), fortsetter den der den var. */
@@ -395,6 +398,8 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     /** Knappene har flyttet seg uten ny layout (rulling, linjen som går til toppen). */
     fun shifted() = Hover.changed()
 
+    /** Knappen skal begynne å vokse eller krympe. */
+    internal open fun woken(h: Hot) { invalidate(); stirred(h, false) }
     /** Knappen vokser eller krymper: det som er tegnet for den et annet sted enn i [paint], må tegnes på nytt nå, eller i neste bilde ([next]). */
     internal open fun stirred(h: Hot, next: Boolean) {}
 
@@ -430,17 +435,21 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     /** Veksten: 0,14 s, og ingenting tegnes når musa er i ro. */
     private fun step() {
         val now = android.view.animation.AnimationUtils.currentAnimationTimeMillis()
-        val by = if (Showroom.moves(context)) (now - steppedAt).coerceIn(8, 32) / 140f else 1f
+        val by = pace(steppedAt, now)
         steppedAt = now
         var more = false
-        for (h in hots) {
-            val to = h.wanted
-            if (h.grown == to) continue
-            h.grown = if (to > h.grown) min(to, h.grown + by) else max(to, h.grown - by)
-            if (h.grown != to) { more = true; stirred(h, true) }
-        }
+        for (h in hots) if (grow(h, by)) { more = true; stirred(h, true) }
         if (more) postInvalidateOnAnimation()
     }
+    /** Ett steg. Gir true når den ikke er framme ennå. */
+    protected fun grow(h: Hot, by: Float): Boolean {
+        val to = h.wanted
+        if (h.grown == to) return false
+        h.grown = if (to > h.grown) min(to, h.grown + by) else max(to, h.grown - by)
+        return h.grown != to
+    }
+    /** Så langt den vokser i dette bildet. */
+    protected fun pace(since: Long, now: Long) = if (Showroom.moves(context)) (now - since).coerceIn(8, 32) / 140f else 1f
 
     protected abstract fun paint(c: Canvas)
 }

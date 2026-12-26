@@ -56,6 +56,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     /** Utseendet Showroom: de samme delene på de samme plassene, tegnet av ShowroomHome.kt. */
     private val sr = CarLook.showroom(ctx)
     /** Ikonene øverst: de frittstående (HomeIcon) eller de runde knappene. Velges for seg i begge utseendene. */
+    /** Classic med den nye menyen: klokka, favorittene og musikknappene vokser under musa, som i Showroom. Ellers er alt som i Classic. */
+    private val grows = CarLook.newMenu(ctx)
     private val floating = CarLook.floatingIcons(ctx)
     /** Settes av [sizeIcons]. Må stå før init, ellers nullstilles den etterpå. */
     private var iconSize = IconSize.NORMAL
@@ -132,9 +134,14 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
 
-    private val clockCard: LinearLayout = if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else LinearLayout(ctx)
+    private val clockCard: LinearLayout = if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else if (grows) StillRow(ctx, ::growClock) else LinearLayout(ctx)
     private val timeTv = TextClock(ctx)
     private val dateTv = TextClock(ctx)
+    /** Alt på kortet samlet, fra venstre kant. Det mørke feltet bak står. */
+    private fun growClock(card: StillRow, hot: Float) {
+        val s = 1 + 0.05f * hot
+        for (i in 0 until card.childCount) card.getChildAt(i).let { it.pivotX = -it.left.toFloat(); it.pivotY = card.height / 2f - it.top; it.scaleX = s; it.scaleY = s }
+    }
     private var favPills: List<View> = emptyList()
     private val accentLine = View(ctx)
     private val sourceTv = ctx.label("", 11f, C.ACCENT, true).apply { letterSpacing = 0.08f }
@@ -274,11 +281,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         playBtn.apply {
             setImageResource(R.drawable.ic_play)
             setPadding(16.dp, 16.dp, 16.dp, 16.dp)
-            setOnClickListener { Hub.mediaCommand("toggle") }
+            if (!grows) setOnClickListener { Hub.mediaCommand("toggle") }
         }
         glass += Glass(playBtn, 0xFF, 30, solid = true)
         ball?.setOnClickListener { Hub.mediaCommand("toggle") }
-        bar.addView(ball ?: playBtn, lp(60.dp, 60.dp).apply { leftMargin = 8.dp; rightMargin = 8.dp })
+        if (grows) {
+            // Knappen er større enn plassen sin når den vokser. Feltet rundt har plass til det, og er det eneste som tegnes på nytt
+            val press = StillTap(ctx) { hot -> playBtn.scaleX = 1 + 0.1f * hot; playBtn.scaleY = playBtn.scaleX }
+            press.setOnClickListener { Hub.mediaCommand("toggle") }
+            bar.addView(FrameLayout(ctx).apply { for (v in listOf(playBtn, press)) addView(v, FrameLayout.LayoutParams(60.dp, 60.dp, Gravity.CENTER)) }, lp(60.dp + 2 * 8.dp, MATCH))
+        } else bar.addView(ball ?: playBtn, lp(60.dp, 60.dp).apply { leftMargin = 8.dp; rightMargin = 8.dp })
         bar.addView(ctrl(R.drawable.ic_next, 46) { Hub.mediaCommand("next") })
         cover.apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -779,7 +791,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (sr) HomeFavourite(context, icon, text, tintIcon).apply {
             setOnClickListener { click() }
             if (longClick != null) setOnLongClickListener { longClick(it); true }
-        } else LinearLayout(context).apply {
+        } else (if (grows) StillRow(context, ::growPill) else LinearLayout(context)).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding((4 + PILL_FEATHER).dp, 0, (10 + PILL_FEATHER).dp, 0)
@@ -797,6 +809,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             if (longClick != null) setOnLongClickListener { longClick(it); true }
             favGlass += Glass(this, 0xA6, 24, soft = true, featherDp = PILL_FEATHER)
         }
+
+    /** Merket rundt midten, og navnet fra venstre. Det mørke feltet bak står. */
+    private fun growPill(pill: StillRow, hot: Float) {
+        pill.getChildAt(0)?.apply { scaleX = 1 + 0.17f * hot; scaleY = scaleX }
+        pill.getChildAt(1)?.apply { pivotX = 0f; pivotY = height / 2f; scaleX = 1 + 0.1f * hot; scaleY = scaleX }
+    }
 
     /** [color] gjelder de frittstående. */
     private fun roundIcon(res: Int, sizeDp: Int, color: Long, click: () -> Unit): View = if (floating) HomeIcon(context, res, 0.51f, color.toInt()).apply {
@@ -816,7 +834,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
         icons += this
-    } else ImageView(context).apply {
+    } else (if (grows) StillIcon(context) else ImageView(context)).apply {
         setImageResource(res)
         setPadding(10.dp, 10.dp, 10.dp, 10.dp)
         setOnClickListener { click() }
