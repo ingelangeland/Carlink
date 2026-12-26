@@ -89,6 +89,10 @@ runs were red, mostly from our own test scripts and an Android version the car d
 4. A red run: the chat stops and reports which job, the cause with evidence, and app fault / script fault / emulator fault. It starts nothing new.
 5. The first word of a message from the coordinator is START, CHANGE, PUSH or STOP. The newest message replaces the older ones. A chat without a START
    does nothing, also not its own proposals. If messages cross, the chat stops and asks which one applies.
+6. **New or changed test scripts (owner, 26 Dec 2026: «har vert mye rødt nå, må stramme inn!»; 4 of 5 runs that day were not green, 3 of them only from our
+   test scripts).** Before a PUSH the report also shows: the time the job will take, added up, against its limit · that the script sees its own log lines after
+   every restart of the app · that the test uses the screen the way the car does (joystick in use, started like the car) · the new part tried alone first,
+   on a short lab run with only that job, before the full test. The coordinator checks these four before answering «PUSH».
 
 **Every assignment from the coordinator says (owner, 24 Dec 2026: «tydelige og konstruktive beskjeder til de andre chatene»):**
 (1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and what is only
