@@ -312,7 +312,7 @@ class ReverseRulesTest {
         val off = inReverse(); off.camera(false); assertTrue(up(off)); off.carSilent(); assertFalse(up(off))   // bilen av i revers
     }
 
-    // ---- Den svarte flaten på vei tilbake (PLAN 2.43)
+    // ---- Den svarte flaten på vei tilbake (PLAN 2.41)
     private fun covers(b: ReverseBlack) = b.state == ReverseBlack.State.BLACK || b.state == ReverseBlack.State.FADING
     private fun black(at: Long) = ReverseBlack().apply { reverse(); ready(); out(); assertTrue(show(at)) }
 

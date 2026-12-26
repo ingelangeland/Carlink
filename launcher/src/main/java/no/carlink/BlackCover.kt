@@ -18,7 +18,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 
 /**
- * Svart flate fra CarLink ber om skjermen etter rygging til CarLink er tegnet, så toner den bort (eier, 26. desember 2026, PLAN 2.43).
+ * Svart flate fra CarLink ber om skjermen etter rygging til CarLink er tegnet, så toner den bort (eier, 26. desember 2026, PLAN 2.41).
  * Reglene står i [ReverseBlack]. Vinduet har sin egen tråd: [reverse] tar det ned selv om skjermtråden er opptatt. Lages når bilen går i R, uten
  * flate på skjermen før det skal vises. Tar ikke trykk eller fokus. Ingenting lagres.
  */

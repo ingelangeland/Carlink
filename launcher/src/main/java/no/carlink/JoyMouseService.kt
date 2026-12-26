@@ -917,7 +917,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private var noiseCover: NoiseCover? = null
-    /** Svart fra kameraet slås av til CarLink er tegnet (PLAN 2.43). */
+    /** Svart fra kameraet slås av til CarLink er tegnet (PLAN 2.41). */
     @Volatile private var backCover: BlackCover? = null
     /** Bare når CarLink selv hentes, og ikke når en samtale eller en åpen dør alt vises der: de skal aldri dekkes. */
     private fun blackUntilCarLink() { if (!callShown && !(doorMask > 0 && Doors.on(this))) backCover?.show() }

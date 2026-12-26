@@ -202,7 +202,7 @@ class ReverseTrace {
 }
 
 /**
- * Den svarte flaten mellom ryggekameraet og CarLink (eier, 26. desember 2026, PLAN 2.43): når den får vises, og når den må bort. Kalles fra
+ * Den svarte flaten mellom ryggekameraet og CarLink (eier, 26. desember 2026, PLAN 2.41): når den får vises, og når den må bort. Kalles fra
  * flere tråder: lesetråden sier R direkte, så flaten er borte selv om skjermtråden er opptatt med å tegne CarLink.
  */
 class ReverseBlack {
