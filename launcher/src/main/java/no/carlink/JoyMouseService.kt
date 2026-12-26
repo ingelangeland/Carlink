@@ -161,6 +161,7 @@ open class JoyMouseService : AccessibilityService() {
         }
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
+        noiseCover = NoiseCover(this, wm!!)
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         notifWindow = NotifWindow(this, wm!!)
         Hub.clockChanged = { main.post { Brightness.tick(this) } }
@@ -195,6 +196,7 @@ open class JoyMouseService : AccessibilityService() {
         main.removeCallbacks(phoneLater); phoneWindow?.close(now = true); phoneWindow = null
         markWindow?.close(MarkSession.End.STOPPED, now = true); markWindow = null
         doorWindow?.hide(now = true); doorWindow = null
+        noiseCover?.hide(); noiseCover = null
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
@@ -385,7 +387,7 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide()
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUps.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -431,6 +433,7 @@ open class JoyMouseService : AccessibilityService() {
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
                 SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: $pkg came up"); hideBlack() }
             coverEvent(pkg, event.className?.toString())
+            reverseShown(pkg)
             if (pkg == PHONE_APP && currentPkg != PHONE_APP) phoneAppShown()
             if (pkg == CAR_SYSTEM && currentPkg != CAR_SYSTEM) {
                 if (SystemClock.elapsedRealtime() >= allowCarUntil) { carCameAt = SystemClock.elapsedRealtime(); beforeCar = currentPkg }
@@ -467,6 +470,7 @@ open class JoyMouseService : AccessibilityService() {
             if (pkg != null && pkg != "com.android.systemui" && pkg != packageName + ".none") {
                 if (pkg != CAR_SYSTEM && pkg != packageName && pkg !in otherHomes) { lastAppPkg = pkg; lastAppAt = SystemClock.elapsedRealtime() }
                 currentPkg = pkg
+                coverNoise()
             }
         }
     }
@@ -558,7 +562,7 @@ open class JoyMouseService : AccessibilityService() {
                         if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
-                        if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); Reversing.known = on; main.post { reverseChanged(on) } }
+                        if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); Reversing.known = on; main.post { cameraSays(on) } }
                         if (l.startsWith("OTHER-HOME")) {
                             AppLog.i("app", "the car screen's own home screen was stopped before it opened (${l.substringAfter("OTHER-HOME").trim()})")
                             main.post {
@@ -628,7 +632,7 @@ open class JoyMouseService : AccessibilityService() {
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
             0x34 -> { homeKeyAt = now; main.post {
                 if (state == 1) { recent.add(now, "Home"); markWindow?.close(MarkSession.End.HOME) }
-                if (!wakePress(0x34, state)) { if (state == 1) { homeInReverse = reverseNow; homeClosesWindows() }; homeButton.on(state) }
+                if (!wakePress(0x34, state)) { if (state == 1) { homeInReverse = reverseNow; homeInTail = flow.early && Reversing.camera; homeClosesWindows() }; homeButton.on(state) }
             } }
         }
     }
@@ -819,15 +823,19 @@ open class JoyMouseService : AccessibilityService() {
     private var homeInReverse = false
     /** Ett trykk på Hjem over ryggekameraet: CarLinks hjemmeskjerm så snart bilen er ute av revers. */
     private var homeAsked = false
+    /** Hjem ble trykket rett etter en tidlig retur: bilen svelger det fortsatt (kameraprogrammet er ikke ferdig). */
+    private var homeInTail = false
     private val reverseTrace = ReverseTrace()
+    private val flow = ReverseFlow()
     // Siste gir og reverssignal på lesetråden: bare endringer sendes til skjermtråden
     private var lastGear = 0
     private var lastSignal: Boolean? = null
 
     /** Ett trykk på Hjem i bilens eget bilde. Kameraet dekkes aldri: rygges det fortsatt, huskes trykket. */
     private fun homeWhileReversing() {
+        if (homeInTail && !reverseNow && !flow.active) { AppLog.i("app", "Home pressed right after reversing → CarLink's home screen"); showHome(); return }
         if (!homeInReverse || buttonFromPkg != CAR_SYSTEM) return
-        if (reverseNow || Reversing.known) {
+        if (reverseNow || Reversing.known && !flow.early) {
             homeAsked = true
             AppLog.i("app", "Home pressed while reversing – the camera stays, CarLink's home screen comes when the car is out of reverse")
         } else { AppLog.i("app", "Home pressed just before the car was out of reverse → CarLink's home screen"); showHome() }
@@ -839,9 +847,113 @@ open class JoyMouseService : AccessibilityService() {
             .putExtra("show", "home"))
     }
 
-    private fun reverseChanged(on: Boolean) {
+    // Tre kilder, én avgjørelse (ReverseFlow, PLAN 2.39)
+    private fun cameraSays(on: Boolean) {
         // I revers igjen før «ute av revers» rakk hit: kameraet skal stå, og ryggingen regnes som den samme
-        if (!on && Reversing.known) { AppLog.i("app", "out of reverse and straight in again – the camera stays"); return }
+        if (!on && Reversing.camera) { AppLog.i("app", "out of reverse and straight in again – the camera stays"); return }
+        val tail = flow.early
+        val d = flow.camera(on)
+        if (!on && tail) {
+            AppLog.i("app", "camera program out of reverse, CarLink was already asked back: ${reverseTrace.cameraOut(SystemClock.elapsedRealtime())}")
+            // Kom en dør eller en samtale i mellomtiden, ble den vist som under rygging ([Reversing.known])
+            callWindow?.reversing = false
+            doorsAfterReverse()
+        }
+        reverseDo(d)
+    }
+
+    /** [late]: meldingen er gammel. «R» er trygt å følge likevel, «ute av R» ikke. */
+    private fun gearSays(g: Int, at: Long, late: Boolean) {
+        reverseTrace.gear(g, at)?.let { AppLog.i("app", it) }
+        reverseDo(flow.gear(if (late && g != CarFrames.GEAR_R) 0 else g))
+    }
+
+    /** Ute av revers: stripen bort. Er noe fortsatt åpent, kommer det vanlige varselet. */
+    private fun doorsAfterReverse() { if (doorWindow?.strip == true) { if (doorMask > 0) showDoors(0, false) else doorWindow?.hide() } }
+
+    private fun signalSays(on: Boolean, at: Long, late: Boolean) {
+        reverseTrace.signal(on, at)?.let { AppLog.i("app", it) }
+        reverseDo(flow.signal(if (late && !on) null else on))
+    }
+
+    private fun reverseDo(d: ReverseFlow.Do) {
+        Reversing.held = flow.held
+        when (d) {
+            ReverseFlow.Do.NOTHING -> Unit
+            ReverseFlow.Do.BEGIN -> reverseChanged(true)
+            ReverseFlow.Do.BACK_EARLY -> reverseChanged(false, early = true)
+            ReverseFlow.Do.BACK -> reverseChanged(false)
+            ReverseFlow.Do.REOPEN -> {
+                AppLog.i("app", "in reverse again before the camera program was done – opening the camera")
+                reverseChanged(true, again = true)
+                openCamera(force = true)
+            }
+            ReverseFlow.Do.KEEP -> {
+                AppLog.i("app", "the camera program says out of reverse, but the car is still in R – the camera stays")
+                openCamera(force = true)           // kameraprogrammet lukker sitt vindu selv samtidig
+            }
+        }
+        coverNoise()
+        if (flow.held) { main.removeCallbacks(heldCheck); main.postDelayed(heldCheck, 1000) }
+    }
+
+    private var noiseCover: NoiseCover? = null
+    /** Støyen øverst i ryggebildet (PLAN 2.40): spørres når ryggingen eller appen som er framme, endrer seg. */
+    private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, currentPkg == CAR_SYSTEM) }
+
+    /** Så lenge kameraet bare står på bilens eget ord: er bilen stille, bestemmer kameraprogrammet igjen. */
+    private val heldCheck = object : Runnable {
+        override fun run() {
+            if (!flow.held || !started) return
+            if (Hub.parked.value || SystemClock.elapsedRealtime() - bus.lastLineAt > 10_000) {
+                AppLog.i("app", "no signals from the car while the camera was kept – the camera program decides")
+                synchronized(carState) { lastGear = 0; lastSignal = null }
+                reverseDo(flow.carSilent())
+            } else { if (cameraCheck == null) openCamera(force = false); main.postDelayed(this, 1000) }
+        }
+    }
+
+    private var cameraCheck: Runnable? = null
+    private var cameraAskedAt = -1_000_000L
+    /**
+     * Ryggekameraet fram (bilens vindu, samme åpning som ble prøvd i bilen 26. desember). Rører ikke [allowCarUntil]: det ville hindret returen
+     * etterpå. Er det ikke framme etter 0,5 s og bilen fortsatt i revers, åpnes det én gang til, da også med root.
+     */
+    private fun openCamera(force: Boolean) {
+        if (!force && (topApp() ?: currentPkg) == CAR_SYSTEM) return    // står alt: en ny åpning gir et blink
+        val asked = SystemClock.elapsedRealtime(); cameraAskedAt = asked
+        val intent = packageManager.getLaunchIntentForPackage(CAR_SYSTEM)
+        fun start() = runCatching { startActivity(intent!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
+            .onFailure { AppLog.w("app", "could not open the camera: $it") }
+        start()
+        cameraCheck?.let { main.removeCallbacks(it) }
+        val check = Runnable {
+            cameraCheck = null
+            if (!flow.active) return@Runnable
+            val front = topApp() ?: currentPkg
+            if (front == CAR_SYSTEM) { AppLog.i("app", "camera in front ${SystemClock.elapsedRealtime() - asked} ms after it was asked for (checked)"); return@Runnable }
+            AppLog.w("app", "the camera is not in front after ${SystemClock.elapsedRealtime() - asked} ms (showing: $front) – asking once more")
+            start()
+            intent?.component?.flattenToShortString()?.let { c ->
+                Thread({ if (flow.active) Root.run("am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $c -f 0x10000000", 4) }, "carlink-camera").apply { isDaemon = true; start() }
+            }
+        }
+        cameraCheck = check
+        main.postDelayed(check, 500)
+    }
+
+    /** Til loggen: når det CarLink ba om etter ryggingen, faktisk vises. */
+    private var backPkg: String? = null
+    private var backAskedAt = 0L
+    private fun reverseShown(pkg: String?) {
+        if (backPkg == null || pkg != backPkg) return
+        backPkg = null
+        val now = SystemClock.elapsedRealtime()
+        if (now - backAskedAt < 5000) AppLog.i("app", "after reversing: $pkg is showing ${now - backAskedAt} ms after it was asked for (${reverseTrace.since(now)})")
+    }
+
+    /** [early]: før kameraprogrammet. [again]: i R igjen etter en tidlig retur – samme rygging, så «fremme fra før» gjelder fortsatt. */
+    private fun reverseChanged(on: Boolean, early: Boolean = false, again: Boolean = false) {
         callWindow?.reversing = on
         if (on) phoneWindow?.close(now = true)
         if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUps.forget() }
@@ -852,20 +964,23 @@ open class JoyMouseService : AccessibilityService() {
             reverseNow = true
             homeAsked = false
             val t = SystemClock.elapsedRealtime()
-            carBeforeReverse = ReverseRules.carBefore(currentPkg == CAR_SYSTEM, justStarted(), t - carCameAt, t - reverseBackAt)
+            backPkg = null
+            if (!again) carBeforeReverse = ReverseRules.carBefore(currentPkg == CAR_SYSTEM, justStarted(), t - carCameAt, t - reverseBackAt)
             // Er noe åpent, skal du se det når du rygger – som en smal stripe, så kameraet er fritt
             if (doorMask > 0 && Doors.on(this)) showDoors(0, true) else doorWindow?.hide(now = true)
-            AppLog.i("app", "reversing")
+            AppLog.i("app", if (again) "reversing (again)" else "reversing")
             return
         }
         val had = reverseNow
         reverseNow = false
-        // Ute av revers: stripen bort. Er noe fortsatt åpent, kommer det vanlige varselet.
-        if (doorWindow?.strip == true) { if (doorMask > 0) showDoors(0, false) else doorWindow?.hide() }
+        doorsAfterReverse()
         if (had) AppLog.i("app", "out of reverse (showing: ${currentPkg ?: "?"})")
-        if (had) AppLog.i("app", "camera program out of reverse: ${reverseTrace.cameraOut(SystemClock.elapsedRealtime())}")
+        if (had && early) AppLog.i("app", "out of reverse by the car's own signals: ${reverseTrace.since(SystemClock.elapsedRealtime())}")
+        else if (had) AppLog.i("app", "camera program out of reverse: ${reverseTrace.cameraOut(SystemClock.elapsedRealtime())}")
         val asked = homeAsked; homeAsked = false
-        val after = ReverseRules.after(currentPkg == CAR_SYSTEM, asked, carBeforeReverse, SystemClock.elapsedRealtime() < allowCarUntil, callOn && !CarPhone.stayOn(this))
+        // Ba CarLink nettopp om kameraet, er det på vei fram selv om det ikke har meldt seg ennå
+        val carInFront = currentPkg == CAR_SYSTEM || had && SystemClock.elapsedRealtime() - cameraAskedAt < 1500
+        val after = ReverseRules.after(carInFront, asked, carBeforeReverse, SystemClock.elapsedRealtime() < allowCarUntil, callOn && !CarPhone.stayOn(this))
         if (after == ReverseRules.After.STAY) {
             if (had && currentPkg == CAR_SYSTEM) AppLog.i("app", "out of reverse – the car's own system stays (in front before reversing: $carBeforeReverse, call: $callOn)")
             return
@@ -873,10 +988,11 @@ open class JoyMouseService : AccessibilityService() {
         if (!prefs().getBoolean("replaceFactoryHome", true) || SystemClock.elapsedRealtime() < Hub.introUntil) return
         val now = SystemClock.elapsedRealtime()
         if (!had && now - reverseBackAt < 1500) return      // samme melding en gang til (en ny rygging skal alltid tilbake)
-        reverseBackAt = now
+        reverseBackAt = now; backAskedAt = now; backPkg = packageName
         if (after == ReverseRules.After.HOME) { AppLog.i("app", "out of reverse → CarLink's home screen (Home was pressed)"); showHome(); return }
         val app = beforeCar?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
+        if (app != null) backPkg = beforeCar
         AppLog.i("app", "out of reverse → ${if (app != null) beforeCar else "CarLink"}")
         runCatching {
             startActivity((app ?: android.content.Intent(this, ReceiverActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
@@ -1396,6 +1512,18 @@ open class JoyMouseService : AccessibilityService() {
         if (seen.size < 12 && seen.add(s)) AppLog.i("buttons", "car signal: $s")
     }
 
+    private val carState = Any()
+    /** Girspaken og bilens reverssignal (lesetråden): bare endringer til skjermtråden. En sen «ute av R» regnes som ukjent til neste melding. */
+    private fun carReverse(b: IntArray, late: Boolean) {
+        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b)
+        if (g == 0 && r == null) return
+        val at = SystemClock.elapsedRealtime()
+        synchronized(carState) {
+            if (g != 0 && g != lastGear) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
+            if (r != null && r != lastSignal) { lastSignal = if (late && !r) null else r; main.post { if (started) signalSays(r, at, late) } }
+        }
+    }
+
     /** Én melding fra bilen. Hva den betyr, står i CarFrames (testet på ekte meldinger); her bestemmes hva CarLink gjør med den. */
     private fun parse(line: String) {
         val text = CarFrames.payload(line) ?: return
@@ -1406,6 +1534,7 @@ open class JoyMouseService : AccessibilityService() {
         bus.lastLineAt = SystemClock.elapsedRealtime()
         // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
         val late = bus.tooLate(line)
+        carReverse(b, late)
         if (late && b[0] != 0x0a) return
         if (atStart.waiting && !late && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { carSignalAtStart() }
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
@@ -1428,9 +1557,6 @@ open class JoyMouseService : AccessibilityService() {
         // Lyden i bilen: 2a 0a 07 00 XX – XX er volumet, pluss 0x80 når lyden er slått av (play/pause i midtkonsollen)
         CarFrames.muted(b)?.let { m -> if (m != mute.muted) main.post { mute.carMute(m) } }
         CarFrames.doors(b).let { d -> if (d >= 0) { val m = d and Doors.ALL; main.post { doorsChanged(m) } } }
-        // Girspaken og bilens reverssignal: bare til loggen (kameraprogrammet bestemmer, se ReverseRules)
-        CarFrames.gear(b).let { g -> if (g != 0 && g != lastGear) { lastGear = g; val at = SystemClock.elapsedRealtime(); main.post { reverseTrace.gear(g, at)?.let { AppLog.i("app", it) } } } }
-        CarFrames.reverseSignal(b)?.let { r -> if (r != lastSignal) { lastSignal = r; val at = SystemClock.elapsedRealtime(); main.post { reverseTrace.signal(r, at)?.let { AppLog.i("app", it) } } } }
         when (CarFrames.kind(b)) {
             // Trykk-melding (byte 8 = 0): ta fokus før bilens Enter kommer
             CarFrames.STICK_TOUCH -> if (wanted(this)) {
