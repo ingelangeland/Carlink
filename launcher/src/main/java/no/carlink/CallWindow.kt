@@ -78,6 +78,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         box.alpha = 0f
         if (runCatching { wm.addView(box, p) }.isFailure) { detach(b); return false }
         view = box; lp = p; back = b
+        if (DemoFeeder.active) AppLog.i("ui", "call window shown")      // simuleringen ser at vinduet virkelig kom
         b.dimTarget = wantDim(); b.dim = if (b.dimTarget) 1f else 0f
         for (v in listOf(b, box)) v.animate().alpha(1f).setDuration(FADE).start()
         box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> back?.let { s -> s.post { s.invalidate() } } }
@@ -133,6 +134,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         view = null; lp = null; back = null
         b?.let { fadeOut(it) }
         if (v == null) return
+        if (DemoFeeder.active) AppLog.i("ui", "call window gone")
         disable(v)
         fadeOut(v)
     }

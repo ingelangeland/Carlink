@@ -22,6 +22,9 @@ least 'menu glide Joystick · Pointer · Button highlight → Joystick · Pointe
 least 'ui: back → the choice closed' 1 "Tilbake fra valgene"
 least 'ui: Menu style: Original' 1 "tilbake til den originale med ett trykk"
 least 'look: Classic$' 1 "den originale er i bruk igjen"
+# Samtalen må ha kommet mens valgene var åpne, og valgene må stå der etterpå, så Tilbake lukker dem
+n=$(echo "$L" | awk '/menu glide .* → Joystick · Pointer · Button highlight:/{s=1;next} /menu glide|ui: home\r?$/{s=0} s==1&&/ui: call window shown/{s=2;next} s==2&&/ui: call window gone/{s=3;next} /ui: back → the choice closed/{if(s==3)n++;s=0} END{print n+0}')
+if [ "$n" -ge 1 ]; then echo "  OK   samtale med valgene åpne: $n"; else echo "  FEIL samtale med valgene åpne: $n (vinduet kom ikke, eller valgene ble borte)"; ok=0; fi
 none 'ui: Button sound' "Tilbake endret ingenting"
 none 'caught WARN' "feil fanget"
 if [ -z "$RC" ] || [ -z "$RN" ]; then echo "  FEIL bilder tegnet i ro: ikke målt"; ok=0

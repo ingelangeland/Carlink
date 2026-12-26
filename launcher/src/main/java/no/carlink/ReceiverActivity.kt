@@ -587,7 +587,12 @@ class ReceiverActivity : AppCompatActivity() {
             val pkg = i.getStringExtra("hidedemo").orEmpty()
             JoyMouseService.instance?.openHidden(pkg) { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }, 3000)
-        val show = i.getStringExtra("show") ?: return
+        val show = i.getStringExtra("show")
+        if (show == null) {
+            // Simuleringen: bare samtalen, uten at noe som er åpent, lukkes
+            if (DemoFeeder.active && i.hasExtra("phonedemo")) DemoFeeder.phoneDemo(i.getStringExtra("phonedemo").orEmpty())
+            return
+        }
         DemoFeeder.showNav = show == "nav"
         DemoFeeder.longNav = i.getBooleanExtra("navlong", false)
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)

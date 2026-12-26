@@ -35,6 +35,7 @@ adb shell input tap 727 39;          shot 28x-showroom-linjen-bytter 2
 page JOYSTICK Pointer; sleep 3; adb shell input tap 1400 340; sleep 2
 at --es phonedemo ring;              shot 28y-showroom-valg-samtale 3
 at --es phonedemo none;              shot 28z-showroom-valg-etter-samtale 2
+back; sleep 1                        # valgene står der fortsatt: Tilbake lukker dem
 page JOYSTICK 'Car buttons';         shot 28h-showroom-bilknapper 3
 adb shell input swipe 1200 600 1200 200 600
                                      shot 28i-showroom-bilknapper-rullet 2
@@ -149,6 +150,7 @@ back;                                shot 34h-classic-ny-valg-tilbake 2
 adb shell input tap 1535 300; sleep 2
 at --es phonedemo ring;              shot 34i-classic-ny-valg-samtale 3
 at --es phonedemo none;              shot 34j-classic-ny-valg-etter-samtale 2
+back; sleep 1
 # Rulling med musa over kolonnen til venstre
 page JOYSTICK 'Car buttons'; sleep 3; adb shell input swipe 236 600 236 250 600
                                      shot 34k-classic-ny-rullet 2

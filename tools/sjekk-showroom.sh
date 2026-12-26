@@ -24,6 +24,9 @@ least 'ui: Button highlight: High' 1 "lyset på knappene valgt på slideren"
 least 'ui: back → the choice closed' 1 "Tilbake fra valgene"
 least 'ui: Text and button size: Large' 1 "tekststørrelsen valgt på slideren"
 least 'ui: Theme: Classic' 1 "utseendet byttet med ett trykk på raden"
+# Samtalen må ha kommet mens valgene var åpne, og valgene må stå der etterpå, så Tilbake lukker dem
+n=$(echo "$L" | awk '/menu glide .* → Joystick · Pointer · Button highlight:/{s=1;next} /menu glide|ui: home\r?$/{s=0} s==1&&/ui: call window shown/{s=2;next} s==2&&/ui: call window gone/{s=3;next} /ui: back → the choice closed/{if(s==3)n++;s=0} END{print n+0}')
+if [ "$n" -ge 1 ]; then echo "  OK   samtale med valgene åpne: $n"; else echo "  FEIL samtale med valgene åpne: $n (vinduet kom ikke, eller valgene ble borte)"; ok=0; fi
 n=$(count 'ui: Button sound'); if [ "$n" = 0 ]; then echo "  OK   Tilbake endret ingenting"; else echo "  FEIL Tilbake endret lyden: $n"; ok=0; fi
 n=$(count 'caught WARN'); if [ "$n" = 0 ]; then echo "  OK   feil fanget: 0"; else echo "  FEIL feil fanget: $n"; ok=0; fi
 # I ro skal Showroom ikke tegne mer enn Classic (noen få bilder av tilfeldige grunner er lov: 1 i sekundet)
