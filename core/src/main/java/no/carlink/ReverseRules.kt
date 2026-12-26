@@ -22,6 +22,12 @@ object ReverseRules {
         else -> After.BACK
     }
 
+    /**
+     * Står kameraet fremme, eller er det på vei? Et raskt skift kan være ute av R 0,2 s etter at kameraet ble bedt om (26. desember 16:53:59 og
+     * 16:54:16), før vinduet har meldt seg: da må CarLink også be om skjermen. [sinceOpened]: ms siden kameraprogrammet eller CarLink åpnet det.
+     */
+    fun cameraThere(carInFront: Boolean, wasReversing: Boolean, sinceOpened: Long): Boolean = carInFront || wasReversing && sinceOpened < 1500
+
     /** Så mange skjermpunkter øverst i ryggebildet er støy (px, målt på 1920×720). */
     const val NOISE_PX = 6
 
@@ -41,10 +47,13 @@ object ReverseRules {
  * Når ryggekameraet skal stå (PLAN 2.39). Tre kilder: kameraprogrammet (com.spd.dvr), girspaken og bilens reverssignal. Kameraprogrammet sier
  * «ute» 0,4–1,1 s etter reverssignalet, og sier trolig ikke fra på nytt om bilen er i R igjen før det. Derfor:
  *  - inn i revers: kameraprogrammet, som før
- *  - ut: når både giret er ute av R og signalet er av, og begge er sett «på» i denne ryggingen. Ellers når kameraprogrammet sier det
+ *  - ut: med en gang giret er ute av R (eier, 26. desember 2026, PLAN 2.41), når begge er sett «på» i denne ryggingen og signalet er kjent –
+ *    uten det finnes ingen sikring. Ellers når kameraprogrammet sier det
+ *  - sikring mot én feil girmelding (bilen sender bare én per skift): er signalet på [RESCUE_MS] etter turen tilbake ([overdue]), eller går det av
+ *    og på, vises kameraet igjen. Høyst én gang per tur ut av R. Så går CarLink tilbake når signalet er av eller giret sier ute av R en gang til
  *  - tilbake i R (gir eller signal) før kameraprogrammet har sagt «ute»: kameraet åpnes med en gang
  *  - kameraprogrammet sier «ute» mens giret eller signalet sier R: kameraet står
- * Uten Android og uten tider: bare rekkefølgen teller. Bare på skjermtråden.
+ * Uten Android og uten tider ([overdue] kalles utenfra): bare rekkefølgen teller. Bare på skjermtråden.
  */
 class ReverseFlow {
     enum class Do {
@@ -65,6 +74,14 @@ class ReverseFlow {
     private var signal: Boolean? = null
     private var sawR = false
     private var sawOn = false
+    /** Tilbake på girets ord mens signalet ennå sier R: [overdue] skal spørres om [RESCUE_MS]. */
+    var watch = false; private set
+    /** Sikringen er brukt siden giret sist sa R. */
+    private var rescued = false
+    /** Kameraet står fordi sikringen hentet det: da trengs giret meldt en gang til (også uendret), eller signalet av. */
+    val rescue get() = active && rescued
+    /** Giret sier R, eller signalet gjør det før giret er sett (CarLink startet i R). Til Meny-knappen, også når ryggingen ikke er meldt. */
+    val inR get() = gear == CarFrames.GEAR_R || gear == 0 && signal == true
 
     /** Bilen selv sier R (minst én av kildene). */
     val carSaysR get() = gear == CarFrames.GEAR_R || signal == true
@@ -74,9 +91,9 @@ class ReverseFlow {
     fun camera(on: Boolean): Do {
         camera = on
         if (on) {
-            early = false
+            early = false; watch = false
             if (active) return Do.NOTHING
-            active = true; seen()
+            active = true; rescued = false; seen()
             return Do.BEGIN
         }
         if (early) { early = false; return Do.NOTHING }          // vi er alt tilbake: ikke et bytte til
@@ -87,14 +104,26 @@ class ReverseFlow {
     }
 
     /** Girspaken. 0 = ukjent (en stilling som kom for sent til å stole på). */
-    fun gear(g: Int): Do { gear = g; return car() }
+    fun gear(g: Int): Do {
+        gear = g
+        if (g == CarFrames.GEAR_R) rescued = false
+        else if (g != 0 && rescue) return back()                  // ute av R, meldt for andre gang
+        return car(false)
+    }
 
     /** Bilens reverssignal. null = ukjent. */
-    fun signal(on: Boolean?): Do { signal = on; return car() }
+    fun signal(on: Boolean?): Do {
+        val turnedOn = on == true && signal != true
+        signal = on
+        return car(turnedOn)
+    }
+
+    /** [RESCUE_MS] er gått siden CarLink kom tilbake på girets ord. Er signalet fortsatt på, var girmeldingen kanskje feil: kameraet fram. */
+    fun overdue(): Do = if (!active && watch && signal == true) reopen(true) else Do.NOTHING
 
     /** Ingen meldinger fra bilen lenger: girspaken og signalet kan ikke stoles på, og kameraprogrammet bestemmer alene. */
     fun carSilent(): Do {
-        gear = 0; signal = null
+        gear = 0; signal = null; watch = false
         if (!held) return Do.NOTHING
         active = false
         return Do.BACK
@@ -102,20 +131,37 @@ class ReverseFlow {
 
     private fun seen() { sawR = gear == CarFrames.GEAR_R; sawOn = signal == true }
 
-    private fun car(): Do {
+    /** Tilbake til CarLink. Har kameraprogrammet ikke sagt «ute» ennå, er vi tidlig ute. */
+    private fun back(): Do {
+        active = false; early = camera; watch = signal == true && !rescued
+        return if (early) Do.BACK_EARLY else Do.BACK
+    }
+
+    private fun reopen(byRescue: Boolean): Do {
+        early = false; watch = false; active = true; rescued = byRescue; seen()
+        return Do.REOPEN
+    }
+
+    /** [turnedOn]: signalet gikk nettopp på. Er det bare fortsatt på etter turen tilbake, er det etterslep (0,2–1,1 s), ikke revers. */
+    private fun car(turnedOn: Boolean): Do {
         if (active) {
             if (gear == CarFrames.GEAR_R) sawR = true
             if (signal == true) sawOn = true
-            if (carSaysR) return Do.NOTHING
-            // Kameraprogrammet har alt sagt «ute», og nå sier bilen heller ikke R lenger
-            if (held) { active = false; return Do.BACK }
-            if (gear == 0 || signal != false || !sawR || !sawOn) return Do.NOTHING     // mangler eller usikkert: vent på kameraprogrammet
-            active = false; early = true
-            return Do.BACK_EARLY
+            if (gear == CarFrames.GEAR_R) return Do.NOTHING
+            if (rescued) return if (signal == false || held && !carSaysR) back() else Do.NOTHING
+            if (gear != 0 && signal != null && sawR && sawOn) return back()
+            // Mangler eller usikkert: kameraprogrammet bestemmer, men har det alt sagt «ute», venter vi bare på bilen
+            return if (held && !carSaysR) back() else Do.NOTHING
         }
-        if (!early || !carSaysR) return Do.NOTHING
-        early = false; active = true; seen()
-        return Do.REOPEN
+        if (watch && signal != true) { watch = false; if (!early) return Do.NOTHING }
+        if (!early && !watch) return Do.NOTHING
+        if (gear == CarFrames.GEAR_R) return reopen(false)
+        return if (turnedOn && !rescued) reopen(true) else Do.NOTHING
+    }
+
+    companion object {
+        /** Signalet går av 0,2–1,1 s etter giret (33 skift 20.–26. desember 2026, ett på 4,0 s). */
+        const val RESCUE_MS = 1500L
     }
 }
 
@@ -137,7 +183,8 @@ class ReverseTrace {
     fun signal(on: Boolean, at: Long): String? {
         if (on == signal) return null
         val first = signal == null; signal = on; signalAt = at
-        return if (first && !on) null else "the car's reverse signal ${if (on) "on" else "off"}"
+        val lag = if (!on && gear != 0 && gear != CarFrames.GEAR_R) ", ${at - gearAt} ms after gear ${CarFrames.gearName(gear)}" else ""
+        return if (first && !on) null else "the car's reverse signal ${if (on) "on" else "off"}$lag"
     }
 
     /** Hvor lenge siden giret og signalet endret seg, i ms (til loggen når CarLink ber om skjermen, og når den vises). */

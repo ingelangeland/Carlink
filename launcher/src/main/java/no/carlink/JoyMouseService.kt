@@ -754,7 +754,7 @@ open class JoyMouseService : AccessibilityService() {
         override fun pressedIn(pkg: String?) { buttonFromPkg = pkg }
         override fun run(v: String) = MenuButton.run(this@JoyMouseService, v, this@JoyMouseService)
         override fun homeLeftToCar() = this@JoyMouseService.homeWhileReversing()
-        override fun cameraStays() = reverseNow || Reversing.known && !flow.early
+        override fun cameraStays() = reverseNow || Reversing.known && !flow.early || flow.inR
         override fun windowOpen() = markWindow?.isOpen == true || phoneWindow?.isOpen == true || notifWindow?.showing == true
     }
     private val menuButton = CarButton(buttonHost, "Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG, backOutsideHome = true)
@@ -832,6 +832,8 @@ open class JoyMouseService : AccessibilityService() {
     // Siste gir og reverssignal på lesetråden: bare endringer sendes til skjermtråden
     private var lastGear = 0
     private var lastSignal: Boolean? = null
+    /** Sikringen viser kameraet: da skal også et uendret gir (det gjentas hvert 17. sekund) til skjermtråden. */
+    @Volatile private var gearRepeats = false
 
     /** Ett trykk på Hjem i bilens eget bilde. Kameraet dekkes aldri: rygges det fortsatt, huskes trykket. */
     private fun homeWhileReversing() {
@@ -867,7 +869,7 @@ open class JoyMouseService : AccessibilityService() {
     /** [late]: meldingen er gammel. «R» er trygt å følge likevel, «ute av R» ikke. */
     private fun gearSays(g: Int, at: Long, late: Boolean) {
         reverseTrace.gear(g, at)?.let { AppLog.i("app", it) }
-        reverseDo(flow.gear(if (late && g != CarFrames.GEAR_R) 0 else g))
+        reverseDo(flow.gear(if (late && g != CarFrames.GEAR_R) 0 else g), "the gear lever")
     }
 
     /** Ute av revers: stripen bort. Er noe fortsatt åpent, kommer det vanlige varselet. */
@@ -875,18 +877,26 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun signalSays(on: Boolean, at: Long, late: Boolean) {
         reverseTrace.signal(on, at)?.let { AppLog.i("app", it) }
-        reverseDo(flow.signal(if (late && !on) null else on))
+        reverseDo(flow.signal(if (late && !on) null else on), "the reverse signal")
     }
 
-    private fun reverseDo(d: ReverseFlow.Do) {
+    /** Sikringen mot én feil girmelding (PLAN 2.41): er reverssignalet fortsatt på 1,5 s etter turen tilbake, vises kameraet igjen. */
+    private val gearWrong = Runnable { if (started && !Hub.parked.value) reverseDo(flow.overdue(), "the check after ${ReverseFlow.RESCUE_MS} ms") }
+
+    /** [by]: hva som utløste det, til loggen. */
+    private fun reverseDo(d: ReverseFlow.Do, by: String = "the camera program") {
         Reversing.held = flow.held
+        gearRepeats = flow.rescue
+        if (d != ReverseFlow.Do.NOTHING) main.removeCallbacks(gearWrong)
+        if (d != ReverseFlow.Do.NOTHING && flow.watch) main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
         when (d) {
             ReverseFlow.Do.NOTHING -> Unit
             ReverseFlow.Do.BEGIN -> reverseChanged(true)
-            ReverseFlow.Do.BACK_EARLY -> reverseChanged(false, early = true)
-            ReverseFlow.Do.BACK -> reverseChanged(false)
+            ReverseFlow.Do.BACK_EARLY -> reverseChanged(false, by)
+            ReverseFlow.Do.BACK -> reverseChanged(false, by)
             ReverseFlow.Do.REOPEN -> {
-                AppLog.i("app", "in reverse again before the camera program was done – opening the camera")
+                if (flow.rescue && by != "the reverse signal") AppLog.w("app", "SAFETY: the gear says out of reverse, but the car's reverse signal is on (${reverseTrace.since(SystemClock.elapsedRealtime())}) – opening the camera again ($by)")
+                else AppLog.i("app", "in reverse again before the camera program was done ($by) – opening the camera")
                 reverseChanged(true, again = true)
                 openCamera(force = true)
             }
@@ -954,8 +964,8 @@ open class JoyMouseService : AccessibilityService() {
         if (now - backAskedAt < 5000) AppLog.i("app", "after reversing: $pkg is showing ${now - backAskedAt} ms after it was asked for (${reverseTrace.since(now)})")
     }
 
-    /** [early]: før kameraprogrammet. [again]: i R igjen etter en tidlig retur – samme rygging, så «fremme fra før» gjelder fortsatt. */
-    private fun reverseChanged(on: Boolean, early: Boolean = false, again: Boolean = false) {
+    /** [by]: hva som avgjorde turen tilbake. [again]: i R igjen etter en tidlig retur – samme rygging, så «fremme fra før» gjelder fortsatt. */
+    private fun reverseChanged(on: Boolean, by: String = "", again: Boolean = false) {
         callWindow?.reversing = on
         if (on) phoneWindow?.close(now = true)
         if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUps.forget() }
@@ -967,6 +977,7 @@ open class JoyMouseService : AccessibilityService() {
             homeAsked = false
             val t = SystemClock.elapsedRealtime()
             backPkg = null
+            if (!again) reverseBeganAt = t
             if (!again) carBeforeReverse = ReverseRules.carBefore(currentPkg == CAR_SYSTEM, justStarted(), t - carCameAt, t - reverseBackAt)
             // Er noe åpent, skal du se det når du rygger – som en smal stripe, så kameraet er fritt
             if (doorMask > 0 && Doors.on(this)) showDoors(0, true) else doorWindow?.hide(now = true)
@@ -977,11 +988,11 @@ open class JoyMouseService : AccessibilityService() {
         reverseNow = false
         doorsAfterReverse()
         if (had) AppLog.i("app", "out of reverse (showing: ${currentPkg ?: "?"})")
-        if (had && early) AppLog.i("app", "out of reverse by the car's own signals: ${reverseTrace.since(SystemClock.elapsedRealtime())}")
+        if (had && by != "the camera program") AppLog.i("app", "out of reverse by $by: ${reverseTrace.since(SystemClock.elapsedRealtime())}")
         else if (had) AppLog.i("app", "camera program out of reverse: ${reverseTrace.cameraOut(SystemClock.elapsedRealtime())}")
         val asked = homeAsked; homeAsked = false
-        // Ba CarLink nettopp om kameraet, er det på vei fram selv om det ikke har meldt seg ennå
-        val carInFront = currentPkg == CAR_SYSTEM || had && SystemClock.elapsedRealtime() - cameraAskedAt < 1500
+        // Er kameraet nettopp bedt om, er det på vei fram selv om det ikke har meldt seg ennå
+        val carInFront = ReverseRules.cameraThere(currentPkg == CAR_SYSTEM, had, SystemClock.elapsedRealtime() - maxOf(cameraAskedAt, reverseBeganAt))
         val after = ReverseRules.after(carInFront, asked, carBeforeReverse, SystemClock.elapsedRealtime() < allowCarUntil, callOn && !CarPhone.stayOn(this))
         if (after == ReverseRules.After.STAY) {
             if (had && currentPkg == CAR_SYSTEM) AppLog.i("app", "out of reverse – the car's own system stays (in front before reversing: $carBeforeReverse, call: $callOn)")
@@ -992,16 +1003,20 @@ open class JoyMouseService : AccessibilityService() {
         if (!had && now - reverseBackAt < 1500) return      // samme melding en gang til (en ny rygging skal alltid tilbake)
         reverseBackAt = now; backAskedAt = now; backPkg = packageName
         if (after == ReverseRules.After.HOME) { AppLog.i("app", "out of reverse → CarLink's home screen (Home was pressed)"); showHome(); return }
-        val app = beforeCar?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
+        // Har kameraet ikke meldt seg ennå, er appen som sto der, fortsatt den nåværende
+        val before = if (currentPkg == CAR_SYSTEM) beforeCar else currentPkg
+        val app = before?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
-        if (app != null) backPkg = beforeCar
-        AppLog.i("app", "out of reverse → ${if (app != null) beforeCar else "CarLink"}")
+        if (app != null) backPkg = before
+        AppLog.i("app", "out of reverse → ${if (app != null) before else "CarLink"}")
         runCatching {
             startActivity((app ?: android.content.Intent(this, ReceiverActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
     }
     private var reverseBackAt = -1_000_000L
+    /** Når kameraprogrammet sist meldte revers og åpnet kameraet. */
+    private var reverseBeganAt = -1_000_000L
 
     private var phoneWindow: PhoneWindow? = null
     private var callShown = false
@@ -1580,7 +1595,7 @@ open class JoyMouseService : AccessibilityService() {
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
-            if (g != 0 && g != lastGear) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
+            if (g != 0 && (g != lastGear || gearRepeats)) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
             if (r != null && r != lastSignal) { lastSignal = if (late && !r) null else r; main.post { if (started) signalSays(r, at, late) } }
         }
     }
