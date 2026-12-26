@@ -23,6 +23,8 @@ class CarLookTest {
         for (i in 0..2) for (before in 0..1) { val (l, m) = CarLook.stored(i); assertEquals(i, CarLook.theme(l, m ?: before)) }
         assertEquals("Showroom lar menyvalget stå", null, CarLook.stored(2).second)
     }
+    /** All apps: Showroom sin side i «Classic, new menu» og Showroom, den gamle i den originale Classic. */
+    @Test fun allAppsPerTheme() = assertEquals(listOf(false, true, true), CarLook.themes.indices.map { CarLook.showroomApps(it) })
     /** Uten et lagret valg har hvert tema ikonene det har fra før, så ingen får et nytt utseende av oppdateringen. */
     @Test fun iconsAsTheThemeUntilChosen() {
         assertEquals("iconType", CarLook.ICON_TYPE); assertEquals(listOf("Round", "Floating"), CarLook.iconTypes)

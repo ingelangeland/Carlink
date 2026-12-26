@@ -20,7 +20,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/** All apps i Showroom: appene svever over gulvet, med åpne-måtene øverst. Hva som skjer ved trykk og langt trykk bestemmer [AppDrawer]. */
+/** All apps i Showroom og i Classic med den nye menyen: appene svever over gulvet, med åpne-måtene øverst. Hva som skjer ved trykk og langt trykk bestemmer [AppDrawer]. */
 @SuppressLint("ViewConstructor")
 class ShowroomApps(ctx: Context, private val open: (AppCatalog.App) -> Unit, private val menu: (View, AppCatalog.App) -> Unit, private val hint: () -> String) : ViewGroup(ctx) {
     private companion object { const val HEAD = 134f; const val SIDE = 36f }

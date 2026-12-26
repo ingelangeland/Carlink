@@ -48,6 +48,10 @@ enum class CarLook(val label: String) {
         /** Classic med den nye menyen. */
         fun newMenu(ctx: Context) = !showroom(ctx) && ctx.prefs().getInt(MENU_STYLE, 0) == 1
 
+        /** All apps ser ut som i Showroom også når Classic har den nye menyen (eieren, 26. desember 2026). Den originale Classic beholder sin. */
+        fun showroomApps(theme: Int) = theme != 0
+        fun showroomApps(ctx: Context) = showroomApps(theme(ctx))
+
         /** Nærmeste hele steg innenfor 0–100. */
         fun dimStep(value: Int) = (value.coerceIn(0, COVER_DIM_MAX) + COVER_DIM_STEP / 2) / COVER_DIM_STEP * COVER_DIM_STEP
         fun coverDim(ctx: Context) = dimStep(ctx.prefs().getInt(COVER_DIM, COVER_DIM_DEFAULT))

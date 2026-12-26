@@ -191,10 +191,18 @@ for m in "true true" "false true" "true false" "false false"; do
   adb shell input tap 740 623; sleep 2; walk Look
   [ "$m" = "true true" ] && shot 36-plasser-uten-rettelsene 1
   back; sleep 2; walk Back
+  at --es show home; sleep 2; at --es show drawer; walk Apps        # rett etter at All apps er åpnet
 done
 shot 36-plasser-med-rettelsene 1
 at --es show home; at --ef uiscale 1.0 --es show home; sleep 5
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-plasser.txt"
+# All apps i de tre temaene: den nye menyen i Classic har den samme siden som Showroom, den originale Classic sin egen
+at --es show drawer;                 shot 37-alle-apper-classic-ny-meny 4
+at --es show home; at --es look SHOWROOM --es show home; sleep 5
+at --es show drawer;                 shot 37-alle-apper-showroom 4
+at --es show home; at --es look CLASSIC --ei menustyle 0 --es show home; sleep 5
+at --es show drawer;                 shot 37-alle-apper-classic 4
+at --es show home
 
 # Minnet: samme vei i begge utseender (med den nye menyen i Classic: NEW, og med den andre ikontypen: CLASSIC-FLOATING og SHOWROOM-ROUND) fra ny start. Tre målinger hver, den midterste gjelder
 memory() {
@@ -208,7 +216,9 @@ memory() {
   sleep 10; adb shell dumpsys gfxinfo no.carlink.launcher | grep -m1 "Total frames rendered" | grep -oE '[0-9]+' > "$OUT/ro-$1.txt"
   at --es song dark --es show home; sleep 1
   page JOYSTICK Pointer; for i in 1 2 3; do sleep 3; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-meny-$i.txt"; done
-  at --es show drawer; sleep 4; at --es show home; sleep 5
+  at --es show drawer; sleep 4
+  for i in 1 2 3; do sleep 2; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-apper-$i.txt"; done
+  at --es show home; sleep 5
   for i in 1 2 3; do sleep 2; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-$i.txt"; done
 }
 memory SHOWROOM; memory SHOWROOM-ROUND; memory CLASSIC-FLOATING; memory NEW; memory CLASSIC
@@ -220,6 +230,7 @@ pss() { grep -hm1 "TOTAL PSS\|^ *TOTAL " "$1" | grep -oE '[0-9]+' | head -1; }
     # Midterste måling med menyen åpen, delt opp (Androids «App Summary»)
     part() { for i in 1 2 3; do grep -m1 "^ *$1:" "$OUT/minne-$l-meny-$i.txt" | grep -oE '[0-9]+' | head -1; done | sort -n | sed -n 2p; }
     echo "  $l: hjemme etterpå $(mid ""), med menyen åpen $(mid -meny) (grafikk $(part Graphics), native $(part "Native Heap"), java $(part "Java Heap"), kode $(part Code))"
+    echo "       med All apps åpen: $(mid -apper) (målingene: $(for i in 1 2 3; do pss "$OUT/minne-$l-apper-$i.txt"; done | paste -sd' '))"
     echo "       hver måling med menyen åpen: $(for i in 1 2 3; do pss "$OUT/minne-$l-meny-$i.txt"; done | paste -sd' ')"
   done
   echo "Bilder tegnet på 10 s i ro (musikk på pause, musa stille): Classic $(cat "$OUT/ro-CLASSIC.txt"), Showroom $(cat "$OUT/ro-SHOWROOM.txt"), ny meny i Classic $(cat "$OUT/ro-NEW.txt"), frittstående ikoner i Classic $(cat "$OUT/ro-CLASSIC-FLOATING.txt"), runde i Showroom $(cat "$OUT/ro-SHOWROOM-ROUND.txt")"
