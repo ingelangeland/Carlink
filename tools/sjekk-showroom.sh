@@ -16,9 +16,12 @@ least 'menu glide Joystick → Joystick · Pointer:' 1 "videre til Pointer"
 least 'menu glide Joystick · Pointer → Joystick \(back\):' 1 "tilbake til Joystick"
 least 'menu glide Joystick → Settings \(back\):' 1 "tilbake til kategoriene"
 least 'menu glide Joystick → Joystick · Learning:' 1 "to raske trykk åpnet Learning"
-# Valgene i menyen, valgt med ett trykk på raden og ett i vinduet
+least 'menu glide Joystick · Pointer → Joystick · Learning:' 1 "et annet navn i linjen øverst"
+# Valgene i menyen: ett trykk på raden, ett på valget
+least 'menu glide Joystick · Pointer → Joystick · Pointer · Button highlight:' 1 "ned til valgene"
+least 'menu glide Joystick · Pointer · Button highlight → Joystick · Pointer \(back\):' 1 "tilbake av seg selv etter et valg"
 least 'ui: Button highlight: High' 1 "lyset på knappene valgt på slideren"
-least 'ui: back → the choice closed' 1 "Tilbake lukket valgvinduet"
+least 'ui: back → the choice closed' 1 "Tilbake fra valgene"
 least 'ui: Text and button size: Large' 1 "tekststørrelsen valgt på slideren"
 least 'ui: Theme: Classic' 1 "utseendet byttet med ett trykk på raden"
 n=$(count 'ui: Button sound'); if [ "$n" = 0 ]; then echo "  OK   Tilbake endret ingenting"; else echo "  FEIL Tilbake endret lyden: $n"; ok=0; fi

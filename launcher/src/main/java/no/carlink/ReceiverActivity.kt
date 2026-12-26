@@ -295,7 +295,7 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
         Perf.step("views")
-        AppLog.i("look", "look: ${CarLook.of(this).label}")
+        AppLog.i("look", "look: ${CarLook.of(this).label}${if (CarLook.newMenu(this)) ", new menu" else ""}")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.

@@ -1,5 +1,5 @@
 # Hentes inn av simulate.sh, etter alle stegene i Classic (som er uendret): utseendet «Showroom» på bilskjermen (1920x720).
-# Bilder: 27 = siden der utseendet velges, 28 = Showroom, 29 = tilbake i Classic. Så minnet med hvert utseende, likt målt.
+# Bilder: 27 = siden der utseendet velges, 28 = Showroom, 29 = tilbake i Classic, 34 = den nye menyen i Classic. Så minnet med hvert utseende, likt målt.
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-classic.txt"      # kontrollene av Classic-stegene teller bare sine egne linjer
 at() { adb shell am start -W -n "$L" --ez demo true --es phonedemo none "$@" $EXTRA > /dev/null; }
 page() { at --es show menu --es menupage "$1" --es menusub "'$2'"; }
@@ -22,14 +22,19 @@ adb shell 'input tap 610 250; input tap 610 250'
 back; sleep 1; back; sleep 1
 page SCREEN Look;                    shot 28f-showroom-utseende 3
 page SCREEN Brightness;              shot 28g-showroom-lysstyrke 3
-# Valgvinduet: slider (Button highlight, High) som lukker seg selv etter 2 s, og linjer (Button sound) som lukkes med Tilbake uten å
-# endre noe. (Ikke lysstyrken: den bruker root, som emulatoren ikke har)
+# Valgene for en innstilling: slider (Button highlight, High) som går tilbake selv etter 2 s, og linjer (Button sound) der Tilbake ikke
+# endrer noe. (Ikke lysstyrken: den bruker root, som emulatoren ikke har)
 page JOYSTICK Pointer; sleep 3
 adb shell input tap 1400 340;        shot 28t-showroom-valg-slider 2
-adb shell input tap 1533 400;        shot 28u-showroom-valg-slider-valgt 1
+adb shell input tap 1653 365;        shot 28u-showroom-valg-slider-valgt 1
 sleep 4
-adb shell input tap 490 610;         shot 28v-showroom-valg-linjer 2
+adb shell input tap 490 580;         shot 28v-showroom-valg-linjer 2
 back;                                shot 28w-showroom-valg-tilbake 2
+# Et annet navn i linjen øverst, og en samtale mens valgene er åpne: menyen skal være i orden etterpå
+adb shell input tap 727 39;          shot 28x-showroom-linjen-bytter 2
+page JOYSTICK Pointer; sleep 3; adb shell input tap 1400 340; sleep 2
+at --es phonedemo ring;              shot 28y-showroom-valg-samtale 3
+at --es phonedemo none;              shot 28z-showroom-valg-etter-samtale 2
 page JOYSTICK 'Car buttons';         shot 28h-showroom-bilknapper 3
 adb shell input swipe 1200 600 1200 200 600
                                      shot 28i-showroom-bilknapper-rullet 2
@@ -126,9 +131,41 @@ at --es show home; sleep 1
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-showroom.txt"     # det kontrollen av Showroom ser på
 SHOWROOM_TIL=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r'); sleep 2      # neste ombygging hører til minnemålingen
 
-# Minnet: samme vei i begge utseender fra ny start. Tre målinger hver, den midterste gjelder
+# Den nye menyen i Classic (Menu style → New): mot høyre, og tilbake samme vei
+at --es look CLASSIC --ei menustyle 1 --es show home; sleep 5
+at --es show menu;                   shot 34a-classic-ny-meny 4
+adb shell input tap 504 297;         shot 34b-classic-ny-joystick 2
+adb shell input tap 740 185;         shot 34c-classic-ny-pekeren 2
+back; sleep 1; back;                 shot 34d-classic-ny-tilbake 2
+adb shell 'input tap 504 297; input tap 504 297'
+                                     shot 34e-classic-ny-to-raske 2
+back; sleep 1; back; sleep 1
+# Valgene: velg, og gå rett til en annen innstilling før menyen går tilbake selv. Da skal den bli stående der
+page JOYSTICK Pointer; sleep 3
+adb shell input tap 1535 300;        shot 34f-classic-ny-valg-slider 2
+adb shell 'input tap 1000 315; input tap 236 462'
+                                     shot 34g-classic-ny-valg-linjer 4
+back;                                shot 34h-classic-ny-valg-tilbake 2
+adb shell input tap 1535 300; sleep 2
+at --es phonedemo ring;              shot 34i-classic-ny-valg-samtale 3
+at --es phonedemo none;              shot 34j-classic-ny-valg-etter-samtale 2
+# Rulling med musa over kolonnen til venstre
+page JOYSTICK 'Car buttons'; sleep 3; adb shell input swipe 236 600 236 250 600
+                                     shot 34k-classic-ny-rullet 2
+at --es show home; at --ef uiscale 1.3 --es show home; sleep 5
+at --es show menu;                   shot 34l-classic-ny-storst-meny 4
+page SCREEN Brightness;              shot 34m-classic-ny-storst-lysstyrke 3
+at --es show home; at --ef uiscale 1.0 --es show home; sleep 5
+# Tilbake til den originale, valgt i menyen selv
+page SCREEN Look; sleep 3; adb shell input tap 1535 171
+                                     shot 34n-classic-original-igjen 6
+at --es show home; sleep 1
+cp "$OUT/logcat-stream.txt" "$OUT/logcat-classic-meny.txt"
+
+# Minnet: samme vei i begge utseender (og med den nye menyen i Classic: NEW) fra ny start. Tre målinger hver, den midterste gjelder
 memory() {
-  at --es look $1 --es show home; sleep 3
+  local look=$1 style=0; [ "$1" = NEW ] && { look=CLASSIC; style=1; }
+  at --es look $look --ei menustyle $style --es show home; sleep 5
   adb shell am force-stop no.carlink.launcher; sleep 1
   at --es show home; sleep 8
   # I ro (musikken på pause, musa stille): ingenting skal tegnes på nytt
@@ -139,16 +176,16 @@ memory() {
   at --es show drawer; sleep 4; at --es show home; sleep 5
   for i in 1 2 3; do sleep 2; adb shell dumpsys meminfo no.carlink.launcher > "$OUT/minne-$1-$i.txt"; done
 }
-memory SHOWROOM; memory CLASSIC
+memory SHOWROOM; memory NEW; memory CLASSIC
 pss() { grep -hm1 "TOTAL PSS\|^ *TOTAL " "$1" | grep -oE '[0-9]+' | head -1; }
 {
-  echo "Minne, Classic og Showroom (PSS i kB, samme vei fra ny start):"
-  for l in CLASSIC SHOWROOM; do
+  echo "Minne, Classic, Showroom og Classic med den nye menyen (NEW) (PSS i kB, samme vei fra ny start):"
+  for l in CLASSIC SHOWROOM NEW; do
     mid() { for i in 1 2 3; do pss "$OUT/minne-$l$1-$i.txt"; done | sort -n | sed -n 2p; }
     # Midterste måling med menyen åpen, delt opp (Androids «App Summary»)
     part() { for i in 1 2 3; do grep -m1 "^ *$1:" "$OUT/minne-$l-meny-$i.txt" | grep -oE '[0-9]+' | head -1; done | sort -n | sed -n 2p; }
     echo "  $l: hjemme etterpå $(mid ""), med menyen åpen $(mid -meny) (grafikk $(part Graphics), native $(part "Native Heap"), java $(part "Java Heap"), kode $(part Code))"
     echo "       hver måling med menyen åpen: $(for i in 1 2 3; do pss "$OUT/minne-$l-meny-$i.txt"; done | paste -sd' ')"
   done
-  echo "Bilder tegnet på 10 s i ro (musikk på pause, musa stille): Classic $(cat "$OUT/ro-CLASSIC.txt"), Showroom $(cat "$OUT/ro-SHOWROOM.txt")"
+  echo "Bilder tegnet på 10 s i ro (musikk på pause, musa stille): Classic $(cat "$OUT/ro-CLASSIC.txt"), Showroom $(cat "$OUT/ro-SHOWROOM.txt"), ny meny i Classic $(cat "$OUT/ro-NEW.txt")"
 } > "$OUT/minne-utseende.txt"
