@@ -17,14 +17,14 @@ import java.io.File
 /**
  * Oppstartsbildet (eier, 13.–14. desember): et eget bilde fra telefonen («carlink-oppstart.jpg», delt som dørbildene, ligger bare
  * på skjermen). Det legges klart over CarLinks hjemmeskjerm allerede når bilen slås av (eller når CarLink startes mens bilen står),
- * så hjemmeskjermen aldri rekker å vises først. Tiden (Settings → Car screen → Start picture) teller først når skjermen er på,
+ * så hjemmeskjermen aldri rekker å vises først. Tiden (Settings → Car screen → Start-up picture) teller først når skjermen er på,
  * baklyset lyser, CarLink er fremme og bildet er tegnet på den tente skjermen. Så toner det bort. Alt annet starter som vanlig
  * bak bildet. Et trykk tar det bort med en gang; under rygging bort med en gang (ryggekameraet går foran).
  * Ikke når CarLink bare startes på nytt mens du kjører (oppdatering o.l.).
  */
 object StartPicture {
     private const val SHOW_MS_DEFAULT = 5000L
-    /** Valgene i Settings → Car screen → «Start picture» (0 = av). */
+    /** Valgene i Settings → Car screen → «Start-up picture» (0 = av). */
     val choices = intArrayOf(0, 3, 5, 8)
     fun seconds(ctx: Context) = ctx.prefs().getInt("startPicSecs", (SHOW_MS_DEFAULT / 1000).toInt())
     private const val FADE_MS = 500L

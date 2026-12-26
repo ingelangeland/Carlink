@@ -30,3 +30,15 @@ object ButtonRules {
      */
     fun undoJump(sinceArrow: Long, sinceHome: Long, sinceBack: Long): Boolean = sinceArrow <= 3000 && sinceHome >= 2000 && sinceBack >= 2000
 }
+
+/**
+ * Meny i R åpner ingenting over ryggekameraet (eier, 26. desember 2026, PLAN 2.42). Gjelder når et av trykkene kom i R, også om bilen er
+ * ute av R før knappen er ferdig tolket (to trykk og hold), og når bilen er kommet i R etter trykket.
+ */
+class MenuInReverse {
+    private var pressed = false
+    /** Knappen trykkes ned. [first] = ikke trykk nummer to av to. */
+    fun press(first: Boolean, reversing: Boolean) { pressed = reversing || !first && pressed }
+    /** Skal det knappen er satt til, stoppes nå? */
+    fun blocks(reversing: Boolean): Boolean = pressed || reversing
+}

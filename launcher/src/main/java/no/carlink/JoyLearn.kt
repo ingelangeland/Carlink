@@ -72,6 +72,14 @@ class JoyLearn(private val ctx: Context) {
         return if (!enabled()) ((v - 10) / 235f).coerceIn(0f, 1f)
             else ((v - (loX + 3)) / ((hiX - 3) - (loX + 3))).coerceIn(0f, 1f)
     }
+    /** Stikkas faste hakk sidelengs på en skjerm som er [size] bred (samme regning som [mapX]; et hakk flyttes ikke av SnapLogic.spread). */
+    fun stops(size: Float): FloatArray {
+        val on = enabled()
+        return FloatArray(detents.size) { i ->
+            val v = detents[i]
+            (if (!on) (v - 10) / 235f else (v - (loX + 3)) / ((hiX - 3) - (loX + 3))).coerceIn(0f, 1f) * size
+        }
+    }
     fun mapY(v: Int): Float = if (!enabled()) ((v - 10) / 235f).coerceIn(0f, 1f)
         else ((v - (loY + 3)) / ((hiY - 3) - (loY + 3))).coerceIn(0f, 1f)
 

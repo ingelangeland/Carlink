@@ -28,7 +28,7 @@ object MenuButton {
         "map" to "Google Maps",
         "settings" to "CarLink settings",
         "screenoff" to "Screen off",
-        "car" to "Car's own system (or back to CarLink from it)",
+        "car" to "Lexus screen (or back to CarLink)",
     )
 
     fun get(ctx: Context, p: Press): String = ctx.prefs().getString(p.key, p.default) ?: p.default

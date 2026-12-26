@@ -7,10 +7,10 @@ joystick: Menu button: hold → CarLink settings
 joystick: Home closed: settings
 joystick: Home button: one press → Home screen
 joystick: Home button: one press → Home screen
-joystick: Home button: two presses → Car's own system (or back to CarLink from it)
-joystick: Home button: two presses → Car's own system (or back to CarLink from it)
+joystick: Home button: two presses → Lexus screen (or back to CarLink)
+joystick: Home button: two presses → Lexus screen (or back to CarLink)
 joystick: Home button: one press → Home screen
-joystick: Home button: two presses → Car's own system (or back to CarLink from it)
+joystick: Home button: two presses → Lexus screen (or back to CarLink)
 joystick: Home button: hold → Nothing
 buttons: wheel button 11
 buttons: wheel button 10

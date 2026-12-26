@@ -40,6 +40,8 @@ class ReceiverActivity : AppCompatActivity() {
         @Volatile var front: ReceiverActivity? = null; private set
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
         @Volatile var shown: java.lang.ref.WeakReference<ReceiverActivity>? = null
+        /** Utseendet ble byttet i Settings: åpne samme side når skjermen er bygget på nytt. */
+        private var backToLook = false
     }
 
 
@@ -183,6 +185,7 @@ class ReceiverActivity : AppCompatActivity() {
         Perf.step("base window")
         AppLog.init(this)
         shown = java.lang.ref.WeakReference(this)
+        OwnPage.root = window.decorView
         Perf.startup("home screen opening")
         SystemFix.apply(this)
         CarIntro.maybeShow(this)
@@ -293,6 +296,7 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
         Perf.step("views")
+        AppLog.i("look", "look: ${CarLook.themes[CarLook.theme(this)]}, icons ${CarLook.iconTypes[if (CarLook.floatingIcons(this)) 1 else 0]}")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -341,6 +345,8 @@ class ReceiverActivity : AppCompatActivity() {
                 action = { SetupGuide.openNotificationAccess(this) }))
         }
         handleIntent(intent)
+        // Etter at hjemmeskjermen er lagt ut: Classic trenger den til det uskarpe bildet bak menyen
+        if (backToLook) { backToLook = false; settings.post { settings.showPage("SCREEN", "Look"); settings.open() } }
         Perf.step("connection and first page")
     }
 
@@ -512,6 +518,9 @@ class ReceiverActivity : AppCompatActivity() {
         phonePanel.toggle(PhoneCard.Mode.CALLS)
     }
 
+    val phoneMenuOpen get() = ::phonePanel.isInitialized && phonePanel.isOpen
+    fun closePhone() { if (phoneMenuOpen) phonePanel.close() }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); showHome() }
@@ -538,10 +547,45 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putFloat("uiScale", i.getFloatExtra("uiscale", 1f)).apply()
             setIntent(i); recreate(); return
         }
+        // Simuleringen: utseendet (CLASSIC eller SHOWROOM). Bygges på nytt som når det byttes i Settings
+        if (DemoFeeder.active && i.hasExtra("look")) AppLog.mirror = true
+        if (DemoFeeder.active && i.hasExtra("look") && CarLook.read(i.getStringExtra("look")) != CarLook.of(this)) {
+            prefs().edit().putString(CarLook.KEY, CarLook.read(i.getStringExtra("look")).name).apply()
+            setIntent(i); recreate(); return
+        }
+        // Simuleringen: menyen i Classic (0 = den originale, 1 = den nye)
+        if (DemoFeeder.active && i.hasExtra("menustyle") && i.getIntExtra("menustyle", 0) != prefs().getInt(CarLook.MENU_STYLE, 0)) {
+            prefs().edit().putInt(CarLook.MENU_STYLE, i.getIntExtra("menustyle", 0)).apply()
+            setIntent(i); recreate(); return
+        }
+        // Simuleringen: ikonene øverst (0 = Round, 1 = Floating, -1 = som temaet har)
+        if (DemoFeeder.active && i.hasExtra("icontype") && i.getIntExtra("icontype", -1) != prefs().getInt(CarLook.ICON_TYPE, -1)) {
+            prefs().edit().putInt(CarLook.ICON_TYPE, i.getIntExtra("icontype", -1)).apply()
+            setIntent(i); recreate(); return
+        }
+        // Simuleringen: valgene for hjemmeskjermen i Showroom, og hva slags cover som vises
+        if (DemoFeeder.active) for ((extra, key) in listOf("coverdim" to CarLook.COVER_DIM, "iconcolour" to CarLook.ICON_COLOURS, "iconback" to CarLook.ICON_BACKGROUND, "iconsize" to IconSize.KEY, "roundsize" to IconSize.KEY_ROUND))
+            if (i.hasExtra(extra)) prefs().edit().putInt(key, i.getIntExtra(extra, 0)).apply()
+        // Måling av All apps i bilen: flere utgaver i samme økt (se ShowroomApps.way). Bare i demomodus og beta
+        if (i.hasExtra("appsway") && (DemoFeeder.active || runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty().contains("-beta-")))
+            { ShowroomApps.way = i.getIntExtra("appsway", 0); AppLog.i("ui", "all apps: way ${ShowroomApps.way}") }
+        if (DemoFeeder.active && i.hasExtra("song")) DemoFeeder.songDemo(i.getStringExtra("song").orEmpty())
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
+        // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) AppLog.mirror = true   // så simuleringen ser linja som skrives når magneten slås på
+        // Valget er skjult (MagnetPointer.trial). Fjernes først, så musa ser endringen også når det samme alt er lagret
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) { MagnetPointer.trial = i.getIntExtra("smartmagnet", 0) != 0; prefs().edit().remove(MagnetPointer.WAY).apply() }
+        if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
+            .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
+        // «Snap to buttons» (0 Off, 1 Light, 2 Strong). Linja forteller sjekkene hva som gjelder for det som lyser etterpå
+        if (DemoFeeder.active && i.hasExtra("snap")) { prefs().edit().putInt("joySnap", i.getIntExtra("snap", 1)).apply(); AppLog.i("ui", "demo: snap ${i.getIntExtra("snap", 1)}") }
+        // Musa går over knappene på siden (JoyMouseService.demoWalk). «pageold» og «netoff» slår hver av rettelsene fra 26. desember av
+        if (DemoFeeder.active && i.hasExtra("pageold")) OwnPage.old = i.getBooleanExtra("pageold", false)
+        if (DemoFeeder.active && i.hasExtra("netoff")) Hover.trusting = i.getBooleanExtra("netoff", false)
+        if (DemoFeeder.active && i.hasExtra("stick")) JoyMouseService.instance?.demoStick(i.getBooleanExtra("stick", false))
+        if (DemoFeeder.active && i.hasExtra("walk")) window.decorView.postDelayed({ JoyMouseService.instance?.demoWalk(i.getStringExtra("walk").orEmpty(), i.getIntExtra("stops", 12)) }, 900)
         if (DemoFeeder.active && i.hasExtra("dotx")) {
-            prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }
         // Simuleringen: spill av bilens meldinger fra et opptak (tools/simulate.sh, avspillingstesten)
@@ -549,6 +593,8 @@ class ReceiverActivity : AppCompatActivity() {
             JoyMouseService.instance?.replay(java.io.File(getExternalFilesDir(null), i.getStringExtra("replay") ?: "replay.txt"))
         if (DemoFeeder.active && i.hasExtra("phonefull")) prefs().edit().putBoolean("phoneUiFull", i.getBooleanExtra("phonefull", false)).apply()
         if (DemoFeeder.active && i.getBooleanExtra("phonewindow", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoPhone() }, 1500)
+        if (DemoFeeder.active && i.getBooleanExtra("markdemo", false)) window.decorView.postDelayed({ JoyMouseService.instance?.demoMark() }, 1500)
+        if (DemoFeeder.active && i.getBooleanExtra("homestartdemo", false)) JoyMouseService.instance?.demoHomeAtStart()
         if (DemoFeeder.active && i.hasExtra("doordemo")) Reversing.known = i.getBooleanExtra("doorrev", false)
         if (DemoFeeder.active && i.hasExtra("doordemo")) JoyMouseService.instance?.doorsChanged(i.getIntExtra("doordemo", 0))
         // Simuleringen: åpne en annen app skjult bak CarLink, slik YouTube Music åpnes når den ikke svarer
@@ -556,7 +602,12 @@ class ReceiverActivity : AppCompatActivity() {
             val pkg = i.getStringExtra("hidedemo").orEmpty()
             JoyMouseService.instance?.openHidden(pkg) { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }, 3000)
-        val show = i.getStringExtra("show") ?: return
+        val show = i.getStringExtra("show")
+        if (show == null) {
+            // Simuleringen: bare samtalen, uten at noe som er åpent, lukkes
+            if (DemoFeeder.active && i.hasExtra("phonedemo")) DemoFeeder.phoneDemo(i.getStringExtra("phonedemo").orEmpty())
+            return
+        }
         DemoFeeder.showNav = show == "nav"
         DemoFeeder.longNav = i.getBooleanExtra("navlong", false)
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
@@ -647,6 +698,7 @@ class ReceiverActivity : AppCompatActivity() {
         override fun openJoystickTraining() { settings.close(immediate = true); startActivity(Intent(this@ReceiverActivity, JoystickActivity::class.java)) }
         override fun mockGpsChanged(on: Boolean) { if (on) explainMockGps() }
         override fun uiScaleChanged() = recreate()
+        override fun lookChanged() { backToLook = true; recreate() }
         override fun demoChanged(on: Boolean) {
             if (on) { LinkService.stop(this@ReceiverActivity); prefs().edit().putBoolean("demo", true).apply(); DemoFeeder.start(this@ReceiverActivity) }
             else { DemoFeeder.stop(); prefs().edit().putBoolean("demo", false).apply(); LinkService.startReceiver(this@ReceiverActivity, force = true) }

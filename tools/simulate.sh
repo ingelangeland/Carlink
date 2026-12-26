@@ -3,7 +3,7 @@
 # SIM=21x9 (1920x824) eller SIM=16x9 (1920x1080). Emulatoren starter direkte i riktig størrelse.
 set -u
 # Avspillingstesten (ekte bilmeldinger) har sitt eget skript og sin egen jobb, så de andre simuleringene ikke tar lengre tid
-[ "${SIM:-}" = "bil-avspilling" ] && exec bash tools/replay.sh
+case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; bil-musevei*) exec bash tools/sim-musevei.sh;; esac
 ADB_BIN="$(command -v adb)"
 adb() { timeout 120 "$ADB_BIN" "$@"; }
 alive() { [ "$(timeout 10 "$ADB_BIN" get-state 2>/dev/null)" = "device" ]; }
@@ -22,7 +22,11 @@ EFF=$(awk -v h="$H" -v w="$W" -v s="$DENS" 'BEGIN{m=(h<w)?h:w; if (m*160/s > 600
 dp() { awk -v d="$1" -v s="$EFF" 'BEGIN{printf "%d", d*s/160}'; }
 shot() {
   sleep "$2"
-  if ! alive; then echo "EMULATOREN SVARER IKKE (ved $1)" | tee -a "$OUT/EMULATOR-$SIM$TAG.txt"; return; fi
+  if ! alive; then
+    # Første gang: hva skjedde med emulatoren på maskinen den kjører på?
+    [ -f "$OUT/EMULATOR-$SIM$TAG.txt" ] || { echo "emulatorprosesser: $(pgrep -c qemu)"; free -m; sudo -n dmesg 2>/dev/null | grep -iE "out of memory|killed process|segfault" | tail -5; } > "$OUT/EMULATOR-$SIM$TAG.txt"
+    echo "EMULATOREN SVARER IKKE (ved $1)" | tee -a "$OUT/EMULATOR-$SIM$TAG.txt"; return
+  fi
   adb exec-out screencap -p > "$OUT/$SIM$TAG-$1.png"; echo "skjermbilde $SIM$TAG-$1"
 }
 EXTRA="${EXTRA:-}"
@@ -170,6 +174,20 @@ for pg in UPDATES:12h-meny-oppdateringer MAP:12e-meny-navigasjon SCREEN:12f-meny
   adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage ${pg%%:*} $EXTRA > /dev/null
   shot ${pg#*:} 3
 done
+# Den smarte magneten: av, på, og styrken ett trykk på + (25 → 30 %; bilene er alltid 1920x720). Slås av igjen etterpå.
+pointer() { adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage JOYSTICK --es menusub Pointer --ei smartmagnet "$1" --ei smartstrength 25 $EXTRA > /dev/null; }
+pointer 0; shot 12l-meny-magnet-av 3
+adb shell input keyevent 4; sleep 1
+pointer 1; shot 12m-meny-magnet-glide 3
+adb shell input tap 1545 525
+          shot 12n-meny-magnet-styrke-opp 2
+# … og dratt helt til høyre med fingeren (50 %)
+adb shell input swipe 1160 525 1500 525 700
+          shot 12p-meny-magnet-styrke-dratt 2
+adb shell input swipe $((W * 6 / 10)) $((H * 8 / 10)) $((W * 6 / 10)) $((H * 2 / 10)) 600
+          shot 12o-meny-magnet-rullet 2
+adb shell input keyevent 4; sleep 1
+pointer 0
 # Lysstyrke: kurvene for kveld og morgen (automatisk lysstyrke slås på i demoen for bildet)
 adb shell am start -W -n "$L" --ez demo true --es show menu --es menupage SCREEN --es menusub Brightness --ez brightdemo true $EXTRA > /dev/null
           shot 12i-meny-lysstyrke 3
@@ -248,6 +266,18 @@ adb shell am start -W -n "$L" --ez demo true --es phonedemo message --es show ho
           shot 20m-meldingskort 3
 adb shell am start -W -n "$L" --ez demo true --es conv sms:90000000 --es show messages $EXTRA > /dev/null
           shot 20n-melding-aapnet 3
+# «Noe er feil» (PLAN 2.13): to raske trykk på Legg på → fartsskiltet → første valg → bekreftelsen, og så musikk uten at noe velges
+if [ "$W" = 1920 ]; then
+  mark() { adb shell am start -W -n "$L" --ez demo true --es phonedemo none --ez markdemo true --es show home $EXTRA > /dev/null; }
+  mark; shot 26a-noe-er-feil 4
+  adb shell input tap 260 298; shot 26b-noe-er-feil-skilt 1
+  # Bekreftelsen står i 1,5 s: tre bilder på rad tatt inne i emulatoren, så ett av dem treffer uansett hvor treg den er
+  adb shell 'input tap 213 298; for i in 1 2 3; do sleep 0.3; screencap -p /data/local/tmp/merke$i.png; done'
+  for i in 1 2 3; do adb pull /data/local/tmp/merke$i.png "$OUT/$SIM$TAG-26c-noe-er-feil-lagret-$i.png" > /dev/null; done
+  sleep 2; mark; sleep 4
+  adb shell input tap 726 298; shot 26d-noe-er-feil-musikk 1
+  sleep 14
+fi
 adb shell am start -W -n "$L" --ez demo true --es phonedemo none --es show home $EXTRA > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home $EXTRA > /dev/null; sleep 3
 for d in 128:20f-dor-forer 80:20g-dor-hoyre 8:20h-bagasje; do   # førerdør, begge på høyre side, bagasjeluka
@@ -267,19 +297,22 @@ for z in 0 2 1; do
   adb shell am start -W -n "$L" --ez demo true --ei topstatus $z --es show home $EXTRA > /dev/null
   shot 20j-status-$z 2
 done
-# Musepekeren like ved en knapp: knappen skal lyse opp (lite, middels, mye, av)
-for g in 1:24a-knapp-lite 2:24b-knapp-middels 3:24c-knapp-mye 0:24d-knapp-av; do
-  adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --ei glow ${g%%:*} --ei dotx $((870 + ${g%%:*} * 5)) --ei doty 282 --es show home $EXTRA > /dev/null
-  shot ${g#*:} 4
-done
+# Musepekeren like ved en knapp: ingen ramme rundt knappen lenger
+adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --ei dotx 870 --ei doty 282 --es show home $EXTRA > /dev/null
+          shot 24a-musa-ved-knapp 4
 # En app som åpnes skjult bak CarLink: bildet skal vise CarLink, ikke appen (Innstillinger)
 adb shell am start -W -n "$L" --ez demo true --es hidedemo com.android.settings --es show home $EXTRA > /dev/null
 shot 23a-skjult-app 6
 adb shell dumpsys activity activities | grep -m1 mResumedActivity > "$OUT/skjult-app.txt"
 adb shell am start -W -n "$L" --ez demo true --es show home $EXTRA > /dev/null; shot 23b-etter-skjult-app 3
+# Hjemmeskjermen ved bilstart når innstillingene lå åpne (PLAN 2.23): bare på samme Android som bilskjermen
+[ "$SIM" = "bil-android9" ] && bash tools/sjekk-hjem-start.sh "$OUT/logcat-stream.txt" "$OUT/hjem-start.txt" "$OUT/HJEMSTART-FEIL-$SIM$TAG.txt" "$OUT/HJEMSTART-SYSTEMLOGG-$SIM$TAG.txt"
 # Pilboksen med eierens tekststørrelse (Large) og lang veitekst: hele linjer, ingenting kuttet (PLAN 2.16)
 adb shell am start -W -n "$L" --ez demo true --ef uiscale 1.15 --ei signpos 3 --ei signsize 2 --ez navlong true --es show nav $EXTRA > /dev/null
 shot 25-pilboks-stor-skrift 5
+# Utseendet «Showroom»: egne bilder og minnemåling, etter alle stegene i Classic (bare på bilskjermens mål)
+CLASSIC="$OUT/logcat-stream.txt"
+if [ "$W" = 1920 ] && [ "$H" = 720 ]; then CLASSIC="$OUT/logcat-classic.txt"; . tools/sim-showroom.sh; fi
 # CarLink Diagnose: batterifanen med oppdiktede tall
 if [ -f ut/CarLink-Diagnose.apk ]; then
   adb install -r -g ut/CarLink-Diagnose.apk
@@ -307,7 +340,10 @@ adb logcat -d > "$OUT/logcat.txt"
   echo -n "  bilskjerm: "; grep -m1 "TOTAL PSS" "$OUT/minne-bilskjerm.txt" || true
   [ -f "$OUT/minne-telefon.txt" ] && { echo -n "  telefon:   "; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; }
   echo; echo "App skjult bak CarLink (skal være Innstillinger):"; cat "$OUT/skjult-app.txt" 2>/dev/null
-  echo; bash tools/sjekk-meldingskort.sh "$OUT/logcat-stream.txt" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
+  [ -f "$OUT/hjem-start.txt" ] && { echo; cat "$OUT/hjem-start.txt"; }
+  echo; bash tools/sjekk-meldingskort.sh "$CLASSIC" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
+  [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$CLASSIC" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
+  [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-SHOWROOM.txt"; echo; bash tools/sjekk-classic-meny.sh "$OUT/logcat-classic-meny.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-NEW.txt"; echo; cat "$OUT/minne-utseende.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null
@@ -315,4 +351,13 @@ adb logcat -d > "$OUT/logcat.txt"
 cat "$OUT/RAPPORT-$SIM$TAG.txt"
 tail -400 "$OUT/logcat-stream.txt" > "$OUT/LOGG-SISTE-$SIM$TAG.txt" 2>/dev/null
 if grep -A3 "FATAL EXCEPTION" "$OUT/logcat.txt" | grep -q carlink; then echo "KRASJ FUNNET" > "$OUT/KRASJ-$SIM$TAG.txt"; fi
+# Helt til slutt (adb startes på nytt): CarLinks egen logg. Linjene om veidata tas vare på, så en rød tunneltest kan forklares. Bare i emulatoren
+adb root > /dev/null 2>&1; timeout 30 "$ADB_BIN" wait-for-device
+EGEN=$(mktemp)      # selve loggen legges ikke ved
+for i in 1 2 3 4 5; do adb shell 'cat /data/data/no.carlink.launcher/files/logs/*' 2>/dev/null > "$EGEN"; grep -aq "look: " "$EGEN" && break; sleep 2; done
+grep -aiE "download|could not check|road data" "$EGEN" | head -60 > "$OUT/veidata-$SIM$TAG.txt"
+if [ -n "${SHOWROOM_FRA+x}" ]; then
+  { echo; bash tools/sjekk-lydbolge.sh "$EGEN" "$SHOWROOM_FRA" "$SHOWROOM_TIL" 5 "$OUT/logcat-showroom.txt" "$OUT/lydbolge-$SIM$TAG.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; } | tee -a "$OUT/RAPPORT-$SIM$TAG.txt"
+fi
+rm -f "$EGEN"
 exit 0

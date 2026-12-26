@@ -21,15 +21,26 @@ import kotlin.math.hypot
  *    (eller, med [dimOnly], bare mørkere – slik som bak samtalevinduet og dørvarselet)
  *  - innholdet toner inn med en liten zoom
  *  - trykk utenfor innholdet lukker
+ * Med [floor] (utseendet Showroom) dekker et tett gulv skjermen bak: da lages ikke noe uskarpt bilde, og innholdet bare toner inn.
  */
-abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private val dimOnly: Boolean = false) : ScopedFrame(ctx) {
+abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private val dimOnly: Boolean = false,
+                            private val floor: android.graphics.drawable.Drawable? = null) : ScopedFrame(ctx) {
 
     companion object {
         private var openCount = 0
+        /** De åpne flatene med tett gulv (se [hideBehind]). */
+        private val floors = ArrayList<GlassOverlay>(2)
+        private val opened = ArrayList<GlassOverlay>(2)
+        /** Den som er åpnet sist, eller null. */
+        internal fun top(): View? = opened.lastOrNull()
+        /** Dekker en meny hjemmeskjermen nå? (Da skal skiltet på den heller ikke tegnes oppå dempingen, se [SignOver].) */
+        fun covering() = opened.any { !it.dimOnly || it.coversAll }
     }
 
     var isOpen = false
         private set
+    /** Dekker hele skjermen selv om den bare demper (Phone menu size: Full screen). */
+    protected open val coversAll get() = false
 
     /** Selve innholdet (panelet) som toner inn/ut. Settes av subklassen. */
     protected abstract val body: View
@@ -50,8 +61,8 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         visibility = INVISIBLE
         isClickable = true                      // fanger trykk så de ikke går til skjermen bak
         setOnClickListener { close() }          // trykk utenfor innholdet lukker
-        if (dimOnly) smoke.setBackgroundColor(SoftPanel.DIM) else smoke.background = smokeBg
-        if (oldAndroid) addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        if (floor != null) smoke.background = floor else if (dimOnly) smoke.setBackgroundColor(SoftPanel.DIM) else smoke.background = smokeBg
+        if (oldAndroid && floor == null) addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(smoke, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
 
@@ -62,15 +73,18 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
     protected open fun onTheme(t: Ambient.Theme) {}
     protected open fun onOpening() {}
     protected open fun onClosing() {}
+    /** Helt borte (etter at den har tonet ut). */
+    protected open fun onClosed() {}
     /** Hvor langt den har kommet med å åpne seg (0–1), for det som skal tone sammen med innholdet. */
     protected open fun onProgress(p: Float) {}
 
     fun open() {
         if (isOpen) return
-        isOpen = true
+        isOpen = true; opened += this; Hover.forget()
         cover(false)                           // en annen meny kan ha satt bakgrunnen på pause
-        if (oldAndroid && !dimOnly) snapshotBehind()
+        if (oldAndroid && !dimOnly && floor == null) snapshotBehind()
         visibility = VISIBLE
+        hideBehind(true)
         onOpening()
         openCount++; Ambient.overlayOpen = true
         animateTo(1f, 160)
@@ -78,12 +92,18 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
 
     fun close(immediate: Boolean = false) {
         if (!isOpen) return
-        isOpen = false
+        isOpen = false; opened -= this; Hover.forget()
         onClosing()
         openCount = (openCount - 1).coerceAtLeast(0); Ambient.overlayOpen = openCount > 0
-        cover(false)
-        if (immediate) { anim?.cancel(); setProgress(0f); visibility = INVISIBLE; frost.setImageDrawable(null); return }
+        cover(false); hideBehind(false)
+        if (immediate) { anim?.cancel(); setProgress(0f); visibility = INVISIBLE; frost.setImageDrawable(null); onClosed(); return }
         animateTo(0f, 130)
+    }
+
+    /** Tatt av skjermen mens den er åpen (utseendet eller tekststørrelsen byttes i menyen): regn den som lukket, ellers sto lydbølgen stille etterpå. */
+    override fun onDetachedFromWindow() {
+        close(immediate = true)
+        super.onDetachedFromWindow()
     }
 
     private fun animateTo(target: Float, ms: Long) {
@@ -98,12 +118,24 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
                 override fun onAnimationEnd(a: Animator) {
                     body.setLayerType(LAYER_TYPE_NONE, null)
                     // Menyen er helt åpen over et ferdig bilde: hvil tegningen av alt bak
-                    if (isOpen && progress >= 0.999f && oldAndroid && frost.drawable != null) cover(true)
-                    if (!isOpen && progress <= 0.001f) { visibility = INVISIBLE; frost.setImageDrawable(null) }
+                    if (isOpen && progress >= 0.999f && (floor != null || oldAndroid && frost.drawable != null)) cover(true)
+                    if (!isOpen && progress <= 0.001f) { visibility = INVISIBLE; frost.setImageDrawable(null); onClosed() }
                 }
             })
             start()
         }
+    }
+
+    /**
+     * Bak et tett gulv kan ingenting ses eller trykkes: da skal det heller ikke stå i knappelisten musa henter. Ellers lyste den opp knapper på
+     * hjemmeskjermen bak menyen (simuleringen 25. desember).
+     */
+    private fun hideBehind(on: Boolean) {
+        if (floor == null) return
+        floors.remove(this); if (on) floors.add(this)
+        // Ligger det en annen flate med gulv der ennå, er alt bak fortsatt skjult
+        blurTarget.importantForAccessibility =
+            if (floors.any { it.blurTarget === blurTarget }) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun cover(on: Boolean) { (blurTarget as? CoverableFrame)?.covered = on }
@@ -114,10 +146,10 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         smoke.alpha = p
         frost.alpha = p
         body.alpha = p
-        val s = 0.94f + 0.06f * p
+        val s = if (floor != null) 1f else 0.94f + 0.06f * p
         body.scaleX = s; body.scaleY = s
         onProgress(p)
-        if (Build.VERSION.SDK_INT >= 31 && !dimOnly) {
+        if (Build.VERSION.SDK_INT >= 31 && !dimOnly && floor == null) {
             // Uskarpheten oppdateres i 5 trinn: bakgrunnen står stille mellom trinnene → jevn animasjon
             val step = ceil(p * 5f).toInt().coerceIn(0, 5)
             if (step != blurStep) {
@@ -150,7 +182,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
     }
 
     private fun applySmoke(t: Ambient.Theme) {
-        if (dimOnly) return
+        if (dimOnly || floor != null) return
         val d = Ambient.deep(t.dark)
         if (oldAndroid) {
             // Uten ekte uskarphet trengs litt tettere røyk for at teksten skal være lett å lese

@@ -60,11 +60,13 @@ class VisualizerView(ctx: Context) : View(ctx) {
     private val xs = FloatArray(n + 2)
     private val ys = FloatArray(n + 2)
 
+    private var waiting = true
     private val frame = object : Runnable {
         override fun run() {
             if (!isAttachedToWindow) return
             // Ikke synlig (f.eks. delt visning eller skjerm av): ingen tegning, sjekk sjelden
-            if (!isShown || Ambient.overlayOpen) { postDelayed(this, 500); return }
+            if (!isShown || Ambient.overlayOpen) { waiting = true; postDelayed(this, 500); return }
+            if (waiting) { waiting = false; if (DemoFeeder.active) AppLog.i("ui", "sound wave runs") }   // simuleringen ser at den ikke blir stående
             val active = step()
             invalidate()
             // 30 bilder/s er nok for en jevn bølge og halverer arbeidet mot 60

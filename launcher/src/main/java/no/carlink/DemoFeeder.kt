@@ -275,7 +275,23 @@ object DemoFeeder {
         publish()
     }
 
+    /** Simuleringen: hvordan coveret er – «dark», «light», «nocover» (sang uten cover), «none» (ingen musikk) eller «pause» (coveret som det er). */
+    private var special = ""
+    fun songDemo(what: String) {
+        if (what != "pause") special = what
+        idx = 0; posMs = 60_000; posAt = SystemClock.elapsedRealtime(); playing = what != "pause" && what != "none"
+        Hub.audioStreaming.value = playing
+        publish()
+    }
+    private val light by lazy { gradientCover(0xFFF7E3BD.toInt(), 0xFFF2A65A.toInt(), 0xFFFFF6DC.toInt()) }
+
     private fun publish() {
+        if (special == "none") { Hub.remoteMedia.value = null; return }
+        if (special == "light" || special == "nocover") {
+            Hub.remoteMedia.value = Hub.Media(title = "Golden Hour", artist = "Sunset Hills", album = special, playing = playing, durationMs = 215_000,
+                positionMs = currentPos(), updatedAt = SystemClock.elapsedRealtime(), art = if (special == "light") light else null, artId = if (special == "light") 9010 else 9011, app = "TIDAL")
+            return
+        }
         val s = songs[idx]
         Hub.remoteMedia.value = Hub.Media(
             title = s.title, artist = s.artist, album = s.album, playing = playing,

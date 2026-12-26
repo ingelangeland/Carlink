@@ -13,7 +13,8 @@ class PhonePanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget,
     private var mode = PhoneCard.Mode.CALLS
 
     /** Mørkt felt bak kortet, større enn kortet og tonet ut mot skjermen (samme stil som dørvarselet). */
-    private val behind = PanelBehind(ctx, card, 100.dp, SoftPanel(100.dp.toFloat(), peak = 240, glowX = 0.35f, glow = 45))
+    private val behind = SoftPanel.behindPhone(ctx, card)
+    override val coversAll get() = card.full
 
     init {
         addView(behind, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))

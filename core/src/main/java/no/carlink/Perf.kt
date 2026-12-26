@@ -243,8 +243,27 @@ object Perf {
                 if (partsOn) addEarly(m)
                 if (Build.VERSION.SDK_INT >= 26 && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
                 stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, m)
+                if (slides.isNotEmpty()) slides.forEach { it.add(
+                    if (Build.VERSION.SDK_INT >= 26) m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) / 1_000_000 else SystemClock.uptimeMillis(),
+                    m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, longArrayOf(
+                        m.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION) + m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION) + m.getMetric(FrameMetrics.ANIMATION_DURATION),
+                        m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION), m.getMetric(FrameMetrics.DRAW_DURATION), m.getMetric(FrameMetrics.SYNC_DURATION),
+                        m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION) + m.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION)).also { p -> for (i in p.indices) p[i] /= 1_000_000L }) }
             }, h)
         }
+    }
+
+    // ---- Glidningene i menyen (Showroom): én linje per glidning. Tomt = koster ingenting.
+    private val slides = java.util.concurrent.CopyOnWriteArrayList<SlideFrames>()
+
+    fun slideStart(what: String, builtMs: Long): SlideFrames = SlideFrames(what, SystemClock.uptimeMillis(), builtMs).also { slides.add(it) }
+
+    /** Tidene for de siste bildene kommer litt etterpå, derfor skrives linja 0,4 s senere (ikke på skjermtråden). */
+    fun slideEnd(s: SlideFrames) {
+        s.end(SystemClock.uptimeMillis())
+        val h = frameThread
+        if (h == null) { slides.remove(s); return }
+        h.postDelayed({ slides.remove(s); AppLog.i("perf", s.line()) }, 400)
     }
 
     private fun addEarly(m: FrameMetrics) {

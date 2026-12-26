@@ -31,12 +31,18 @@ object Ambient {
     val DEFAULT = Theme(C.ACCENT, 0xFF121722.toInt())
     val theme = MutableStateFlow(DEFAULT)
     val accent = MutableStateFlow(C.ACCENT)
+    /** Fargen [accent] er på vei til. Endres én gang per cover, med en gang (musepekeren). */
+    val accentTo = MutableStateFlow(C.ACCENT)
 
     /**
      * Hvor mye hjelp teksten øverst til høyre (fart og vær) trenger for å være lesbar, 0–1.
      * Måles fra coveret akkurat der teksten står: lys og urolig bakgrunn gir høy verdi.
      */
     val topRightNeed = MutableStateFlow(0f)
+
+    /** Hvor lyst coveret er rundt på hjemmeskjermen (null = ikke noe cover; måles bare når noen bruker det), og i Showroom hvor mye av gulvet med logoen som vises (0–1). */
+    val coverLight = MutableStateFlow<CoverLight?>(null)
+    val floor = MutableStateFlow(0f)
 
     /**
      * Navigasjon som vises i kortet og i kartet: Google Maps på bilenheten hvis den navigerer

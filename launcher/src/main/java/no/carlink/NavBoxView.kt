@@ -16,7 +16,7 @@ import android.widget.TextView
  * Reglene for størrelser og linjer står i [NavFit]. Innholdet lages først når det navigeres, så oppstarten slipper det.
  */
 @SuppressLint("ViewConstructor")
-class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler {
+class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
     private class Parts(val icon: ImageView, val title: TextView, val road: TextView, val trip: TextView)
     private var parts: Parts? = null
     private var info: Hub.NavInfo? = null
@@ -26,7 +26,21 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler {
     var keepRight = 0
         set(v) { if (field != v) { field = v; requestLayout() } }
 
+    /** Showroom: smal, fet skrift i alle linjene, pila i fargen fra coveret, og boksen vokser litt under musa. Classic har ikke noe av dette. */
+    private val growth = if (CarLook.showroom(ctx)) Growth(this, 0.04f) else null
+    private var arrow = 0
+    override var under
+        get() = growth?.under == true
+        set(v) { growth?.under = v }
+    override fun draw(c: android.graphics.Canvas) { val g = growth; if (g == null) super.draw(c) else g.draw(c) { super.draw(c) } }
+    override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) growth?.wake() }
+    override fun onHoverChanged(h: Boolean) { super.onHoverChanged(h); growth?.hovered(h) }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); growth?.attached() }
+    override fun onDetachedFromWindow() { growth?.detached(); super.onDetachedFromWindow() }
+    fun arrowColor(c: Int) { if (arrow != c) { arrow = c; parts?.icon?.let { it.setColorFilter(c); it.background = Shine(c, 0.22f) } } }
+
     private fun text(color: Int, bold: Boolean) = context.label("", 16f, color, bold).apply {
+        if (growth != null) typeface = Showroom.narrow
         includeFontPadding = false
         ellipsize = TextUtils.TruncateAt.END
         if (Build.VERSION.SDK_INT >= 28) isFallbackLineSpacing = false     // samme linjehøyde for alle tegn
@@ -35,6 +49,7 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler {
     private fun build() = Parts(ImageView(context), text(0xFFFFFFFF.toInt(), true).apply { setShadowLayer(10f, 0f, 2f, 0x99000000.toInt()) },
         text(0xEBFFFFFF.toInt(), false), text(0xFF5ADC8C.toInt(), true)).also { p ->
         p.icon.setColorFilter(0xFFFFFFFF.toInt())
+        if (growth != null) { val c = arrow; arrow = 0; parts = p; arrowColor(c); p.trip.setTextColor(0xFF8DFFB9.toInt()); clipChildren = false }
         for (v in listOf(p.icon, p.title, p.road, p.trip)) addView(v)
         parts = p
     }
@@ -51,8 +66,11 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler {
     // ---------- måling av tekst (NavFit.Ruler)
     private val normal = Paint(Paint.ANTI_ALIAS_FLAG)
     private val fat = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(null as Typeface?, Typeface.BOLD) }
+    /** Den smale skriften i Showroom er litt større, så den fyller like mye. */
+    private val bigger = if (growth != null) 1.1f else 1f
+    init { if (growth != null) { normal.typeface = Showroom.narrow; fat.typeface = Showroom.narrow } }
     private val fm = Paint.FontMetricsInt()
-    private fun paint(px: Float, bold: Boolean) = (if (bold) fat else normal).apply { textSize = px }
+    private fun paint(px: Float, bold: Boolean) = (if (bold) fat else normal).apply { textSize = px * bigger }
     override fun width(text: String, px: Float, bold: Boolean) = paint(px, bold).measureText(text)
     override fun line(px: Float, bold: Boolean): Int { paint(px, bold).getFontMetricsInt(fm); return fm.descent - fm.ascent }
 
@@ -79,7 +97,7 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler {
     /** Teksten bestemmer selv høyden, i hele linjer. Tom tekst tar ingen plass. */
     private fun fill(tv: TextView, s: String, px: Float, lines: Int, width: Int) {
         if (tv.text.toString() != s) tv.text = s
-        if (tv.textSize != px) tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px)
+        if (tv.textSize != px * bigger) tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, px * bigger)
         if (tv.maxLines != lines && lines > 0) tv.maxLines = lines
         tv.measure(exactly(width), if (s.isEmpty()) exactly(0) else MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
     }

@@ -1,0 +1,91 @@
+package no.carlink
+
+/**
+ * Lå bilskjermens egne innstillinger foran da bilen ble slått på? Da skal CarLinks hjemmeskjerm hentes fram, én gang (PLAN 2.23).
+ * Uten Android, testet i HomeAtStartTest på bilstarten 23. desember 2026.
+ *
+ * En bilstart er første vindu på tent skjerm etter at bilen var av ([carOff]). Vinduet må være der straks: åpnes innstillingene senere,
+ * er det eieren som gjorde det. Skjermen kan tennes uten at bilen er på (natt til 12. desember 03:43), så [signal] må også komme:
+ * den første ferske meldingen fra bilen etter starten. Alt kalles på skjermtråden, tidene er elapsedRealtime.
+ */
+class HomeAtStart(private val screenSettings: String = SETTINGS) {
+    enum class Seen { /** Ingen bilstart, eller ikke avgjort ennå. */ NOTHING, /** Tent, men appen er ikke kjent ennå: se én gang til om [LOOK_MS]. */ LOOK_AGAIN, SETTINGS, /** En annen app lå foran. */ OTHER }
+
+    /** Bilen har vært av, og ingen start er sett siden. */
+    var carWasOff = false; private set
+    /** Innstillingene lå foran: venter på bilens første melding. Leses også fra lesetråden. */
+    @Volatile var waiting = false; private set
+    /** Når starten ble sett. */
+    var startAt = 0L; private set
+    private var litAt = NEVER
+
+    fun carOff() { carWasOff = true; waiting = false; litAt = NEVER }
+
+    /**
+     * Skjermen ble mørk. Det alene betyr ikke at bilen er av (skjermen kan slukkes under kjøring). Men ble den tent uten at bilen
+     * meldte seg, var det ingen bilstart: da gjelder neste gang den tennes.
+     */
+    fun dark() { litAt = NEVER; if (waiting) { waiting = false; carWasOff = true } }
+
+    /**
+     * Appen [pkg] ligger foran (se [under]), null = ikke kjent.
+     * Gir SETTINGS eller OTHER høyst én gang per bilstart, LOOK_AGAIN høyst én gang hver gang skjermen tennes.
+     */
+    fun seen(pkg: String?, lit: Boolean, now: Long): Seen {
+        if (!carWasOff) return Seen.NOTHING
+        if (!lit) { litAt = NEVER; return Seen.NOTHING }
+        val first = litAt == NEVER
+        if (first) litAt = now
+        // Låseskjerm, statuslinje, skjermsparer og CarLinks egne lag kan melde seg før appen som ligger der
+        if (!known(pkg)) return if (first) Seen.LOOK_AGAIN else Seen.NOTHING
+        carWasOff = false; startAt = litAt
+        if (now - litAt > FRONT_MS) return Seen.NOTHING
+        if (pkg != screenSettings) return Seen.OTHER
+        waiting = true
+        return Seen.SETTINGS
+    }
+
+    /** Fersk melding fra bilen: den er på. true = hent hjemmeskjermen nå, hvis [leave] ikke sier noe annet. Bare én gang per start. */
+    fun signal(now: Long): Boolean {
+        if (!waiting) return false
+        waiting = false
+        return now - startAt <= SIGNAL_MS
+    }
+
+    /** Hvorfor skjermen skal være i fred, eller null. [front] er appen som ligger foran akkurat nå, null = ikke kjent. Rygging er ikke med: der ventes det (Reversing.whenNot). */
+    fun leave(front: String?, lit: Boolean, parked: Boolean, call: Boolean, carPicture: Boolean, askedForCar: Boolean, allowed: Boolean, usedAt: Long): String? = when {
+        !allowed -> "turned off in the settings"
+        parked || !lit -> "the car is off"
+        front == null -> "not known which app is in front"
+        front != screenSettings -> "$front is in front now"
+        call -> "a call is going on"
+        carPicture -> "the car's start picture is showing"
+        askedForCar -> "the car's own system was asked for"
+        usedAt > 0 && usedAt >= startAt - USED_BEFORE_MS -> "the joystick or a button was used"
+        else -> null
+    }
+
+    companion object {
+        /** Bilskjermens egne innstillinger. */
+        const val SETTINGS = "com.spd.spdsettings"
+        /**
+         * Et vindu fra [pkg] meldte seg: hvilken app ligger foran? CarLinks egne lag (pekeren, varsler) ligger oppå alt og sier det ikke
+         * selv ([ownLayer]): da gjelder [top], appen under, eller null når Android ikke vet det ennå.
+         */
+        fun under(pkg: String, ownLayer: Boolean, top: String?): String? = if (ownLayer) top else pkg
+
+        /** En app som ligger foran – ikke ukjent, statuslinja/låseskjermen eller skjermspareren. */
+        fun known(pkg: String?) = pkg != null && pkg != SYSTEM_UI && pkg != SCREEN_SAVER
+
+        private const val SCREEN_SAVER = "com.spd.screen.saver"
+        private const val SYSTEM_UI = "com.android.systemui"
+        private const val NEVER = -1L
+        /** Appen som lå der, viser seg 2,2 s etter at skjermen våkner (23. desember). */
+        const val FRONT_MS = 10_000L
+        const val LOOK_MS = 4_000L
+        /** Bilen sender flere meldinger i sekundet når den er på. */
+        const val SIGNAL_MS = 30_000L
+        /** Trykk like før vinduet meldte seg, regnes også. */
+        const val USED_BEFORE_MS = 3_000L
+    }
+}
