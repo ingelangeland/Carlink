@@ -24,6 +24,19 @@ class MenuSlideTest {
         assertFalse("øverst: menyen skal lukkes", m.back())
     }
 
+    /** «An app …» i valgene for en knapp: appene kommer inn på det samme stedet i menyen, og ett hakk tilbake derfra er ikke ut av valgene. */
+    @Test fun aListInsideTheChoices() {
+        val m = MenuSlide(); val functions = PickState(PickWay.LINES, 11, 4); val apps = PickState(PickWay.LINES, 47, -1)
+        m.press(0, 2); m.at(1f); assertFalse("ingen valg er åpne", m.swap(apps)); assertFalse(m.running)
+        m.press(1, 5, functions); m.at(1f); functions.press(4, 1000)
+        assertTrue(m.swap(apps)); assertSame(apps, m.choice); assertTrue(m.switching)
+        assertFalse("det første valget lukker ikke lenger menyen", functions.due(9000))
+        assertEquals(1f, m.oldAlpha()); assertEquals(0f, m.newAlpha()); assertEquals("dybden står", 2f, m.depth)
+        m.at(1f); assertEquals(Triple(listOf(2, 5), 2, 2f), m.state()); assertFalse(m.running)
+        assertTrue(m.swap(functions)); m.at(0.4f)
+        assertTrue("Tilbake midt i byttet", m.back()); assertNull(m.choice); m.at(1f); assertEquals(Triple(listOf(2), 1, 1f), m.state())
+    }
+
     @Test fun pressWhileGlidingFinishesFirst() {
         val m = MenuSlide()
         m.press(0, 2); m.at(0.3f)

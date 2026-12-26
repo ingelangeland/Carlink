@@ -151,7 +151,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         if (room?.closeQuestion() == true) { AppLog.i("ui", "back → the question closed"); return true }
         if (room != null) {
             val choice = room.choosing
-            return room.back().also { if (it) AppLog.i("ui", if (choice) "back → the choice closed" else "back → settings ${if (room.depth == 0) "categories" else current.label}") }
+            return room.back().also { if (it) AppLog.i("ui", if (choice) (if (room.choosing) "back → the choices for the button" else "back → the choice closed") else "back → settings ${if (room.depth == 0) "categories" else current.label}") }
         }
         val s = sub ?: return false
         sub = null; build()
@@ -389,7 +389,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 // Hver knapp og hvert trykk kan velges fritt (en funksjon eller en app)
                 MenuButton.Press.entries.forEach { p ->
                     val v = MenuButton.get(context, p)
-                    action(p.title, MenuButton.label(context, v) + if (v != p.default) "  ·  standard: ${MenuButton.label(context, p.default)}" else "") { pickMenuAction(p) }
+                    if (!pickInMenu(p, v)) action(p.title, MenuButton.label(context, v) + if (v != p.default) "  ·  standard: ${MenuButton.label(context, p.default)}" else "") { pickMenuAction(p) }
                 }
                 if (!mouse) choice(PickWay.SWAP, "Steps per joystick push", "The car sends several signals per push – «One per push» moves one item at a time",
                     listOf("One per push", "Every signal"), if (context.prefs().getBoolean("joyCollapse", true)) 0 else 1) {
@@ -795,6 +795,21 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             b.minHeight = 56.dp; b.minWidth = 130.dp; b.textSize = 18f
         }
         OpenWindows.track(d)
+    }
+
+    /** Det samme valget i den nye menyen: en liste som de andre, og «An app …» åpner en liste med appene. Gir false i den gamle. */
+    private fun pickInMenu(p: MenuButton.Press, now: String): Boolean {
+        val keys = MenuButton.functions.keys.toList() + "app"; val app = now.startsWith("app:")
+        fun set(v: String) { AppLog.i("ui", "${p.title}: ${MenuButton.label(context, v)}"); MenuButton.set(context, p, v); build() }
+        val apps = ShowPage.Inner(keys.lastIndex, "Choose an app") {
+            val all = AppCatalog.apps.value
+            if (all.isEmpty()) null else ShowPage.Choice(PickWay.LINES, all.map { it.label }, all.indexOfFirst { "app:" + it.component.packageName == now }, null, long = true) {
+                set("app:" + all[it].component.packageName)
+            }
+        }
+        return card(p.title, if (now != p.default) "Standard: ${MenuButton.label(context, p.default)}" else null,
+            ShowPage.Choice(PickWay.LINES, MenuButton.functions.values + "An app …", if (app) keys.lastIndex else keys.indexOf(now), null,
+                long = true, value = MenuButton.label(context, now), inner = apps) { set(keys[it]) })
     }
 
     /** Velg hva Meny-knappen skal gjøre: en CarLink-funksjon eller en app. */

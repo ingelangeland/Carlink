@@ -51,10 +51,15 @@ class ShowPage {
     sealed interface Kind
     class Switch(val on: Boolean, val flip: () -> Unit) : Kind
     class Go(val run: () -> Unit) : Kind
-    class Choice(val way: PickWay, val options: List<String>, val selected: Int, val curve: ((Int) -> ((Double) -> Double))?, val pick: (Int) -> Unit) : Kind {
+    class Choice(val way: PickWay, val options: List<String>, val selected: Int, val curve: ((Int) -> ((Double) -> Double))?,
+                 /** Mange muligheter: listen kan rulles. */ val long: Boolean = false, /** Det som står i raden, når det er noe annet enn navnet på muligheten. */ value: String? = null,
+                 /** Muligheten som åpner en liste til. */ val inner: Inner? = null, val pick: (Int) -> Unit) : Kind {
+        val shown = value ?: options.getOrNull(selected)
         /** ⇄ rett i raden; ellers åpnes valgene. */
         val swaps get() = way == PickWay.SWAP && options.size == 2
     }
+    /** Mulighet nummer [at] velger ikke noe selv, men åpner valgene [open] gir, med navnet [title]. Null = det er ikke noe å velge mellom. */
+    class Inner(val at: Int, val title: String, val open: () -> Choice?)
     class Slide(val max: Int, val step: Int, var value: Int, val set: (Int) -> Unit) : Kind
     /** Bare tekst ([Card.title]). */
     class Note(val color: Int) : Kind
@@ -135,6 +140,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
 
     /** Linjen og innstillingene på ett nivå, eller valgene for én innstilling ([choice]). */
     private inner class Level(val at: Int, var page: ShowPage, val color: Int, val choice: ShowroomChoice? = null) {
+        /** Er dette en liste innenfor en annen: hvor langt den andre var rullet. Tilbake går dit. */
+        var outer: Int? = null
         val row: Line? = page.subs.takeIf { it.isNotEmpty() }?.let { if (side) SideRow(context, it, at, color) else Row(context, it, at, color) }
         /** De andre innstillingene på siden, mens valgene for en av dem er åpne. */
         var column: Column? = null
@@ -143,7 +150,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         /** Venstre kant på innholdet. */
         val left = if (!side) 36f else if (row != null) AT + SUB_WIDE + 24f else AT
         val cards = ShowroomCards(context, color, f, if (side) UP else if (row == null) TOP else TOP + row.tall + 22f, if (side) RIGHT - left else WIDE, side && row != null) { c, k -> choose(c, k) }
-        val scroll: Scroller? = if (at == 0 || choice != null) null else Scroller(context, cards)
+        val scroll: Scroller? = if (at == 0 || choice?.long == false) null else Scroller(context, choice ?: cards)
         /** Det som kommer inn under linjen. */
         val content: View? get() = scroll ?: choice
         val rise get() = if (!side) (row?.tall ?: ROW) + 80f else if (at == 0) AT0 - NARROW else AT - NARROW
@@ -189,6 +196,16 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     private fun fresh(picked: String?) { val at = slide.goal - 1; levels.getOrNull(at)?.column?.update(fetch(at).cards, picked) }
 
     fun back(): Boolean {
+        val y = levels.getOrNull(slide.goal)?.outer ?: return leave()
+        // Fra appene til funksjonene, som de var
+        val title = setting
+        val c = fetch(slide.goal - 1).cards.firstOrNull { it.title == title } ?: return leave()
+        swap(title, c, c.kind as? ShowPage.Choice ?: return leave(), y, " (back)")
+        return true
+    }
+
+    /** Ett nivå opp, også når det er en liste innenfor en annen som står åpen. */
+    private fun leave(): Boolean {
         if (slide.goal == 0) { stop(); return false }
         val from = name()
         stop()
@@ -221,10 +238,35 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         opened = opens?.first?.title ?: ""
         if (side && opens != null) levels[level].let { l -> if (l.line == null) l.column = Column(context, l).also { addView(it, indexOfChild(crumbs)) } }
         add(level + 1, choice = opens?.let { (c, k) ->
-            ShowroomChoice(context, c, k, state!!, Showroom.groupColors[slide.path[0]], f, if (side) RIGHT - AT else WIDE, side, { fresh(it) }) { back() }
+            valuesOf(c, k, state!!)
         })
         glide("$from → ${name()}")
     }
+    private fun valuesOf(c: ShowPage.Card, k: ShowPage.Choice, state: PickState) =
+        ShowroomChoice(context, c, k, state, Showroom.groupColors[slide.path[0]], f, if (side) RIGHT - AT else WIDE, side, { fresh(it) }, { enter(it) }) { leave() }
+
+    /** «An app …»: listen innenfor. */
+    private fun enter(i: ShowPage.Inner) {
+        val y = levels.getOrNull(slide.goal)?.scroll?.scrollY ?: 0
+        val k = i.open() ?: return
+        setting = opened
+        swap(i.title, ShowPage.Card(i.title, null, k), k, null, "")
+        levels[slide.goal].outer = y
+    }
+
+    /** Valgene som står åpne, byttes ut; alt annet står. [y] = så langt skal de være rullet (null = så det valgte synes). */
+    private fun swap(title: String, c: ShowPage.Card, k: ShowPage.Choice, y: Int?, how: String) {
+        val from = name(); stop()
+        val names = names(); val at = slide.goal; val state = PickState(k.way, k.options.size, k.selected)
+        if (!slide.swap(state)) return
+        leaving = levels.removeAt(at); underFrom = slide.path[at - 1]; leavingNames = names
+        opened = title
+        add(at, choice = valuesOf(c, k, state))
+        levels[at].scroll?.begin = y
+        glide("$from → ${name()}$how")
+    }
+    /** Innstillingen listen innenfor hører til. */
+    private var setting = ""
 
     /** Siden som vises, til loggen. */
     val where get() = name()
@@ -247,8 +289,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         val v = Level(l, page, color, choice)
         levels.add(l, v)
         // Innholdet ligger under alle linjene: listen dekker hele høyden, og ville ellers tatt trykkene på linjen øverst
-        v.scroll?.let { addView(it, 0); v.cards.set(page.cards) }
-        choice?.let { addView(it, 0) }
+        v.scroll?.let { addView(it, 0); if (choice == null) v.cards.set(page.cards) }
+        if (v.scroll == null) choice?.let { addView(it, 0) }
         v.row?.let { addView(it, indexOfChild(crumbs)) }
         if (question != null) behind(true)
     }
@@ -282,10 +324,10 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
                 live((here || above) && MenuList.line(y, above) > 0f)
                 shifted()
             }
-            v.scroll?.apply { cards.live(here); cards.shifted() }
+            if (v.choice == null) v.scroll?.apply { pane.live(here); pane.shifted() }
             v.choice?.apply { live(here); shifted() }
         }
-        leaving?.apply { this.line?.live(false); scroll?.cards?.live(false); choice?.live(false) }
+        leaving?.apply { this.line?.live(false); scroll?.pane?.live(false); choice?.live(false) }
         crumbs.arrange(y)
     }
     /** Listen er rullet. */
@@ -436,13 +478,13 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         setMeasuredDimension(pw, ph)
         k = Showroom.scale(pw, ph)
         levels.forEach { v ->
-            v.row?.k = k; v.cards.k = k; v.choice?.let { it.k = k; fit(it, pw, it.bottom()) }
+            v.row?.k = k; v.cards.k = k; v.choice?.let { it.k = k; if (v.scroll == null) fit(it, pw, it.bottom()) }
             v.row?.let { fit(it, pw, it.tall + OVER + BELOW) }
             v.scroll?.let { it.setFadingEdgeLength((EDGE * k).toInt()); fit(it, pw, ph / k) }
             if (side) {
                 // Hver kolonne og side er bare så bred som den må være: mindre å flytte og tone under en glidning
                 v.line?.let { it.k = k; fit(it, ((it.wide + 2 * AIR) * k).roundToInt(), ph / k) }
-                v.scroll?.let { fit(it, pw - x(v.left), ph / k) }; v.choice?.let { fit(it, pw - x(v.left), it.bottom()) }
+                v.scroll?.let { fit(it, pw - x(v.left), ph / k) }; if (v.scroll == null) v.choice?.let { fit(it, pw - x(v.left), it.bottom()) }
             }
         }
         crumbs.k = k; fit(crumbs, pw, CRUMB_TALL)
@@ -455,10 +497,11 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         fun put(v: View, y: Float, x: Int = 0) { val p = (y * k).roundToInt(); v.layout(x, p, x + v.measuredWidth, p + v.measuredHeight) }
         if (side) levels.forEach { v -> v.line?.let { put(it, 0f, x(if (v.at == 0) AT0 else AT)) }; v.content?.let { put(it, 0f, x(v.left)) } }
-        else levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.scroll?.let { put(it, 0f) }; v.choice?.let { put(it, 0f) } }
+        else levels.forEach { v -> v.row?.let { put(it, TOP - OVER) }; v.content?.let { put(it, 0f) } }
         put(crumbs, crumbs.from)
         question?.let { put(it, 0f) }
-        if (changed) { arrange(); apply() }
+        val rolled = levels.count { it.scroll?.start() == true } > 0
+        if (changed || rolled) { arrange(); apply() }
     }
 
     override fun dispatchDraw(c: Canvas) {
@@ -488,7 +531,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     private fun underline(c: Canvas, r: Line) {
         c.save(); c.translate(r.left + r.translationX, r.top + r.translationY); c.scale(k, k)
         val t = slide.underline(); val from = r.place(underFrom); val to = r.place(r.chosen)
-        r.streak(c, from + (to - from) * t, ColorUtils.blendARGB(r.colorOf(from), r.colorOf(to), t), if (side) slide.streakAlpha() else 1f)
+        r.streak(c, from + (to - from) * t, ColorUtils.blendARGB(r.colorOf(from), r.colorOf(to), t), if (side && from != to) slide.streakAlpha() else 1f)
         c.restore()
     }
 
@@ -780,7 +823,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         private val from = l.page.cards.withIndex().filter { (_, c) -> !c.off && (c.kind as? ShowPage.Choice)?.swaps == false }
         private val pitch = min(100f, (LOW - UP) / from.size)
         private val small = min(1f, pitch * 0.96f / ((27f * 1.172f + 22f * 1.2f) * f))
-        private val set = from.map { (i, c) -> One(l.page.subs.size + i, c, c.kind as ShowPage.Choice).also { it.value = it.kind.options.getOrNull(it.kind.selected) ?: "" } }
+        private val set = from.map { (i, c) -> One(l.page.subs.size + i, c, c.kind as ShowPage.Choice).also { it.value = it.kind.shown ?: "" } }
         private val word = Showroom.text(22f * f * small, 0xFF8F949E.toInt(), Showroom.narrowPlain)
         private val tint = ColorUtils.blendARGB(Showroom.WHITE, color, 0.55f)
         override val wide = NARROW_WIDE
@@ -794,7 +837,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             set.forEach { o ->
                 val c = cards.firstOrNull { it.title == o.card.title }; val k = c?.kind as? ShowPage.Choice
                 o.gone = o.key != chosen && (k == null || c.off)
-                if (k != null) { o.card = c; o.kind = k; o.value = k.options.getOrNull(k.selected) ?: "" }
+                if (k != null) { o.card = c; o.kind = k; o.value = k.shown ?: "" }
                 if (picked != null && o.key == chosen) o.value = picked
             }
             live(strip); invalidate()
@@ -883,16 +926,26 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     // ---------------------------------------------------------------- innstillingene
 
     /** Ruller bare når alt ikke får plass. */
-    private inner class Scroller(ctx: Context, val cards: ShowroomCards) : ScrollView(ctx), Gliding {
+    private inner class Scroller(ctx: Context, val pane: HotPane) : ScrollView(ctx), Gliding {
         override var off = 0f
         override val glass = Paint()
         init {
             isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isVerticalFadingEdgeEnabled = true
-            addView(cards, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(pane, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         }
-        override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); cards.scrolled = t / k; cards.shifted(); rolled() }
-        val long get() = cards.height > height
+        override fun onScrollChanged(l: Int, t: Int, ol: Int, ot: Int) { super.onScrollChanged(l, t, ol, ot); (pane as? ShowroomCards)?.scrolled = t / k; pane.shifted(); rolled() }
+        val long get() = pane.height > height
+        /** Der listen skal stå når den kommer fram; null = så det valgte synes. */
+        var begin: Int? = null
+        private var begun = false
+        /** Kalles når plassene er regnet ut. Gir true når listen ble rullet. */
+        fun start(): Boolean {
+            if (begun || height == 0) return false
+            begun = true
+            scrollTo(0, begin ?: (pane as? ShowroomChoice)?.start() ?: return false)
+            return scrollY > 0
+        }
         /** Mykt når det er mer nedover, og smalere enn øverst. */
-        override fun getBottomFadingEdgeStrength() = ((cards.height - height - scrollY) / (EDGE_LOW * k)).coerceIn(0f, 1f) * EDGE_LOW / EDGE
+        override fun getBottomFadingEdgeStrength() = ((pane.height - height - scrollY) / (EDGE_LOW * k)).coerceIn(0f, 1f) * EDGE_LOW / EDGE
     }
 }

@@ -58,7 +58,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
 
         init {
             val k = c.kind
-            if (k is ShowPage.Choice) k.options.getOrNull(k.selected)?.let { v ->
+            if (k is ShowPage.Choice) k.shown?.let { v ->
                 val p = Showroom.text(30f * f, Showroom.alpha(ColorUtils.blendARGB(Showroom.WHITE, color, 0.55f), dim))
                 value = Showroom.layout(v, p, min(ceil(p.measureText(v)) + 1f, (w - L - R) * 0.46f), align = Layout.Alignment.ALIGN_OPPOSITE)
             }

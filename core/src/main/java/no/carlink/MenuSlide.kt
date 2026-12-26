@@ -59,6 +59,16 @@ class MenuSlide {
         return true
     }
 
+    /** Valgene som er åpne, byttes ut med andre for den samme innstillingen (en liste til innenfor, eller tilbake fra den). Stedet i menyen er det samme. */
+    fun swap(opens: PickState): Boolean {
+        finish()
+        if (choice == null) return false
+        leave()
+        choice = opens; switching = true
+        t = 0f; from = goal.toFloat(); depth = from
+        return true
+    }
+
     /** Ett nivå opp. Gir false øverst (da skal menyen lukkes). */
     fun back(): Boolean {
         finish()

@@ -23,7 +23,8 @@ import kotlin.math.min
  */
 @SuppressLint("ViewConstructor")
 class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val choice: ShowPage.Choice, val state: PickState, private val color: Int,
-                     private val f: Float, private val wide: Float, private val side: Boolean, private val picked: (String) -> Unit, private val later: () -> Unit) : HotPane(ctx), Gliding {
+                     private val f: Float, private val wide: Float, private val side: Boolean, private val picked: (String) -> Unit,
+                     /** Et trykk på muligheten som åpner en liste til. */ private val enter: (ShowPage.Inner) -> Unit, private val later: () -> Unit) : HotPane(ctx), Gliding {
     private companion object { const val X = 36f }
     private val top0 = if (side) 120f else 164f
     private val from = if (side) 200f else 250f
@@ -32,15 +33,17 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
     override val glass = Paint()
     private val options = choice.options
     private val slider = state.way.slider
+    /** Så mange at de rulles: alle er like store som i en kort liste, uansett hvor mange det er. */
+    val long = choice.long
     private val help: StaticLayout? = card.text?.takeIf { it.isNotBlank() }?.let { Showroom.layout(it, Showroom.text(25f * f, Showroom.SUB, Showroom.plain), min(1400f, wide - 60f), 1.35f) }
     private val under = top0 + (help?.let { it.height + 22f } ?: 0f)
     /** Sliderens plasser, eller feltene: høyst fire i bredden, ellers to rader. */
     private val list = side && !slider
-    private val per = if (list) 1 else if (slider || options.size <= 4) options.size else (options.size + 1) / 2
+    private val per = if (list) 1 else if (long) 3 else if (slider || options.size <= 4) options.size else (options.size + 1) / 2
     private val gap = if (slider || list) 0f else 18f
     private val cell = if (list) 1000f else (wide - (per - 1) * gap) / per
     private val y0 = if (list) under else if (slider) max(under, from) else max(under + 10f, from)
-    private val tall = if (list) min(88f, (704f - y0) / options.size) else if (slider || options.size <= 4) 230f else 170f
+    private val tall = if (long) (if (list) 88f else 96f) else if (list) min(88f, (704f - y0) / options.size) else if (slider || options.size <= 4) 230f else 170f
     /** Alle har samme størrelse, så stor som den bredeste muligheten har plass til. */
     private val word: TextPaint = Showroom.text((if (slider || list) 38f else 44f) * f).also { p ->
         if (list) p.textSize = min(p.textSize, tall * 0.78f)
@@ -56,7 +59,10 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
     /** Så langt ned går innholdet, med plass til lyset. Flaten er ikke høyere enn det. */
-    fun bottom() = min(Showroom.H, hots.maxOf { it.box.bottom } + 30f)
+    fun bottom() = (hots.maxOf { it.box.bottom } + 30f).let { if (long) it else min(Showroom.H, it) }
+    /** Så langt må listen rulles for at det valgte skal synes, i punkter på skjermen. */
+    fun start() = hots.getOrNull(state.place)?.box?.let { if (it.bottom + 30f > Showroom.H) ((it.centerY() - Showroom.H / 2) * k).toInt() else 0 } ?: 0
+    override fun onMeasure(w: Int, h: Int) = if (long) setMeasuredDimension(MeasureSpec.getSize(w), (bottom() * k).toInt()) else super.onMeasure(w, h)
 
     /** Et nytt valg imens flytter tiden. */
     private val closer = Runnable { if (state.due(SystemClock.uptimeMillis())) later() }
@@ -70,6 +76,7 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
     }
 
     private fun press(place: Int) {
+        choice.inner?.let { if (state.at(place) == it.at) { state.leave(); removeCallbacks(closer); enter(it); return } }
         val now = SystemClock.uptimeMillis()
         state.press(place, now)?.let(choice.pick)
         options.getOrNull(state.at(state.place))?.let(picked)
