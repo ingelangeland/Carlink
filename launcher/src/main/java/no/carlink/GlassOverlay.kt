@@ -31,9 +31,9 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         /** De åpne flatene med tett gulv (se [hideBehind]). */
         private val floors = ArrayList<GlassOverlay>(2)
         private val opened = ArrayList<GlassOverlay>(2)
-        /** Dekker en meny hjemmeskjermen nå? (Da skal skiltet på den heller ikke tegnes oppå dempingen, se [SignOver].) */
         /** Den som er åpnet sist, eller null. */
         internal fun top(): View? = opened.lastOrNull()
+        /** Dekker en meny hjemmeskjermen nå? (Da skal skiltet på den heller ikke tegnes oppå dempingen, se [SignOver].) */
         fun covering() = opened.any { !it.dimOnly || it.coversAll }
     }
 
