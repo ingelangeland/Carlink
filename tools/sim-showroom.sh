@@ -41,7 +41,7 @@ adb shell input swipe 1200 600 1200 200 600
                                      shot 28i-showroom-bilknapper-rullet 2
 at --es show home
 # Det under musa vokser og lyser. Tilbake med musa i ro: det som da står under den, skal også lyse
-at --ez mousedemo true --ei dotx 610 --ei doty 330 --es show menu --es menupage JOYSTICK --es menusub Pointer
+at --ez mousedemo true --ei snap 1 --ei dotx 610 --ei doty 330 --es show menu --es menupage JOYSTICK --es menusub Pointer
                                      shot 28j-showroom-mus-rad 4
 back;                                shot 28j-showroom-mus-i-ro-etter-tilbake 2
 at --es show home
@@ -151,8 +151,8 @@ adb shell input tap 819 300; sleep 2
 at --es phonedemo ring;              shot 34i-classic-ny-valg-samtale 3
 at --es phonedemo none;              shot 34j-classic-ny-valg-etter-samtale 2
 back; sleep 1
-# Musa i ro mens siden byttes under den
-at --ez mousedemo true --ei dotx 504 --ei doty 297 --es show menu --es menupage JOYSTICK --es menusub Pointer
+# Musa i ro mens siden byttes under den, med Snap to buttons av
+at --ez mousedemo true --ei snap 0 --ei dotx 504 --ei doty 297 --es show menu --es menupage JOYSTICK --es menusub Pointer
                                      shot 34o-classic-ny-mus-rad 4
 back;                                shot 34p-classic-ny-mus-i-ro-etter-tilbake 2
 # Rulling med musa over kolonnen til venstre
@@ -165,9 +165,12 @@ at --es show home; at --ef uiscale 1.0 --es show home; sleep 5
 # Tilbake til den originale, valgt i menyen selv
 page SCREEN Look; sleep 3; adb shell input tap 819 206; sleep 2; adb shell input tap 1002 248
                                      shot 34n-classic-original-igjen 6
-# Ikonene øverst, valgt for seg: de frittstående i Classic og de runde i Showroom, i hver størrelse, med musa på ett av dem
+# Ikonene øverst, valgt for seg: de frittstående i Classic og de runde i Showroom, i hver størrelse, med musa på ett av dem (Snap av og Light)
 at --es show home; at --es look CLASSIC --ei menustyle 0 --ei icontype 1 --es show home; sleep 5
-for s in 0 1 2; do home --ei signpos 0 --ei iconsize $s --ez mousedemo true --ei dotx 918 --ei doty 63; shot 35-classic-frittstaende-$s 4; home --ei dotx 960 --ei doty 400; sleep 3; done
+for m in 0 1; do for s in 0 1 2; do
+  home --ei signpos 0 --ei iconsize $s --ez mousedemo true --ei snap $m --ei dotx 918 --ei doty 63; shot 35-classic-frittstaende-$s-snap-$m 4
+  home --ei dotx 960 --ei doty 400; sleep 3
+done; done
 at --es look SHOWROOM --ei icontype 0 --es show home; sleep 5
 for s in 0 1 2; do home --ei iconsize 0 --ei roundsize $s; shot 35-showroom-runde-$s 2; done
 home --ei roundsize 0; at --es look CLASSIC --ei icontype -1 --es show home; sleep 5

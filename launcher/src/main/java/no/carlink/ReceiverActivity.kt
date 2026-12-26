@@ -574,6 +574,8 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.hasExtra("smartmagnet")) { MagnetPointer.trial = i.getIntExtra("smartmagnet", 0) != 0; prefs().edit().remove(MagnetPointer.WAY).apply() }
         if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
             .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
+        // «Snap to buttons» (0 Off, 1 Light, 2 Strong). Linja forteller sjekkene hva som gjelder for det som lyser etterpå
+        if (DemoFeeder.active && i.hasExtra("snap")) { prefs().edit().putInt("joySnap", i.getIntExtra("snap", 1)).apply(); AppLog.i("ui", "demo: snap ${i.getIntExtra("snap", 1)}") }
         if (DemoFeeder.active && i.hasExtra("dotx")) {
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }

@@ -25,6 +25,12 @@ class SnapLogicTest {
         assertEquals(1, SnapLogic.pick(listOf(row, button), 940f, 150f, 36f, 1f))
         assertEquals(0, SnapLogic.pick(listOf(row, button), 500f, 150f, 36f, 1f))
     }
+    /** Snap to buttons på Off: det prikken står på, og aldri noe ved siden av (det lyser og vokser, men trykket er ikke endret). */
+    @Test fun underTheDot() {
+        val row = Box(0f, 100f, 1000f, 200f); val button = Box(900f, 120f, 980f, 180f); val both = listOf(row, button)
+        assertEquals(1, SnapLogic.under(both, 940f, 150f)); assertEquals(0, SnapLogic.under(both, 500f, 150f)); assertEquals(-1, SnapLogic.under(both, 500f, 201f)); assertEquals(-1, SnapLogic.under(emptyList(), 1f, 1f))
+        for (x in 0..1100 step 7) for (y in 80..220 step 7) { val u = SnapLogic.under(both, x.toFloat(), y.toFloat()); if (u >= 0) assertEquals(SnapLogic.pick(both, x.toFloat(), y.toFloat(), 36f, 0.4f), u) }
+    }
     @Test fun noButtons() = assertEquals(-1, SnapLogic.pick(emptyList(), 10f, 10f, 36f, 1f))
 
     @Test fun theTapLandsInside() {

@@ -62,6 +62,9 @@ object SnapLogic {
         return best
     }
 
+    /** Knappen (x, y) er inne på, eller -1: den samme som [pick] gir der. */
+    fun under(boxes: List<Box>, x: Float, y: Float) = pick(boxes, x, y, 0f, 1f)
+
     /** Nærmeste punkt på knappen, litt innenfor kanten. */
     fun land(b: Box, x: Float, y: Float): Pair<Float, Float> {
         val mx = minOf((b.r - b.l) / 3, 16f); val my = minOf((b.b - b.t) / 3, 16f)

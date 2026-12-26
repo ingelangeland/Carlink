@@ -306,7 +306,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 toggle("Joystick as mouse", "A dot follows the Remote Touch in all apps – press to tap, hold and move to scroll", mouse) {
                     host.joyMouseChanged(it)
                 }
-                if (mouse) submenu("Pointer", "Size, speed, snap, button highlight and sound")
+                if (mouse) submenu("Pointer", "Size, speed, snap and sound")
                 if (mouse) submenu("Learning", "Learn from my use, reset, mouse log")
                 submenu("Car buttons", "Home and Menu button, scrolling, Lexus screen")
                 submenu("Tools", "Train the joystick, system report")

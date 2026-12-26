@@ -1647,7 +1647,7 @@ open class JoyMouseService : AccessibilityService() {
                 pressed -> { sx = px; sy = py; snapTarget = null }
                 else -> snap(px, py)   // magnet mot nærmeste knapp
             }
-            Hover.take(snapTarget)
+            Hover.take(shown())
             if (cx < 0) { cx = sx; cy = sy }
             val dx = sx - cx; val dy = sy - cy
             val base = learn?.follow() ?: 0.45f
@@ -2159,6 +2159,13 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     // ------------------------------------------------------------------ prikken
+
+    /**
+     * Det som skal lyse og vokse: knappen magneten har valgt. Med «Snap to buttons» på Off velger den ingen, og da er det knappen prikken står på.
+     * Bare det som vises: trykket, prikken og lyden bruker [snapTarget] som før. I fart og under rulling vokser ingenting nytt, som med Light.
+     */
+    private fun shown(): Rect? = snapTarget ?: if (prefs().getInt("joySnap", 1) != 0 || pressed && dragging || fast()) null
+        else tg.let { t -> t.rects.getOrNull(SnapLogic.under(t.boxes, cx, cy)) }
 
     private fun addOverlay() {
         if (overlay != null) return
