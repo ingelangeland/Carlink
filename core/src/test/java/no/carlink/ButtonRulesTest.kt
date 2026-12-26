@@ -30,4 +30,15 @@ class ButtonRulesTest {
     @Test fun leavingWithBackIsNotUndone() = assertFalse(ButtonRules.undoJump(1933, long, 540))     // 20. desember 20:12:13
     @Test fun leavingWithHomeIsNotUndone() = assertFalse(ButtonRules.undoJump(1353, 337, long))      // 22. desember 21:45:10
     @Test fun longAfterTheArrowNothingIsUndone() = assertFalse(ButtonRules.undoJump(3001, long, long))
+
+    @Test fun menuOpensNothingOverTheCamera() {
+        val m = MenuInReverse()
+        m.press(first = true, reversing = false); assertFalse(m.blocks(false))      // vanlig kjøring
+        m.press(true, true); assertTrue(m.blocks(true))                              // ett trykk eller hold i R
+        m.press(true, true); assertTrue(m.blocks(false))                             // ute av R før de 450 ms er gått
+        m.press(true, false); assertTrue(m.blocks(true))                             // R rett etter trykket
+        m.press(true, true); m.press(false, false); assertTrue(m.blocks(false))      // to trykk, det første i R
+        m.press(true, false); m.press(false, true); assertTrue(m.blocks(false))      // to trykk, det andre i R
+        m.press(true, false); assertFalse(m.blocks(false))                           // neste trykk etterpå virker igjen
+    }
 }

@@ -754,6 +754,8 @@ open class JoyMouseService : AccessibilityService() {
         override fun pressedIn(pkg: String?) { buttonFromPkg = pkg }
         override fun run(v: String) = MenuButton.run(this@JoyMouseService, v, this@JoyMouseService)
         override fun homeLeftToCar() = this@JoyMouseService.homeWhileReversing()
+        override fun cameraStays() = reverseNow || Reversing.known && !flow.early
+        override fun windowOpen() = markWindow?.isOpen == true || phoneWindow?.isOpen == true || notifWindow?.showing == true
     }
     private val menuButton = CarButton(buttonHost, "Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG, backOutsideHome = true)
     private val homeButton = CarButton(buttonHost, "Home", MenuButton.Press.HOME_SHORT, MenuButton.Press.HOME_DOUBLE, MenuButton.Press.HOME_LONG)

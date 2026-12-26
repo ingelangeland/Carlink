@@ -26,7 +26,12 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         fun run(v: String)
         /** Ett trykk på Hjem som bilen selv skal utføre (den gjør det ikke mens det rygges). */
         fun homeLeftToCar()
+        /** Bilen står i R med ryggekameraet på skjermen (PLAN 2.42). */
+        fun cameraStays(): Boolean
+        /** Ligger et av CarLinks egne vinduer over? Meny lukker det også i R. */
+        fun windowOpen(): Boolean
     }
+    private val inReverse = MenuInReverse()
     private val main get() = host.main
 
     private var downAt = 0L
@@ -45,6 +50,7 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         val svc = host.ctx
         val v = MenuButton.get(svc, p)
         AppLog.i("joystick", "$name button: $how (held ${heldMs} ms, hold signal ${if (holdSeen) "yes" else "no"}) → ${MenuButton.label(svc, v)}")
+        if (backOutsideHome && inReverse.blocks(host.cameraStays())) { AppLog.i("joystick", "$name button: pressed in reverse – the camera stays, nothing is opened"); return }
         host.pressedIn(fromPkg)
         // Hjem med ett trykk = «Home screen» og vakten stopper ikke bilens eget Hjem: bilen har allerede
         // gjort det (som før) – CarLink gjør ingenting ekstra (viktig i bilens eget system)
@@ -56,6 +62,7 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         val now = SystemClock.elapsedRealtime()
         when (state) {
             1 -> {
+                if (backOutsideHome) inReverse.press(upAt == 0L, host.cameraStays())
                 downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = host.front()
                 asBack = backOutsideHome && upAt == 0L && (ButtonRules.backAgain(lastBackAt, now) || host.menuIsBack(fromPkg))
             }
@@ -65,7 +72,9 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
                 if (longFired) return
                 if (downAt > 0 && heldMs > 650) { main.post { fire(long, "hold") }; return }   // holdt inne uten eget signal
                 // Utenfor hjemmeskjermen: Tilbake med en gang – ingen venting på et trykk til (hold virker som før)
-                if (asBack) { asBack = false; lastBackAt = now; val from = fromPkg; main.post { host.menuBackNow(from) }; return }
+                if (asBack) { asBack = false; lastBackAt = now; val from = fromPkg; main.post {
+                    if (host.cameraStays() && !host.windowOpen()) AppLog.i("joystick", "$name button: pressed in reverse – the camera stays, no Back") else host.menuBackNow(from)
+                }; return }
                 if (upAt > 0 && now - upAt < 450) {
                     main.removeCallbacks(shortRun); upAt = 0L
                     main.post { fire(dbl, "two presses") }
