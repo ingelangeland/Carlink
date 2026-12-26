@@ -122,10 +122,12 @@ Loggen først. `CarLink-beta-samlet6.apk` med `adb install -r -d`, ingen tvungen
 | L2 | All apps i Classic, new menu | åpner, går over ikonene, ruller, åpner en app, Hjem | lik Showroom, ikonene vokser |
 | L3 | Top icons | velger i lista | listen åpnes, valget slår inn |
 | L4 | Telefonnavnet i Settings | ser på det | helt til høyre, på linje med Settings |
-| L5 | F4 og F5 fra økt 3 | sklir over klokka, en favoritt og play; leser navnene | vokser én gang; lett å forstå |
+| L5 | F4 (bare i Showroom i denne utgaven) og F5 fra økt 3 | sklir over klokka, en favoritt og play; leser navnene | vokser én gang; lett å forstå |
 | L6 | Én rygging: R i 5 s, så P | skifter | som i økt 4 |
 | L7 | Én vanlig bilstart | av i 2 min, på | hjemmeskjerm, musa, musikk |
 | R10 | Kjøretur, så Settings → Updates → Send log to Claude | kjører som vanlig | ingen feil i loggen, ingen tall verre enn 3.10.0. Se også etter «no buttons known» (2.46) |
+
+**Resultat 26. des. 21:09–21:28:** L1–L7 bestått. L1: én linje «(still, wrong)» 21:10:27 på Screen, riktig knapp funnet, eieren merket ingenting; ses nærmere på. L2 virker, men tegnes for tregt (2.47). L6: tilbake 1,15 s etter spaken. L7: musa 1,4 s etter at skjermen var i gang, telefonen 8,1 s, musikken ca. 13 s. Gjenstår: ny måling av All apps, 2.48, 2.49, og R10 med den endelige utgaven.
 
 ## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
