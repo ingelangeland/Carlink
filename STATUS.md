@@ -16,6 +16,15 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 3. Deretter: bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
+## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
+Felles grunnlag: `bil-3120` 4614c78 (3.11.1 + svart inn i R), bare lokalt i koordinatorens klone. Bygg på PC-en ett om gangen, med låsmappa `bygg.laas`.
+- `noe-er-feil`: Legg på-knappen (2.45), eneste som endrer JoyMouseService og menysidene nå. Så oppsummering per tur (2.15).
+- `showroom-1-meny`: småfeil (2.28), undersøker 2.50.
+- `raskere-oppstart`: undersøker spillelister, tom kø, minne og animasjoner; ingen kode.
+- `smart-magnet`: START når 2.45 er lest (samme fil).
+- Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
+- I bilen: bremsen slippes og tråkkes i P mens det tas opp, så svart inn i R.
+
 ## Venter på eieren
 - Oppdatere skjerm og telefon til 3.11.1, og sende en logg etter en vanlig tur.
 
