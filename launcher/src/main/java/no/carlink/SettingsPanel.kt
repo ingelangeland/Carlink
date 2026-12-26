@@ -415,15 +415,9 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             }
             "Look" -> {
                 val p = context.prefs()
-                choice(PickWay.SWAP, "Theme", "Classic is the look CarLink has had until now. Showroom has a dark floor and floating icons",
-                    CarLook.entries.map { it.label }, CarLook.of(context).ordinal) {
-                    p.edit().putString(CarLook.KEY, CarLook.entries[it].name).apply(); host.lookChanged()
-                }
+                choice(PickWay.LINES, "Theme", "Classic is the look CarLink has had until now. Showroom has a dark floor and its own menu. You can also have Classic with that menu",
+                    CarLook.themes, CarLook.theme(context)) { CarLook.choose(context, it); host.lookChanged() }
                 val sign = CarLook.showroom(context)
-                if (!sign) choice(PickWay.SWAP, "Menu style", "How these settings look. New has the look from Showroom, and opens towards the right",
-                    CarLook.menuStyles, if (CarLook.newMenu(context)) 1 else 0) {
-                    p.edit().putInt(CarLook.MENU_STYLE, it).apply(); host.lookChanged()
-                }
                 // Noen av valgene gjelder bare Showroom, og vises bare der. Batteri og vær flyttet hit fra Display (eier, 25. desember 2026)
                 into?.takeIf { sign }?.let { page ->
                     page.cards += ShowPage.Card("Album cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",

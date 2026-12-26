@@ -295,7 +295,7 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
         Perf.step("views")
-        AppLog.i("look", "look: ${CarLook.of(this).label}${if (CarLook.newMenu(this)) ", new menu" else ""}")
+        AppLog.i("look", "look: ${CarLook.themes[CarLook.theme(this)]}")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -552,7 +552,7 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putString(CarLook.KEY, CarLook.read(i.getStringExtra("look")).name).apply()
             setIntent(i); recreate(); return
         }
-        // Simuleringen: menyen i Classic (0 = Original, 1 = New)
+        // Simuleringen: menyen i Classic (0 = den originale, 1 = den nye)
         if (DemoFeeder.active && i.hasExtra("menustyle") && i.getIntExtra("menustyle", 0) != prefs().getInt(CarLook.MENU_STYLE, 0)) {
             prefs().edit().putInt(CarLook.MENU_STYLE, i.getIntExtra("menustyle", 0)).apply()
             setIntent(i); recreate(); return

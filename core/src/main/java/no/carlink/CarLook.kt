@@ -23,9 +23,17 @@ enum class CarLook(val label: String) {
         const val ICON_BACKGROUND = "iconBackground"
         val iconBackgrounds = listOf("Soft dark", "Outline")
 
-        /** Hvilken innstillingsmeny Classic har: 0 = Original, 1 = New (den samme som i Showroom, men mot høyre). */
+        /** Hvilken innstillingsmeny Classic har: 0 = den originale, 1 = den nye (den samme som i Showroom, men mot høyre). */
         const val MENU_STYLE = "menuStyle"
-        val menuStyles = listOf("Original", "New")
+
+        /** Theme er ett valg for eieren (26. desember 2026), men lagres som før i [KEY] og [MENU_STYLE], så dagens valg overlever oppdateringen. */
+        val themes = listOf("Classic", "Classic with new menu", "Showroom")
+        fun theme(look: CarLook, menuStyle: Int) = if (look == SHOWROOM) 2 else if (menuStyle == 1) 1 else 0
+        /** Det som skal lagres for et valg. null = menyvalget blir som det er (det betyr ingenting i Showroom). */
+        fun stored(theme: Int): Pair<CarLook, Int?> = if (theme == 2) SHOWROOM to null else CLASSIC to theme
+        fun theme(ctx: Context) = theme(of(ctx), ctx.prefs().getInt(MENU_STYLE, 0))
+        fun choose(ctx: Context, theme: Int) = stored(theme).let { (look, menu) ->
+            ctx.prefs().edit().putString(KEY, look.name).apply { if (menu != null) putInt(MENU_STYLE, menu) }.apply() }
 
         /** Ukjent eller ingenting lagret = Classic. */
         fun read(stored: String?) = entries.firstOrNull { it.name == stored } ?: CLASSIC
