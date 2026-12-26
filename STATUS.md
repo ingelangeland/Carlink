@@ -6,7 +6,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Ute hos eieren
 - **Utgitt:** 3.10.0 (bygg 375), 23. des. Telefonen har denne.
 - **På bilskjermen siden 26. des. 13:05:** testversjonen 3.11.0-beta-menyer (`bil-menyer` 91b4dfb). Bil-økt 3 pågår: N1–N6 og F1 bestått, F3 målt 59 og 19 ms (før 111–289).
-  Fire funn fra eieren skal rettes før utgivelse: PLAN 2.38. F6 bilstart: eieren sier som før, loggen er ikke lest (PC-en var av nettet kl. 13:32). Gjenstår: N7 minne, F4, F5, kjøretur (R10).
+  Fire funn fra eieren skal rettes før utgivelse: PLAN 2.38. F6 bilstart: eieren sier som før, loggen bekrefter det (telefon etter 8,6 s, musikk ca. 13 s etter hjemmeskjermen, musa klar). Gjenstår: N7 minne, F4, F5, kjøretur (R10).
   Raskere tilbake etter rygging (PLAN 2.39) venter på en kameratest i parkert bil (`etter-rygging`). `showroom-1-meny` retter 2.38, START 26. des.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
