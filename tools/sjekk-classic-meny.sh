@@ -16,19 +16,26 @@ least 'menu glide Joystick → Joystick · Pointer:' 1 "videre til Pointer"
 least 'menu glide Joystick · Pointer → Joystick \(back\):' 1 "tilbake til Joystick"
 least 'menu glide Joystick → Settings \(back\):' 1 "tilbake til kategoriene"
 least 'menu glide Joystick → Joystick · Learning:' 1 "to raske trykk åpnet Learning"
-least 'menu glide Joystick · Pointer → Joystick · Pointer · Button highlight:' 1 "til valgene"
-least 'ui: Button highlight: Low' 1 "lyset på knappene valgt på slideren"
-least 'menu glide Joystick · Pointer · Button highlight → Joystick · Pointer · Button sound:' 1 "rett til en annen innstilling"
+least 'menu glide Joystick · Pointer → Joystick · Pointer · Snap to buttons:' 1 "til valgene"
+least 'ui: Snap to buttons: Off' 1 "valgt på slideren"
+least 'menu glide Joystick · Pointer · Snap to buttons → Joystick · Pointer · Button sound:' 1 "rett til en annen innstilling"
 least 'ui: back → the choice closed' 1 "Tilbake fra valgene"
-least 'ui: Menu style: Original' 1 "tilbake til den originale med ett trykk"
-least 'look: Classic$' 1 "den originale er i bruk igjen"
+least 'ui: Theme: Classic$' 1 "den originale valgt i lista"
+least 'look: Classic, icons Round' 1 "den originale er i bruk igjen"
+least 'look: Classic, icons Floating' 1 "frittstående ikoner i Classic"
+least 'ui: under the mouse: HomeIcon' 3 "ikonet under musa vokser i hver størrelse"
+least 'look: Showroom, icons Round' 1 "runde ikoner i Showroom"
+least 'ui: under the mouse: Snap to buttons' 1 "raden under musa lyser"
+# Musa sto i ro mens siden ble byttet: det som da er under den, skal lyse (bil-økt 3)
+n=$(echo "$L" | awk '/menu glide Joystick · Pointer → Joystick \(back\)/{s=1;next} /menu glide|ui: home\r?$/{s=0} s==1&&/ui: under the mouse: Learning/{n++;s=0} END{print n+0}')
+if [ "$n" -ge 1 ]; then echo "  OK   lyser under musa etter Tilbake: $n"; else echo "  FEIL lyser under musa etter Tilbake: $n"; ok=0; fi
 # Samtalen må ha kommet mens valgene var åpne, og valgene må stå der etterpå, så Tilbake lukker dem
-n=$(echo "$L" | awk '/menu glide .* → Joystick · Pointer · Button highlight:/{s=1;next} /menu glide|ui: home\r?$/{s=0} s==1&&/ui: call window shown/{s=2;next} s==2&&/ui: call window gone/{s=3;next} /ui: back → the choice closed/{if(s==3)n++;s=0} END{print n+0}')
+n=$(echo "$L" | awk '/menu glide .* → Joystick · Pointer · Snap to buttons:/{s=1;next} /menu glide|ui: home\r?$/{s=0} s==1&&/ui: call window shown/{s=2;next} s==2&&/ui: call window gone/{s=3;next} /ui: back → the choice closed/{if(s==3)n++;s=0} END{print n+0}')
 if [ "$n" -ge 1 ]; then echo "  OK   samtale med valgene åpne: $n"; else echo "  FEIL samtale med valgene åpne: $n (vinduet kom ikke, eller valgene ble borte)"; ok=0; fi
 none 'ui: Button sound' "Tilbake endret ingenting"
 none 'caught WARN' "feil fanget"
 if [ -z "$RC" ] || [ -z "$RN" ]; then echo "  FEIL bilder tegnet i ro: ikke målt"; ok=0
 elif [ "$RN" -le $((RC + 10)) ]; then echo "  OK   bilder tegnet i ro på 10 s: $RN (original meny $RC)"; else echo "  FEIL bilder tegnet i ro på 10 s: $RN (original meny $RC)"; ok=0; fi
-echo "$L" | grep -E 'look: |menu glide|ui: |caught WARN' | sed -E 's/^.*CarLinkApp(\([ 0-9]*\))?: /    | /' | head -60
+echo "$L" | grep -E 'look: |menu glide|ui: |caught WARN' | grep -v 'under the mouse' | sed -E 's/^.*CarLinkApp(\([ 0-9]*\))?: /    | /' | head -60
 [ "$ok" = 1 ] || echo "CLASSIC-MENYEN FEILET" >> "$BAD"
 exit 0
