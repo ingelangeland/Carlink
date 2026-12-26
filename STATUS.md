@@ -32,6 +32,7 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 - Bil-økt 3 når det passer («i bilen»).
 
 ## Etter 3.11.0
+Først: korte ned CLAUDE.md (PLAN 4.8, eieren sa ja; vis hva som slås sammen før noe endres).
 Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), musikksiden med kart (2.26, tegning låst) og
 oppsummering per tur (2.15). Deretter spillelister og tom kø, minne, animasjoner, bilsignaler, fartsskilt, paringskode, nøkkelrotasjon trinn 2, småfeil (2.28), FINAL (3.1).
 
