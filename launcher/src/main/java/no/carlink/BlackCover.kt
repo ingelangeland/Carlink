@@ -33,7 +33,13 @@ class BlackCover(private val ctx: Context, private val wm: WindowManager, privat
     @Volatile private var upAt = 0L
     @Volatile private var drawnAt = 0L
 
-    private val limit = Runnable { if (rules.expired(SystemClock.elapsedRealtime())) takeDown("the time limit") }
+    /** Handler og [ReverseBlack] har hver sin klokke, og de kan skille 1 ms: er det for tidlig, spørres det igjen, så grensen aldri går tapt. */
+    private val limit: Runnable = object : Runnable {
+        override fun run() {
+            if (rules.expired(SystemClock.elapsedRealtime())) takeDown("the time limit")
+            else if (rules.state == ReverseBlack.State.BLACK || rules.state == ReverseBlack.State.FADING) h.postDelayed(this, 5)
+        }
+    }
 
     /** Bilen er i R: lag vinduet, usynlig. */
     fun prepare() {
