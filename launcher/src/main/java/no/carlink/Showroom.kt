@@ -615,14 +615,15 @@ object Hover {
         return null
     }
 
-    private fun find(t: Rect): Target? = first { v ->
+    // Det som ligger bak et tett gulv (en meny som er åpnet), er det ingen som ser: en gammel plass skal ikke finne igjen ikonet der
+    private fun find(t: Rect): Target? = first { v -> matches(v, t) && v.isImportantForAccessibility }
+    private fun matches(v: View, t: Rect) =
         if (v is HotPane.Hot) HotPick.same(intArrayOf(r.left, r.top, r.right, r.bottom), t.left, t.top, t.right, t.bottom)
         // Lister kan ha rullet litt siden musa hentet plassene: den raden som nå står midt i ruta, og er like bred, er den rette
         else kotlin.math.abs(r.left - t.left) <= 3 && kotlin.math.abs(r.right - t.right) <= 3 && r.contains(t.centerX(), t.centerY()) && t.contains(r.centerX(), r.centerY())
-    }
 
     /** Den samme knappen i en annen størrelse (Top icon size er endret, og musa har målene fra før). */
-    private fun near(t: Rect): Target? = first { HotPick.resized(intArrayOf(r.left, r.top, r.right, r.bottom), t.left, t.top, t.right, t.bottom) }
+    private fun near(t: Rect): Target? = first { HotPick.resized(intArrayOf(r.left, r.top, r.right, r.bottom), t.left, t.top, t.right, t.bottom) && it.isImportantForAccessibility }
 
     /** Det som ligger på (x, y), og kan trykkes: bare det øverste når noe er åpnet. */
     private fun beneath(x: Float, y: Float): Target? {
