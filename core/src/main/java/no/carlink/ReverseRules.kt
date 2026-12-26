@@ -238,3 +238,85 @@ class ReverseBlack {
         const val FADE_MS = 200L
     }
 }
+
+/**
+ * Den svarte flaten på vei INN i revers (eier, 26. desember 2026): dekker glimtet av fabrikkens hjemmeskjerm og bilens system til ryggekameraet er
+ * framme. Bare mens bilen holdes på bremsen, og aldri lenger enn [LIMIT_MS]. Lesetråden sier fra om bremsen, giret og signalet direkte ([car]),
+ * så flaten kan tas bort selv om skjermtråden er opptatt.
+ */
+class CameraBlack {
+    @get:Synchronized var black = false; private set
+    private var shownAt = 0L
+    private var brakeOn: Boolean? = null
+    private var brakeAt = 0L
+    private var signal: Boolean? = null
+    private var gear = 0
+    /** Signalet gikk fra av til på, og er ikke brukt ennå. */
+    private var onAt = -1L
+    /** Forrige gang meldte kameraet seg aldri: ingen ny flate før det er sett, eller [PAUSE_MS] er gått. */
+    private var missedAt = -1L
+
+    /**
+     * En melding fra bilen (lesetråden). [gear] 0, [on] null, [brake] null = står ikke i meldingen. [late]: for gammel til å stole på.
+     * Gir grunnen når flaten dekker noe nå og må bort straks, ellers null.
+     */
+    @Synchronized fun car(gear: Int, on: Boolean?, brake: Boolean?, late: Boolean, now: Long): String? {
+        if (brake != null) { brakeOn = if (late) null else brake; brakeAt = now }
+        if (on != null) {
+            onAt = if (on && signal == false && !late) now else if (!on) -1L else onAt
+            signal = if (late) null else on
+        }
+        if (gear != 0) this.gear = gear
+        val why = when {
+            brake != null && brakeOn != true -> "the brake being released"
+            gear != 0 && gear != CarFrames.GEAR_R -> "the gear not being in R"
+            on == false -> "the reverse signal going off"
+            else -> return null
+        }
+        return if (away()) why else null
+    }
+
+    /** Til loggen. */
+    @Synchronized fun brake(now: Long): String = when {
+        brakeOn == null -> "unknown"
+        now - brakeAt > BRAKE_MS -> "too old (${(now - brakeAt) / 1000} s)"
+        else -> "${if (brakeOn == true) "on" else "off"} (${now - brakeAt} ms old)"
+    }
+
+    /**
+     * Skjermtråden: vis flaten nå? [opening]: CarLink åpner kameraet selv i dette øyeblikket. Ellers må signalet nettopp ha gått på: er skjermtråden
+     * sen, er kameraet snart framme uansett.
+     */
+    @Synchronized fun show(opening: Boolean, now: Long): Boolean {
+        val fresh = onAt >= 0 && now - onAt <= FRESH_MS
+        if (!opening) onAt = -1L
+        if (black || !opening && !fresh) return false
+        if (gear != CarFrames.GEAR_R && signal != true) return false      // bilen er alt ute av R igjen: skjermtråden var sen
+        if (brakeOn != true || now - brakeAt > BRAKE_MS) return false
+        if (missedAt >= 0 && now - missedAt < PAUSE_MS) return false
+        black = true; shownAt = now
+        return true
+    }
+
+    /** Bilens vindu er meldt. Gir true når flaten skal bort om [SETTLE_MS]. */
+    @Synchronized fun camera(): Boolean { missedAt = -1L; return black }
+    /** Tidsgrensen, uansett hva som ellers skjer. */
+    @Synchronized fun expired(now: Long): Boolean {
+        if (!black || now - shownAt < LIMIT_MS) return false
+        black = false; missedAt = now
+        return true
+    }
+    /** Bort nå. Gir true når den dekket noe. */
+    @Synchronized fun away(): Boolean = black.also { black = false }
+
+    companion object {
+        /** Flaten tas ned da: det siste bildet er borte før 0,8 s, som er grensen eieren har fått. */
+        const val LIMIT_MS = 750L
+        /** Bilens oppstartsbilde toner bort 4–56 ms etter at vinduet er meldt (33 av 36 åpninger 22.–26. desember 2026). */
+        const val SETTLE_MS = 40L
+        /** 51 sendes ved hver endring og gjentas hvert 17. sekund (lengst 17,05 s av 481): eldre enn dette mangler det en melding. */
+        const val BRAKE_MS = 18_000L
+        const val FRESH_MS = 150L
+        const val PAUSE_MS = 5000L
+    }
+}

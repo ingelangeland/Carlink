@@ -163,6 +163,7 @@ open class JoyMouseService : AccessibilityService() {
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
         noiseCover = NoiseCover(this, wm!!)
         backCover = BlackCover(this, wm!!, main)
+        cameraCover = CameraCover(this, wm!!)
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         notifWindow = NotifWindow(this, wm!!)
         Hub.clockChanged = { main.post { Brightness.tick(this) } }
@@ -199,6 +200,7 @@ open class JoyMouseService : AccessibilityService() {
         doorWindow?.hide(now = true); doorWindow = null
         noiseCover?.hide(); noiseCover = null
         backCover?.release(); backCover = null
+        cameraCover?.release(); cameraCover = null
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
@@ -389,7 +391,7 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop()
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUps.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -430,6 +432,7 @@ open class JoyMouseService : AccessibilityService() {
                 if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
             }
             if (ownLayer && top != null && top != packageName) return
+            if (pkg == CAR_SYSTEM) cameraCover?.camera()
             if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
@@ -816,7 +819,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun showDoors(opened: Int, reversing: Boolean) {
         if (doorMask <= 0 || !Doors.on(this)) return
-        backCover?.away("the door message")
+        backCover?.away("the door message"); cameraCover?.away("the door message")
         doorWindow?.show(doorMask, opened, reversing) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } }
     }
 
@@ -879,6 +882,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun doorsAfterReverse() { if (doorWindow?.strip == true) { if (doorMask > 0) showDoors(0, false) else doorWindow?.hide() } }
 
     private fun signalSays(on: Boolean, at: Long, late: Boolean) {
+        if (on) blackUntilCamera(opening = false)          // kameraprogrammet åpner det selv nå
         reverseTrace.signal(on, at)?.let { AppLog.i("app", it) }
         reverseDo(flow.signal(if (late && !on) null else on), "the reverse signal")
     }
@@ -890,6 +894,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun reverseDo(d: ReverseFlow.Do, by: String = "the camera program") {
         // Først av alt: ingenting svart over kameraet
         if (d == ReverseFlow.Do.BEGIN || d == ReverseFlow.Do.REOPEN || d == ReverseFlow.Do.KEEP) backCover?.reverse()
+        if (d == ReverseFlow.Do.BACK || d == ReverseFlow.Do.BACK_EARLY) cameraCover?.away("the car being out of reverse")
         Reversing.held = flow.held
         gearRepeats = flow.rescue
         if (d != ReverseFlow.Do.NOTHING) main.removeCallbacks(gearWrong)
@@ -921,6 +926,13 @@ open class JoyMouseService : AccessibilityService() {
     @Volatile private var backCover: BlackCover? = null
     /** Bare når CarLink selv hentes, og ikke når en samtale eller en åpen dør alt vises der: de skal aldri dekkes. */
     private fun blackUntilCarLink() { if (!callShown && !(doorMask > 0 && Doors.on(this))) backCover?.show() }
+    /** Svart fra reverssignalet til ryggekameraet er framme. */
+    @Volatile private var cameraCover: CameraCover? = null
+    /** Ikke når bilens bilde alt står der, mens bilens startbilde vises, med svart skjerm, eller når en samtale eller en åpen dør vises: de skal aldri dekkes. */
+    private fun blackUntilCamera(opening: Boolean) {
+        if (currentPkg == CAR_SYSTEM || SystemClock.elapsedRealtime() < Hub.introUntil || Hub.parked.value || black != null || callShown || doorMask > 0 && Doors.on(this)) return
+        cameraCover?.show(opening)
+    }
     /** Støyen øverst i ryggebildet (PLAN 2.40): spørres når ryggingen eller appen som er framme, endrer seg. */
     private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, currentPkg == CAR_SYSTEM) }
 
@@ -949,6 +961,7 @@ open class JoyMouseService : AccessibilityService() {
         fun start() = runCatching { startActivity(intent!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
             .onFailure { AppLog.w("app", "could not open the camera: $it") }
         start()
+        blackUntilCamera(opening = true)          // etter åpningen: kameraet skal aldri vente på den
         cameraCheck?.let { main.removeCallbacks(it) }
         val check = Runnable {
             cameraCheck = null
@@ -1244,7 +1257,7 @@ open class JoyMouseService : AccessibilityService() {
         if (!CarNotifs.popupOn(this) || !(if (msg) CarPhone.smsOn(this) else CarNotifs.on(this)) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
         if (markWindow?.isOpen == true) { AppLog.i("phone", "no card: «What is wrong?» is open"); return }
         if (msg && PhoneCard.showing(n.conv)) { AppLog.i("phone", "no message card: the conversation is open"); return }
-        backCover?.away("a message card")
+        backCover?.away("a message card"); cameraCover?.away("a message card")
         if (notifWindow?.show(n) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
         if (msg) AppLog.i("phone", if (notifWindow?.showing == true) "message card shown (${n.app}${if (n.more > 0) ", ${n.more} more" else ""})" else "message card could not be shown")
     }
@@ -1254,7 +1267,7 @@ open class JoyMouseService : AccessibilityService() {
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
-        if (call != null) { uncover(); backCover?.away("the call window") }
+        if (call != null) { uncover(); backCover?.away("the call window"); cameraCover?.away("the call window") }
         if (call != null && black != null) hideBlack()
         if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
         callWindow?.reversing = Reversing.known
@@ -1604,7 +1617,8 @@ open class JoyMouseService : AccessibilityService() {
     private val carState = Any()
     /** Girspaken og bilens reverssignal (lesetråden): bare endringer til skjermtråden. En sen «ute av R» regnes som ukjent til neste melding. */
     private fun carReverse(b: IntArray, late: Boolean) {
-        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b)
+        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val brake = CarFrames.brake(b)
+        if (g != 0 || r != null || brake != null) cameraCover?.car(g, r, brake, late)       // rett herfra, som [backCover] under
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
