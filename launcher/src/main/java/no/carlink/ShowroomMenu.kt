@@ -226,6 +226,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         glide("$from → ${name()}")
     }
 
+    /** Siden som vises, til loggen. */
+    val where get() = name()
     /** «Joystick · Pointer», til loggen. */
     private fun name() = names().takeIf { it.isNotEmpty() }?.joinToString(" · ") ?: "Settings"
     private fun names() = slide.path.take(slide.goal).mapIndexed { i, key -> nameOf(i, key) }

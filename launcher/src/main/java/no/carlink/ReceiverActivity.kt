@@ -185,6 +185,7 @@ class ReceiverActivity : AppCompatActivity() {
         Perf.step("base window")
         AppLog.init(this)
         shown = java.lang.ref.WeakReference(this)
+        OwnPage.root = window.decorView
         Perf.startup("home screen opening")
         SystemFix.apply(this)
         CarIntro.maybeShow(this)
@@ -576,6 +577,10 @@ class ReceiverActivity : AppCompatActivity() {
             .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
         // «Snap to buttons» (0 Off, 1 Light, 2 Strong). Linja forteller sjekkene hva som gjelder for det som lyser etterpå
         if (DemoFeeder.active && i.hasExtra("snap")) { prefs().edit().putInt("joySnap", i.getIntExtra("snap", 1)).apply(); AppLog.i("ui", "demo: snap ${i.getIntExtra("snap", 1)}") }
+        // Musa går over knappene på siden (JoyMouseService.demoWalk). «pageold» og «netoff» slår hver av rettelsene fra 26. desember av
+        if (DemoFeeder.active && i.hasExtra("pageold")) OwnPage.old = i.getBooleanExtra("pageold", false)
+        if (DemoFeeder.active && i.hasExtra("netoff")) Hover.trusting = i.getBooleanExtra("netoff", false)
+        if (DemoFeeder.active && i.hasExtra("walk")) window.decorView.postDelayed({ JoyMouseService.instance?.demoWalk(i.getStringExtra("walk").orEmpty(), i.getIntExtra("stops", 12)) }, 900)
         if (DemoFeeder.active && i.hasExtra("dotx")) {
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }

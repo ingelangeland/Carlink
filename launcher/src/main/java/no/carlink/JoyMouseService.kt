@@ -1150,6 +1150,43 @@ open class JoyMouseService : AccessibilityService() {
     /** Simuleringen: kortet slik det vises over andre apper. */
     fun demoPhone() = openPhoneWindow()
 
+    /** Simuleringen: stemmer lista musa nettopp fikk, med det som står på siden nå? Og hva hentingen kostet (skjermtråden + resten). */
+    private fun demoPlaces(own: Int?, pageNs: Long, ns: Long) {
+        val f = tg.found ?: return; val over = f.over ?: return
+        val real = OwnPage.read(own)?.buttons.orEmpty().filter { Places.free(over, it) }
+        demoWrong = maxOf(demoWrong, Places.wrong(f.mine, real)); demoFetches++; demoNs += pageNs + ns; demoPageNs += pageNs; demoMaxNs = maxOf(demoMaxNs, pageNs + ns)
+    }
+    private var demoWrong = 0; private var demoFetches = 0; private var demoNs = 0L; private var demoPageNs = 0L; private var demoMaxNs = 0L
+
+    /**
+     * Simuleringen: musa går over knappene på siden og stopper på hver ([most] av dem, jevnt fordelt), som i bilen. Skriver hvor mange av dem som lyste
+     * da den sto der, hvor mange plasser i lista som ikke sto på siden, og hva hentingen kostet.
+     */
+    fun demoWalk(name: String, most: Int) = main.post {
+        if (overlay == null) addOverlay()
+        val all = OwnPage.read(OwnPage.window())?.buttons.orEmpty(); val n = minOf(most, all.size)
+        val stops = (0 until n).map { all[it * all.size / n] }
+        demoWrong = 0; demoFetches = 0; demoNs = 0L; demoPageNs = 0L; demoMaxNs = 0L
+        var lit = 0; var asked = 0; val dark = ArrayList<String>()
+        fun go(i: Int) {
+            if (i > 0) {
+                val v = OwnPage.hit(cx, cy)
+                if (v is Hover.Target) { asked++; if (Hover.on(v)) lit++ else dark += "%.0f,%.0f".format(cx, cy) }
+            }
+            if (i == stops.size) {
+                AppLog.i("mouse", "demo walk $name (page ${if (OwnPage.old) "from Android" else "read directly"}, safety net ${if (Hover.trusting) "off" else "on"}): $lit of $asked lit" +
+                    " · worst list: $demoWrong places not on the page · $demoFetches fetches, mean %.1f ms (%.1f on the main thread), worst %.1f".format(java.util.Locale.US,
+                        demoNs / 1e6 / maxOf(1, demoFetches), demoPageNs / 1e6 / maxOf(1, demoFetches), demoMaxNs / 1e6) + if (dark.isEmpty()) "" else " · dark at ${dark.joinToString(" ")}")
+                return
+            }
+            // Bort til midten av neste på 0,3 s, og stå i 0,4 s
+            val x0 = if (tx < 0) 0f else tx; val y0 = if (ty < 0) 0f else ty; val b = stops[i]; val x1 = (b.l + b.r) / 2; val y1 = (b.t + b.b) / 2
+            for (s in 1..10) main.postDelayed({ tx = x0 + (x1 - x0) * s / 10; ty = y0 + (y1 - y0) * s / 10; kick() }, s * 30L)
+            main.postDelayed({ go(i + 1) }, 700)
+        }
+        go(0)
+    }
+
     /** En ny notifikasjon: kortet øverst – ikke under samtale, rygging, eller når kortet er slått av. */
     private fun showNotif(n: CarNotifs.Notif) {
         val msg = n.conv.isNotBlank()      // en melding følger valget for meldinger, ikke klokkeknappens
@@ -2046,9 +2083,11 @@ open class JoyMouseService : AccessibilityService() {
      * 3.0.1: hentes i en egen tråd. Før sto skjermtråden og ventet mens Android gikk gjennom alle knappene (loggen 12. desember 22:07:29:
      * pekeren sto i 1 s). Lista byttes ut i ett stykke når den er ferdig, så pekeren alltid ser en hel liste.
      */
-    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "")
+    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "", val found: Places.Found? = null)
     @Volatile private var tg = Targets(emptyList(), emptyList())
     private val targets: List<Rect> get() = tg.rects
+    /** Drar du nå (det er rulling)? */
+    val scrolling get() = pressed && dragging
     private var magnetThread: android.os.HandlerThread? = null
     private var magnet: Handler? = null
     @Volatile private var collecting = false
@@ -2063,10 +2102,15 @@ open class JoyMouseService : AccessibilityService() {
         if (collecting || instance == null) return
         val h = magnet ?: android.os.HandlerThread("carlink-magnet").also { it.start(); magnetThread = it }.let { Handler(it.looper) }.also { magnet = it }
         collecting = true; askedAt = SystemClock.uptimeMillis(); val asked = askedAt
+        // CarLinks egen side leses her, på skjermtråden: Androids mellomlager kan ha den forrige (se Places)
+        val t0 = System.nanoTime(); val own = OwnPage.window(); OwnPage.big = bigArea(); val page = if (OwnPage.old) null else OwnPage.read(own); val pageNs = System.nanoTime() - t0
         h.post {
-            try { tg = collectTargets() } finally { collecting = false }
+            val t1 = System.nanoTime()
+            try { tg = collectTargets(own, page) } finally { collecting = false }
+            val ns = System.nanoTime() - t1
             main.post {
-                Hover.listed(asked)
+                Hover.listed(asked, tg.found)
+                if (DemoFeeder.active) demoPlaces(own, pageNs, ns)
                 if (tx >= 0 && !animating && (dot?.alpha ?: 0f) > 0f) {
                     refreshOnly = true; animating = true; Choreographer.getInstance().postFrameCallback(frame)
                 }
@@ -2074,41 +2118,48 @@ open class JoyMouseService : AccessibilityService() {
         }
     }
 
-    private fun collectTargets(): Targets {
-        val targets = ArrayList<Rect>(256); val covers = ArrayList<Rect>(8); val seen = ArrayList<String>(8)
+    private fun collectTargets(own: Int?, page: PagePlaces?): Targets {
+        val seen = ArrayList<String>(8); var found: Places.Found? = null
         runCatching {
             val ws = windows ?: return@runCatching
-            for (w in ws.sortedByDescending { it.layer }) {
-                // Prikk-laget vårt (og andre overlegg) dekker hele skjermen, men har ingen knapper
-                // CarLinks egne vinduer (samtale, telefonmeny, dørvarsel) har knapper og dekker appen bak – bare de som ikke
-                // tar trykk (prikken, dempingen bak varsler) hoppes over (kodegjennomgang 13. desember)
-                val root = w.root
-                if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
-                    (root == null || root.contentDescription == PASSIVE)) { root?.recycle(); w.recycle(); continue }
+            found = Places.find(ws.sortedByDescending { it.layer }.asSequence().map { w ->
                 val wb = Rect(); w.getBoundsInScreen(wb)
-                // Til loggen når ingen knapper ble funnet («no buttons known»): hvilke vinduer som lå der, øverst først
-                seen.add("${root?.packageName?.toString()?.substringAfterLast('.') ?: "no content"} type ${w.type} ${wb.width()}x${wb.height()}")
-                if (root != null) { collect(root, 0, targets, covers); root.recycle() }
-                covers.add(wb)
-                w.recycle()
-                if (targets.size > 400) break
-            }
+                Places.Window(w.id, box(wb)) { read(w, wb, seen) }
+            }, own, page)
+            ws.forEach { it.recycle() }
         }
-        return Targets(targets, targets.map { box(it) }, if (targets.isEmpty()) seen.joinToString(", ").ifEmpty { "no windows" } else "")
+        val boxes = found?.boxes.orEmpty()
+        return Targets(boxes.map { Rect(it.l.toInt(), it.t.toInt(), it.r.toInt(), it.b.toInt()) }, boxes,
+            if (boxes.isEmpty()) seen.joinToString(", ").ifEmpty { "no windows" } else "", found)
     }
 
-    private fun collect(n: AccessibilityNodeInfo, depth: Int, targets: ArrayList<Rect>, covers: List<Rect>) {
-        if (depth > 40 || targets.size > 400 || !n.isVisibleToUser) return
+    /** Knappene Android kjenner i vinduet [w], eller null når det skal hoppes over. */
+    private fun read(w: android.view.accessibility.AccessibilityWindowInfo, wb: Rect, seen: ArrayList<String>): List<SnapLogic.Box>? {
+        // Prikk-laget vårt (og andre overlegg) dekker hele skjermen, men har ingen knapper
+        // CarLinks egne vinduer (samtale, telefonmeny, dørvarsel) har knapper og dekker appen bak – bare de som ikke
+        // tar trykk (prikken, dempingen bak varsler) hoppes over (kodegjennomgang 13. desember)
+        val root = w.root
+        if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+            (root == null || root.contentDescription == PASSIVE)) { root?.recycle(); return null }
+        // Til loggen når ingen knapper ble funnet («no buttons known»): hvilke vinduer som lå der, øverst først
+        seen.add("${root?.packageName?.toString()?.substringAfterLast('.') ?: "no content"} type ${w.type} ${wb.width()}x${wb.height()}")
+        val list = ArrayList<SnapLogic.Box>(256)
+        if (root != null) { runCatching { collect(root, 0, list) }; root.recycle() }
+        return list
+    }
+
+    private fun collect(n: AccessibilityNodeInfo, depth: Int, list: ArrayList<SnapLogic.Box>) {
+        if (depth > 40 || list.size > 400 || !n.isVisibleToUser) return
         val r = Rect(); n.getBoundsInScreen(r)
         if (r.isEmpty) return
-        if ((n.isClickable || n.isLongClickable) &&
-            r.width().toLong() * r.height() < (screenW * screenH / 4).toLong() &&
-            covers.none { it.contains(r.centerX(), r.centerY()) }) targets.add(r)   // ikke skjult av et vindu over
+        if ((n.isClickable || n.isLongClickable) && r.width().toLong() * r.height() < bigArea()) list.add(box(r))
         for (i in 0 until n.childCount) {
             val c = n.getChild(i) ?: continue
-            collect(c, depth + 1, targets, covers); c.recycle()
+            collect(c, depth + 1, list); c.recycle()
         }
     }
+    /** Så store flater er ikke knapper (bakgrunnen, hele kartet). */
+    private fun bigArea() = (screenW * screenH / 4).toLong()
 
     private fun box(r: Rect) = SnapLogic.Box(r.left.toFloat(), r.top.toFloat(), r.right.toFloat(), r.bottom.toFloat())
 

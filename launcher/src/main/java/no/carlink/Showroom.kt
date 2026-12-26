@@ -478,8 +478,14 @@ object Hover {
     private const val LOOK_MS = 120L
 
     private val list = HoverList()
+    /** Det musa har: [Places.Found.over] sier hva som ligger over siden, så ingenting vokser under et annet vindu. */
+    private var found: Places.Found? = null
+    /** Simuleringen: stol på lista når den er ny, som før. */
+    var trusting = false
     /** Musa har hentet plassene på nytt; hentingen begynte [asked]. */
-    fun listed(asked: Long) = list.listed(asked)
+    fun listed(asked: Long, f: Places.Found? = null) { list.listed(asked); found = f }
+    /** Vokser [t] nå? */
+    fun on(t: Target) = at.now === t
     private fun now() = android.os.SystemClock.uptimeMillis()
 
     /** Musa er på ruta [t] (null = ingen). Kalles for hvert bilde mens musa beveger seg. */
@@ -490,19 +496,49 @@ object Hover {
         if (panes.isEmpty() && singles.isEmpty()) return
         // Ble den ikke funnet, kan den være på vei fram (et vindu som åpnes): se etter igjen
         if (t == last && (answer || now() - askedAt < AGAIN_MS)) return
-        val h = find(t) ?: near(t)?.also { late("other size") } ?: if (list.old) landing(t)?.also { late("moved") } else null
+        val real = find(t) ?: near(t)?.also { late("other size") }
+        val h = real ?: landing(t)?.also { late(if (list.old) "moved" else "wrong") }
         at.set(h)
-        last = Rect(t); answer = h != null; askedAt = now()
+        // Står det ikke noe i ruta, avhenger svaret av hvor prikken er: det sees etter igjen mens den går, og når den stopper
+        last = Rect(t); answer = real != null; askedAt = now()
+        if (real == null) look(LOOK_MS)
+        if (h == null && !list.old && wrong(t)) late("wrong", false)
     }
 
     /** Der et trykk nå ville landet, når musa tror knappen står i [t]. */
     private fun landing(t: Rect): Target? {
         val d = dot ?: return null
-        val (x, y) = SnapLogic.land(SnapLogic.Box(t.left.toFloat(), t.top.toFloat(), t.right.toFloat(), t.bottom.toFloat()), d.midX, d.midY)
-        return beneath(x, y)
+        // Med «Snap to buttons» på Off flyttes ikke trykket: det treffer der prikken er
+        val (x, y) = if (d.context.prefs().getInt("joySnap", 1) == 0) d.midX to d.midY else SnapLogic.land(box(t), d.midX, d.midY)
+        return if (list.old) beneath(x, y) else standing(x, y)
     }
-    /** Til loggen, høyst én gang i minuttet: musa hadde gamle plasser, og knappen ble funnet likevel. */
-    private fun late(how: String) { if (toldAt == 0L || now() - toldAt > 60_000) { toldAt = now(); AppLog.i("ui", "the mouse had old places ($how) – the button under it was found anyway") } }
+    /**
+     * Det et trykk på (x, y) treffer på CarLinks side, når musa har en ny liste som likevel ikke stemmer. Ligger et annet vindu over der, er det ingenting.
+     * Under rulling vokser ingenting nytt.
+     */
+    private fun standing(x: Float, y: Float): Target? {
+        val over = found?.over ?: return null
+        if (trusting || !Places.free(over, x, y) || JoyMouseService.instance?.scrolling == true) return null
+        return OwnPage.hit(x, y) as? Target
+    }
+    /** Er [t] en plass på CarLinks side der det ikke står noe nå? Spørres én gang for hver ny rute, og bare når loggen kan få en linje til. */
+    private fun wrong(t: Rect): Boolean {
+        if (t == checked || !quiet()) return false
+        checked = Rect(t)
+        val b = box(t); val real = OwnPage.read(OwnPage.window()) ?: return false
+        return Places.stands(b, found?.mine.orEmpty()) != null && Places.stands(b, real.buttons) == null
+    }
+    private var checked: Rect? = null
+    private fun box(t: Rect) = SnapLogic.Box(t.left.toFloat(), t.top.toFloat(), t.right.toFloat(), t.bottom.toFloat())
+    private fun quiet() = toldAt == 0L || now() - toldAt > 60_000
+    /** Til loggen, høyst én gang i minuttet: musa hadde plasser som ikke stemte. Hvor, hvor mange, og om knappen under den ble funnet likevel. */
+    private fun late(how: String, found: Boolean = true) {
+        if (!quiet()) return
+        toldAt = now()
+        val mine = this.found?.mine.orEmpty(); val real = OwnPage.read(OwnPage.window())?.buttons.orEmpty()
+        val where = panes.firstNotNullOfOrNull { p -> (p.parent as? ShowroomMenu)?.takeIf { it.isShown }?.where } ?: Perf.where()
+        AppLog.i("ui", "the mouse had old places ($how) – ${if (found) "the button under it was found anyway" else "nothing was found under it"} · $where: ${Places.wrong(mine, real)} of ${mine.size} not on the page")
+    }
     private var toldAt = 0L
 
     /** Knappene har flyttet seg: finn på nytt den musa står på. */
@@ -522,7 +558,11 @@ object Hover {
     private fun look(ms: Long) { dot?.let { it.removeCallbacks(looker); it.postDelayed(looker, max(ms, quietTo - now() + LOOK_MS)) } }
     private val looker = Runnable {
         val d = dot
-        if (d != null && !gone && d.alpha > 0f && list.old && (last == null || !answer)) at.set(beneath(d.midX, d.midY)?.also { late("still") })
+        if (d != null && !gone && d.alpha > 0f && (last == null || !answer)) {
+            val t = last
+            if (list.old) at.set((t?.let(::landing) ?: beneath(d.midX, d.midY))?.also { late("still") })
+            else (if (t != null) landing(t) else standing(d.midX, d.midY))?.let { if (it !== at.now) { at.set(it); late("still, wrong") } }
+        }
     }
 
     /** Prikken er borte (musa er ikke brukt på en stund). */
@@ -548,10 +588,11 @@ object Hover {
         val d = dot; d?.removeCallbacks(again)
         // Musa vet ikke hvor knappene står nå: det prikken er inne på, står, og er den på noe nytt, vokser det når prikken stopper
         if (list.old) { if (!inside(at.now as? View)) at.set(null); look(LOOK_MS); return }
-        if (at.now == null) return
-        if (holds()) d?.postDelayed(again, 60) else at.set(null)
+        if (at.now == null) { if (panes.isNotEmpty() || singles.isNotEmpty()) look(LOOK_MS); return }
+        if (holds()) d?.postDelayed(again, 60) else { at.set(null); look(LOOK_MS) }
     }
-    private val again = Runnable { if (last == null) rest() }
+    /** Prikken står. Står den på noe et trykk treffer, blir det stående. */
+    private val again = Runnable { if (last == null) { val d = dot; if (d == null || list.old || holds() || standing(d.midX, d.midY)?.also { at.set(it) } == null) rest() } }
     /** Musa har ikke valgt noe nå (den går fort). Er prikken fortsatt inne på det den sto på? */
     private fun holds(): Boolean {
         val v = at.now as? View ?: return false; val d = dot ?: return false

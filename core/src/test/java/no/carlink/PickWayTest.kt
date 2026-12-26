@@ -13,7 +13,7 @@ class PickWayTest {
         "Sign position" to LINES, "Sign size" to SLIDER, "Warning starts at" to SLIDER,
         "Smart magnet" to LINES, "Snap to buttons" to SLIDER, "Up/down direction" to SWAP, "Pointer size" to LINES,
         "Button sound" to LINES, "Button sound tone" to SWAP, "Button sound volume" to SLIDER, "Steps per joystick push" to SWAP,
-        "Theme" to LINES, "Top icons" to SWAP, "Top icon colours" to SWAP, "Top icon size" to SLIDER, "Battery and weather size" to SLIDER, "Top icon background" to SWAP, "Battery, weather and sign background" to SWAP,
+        "Theme" to LINES, "Top icons" to LINES, "Top icon colours" to SWAP, "Top icon size" to SLIDER, "Battery and weather size" to SLIDER, "Top icon background" to SWAP, "Battery, weather and sign background" to SWAP,
         "Daytime brightness" to SLIDER_TURNED, "Night brightness" to SLIDER_TURNED, "Twilight length" to SLIDER, "Evening dimming starts" to SLIDER,
         "Morning full brightness" to SLIDER, "Evening dimming curve" to LINES, "Morning brightening curve" to LINES,
         "Start-up picture" to SLIDER, "Car's own start-up screen" to SLIDER, "Climate pop-up" to SWAP, "Door warning style" to SWAP, "Car's side panel" to SWAP,

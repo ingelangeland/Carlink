@@ -425,7 +425,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 }
                 // Ikonene velges for seg i begge temaer (eier, 26. desember 2026)
                 val floating = CarLook.floatingIcons(context)
-                choice(PickWay.SWAP, "Top icons", "At the top of the home screen. Round is a dark button. Floating has colours, and grows under the mouse",
+                choice(PickWay.LINES, "Top icons", "At the top of the home screen. Round is a dark button. Floating has colours, and grows under the mouse",
                     CarLook.iconTypes, if (floating) 1 else 0) { p.edit().putInt(CarLook.ICON_TYPE, it).apply(); host.lookChanged() }
                 val size = IconSize.key(floating)
                 choice(PickWay.SLIDER, "Top icon size", "The icons at the top of the home screen",
