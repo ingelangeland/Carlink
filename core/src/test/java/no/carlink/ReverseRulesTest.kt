@@ -5,6 +5,7 @@ import no.carlink.ReverseRules.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -338,5 +339,68 @@ class ReverseRulesTest {
         assertFalse(b.expired(5999)); assertTrue(covers(b)); assertTrue(b.expired(6000)); assertFalse(covers(b))
         val f = black(5000); assertTrue(f.drawn()); assertTrue(f.expired(6000)); assertFalse(covers(f))          // midt i en toning som henger
         val g = black(5000); g.away(); assertFalse(g.expired(9000))
+    }
+
+    // ---- Svart inn i R (CameraBlack)
+    /** Står i P med bremsen [brake], signalet kjent av. */
+    private fun parked(brake: Boolean? = true) = CameraBlack().apply { car(P, null, brake, false, 1000); car(0, false, null, false, 1000) }
+    private fun into(at: Long = 10_000) = parked().apply { car(R, null, true, false, at - 200); car(0, true, null, false, at); assertTrue(show(false, at + 5)) }
+
+    @Test fun brakeIsReadFromTheGearMessage() {
+        fun br(s: String) = CarFrames.brake(b(s))
+        assertEquals(true, br("51 8 0 20 1 0 81 0 0 0")); assertEquals(false, br("51 8 0 20 1 0 80 0 0 0")); assertEquals(true, br("51 8 0 10 1 0 1 0 0 0"))
+        assertNull(br("51 8 0 20")); assertNull(br("a 4 e0 0 0 0"))
+    }
+
+    @Test fun blackBeforeTheCameraComesOnTheSignalOnly() {
+        val b = parked(); b.car(R, null, true, false, 9800); assertFalse(b.show(false, 9801)); assertFalse(b.black)      // giret alene
+        b.car(0, true, null, false, 10_000); assertTrue(b.show(false, 10_005)); assertFalse(b.show(false, 10_006))
+        val first = parked(); first.car(0, true, null, false, 10_000); assertTrue(first.show(false, 10_005))            // signalet før giret
+        assertNull(first.car(R, null, true, false, 10_100)); assertTrue(first.black)
+        val busy = parked(); busy.car(0, true, null, false, 10_000); assertFalse(busy.show(false, 10_151))              // skjermtråden var sen
+        val start = CameraBlack(); start.car(R, null, true, false, 9000); start.car(0, true, null, false, 9000); assertFalse(start.show(false, 9001))   // startet i R
+        val again = into(); assertTrue(again.away()); again.car(0, true, null, false, 15_000); assertFalse(again.show(false, 15_001))      // signalet gjentas
+    }
+
+    @Test fun blackBeforeTheCameraIsNotShownWhenTheCarIsAlreadyOutAgain() {
+        val b = parked(); b.car(R, null, true, false, 9900); b.car(P, null, true, false, 9950); assertFalse(b.show(true, 9951))
+        val s = parked(); s.car(R, true, true, false, 9900); s.car(P, false, true, false, 9950); assertFalse(s.show(true, 9951)); assertFalse(s.show(false, 9951))
+        val hanging = parked(); hanging.car(R, true, true, false, 9900); hanging.car(P, null, true, false, 9950); assertTrue(hanging.show(true, 11_400))     // sikringen: signalet er på
+    }
+
+    @Test fun blackBeforeTheCameraNeedsTheBrake() {
+        for (brake in listOf(false, null)) {
+            val b = if (brake == null) CameraBlack().apply { car(0, false, null, false, 0) } else parked(brake)
+            b.car(0, true, null, false, 10_000); assertFalse("$brake", b.show(false, 10_001)); assertFalse(b.show(true, 10_001))
+        }
+        val old = parked(); old.car(0, true, null, false, 19_001); assertFalse(old.show(false, 19_001)); assertTrue(old.brake(19_001).startsWith("too old"))
+        val just = parked(); just.car(0, true, null, false, 19_000); assertTrue(just.show(false, 19_000))
+        val late = parked(); late.car(R, null, true, true, 9900); late.car(0, true, null, false, 10_000); assertFalse(late.show(false, 10_001))
+    }
+
+    @Test fun blackBeforeTheCameraIsGoneAtOnceWhenTheCarSaysSo() {
+        val released = into(); assertNotNull(released.car(R, null, false, false, 10_100)); assertFalse(released.black)
+        val late = into(); assertNotNull(late.car(R, null, false, true, 10_100)); assertFalse(late.black)
+        val out = into(); assertNotNull(out.car(P, null, true, false, 10_100)); assertFalse(out.black)
+        val off = into(); assertNotNull(off.car(0, false, null, false, 10_100)); assertFalse(off.black)
+        val same = into(); assertNull(same.car(R, null, true, false, 10_100)); assertNull(same.car(0, true, null, false, 10_100)); assertTrue(same.black)
+    }
+
+    @Test fun blackBeforeTheCameraNeverLastsLongerThanTheLimit() {
+        assertTrue(CameraBlack.LIMIT_MS < 800)
+        val b = into(); assertFalse(b.expired(10_754)); assertTrue(b.black); assertTrue(b.expired(10_755)); assertFalse(b.black)
+        assertFalse(b.show(true, 10_800)); b.car(0, false, null, false, 11_000); b.car(R, true, true, false, 11_200)
+        assertFalse("ikke svart på nytt når kameraet ikke kom", b.show(false, 11_201)); assertTrue(b.show(true, 15_756))
+        val seen = into(); assertTrue(seen.expired(10_755)); assertFalse(seen.camera()); assertTrue(seen.show(true, 11_000))
+    }
+
+    @Test fun reverseParkReverseFast() {
+        for (gap in listOf(100L, 200L, 300L, 400L, 500L)) for (camera in listOf(true, false)) {
+            val b = into()
+            if (camera) { assertTrue(b.camera()); assertTrue(b.away()) }
+            val out = 10_500L; b.car(P, null, true, false, out); assertFalse(b.black)
+            b.car(R, null, true, false, out + gap); assertFalse("$gap", b.black)
+            assertTrue(b.show(true, out + gap)); assertTrue(b.expired(out + gap + CameraBlack.LIMIT_MS)); assertFalse(b.black)
+        }
     }
 }
