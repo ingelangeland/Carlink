@@ -100,6 +100,13 @@ performance or smoothness on screen.
 
 ## Log (newest first)
 
+- **27 Dec 2026 (night) – 3.11.0 and 3.11.1 published** (owner: «Ja, gi ut 3.11.0», «Ja, gi ut 3.11.1»; the drive was skipped by the owner). 3.11.0 = 58d37a6,
+  versionCode 422, run 52019890472, all green, released files checked. 3.11.1 = f5dc248 (test run 52021607493 green): the time limit of the black cover after
+  reversing asked only once and could be missed by 1 ms if CarLink was never drawn; found by the reversing chat, missed in the coordinator's review.
+  New in 3.11: Showroom, the new menu in Classic, lists, the mouse light on every page, noise strip covered, back on the gear lever alone (about 0.3 s) with a
+  black fade, All apps drawn faster (hover median 38 → 15 ms). Car findings: the car sometimes does not send the R message in quick shifts; the reverse
+  signal brings the camera then. The brake pedal is probably bit 0 of byte 6 in frame 51 (not confirmed).
+
 - **24 Dec 2026 (morning) – 3.11.0 test version ready for the car.** 2.23 accepted (79e2795): listens for `SCREEN_ON`, wakes CarLink and brings the
   home screen; end-to-end check green on Android 9. `bil-3110` = 79e2795: 295 tests, lint 0, every simulation green (51541071958). Slow frames on
   `bil-android9` vary 4.5–54 % between runs of nearly the same code: do not use that number alone. Car session: `tools/bilokt/OKT-3.11.0.md`.
