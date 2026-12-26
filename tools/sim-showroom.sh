@@ -196,6 +196,7 @@ done
 shot 36-plasser-med-rettelsene 1
 at --es show home; at --ef uiscale 1.0 --es show home; sleep 5
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-plasser.txt"
+grep -a 'mouse: demo walk ' "$OUT/logcat-plasser.txt" | sed 's/^.*mouse: //' || true      # også rett i kjøringens logg, om den skulle bli avbrutt
 # All apps i de tre temaene: den nye menyen i Classic har den samme siden som Showroom, den originale Classic sin egen
 at --es show drawer;                 shot 37-alle-apper-classic-ny-meny 4
 at --es show home; at --es look SHOWROOM --es show home; sleep 5
