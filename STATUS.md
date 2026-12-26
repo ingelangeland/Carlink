@@ -32,6 +32,11 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 - Bil-økt 3 når det passer («i bilen»).
 
 ## Etter 3.11.0
+**Eieren 27. des. (natt): «kan vi ta med i Deretter: musikksiden med Maps, spillelister og tom kø, minne og animasjoner, fartsskiltet» – flyttet fram. Rekkefølge:**
+- **3.12.0:** svart inn i R (2.51), Legg på-knappen (2.45), magneten «lys, ikke dra» (1.17), spillelister og tom kø, minne (2.6, 3.3) og animasjoner (2.7, 2.50), småfeil (2.28), oppsummering per tur (2.15).
+- **3.13.0:** musikksiden med Maps (2.26) for seg selv.
+- **Fartsskiltet (2.12)** venter på 2–3 steder fra eieren med klokkeslett og riktig grense; tas i den første av de to når de er kommet.
+
 Legg på-knappen: valg for to trykk og hold (2.45).
 Først: korte ned CLAUDE.md (PLAN 4.8, eieren sa ja; vis hva som slås sammen før noe endres).
 Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), musikksiden med kart (2.26, tegning låst) og
