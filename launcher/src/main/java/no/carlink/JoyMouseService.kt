@@ -164,6 +164,7 @@ open class JoyMouseService : AccessibilityService() {
         }
         wm = getSystemService(WindowManager::class.java)
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
+        noiseCover = NoiseCover(this, wm!!)
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         notifWindow = NotifWindow(this, wm!!)
         Hub.clockChanged = { main.post { Brightness.tick(this) } }
@@ -198,6 +199,7 @@ open class JoyMouseService : AccessibilityService() {
         main.removeCallbacks(phoneLater); phoneWindow?.close(now = true); phoneWindow = null
         markWindow?.close(MarkSession.End.STOPPED, now = true); markWindow = null
         doorWindow?.hide(now = true); doorWindow = null
+        noiseCover?.hide(); noiseCover = null
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
@@ -388,7 +390,7 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide()
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUps.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -471,6 +473,7 @@ open class JoyMouseService : AccessibilityService() {
             if (pkg != null && pkg != "com.android.systemui" && pkg != packageName + ".none") {
                 if (pkg != CAR_SYSTEM && pkg != packageName && pkg !in otherHomes) { lastAppPkg = pkg; lastAppAt = SystemClock.elapsedRealtime() }
                 currentPkg = pkg
+                coverNoise()
             }
         }
     }
@@ -893,8 +896,13 @@ open class JoyMouseService : AccessibilityService() {
                 openCamera(force = true)           // kameraprogrammet lukker sitt vindu selv samtidig
             }
         }
+        coverNoise()
         if (flow.held) { main.removeCallbacks(heldCheck); main.postDelayed(heldCheck, 1000) }
     }
+
+    private var noiseCover: NoiseCover? = null
+    /** Støyen øverst i ryggebildet (PLAN 2.40): spørres når ryggingen eller appen som er framme, endrer seg. */
+    private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, currentPkg == CAR_SYSTEM) }
 
     /** Så lenge kameraet bare står på bilens eget ord: er bilen stille, bestemmer kameraprogrammet igjen. */
     private val heldCheck = object : Runnable {

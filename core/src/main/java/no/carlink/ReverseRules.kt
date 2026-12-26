@@ -22,6 +22,13 @@ object ReverseRules {
         else -> After.BACK
     }
 
+    /** Så mange skjermpunkter øverst i ryggebildet er støy (px, målt på 1920×720). */
+    const val NOISE_PX = 6
+
+    /** Den svarte stripen over støyen: bare over ryggekameraet, bare i revers og bare på skjermen den er målt på. */
+    fun coverNoise(reversing: Boolean, cameraInFront: Boolean, width: Int, height: Int): Boolean =
+        reversing && cameraInFront && width == 1920 && height == 720
+
     /**
      * Sto bilens eget system fremme før ryggingen (da skal det stå etterpå også)? Ikke når CarLink nettopp ([sinceBackMs]) er bedt om å
      * komme tilbake: rygges det igjen før det rakk å vises, er det forrige ryggebilde som står der.

@@ -202,4 +202,22 @@ class ReverseRulesTest {
         t.gear(R, 100); t.signal(true, 100); t.gear(P, 38_408); t.signal(false, 39_217)      // 26. desember 13:10
         assertEquals("809 ms after gear P, 0 ms after the reverse signal went off", t.since(39_217))
     }
+
+    // ---- Stripen over støyen (PLAN 2.40)
+    @Test fun noiseIsCoveredOnlyOverTheCameraInReverse() {
+        assertEquals(6, ReverseRules.NOISE_PX)
+        assertTrue(ReverseRules.coverNoise(true, true, 1920, 720))
+        assertFalse(ReverseRules.coverNoise(false, true, 1920, 720))      // bilens system uten revers
+        assertFalse(ReverseRules.coverNoise(true, false, 1920, 720))      // CarLink eller en app
+        assertFalse(ReverseRules.coverNoise(true, true, 1280, 720)); assertFalse(ReverseRules.coverNoise(true, true, 1920, 1080))
+    }
+
+    @Test fun noiseCoverIsGoneAfterEveryReversal() {
+        fun up(f: ReverseFlow) = ReverseRules.coverNoise(f.active, true, 1920, 720)
+        val f = inReverse(); assertTrue(up(f))
+        f.gear(P); assertTrue(up(f)); f.signal(false); assertFalse(up(f))
+        f.gear(R); assertTrue(up(f)); f.camera(false); assertTrue(up(f)); f.gear(P); assertFalse(up(f))      // R–P–R, sen «ute»
+        assertFalse(up(ReverseFlow().apply { gear(R); signal(true) }))                                         // CarLink startet på nytt i revers
+        val off = inReverse(); off.camera(false); assertTrue(up(off)); off.carSilent(); assertFalse(up(off))   // bilen av i revers
+    }
 }
