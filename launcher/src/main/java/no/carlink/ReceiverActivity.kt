@@ -566,6 +566,9 @@ class ReceiverActivity : AppCompatActivity() {
         // Simuleringen: valgene for hjemmeskjermen i Showroom, og hva slags cover som vises
         if (DemoFeeder.active) for ((extra, key) in listOf("coverdim" to CarLook.COVER_DIM, "iconcolour" to CarLook.ICON_COLOURS, "iconback" to CarLook.ICON_BACKGROUND, "iconsize" to IconSize.KEY, "roundsize" to IconSize.KEY_ROUND))
             if (i.hasExtra(extra)) prefs().edit().putInt(key, i.getIntExtra(extra, 0)).apply()
+        // Måling av All apps i bilen: flere utgaver i samme økt (se ShowroomApps.way). Bare i demomodus og beta
+        if (i.hasExtra("appsway") && (DemoFeeder.active || runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty().contains("-beta-")))
+            { ShowroomApps.way = i.getIntExtra("appsway", 0); AppLog.i("ui", "all apps: way ${ShowroomApps.way}") }
         if (DemoFeeder.active && i.hasExtra("song")) DemoFeeder.songDemo(i.getStringExtra("song").orEmpty())
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
