@@ -5,11 +5,17 @@ import android.os.Looper
 
 /**
  * Står bilen i revers? Da skal CarLink aldri ta skjermen fra bilens eget bilde (ryggekameraet).
- * [known] kommer fra vakten mens den går. Like etter start kan vakten ha gått glipp av meldingen,
+ * [known] kommer fra vakten mens den går ([camera]), eller fra bilens egne signaler når de sier R og kameraprogrammet ikke gjør det ([held]). Like etter start kan vakten ha gått glipp av meldingen,
  * derfor spørres bilskjermens logg direkte før CarLink tar over skjermen av seg selv.
  */
 object Reversing {
-    @Volatile var known = false
+    /** Kameraprogrammets siste ord. */
+    @Volatile var camera = false; private set
+    /** Bilen står i R selv om kameraprogrammet sier «ute» (ReverseFlow). */
+    @Volatile var held = false
+    var known: Boolean
+        get() = camera || held
+        set(v) { camera = v }
     private val main = Handler(Looper.getMainLooper())
 
     private fun ask(): Boolean {
