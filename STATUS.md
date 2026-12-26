@@ -23,15 +23,15 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 
 1. ☑ Eieren har sett bildene. Pekeren er grei, og Small er rettet slik han ønsket.
 2. ☑ Full simulering grønn. Testversjon: `bilokt-resultat/CarLink-beta-ferdig.apk` (3.11.0-beta-ferdig, bygg 375, sha256 1a043cdc2620…, 352 tester, lint 0).
-3. ☐ **Neste, når eieren sier «i bilen»:** F1–F6 i `tools/bilokt/OKT-3.11.0.md` (ca. 10 min), så kjøretur med logg (R10).
-4. ☐ Eierens ja → VERSION 3.11.0, flett til `main`, gi ut. Si først hva som ikke er prøvd i bil: samtalevinduet, meldingskortet og Legg på i en ekte samtale.
+3. ◐ **Eieren 26. des.: de nye menyene (2.37, `bil-menyer` 91b4dfb) skal være med i den vi tester.** Full simulering går (51868560835). Er den grønn og bildene i orden, brukes `CarLink-beta-menyer.apk`; ellers `CarLink-beta-ferdig.apk`.
+   Bil-økt 3 når eieren sier «i bilen»: N1–N7, F1–F6 i `tools/bilokt/OKT-3.11.0.md` (ca. 20 min), så kjøretur med logg (R10).
+4. ☐ Eierens ja → VERSION 3.11.0, flett (`bil-menyer` hvis menyene er godkjent) til `main`, gi ut. Si først hva som ikke er prøvd i bil: samtalevinduet, meldingskortet og Legg på i en ekte samtale.
 
 ## Venter på eieren
-- Kort bil-økt 3 når det passer («i bilen»).
-- Menyene (2.37) trenger ingenting fra eieren nå: bygget på `bil-menyer` 91b4dfb, lest, «PUSH» gitt 26. des., full simulering følger. Egen bilprøve etter 3.11.0.
+- Bil-økt 3 når det passer («i bilen»).
 
 ## Etter 3.11.0
-Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), de nye menyene i Classic og Showroom (2.37), musikksiden med kart (2.26, tegning låst) og
+Magneten «lys, ikke dra» (1.17, eieren sa ja; `smart-magnet` får START når 3.11.0 er ute), musikksiden med kart (2.26, tegning låst) og
 oppsummering per tur (2.15). Deretter spillelister og tom kø, minne, animasjoner, bilsignaler, fartsskilt, paringskode, nøkkelrotasjon trinn 2, småfeil (2.28), FINAL (3.1).
 
 ## Må ikke glemmes

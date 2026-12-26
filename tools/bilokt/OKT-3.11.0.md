@@ -63,19 +63,29 @@ Bare det som er endret siden 0dcc0d1. Eieren bruker joysticken. Installer `CarLi
 
 **Resultat 25. des. 21:07–21:26:** R1–R4 og R6–R8 bestått (loggen `logg-r*.txt`). R5: ikonene vokser; eieren vil heller velge fast størrelse på pekeren (PLAN 2.32) og på ikonene (2.33). R9 bestått 21:28: hjemmeskjermen sto framme, telefon etter 6,7 s, musikk ca. 10 s etter hjemmeskjermen, musa klar, minne 123 MB hjemme. R10 (kjøretur) gjenstår.
 
-## Kort økt 3: `3.11.0-beta-ferdig` (abf683f på `bil-3110-rett`), parkert, ca. 10 min + kjøretur
-Bare det som er endret siden 5a1308a. Eieren bruker joysticken, én ting om gangen. `CarLink-beta-ferdig.apk` med `adb install -r -d`, ingen tvungen stopp, se etter ny linje
-«mouse service connected». Ta vare på loggen fra beta-rettet først.
+## Bil-økt 3: `3.11.0-beta-menyer` (91b4dfb på `bil-menyer`), parkert, ca. 20 min + kjøretur
+**Eieren 26. des.: menyene (2.37) skal være med i den vi tester.** Versjonen har alt fra abf683f og de nye menyene. Reserve uten menyene: `CarLink-beta-ferdig.apk` (abf683f).
+Eieren bruker joysticken, én ting om gangen. Ta vare på loggen fra beta-rettet først. `CarLink-beta-menyer.apk` med `adb install -r -d`, ingen tvungen stopp, se etter ny linje
+«mouse service connected». Bilbildene ligger på skjermen fra før (kopi i `bilokt-resultat/okt-3110-20261225/carviews`).
 
 | # | Hva | Eier gjør | Godt nok |
 |---|---|---|---|
-| F1 | Pekeren: Joystick → Pointer → Pointer size: Small, Medium, Large | velger, går over ikoner, favoritter og en menyrad | Small er helt fylt og lik overalt. Medium og Large vokser ikke; liten hvit prikk over ikonene øverst. Følger coverfargen ved ny sang |
-| F2 | Screen → Look → Top icon size: Normal, Large, Extra large | velger den som er best | endres med en gang, ikonene står på samme sted, lette å treffe |
+| N1 | Showroom: Joystick → Pointer → tilbake, to ganger, og bytt i linjen øverst | trykker | glir jevnt som i økt 2. Logg: `menu glide`, «late» |
+| N2 | Showroom: Brightness → Night brightness, velg to nivåer, vent. Så Evening dimming curve, og Meny-knappen uten å velge | velger, venter | valgene glir inn nedenfra, lyset følger, menyen går tilbake selv etter ca. 2 s; Meny går ett hakk tilbake uten å endre |
+| N3 | Showroom: Car buttons, rull med rulleknappen (også holdt inne) og med joysticken | ruller ned og opp | raden under synes svakt og toner inn, linjen øverst går ut og kommer igjen, ingen feil trykk |
+| N4 | Revers mens Night brightness er åpen | setter i R | kameraet alene, menyen står på siden etterpå |
+| N5 | Look → Theme: Classic, så Menu style: New | velger | hjemmeskjermen som før, menyen åpner mot høyre med bilen ved siden av. Er bilen skarp nok? |
+| N6 | Classic New: Screen → Brightness → Night brightness, så rett til Daytime brightness i kolonnen til venstre, og tilbake helt ut | trykker | alt glir mot høyre og samme vei tilbake, riktig rad treffes |
+| N7 | Menu style: Original og New igjen, så det utseendet eieren vil ha | velger | Original er som før. Logg: minne i hvert utseende |
+| F1 | Pointer size: Small, Medium, Large | velger, går over ikoner, favoritter og en menyrad | Small er helt fylt og lik overalt. Medium og Large vokser ikke; liten hvit prikk over ikonene øverst. Følger coverfargen ved ny sang |
+| F2 | Look → Top icon size: Normal, Large, Extra large (Showroom) | velger den som er best | endres med en gang, ikonene står på samme sted, lette å treffe |
 | F3 | Messages: åpne tre ganger, flytt musa med en gang, trykk på en samtale langt nede | åpner, flytter, ruller | musa stopper ikke, ingen tomme rader. Logg: `messages: built in` under 50 ms (før 111–289) |
 | F4 | Klokka, en favoritt og play: skli over i vanlig fart, noen ganger | sklir over | vokser én gang per tur. Ikon øverst og menyrader kan fortsatt vokse to ganger |
-| F5 | Screen → Brightness: Morning brightening curve har fire valg; se over navnene i menyene | leser, velger om ønsket | alt er lett å forstå, ingenting mangler |
-| F6 | Menyen glir: Joystick → Pointer → tilbake, to ganger | trykker | like jevnt som i økt 2. Logg: `menu glide`, «late» (GitHub målte tregere på 240 dpi, trolig maskinen; avgjøres her) |
+| F5 | Brightness: Morning brightening curve har fire valg; se over navnene i menyene | leser, velger om ønsket | alt er lett å forstå, ingenting mangler |
+| F6 | Én vanlig bilstart | av i 2 min, på | som før: hjemmeskjerm, musa, musikk |
 | R10 | Kjøretur, så Settings → Updates → Send log to Claude | kjører som vanlig | ingen feil i loggen, ingen tall verre enn 3.10.0 |
+
+Er noe galt med menyene, kan 3.11.0 gå ut uten dem: legg inn reserven og prøv F1–F6 der.
 
 Ikke prøvd i bil når dette er gjort: samtalevinduet, meldingskortet, Legg på i en ekte samtale. Si det før eieren svarer ja.
 
