@@ -158,6 +158,17 @@ back;                                shot 34p-classic-ny-mus-i-ro-etter-tilbake 
 # Rulling med musa over kolonnen til venstre
 page JOYSTICK 'Car buttons'; sleep 3; adb shell input swipe 236 600 236 250 600
                                      shot 34k-classic-ny-rullet 2
+# Valgene for en bilknapp: funksjonene, «An app …» nederst, appene, og ett hakk tilbake om gangen. Ingenting velges (bare bilder)
+adb shell input tap 819 215;         shot 34q-classic-ny-knappevalg 2
+adb shell input swipe 1000 600 1000 100 500; adb shell input swipe 1000 600 1000 100 500
+                                     shot 34r-classic-ny-knappevalg-nederst 2
+adb shell input tap 1000 640;        shot 34s-classic-ny-velg-app 2
+back;                                shot 34t-classic-ny-tilbake-fra-app 2
+back; sleep 1
+# Klokka, en favoritt og play vokser under musa på hjemmeskjermen
+at --ei snap 1 --ei dotx 110 --ei doty 300 --es show home; shot 34u-classic-ny-klokka 4
+at --ei dotx 530 --ei doty 282 --es show home; shot 34v-classic-ny-favoritt 3
+at --ei dotx 180 --ei doty 630 --es show home; shot 34w-classic-ny-play 3
 at --es show home; at --ef uiscale 1.3 --es show home; sleep 5
 at --es show menu;                   shot 34l-classic-ny-storst-meny 4
 page SCREEN Brightness;              shot 34m-classic-ny-storst-lysstyrke 3
