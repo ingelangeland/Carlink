@@ -203,6 +203,27 @@ class ReverseRulesTest {
         assertEquals("809 ms after gear P, 0 ms after the reverse signal went off", t.since(39_217))
     }
 
+    /** Hele opptaket fra bilen 20. desember (samme fil som avspillingen på GitHub), med kameraprogrammets meldinger fra CarLinks logg lagt inn. */
+    @Test fun recordingFromTheCar() {
+        val at0 = 1797791624.0 - (19 * 3600 + 33 * 60 + 44)          // 19:33:44 i loggen
+        fun clock(h: Int, m: Int, s: Double) = at0 + h * 3600 + m * 60 + s
+        val frames = java.io.File("../tools/simulering/bilsignaler-20261220.txt").readLines().filter { "rxData:" in it }.map { it.substringBefore(' ').toDouble() to it }
+        assertTrue(frames.size > 2500)
+        val all = (frames + listOf(clock(19, 40, 35.097) to "cam1", clock(19, 40, 41.533) to "cam0")).sortedBy { it.first }
+        val f = ReverseFlow(); val out = ArrayList<Pair<Double, Do>>(); val doors = ArrayList<Int>()
+        for ((t, l) in all) {
+            if (l == "cam1" || l == "cam0") { f.camera(l == "cam1").let { if (it != Do.NOTHING) out += t to it }; continue }
+            val x = CarFrames.bytes(CarFrames.payload(l)!!.split(' ')); if (x.size < 4) continue
+            CarFrames.gear(x).let { if (it != 0) f.gear(it).let { d -> if (d != Do.NOTHING) out += t to d } }
+            CarFrames.reverseSignal(x)?.let { f.signal(it).let { d -> if (d != Do.NOTHING) out += t to d } }
+            CarFrames.doors(x).let { if (it >= 0 && doors.lastOrNull() != it) doors += it }
+        }
+        assertEquals(listOf(Do.BEGIN, Do.BACK_EARLY), out.map { it.second })
+        assertEquals("s før kameraprogrammet", 1.08, clock(19, 40, 41.533) - out[1].first, 0.02)
+        assertTrue("dørene leses som før", doors.size > 5)
+        assertFalse(f.active)
+    }
+
     // ---- Stripen over støyen (PLAN 2.40)
     @Test fun noiseIsCoveredOnlyOverTheCameraInReverse() {
         assertEquals(6, ReverseRules.NOISE_PX)
