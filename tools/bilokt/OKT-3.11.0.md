@@ -129,6 +129,20 @@ Loggen først. `CarLink-beta-samlet6.apk` med `adb install -r -d`, ingen tvungen
 
 **Resultat 26. des. 21:09–21:28:** L1–L7 bestått. L1: én linje «(still, wrong)» 21:10:27 på Screen, riktig knapp funnet, eieren merket ingenting; ses nærmere på. L2 virker, men tegnes for tregt (2.47). L6: tilbake 1,15 s etter spaken. L7: musa 1,4 s etter at skjermen var i gang, telefonen 8,1 s, musikken ca. 13 s. Gjenstår: ny måling av All apps, 2.48, 2.49, og R10 med den endelige utgaven.
 
+## Bil-økt 6: `3.11.0-beta-samlet7` (6a14bcf på `bil-3110-samlet`, sha256 6c6aaef2…), parkert, foten på bremsen, ca. 10 min + kjøretur
+Loggen først. `adb install -r -d`, ingen tvungen stopp, se etter «mouse service connected». Reserve: `CarLink-beta-samlet6.apk`.
+
+| # | Hva | Eier gjør | Godt nok |
+|---|---|---|---|
+| N1 | Ut av R | R i 5 s, så P. Ti ganger, også R→D | tilbake ca. 0,3 s etter spaken, det svarte borte innen ca. 0,6 s, ikke noe blink av Lexus-menyene |
+| N2 | **R → P → R så raskt som mulig** | ti ganger | levende kamera HVER gang. Svart eller manglende kamera én gang = stopp, tilbake til samlet6 |
+| N3 | Meny i R | ett trykk, to trykk, hold | kameraet står. Hjem er som før |
+| N4 | R med åpen dør, og R fra Maps | én gang hver | stripe som før; tilbake til Maps. Blink kan synes her |
+| N5 | All apps | åpner, lar stikka være 20 s mens PC-en ruller, så musa over ikonene i 15 s (`rull.sh`) | median under 17 ms og høyst 5 % på 34 ms eller mer. Er rullingen ikke god nok: `appsway` 1 og 2 |
+| N6 | Knappevalg | Joystick → Car buttons → en knapp, «An app …», Tilbake | samme utseende som Theme, ett hakk tilbake om gangen |
+| N7 | Zoom i Classic, new menu | klokka, en favoritt, forrige/play/neste | vokser én gang per tur, ser ellers ut som før |
+| R10 | Kjøretur, så Send log to Claude | kjører som vanlig | ingen «SAFETY» uten grunn, ingen tall verre enn 3.10.0 |
+
 ## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
 - Punkt 8: skjermens klokke hopper ca. 3 min tilbake ved start. Bruk CarLinks egne tellere, ikke klokkeslettene. Ta hele systemloggen straks etterpå.
