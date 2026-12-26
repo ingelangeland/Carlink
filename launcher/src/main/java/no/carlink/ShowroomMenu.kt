@@ -848,7 +848,10 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
                 val step = (i - slide.depth) * 34f; val y = mid + (if (side) 0f else step) - by; val x0 = 36f + if (side) step else 0f
                 if (i == 0) {
                     val x = put(c, h1, "Settings", x0, y + 1f, Showroom.WHITE, a) + if (side) 14f else 20f
-                    put(c, small, TextUtils.ellipsize(status, small, Showroom.W - x - 36f, TextUtils.TruncateAt.END).toString(), x, y, Showroom.SUB, a)
+                    // Telefonen helt til høyre, like langt fra kanten som overskriften er til venstre (eier, 26. desember 2026)
+                    val right = Showroom.W - 36f + (x0 - 36f)
+                    val t = TextUtils.ellipsize(status, small, right - x, TextUtils.TruncateAt.END).toString()
+                    put(c, small, t, right - small.measureText(t), y, Showroom.SUB, a)
                     continue
                 }
                 val color = levels.getOrNull(1)?.color ?: Showroom.WHITE; val gone = leaving
