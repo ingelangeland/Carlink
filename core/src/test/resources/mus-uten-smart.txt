@@ -41,7 +41,7 @@
                 pressed -> { sx = px; sy = py; snapTarget = null }
                 else -> snap(px, py)   // magnet mot nærmeste knapp
             }
-            glow?.show(snapTarget)
+            Hover.take(snapTarget)
             if (cx < 0) { cx = sx; cy = sy }
             val dx = sx - cx; val dy = sy - cy
             val base = learn?.follow() ?: 0.45f

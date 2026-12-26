@@ -123,10 +123,10 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
     override fun onDraw(c: Canvas) {
         val g = width * share; val x = width / 2f; val y = height / 2f
         if (pic == null) make(g)
-        val h = growth.hot; val light = growth.light; val col = if (white) WHITE else color
-        if (h > 0f) Showroom.spot(c, x, y, g * 0.95f, g * 0.95f, col, 0.3f * min(1f, h * light))
+        val h = growth.hot; val col = if (white) WHITE else color
+        if (h > 0f) Showroom.spot(c, x, y, g * 0.95f, g * 0.95f, col, 0.3f * min(1f, h))
         // Lyset følger kanten av ikonet ned når det vokser, som speilingen gjør
-        Showroom.floorLight(c, x, y + g * (0.73f + if (music) 0f else 0.5f * by * h), width / 2f, col, h, light, core = g * 0.05f, tall = g * 0.24f)
+        Showroom.floorLight(c, x, y + g * (0.73f + if (music) 0f else 0.5f * by * h), width / 2f, col, h, core = g * 0.05f, tall = g * 0.24f)
         grown(c, by, x, y) {
             tail?.let { d.set(x - g / 2, y + g / 2 + g * 0.15f, x + g / 2, y + g / 2 + g * 0.57f); c.drawBitmap(it, null, d, p) }
             d.set(x - g / 2 - margin, y - g / 2 - margin, x + g / 2 + margin, y + g / 2 + margin); c.drawBitmap(pic!!, null, d, p)
@@ -166,7 +166,7 @@ class HomeBall(ctx: Context) : HomePiece(ctx) {
     override fun onDraw(c: Canvas) {
         if (body.shader == null) paint()
         val r = width / 2f; val y = height / 2f; val h = growth.hot
-        Showroom.floorLight(c, r, height * 1.045f, width * 0.46f, accent, h, growth.light, core = 2f, tall = height * 0.12f)
+        Showroom.floorLight(c, r, height * 1.045f, width * 0.46f, accent, h, core = 2f, tall = height * 0.12f)
         grown(c, 0.10f, r, y) {
             c.drawCircle(r, y, r, body); c.drawCircle(r, y, r, top)
             val i = icons[if (playing) 1 else 0]; val s = (width * 0.235f).roundToInt()
@@ -216,8 +216,8 @@ class HomeFavourite(ctx: Context, icon: Drawable?, private val name: String, tin
 
     override fun onDraw(c: Canvas) {
         if (pic == null) make()
-        val y = height / 2f; val cx = pad + size / 2; val h = growth.hot; val light = growth.light
-        Showroom.floorLight(c, cx, y + size * 0.56f, size * 0.65f, if (CarLook.whiteIcons(context)) Color.WHITE else color, h, light, core = 1.6f, tall = size * 0.13f)
+        val y = height / 2f; val cx = pad + size / 2; val h = growth.hot
+        Showroom.floorLight(c, cx, y + size * 0.56f, size * 0.65f, if (CarLook.whiteIcons(context)) Color.WHITE else color, h, core = 1.6f, tall = size * 0.13f)
         grown(c, 0.17f, cx, y) {
             tail?.let { d.set(cx - size / 2, y + size * 0.58f, cx + size / 2, y + size * 0.82f); c.drawBitmap(it, null, d, p) }
             d.set(cx - size / 2, y - size / 2, cx + size / 2, y + size / 2); c.drawBitmap(pic!!, null, d, p)
@@ -226,7 +226,7 @@ class HomeFavourite(ctx: Context, icon: Drawable?, private val name: String, tin
         // Under musa vokser navnet også, så det må få plass forstørret
         val t = TextUtils.ellipsize(name, text, (width - 10 * Ui.density - tx) / 1.1f, TextUtils.TruncateAt.END).toString()
         grown(c, 0.1f, tx, y) {
-            if (h > 0f && light > 0f) { glow.setShadowLayer(14 * Ui.density, 0f, 0f, Showroom.alpha(color, min(1f, 0.9f * h * light))); c.drawText(t, tx, y + text.base(), glow) }
+            if (h > 0f) { glow.setShadowLayer(14 * Ui.density, 0f, 0f, Showroom.alpha(color, min(1f, 0.9f * h))); c.drawText(t, tx, y + text.base(), glow) }
             c.drawText(t, tx, y + text.base(), text)
         }
     }

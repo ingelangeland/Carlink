@@ -195,7 +195,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         c.translate(d.x + L, d.y + d.textY)
         val wide = d.title.widest(); val grow = 1 + min(0.08f, 20f / max(wide, 1f)) * h
         c.save(); c.scale(grow, grow, 0f, d.title.height / 2f)
-        Showroom.halo(c, d.title, 0f, 0f, color, 0.85f * min(h * light, 1f))
+        Showroom.halo(c, d.title, 0f, 0f, color, 0.85f * min(h, 1f))
         d.title.draw(c); c.restore()
         d.text?.let { c.translate(0f, d.title.height + 2f); it.draw(c) }
         c.restore()
@@ -212,8 +212,8 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
             }
             is ShowPage.Slide -> {
                 if (d.dim < 1f) c.saveLayerAlpha(d.x, d.y - 10f, d.x + d.w, d.y + d.h + 10f, 128)
-                Showroom.button(c, d.minus, "−", stepText, false, color, d.less?.eased ?: 0f, light)
-                Showroom.button(c, d.plus, "+", stepText, false, color, d.more?.eased ?: 0f, light)
+                Showroom.button(c, d.minus, "−", stepText, false, color, d.less?.eased ?: 0f)
+                Showroom.button(c, d.plus, "+", stepText, false, color, d.more?.eased ?: 0f)
                 slider(c, d.track, kind.value / kind.max.toFloat())
                 val t = "${kind.value} %"
                 c.drawText(t, d.x + d.w - R - percent.measureText(t), d.track.centerY() - (percent.ascent() + percent.descent()) / 2, percent)

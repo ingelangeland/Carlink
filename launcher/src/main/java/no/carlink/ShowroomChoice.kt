@@ -131,7 +131,7 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
     private fun text(c: Canvas, t: String, x: Float, y: Float, col: Int, e: Float, grow: Float, size: Float = 1f, from: Float = x) {
         val w = word.measureText(t)
         c.save(); val s = size * (1 + grow * e); c.scale(s, s, from, y)
-        if (e > 0f) Showroom.spot(c, x, y, w * 0.75f + 20f, word.textSize, color, 0.5f * min(e * light, 1f))
+        if (e > 0f) Showroom.spot(c, x, y, w * 0.75f + 20f, word.textSize, color, 0.5f * min(e, 1f))
         word.color = col; c.drawText(t, x - w / 2, y + word.base(), word)
         c.restore()
     }

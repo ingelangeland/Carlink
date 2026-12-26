@@ -66,9 +66,6 @@ object Showroom {
     fun moves(ctx: Context) = ctx.prefs().getInt("sysAnim", 0) != 2 &&
         (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())
 
-    /** «Button highlight»: hvor sterkt det lyser under musa. 1 = som tegnet (Medium). */
-    fun light(ctx: Context) = floatArrayOf(0f, 0.5f, 1f, 1.6f)[ctx.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT).coerceIn(0, 3)]
-
     /** [share] av fargen, resten nesten svart. */
     fun mix(color: Int, share: Float, base: Int = INK) = ColorUtils.blendARGB(base, color or 0xFF000000.toInt(), share)
     fun alpha(color: Int, a: Float) = (color and 0xFFFFFF) or ((a.coerceIn(0f, 1f) * 255).roundToInt() shl 24)
@@ -274,19 +271,18 @@ object Showroom {
     }
 
     /**
-     * En knapp med taklinje. [chosen] = fylt med [color]. [hot] = hvor langt den har vokst under musa (0–1), [light] = hvor sterkt det lyser.
+     * En knapp med taklinje. [chosen] = fylt med [color]. [hot] = hvor langt den har vokst under musa (0–1).
      * Bare det tegnede vokser; trykkflaten er en egen flate som står stille ([HotPane]).
      */
-    fun button(c: Canvas, r: RectF, label: String, p: TextPaint, chosen: Boolean, color: Int, hot: Float, light: Float, radius: Float = 20f,
+    fun button(c: Canvas, r: RectF, label: String, p: TextPaint, chosen: Boolean, color: Int, hot: Float, radius: Float = 20f,
                grow: Float = 0.1f, icon: Drawable? = null) {
         c.save()
         val s = 1 + grow * hot
         c.scale(s, s, r.centerX(), r.centerY())
         val share = if (chosen) shareFor(color, 0.58f) else 0f
-        if (chosen) plate(c, r, radius, mix(color, share), mix(color, share * 0.59f), halo = color, haloA = 0.5f + 0.3f * hot * light)
+        if (chosen) plate(c, r, radius, mix(color, share), mix(color, share * 0.59f), halo = color, haloA = 0.5f + 0.3f * hot)
         else {
-            if (hot > 0f && light > 1f) halo(c, r, radius, 24f, color, 0.6f * hot * (light - 1))
-            plate(c, r, radius, GREY_TOP, GREY_LOW, GREY_MID, warm = hot * light)
+            plate(c, r, radius, GREY_TOP, GREY_LOW, GREY_MID, warm = hot)
         }
         c.translate(r.left, r.top)
         val iw = icon?.let { it.intrinsicWidth + 12f } ?: 0f
@@ -297,13 +293,13 @@ object Showroom {
     }
 
     /** Knapp uten flate: bare lyset ovenfra som toner ut mot sidene og bunnen (åpne-måtene i All apps). */
-    fun quietButton(c: Canvas, r: RectF, label: String, p: TextPaint, hot: Float, light: Float, radius: Float = 22f, grow: Float = 0.06f) {
+    fun quietButton(c: Canvas, r: RectF, label: String, p: TextPaint, hot: Float, radius: Float = 22f, grow: Float = 0.06f) {
         c.save()
         val s = 1 + grow * hot
         c.scale(s, s, r.centerX(), r.centerY())
         brush.color = WHITE; dst.set(r)
         c.drawBitmap(fall(r.width(), r.height(), radius, false), null, dst, brush)
-        val a = min(1f, hot * light)
+        val a = min(1f, hot)
         if (a > 0f) { brush.color = alpha(WHITE, a); dst.set(r); c.drawBitmap(fall(r.width(), r.height(), radius, true), null, dst, brush) }
         roofLine(c, r.left, r.top, r.right)
         c.drawText(label, r.centerX() - p.measureText(label) / 2, r.centerY() + p.base(), p)
@@ -330,9 +326,9 @@ object Showroom {
         dst.set(0f, 0f, to, h); c.drawRoundRect(dst, h / 2, h / 2, fill); fill.shader = null
     }
 
-    /** Lyset på gulvet under et ikon: en hvit strek og et bredt skinn i fargen. [hot]/[light] som i [button]. */
-    fun floorLight(c: Canvas, x: Float, y: Float, half: Float, color: Int, hot: Float, light: Float, wide: Float = 0.48f, core: Float = 3.2f, tall: Float = 24f) {
-        val h = hot * light; val g = min(h, 1f)
+    /** Lyset på gulvet under et ikon: en hvit strek og et bredt skinn i fargen. [hot] som i [button]. */
+    fun floorLight(c: Canvas, x: Float, y: Float, half: Float, color: Int, hot: Float, wide: Float = 0.48f, core: Float = 3.2f, tall: Float = 24f) {
+        val h = hot; val g = min(h, 1f)
         spot(c, x, y + 2f, half * 2 * wide * (1 + 0.2f * g), tall * (1 + 0.5f * g), color, 0.66f + 0.24f * h)
         spot(c, x, y, half * 0.68f * (1 + 0.2f * g), core * (1 + 0.4f * g), WHITE, 0.9f + 0.1f * g)
     }
@@ -352,7 +348,6 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     /** Trykket utføres i det fingeren slippes, ikke like etterpå: det neste trykket skal treffe det som da står der, også når begge ligger i kø. */
     protected var atOnce = false
     private var steppedAt = 0L
-    protected var light = 1f; private set
     private var kept: List<Triple<String, RectF, Float>> = emptyList()
 
     init { setWillNotDraw(false) }
@@ -429,7 +424,6 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
 
     final override fun onDraw(c: Canvas) {
         step()
-        light = Showroom.light(context)
         c.save(); c.scale(k, k); paint(c); c.restore()
     }
 
@@ -484,18 +478,17 @@ object Hover {
     fun listed(asked: Long) = list.listed(asked)
     private fun now() = android.os.SystemClock.uptimeMillis()
 
-    /** Musa er på ruta [t] (null = ingen). Gir true når den vokser. Kalles for hvert bilde mens musa beveger seg. */
-    fun take(t: Rect?): Boolean {
+    /** Musa er på ruta [t] (null = ingen). Kalles for hvert bilde mens musa beveger seg. */
+    fun take(t: Rect?) {
         gone = false
-        if (t == null) { last = null; rest(); return false }
+        if (t == null) { last = null; rest(); return }
         dot?.let { keep.chosen(now(), it.midX, it.midY) }
-        if (panes.isEmpty() && singles.isEmpty()) return false
+        if (panes.isEmpty() && singles.isEmpty()) return
         // Ble den ikke funnet, kan den være på vei fram (et vindu som åpnes): se etter igjen
-        if (t == last && (answer || now() - askedAt < AGAIN_MS)) return answer
+        if (t == last && (answer || now() - askedAt < AGAIN_MS)) return
         val h = find(t) ?: near(t)?.also { late("other size") } ?: if (list.old) landing(t)?.also { late("moved") } else null
         at.set(h)
         last = Rect(t); answer = h != null; askedAt = now()
-        return answer
     }
 
     /** Der et trykk nå ville landet, når musa tror knappen står i [t]. */

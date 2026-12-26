@@ -76,8 +76,8 @@ class ShowroomApps(ctx: Context, private val open: (AppCatalog.App) -> Unit, pri
         override fun paint(c: Canvas) {
             val now = Launch.defaultMode(context)
             all.forEachIndexed { i, m ->
-                if (m == now) Showroom.button(c, boxes[i], m.label, text, true, theme.accent, hots[i].eased, light, 22f, 0.06f)
-                else Showroom.quietButton(c, boxes[i], m.label, text, hots[i].eased, light)
+                if (m == now) Showroom.button(c, boxes[i], m.label, text, true, theme.accent, hots[i].eased, 22f, 0.06f)
+                else Showroom.quietButton(c, boxes[i], m.label, text, hots[i].eased)
             }
             val t = hint()
             c.drawText(t, (Showroom.W - small.measureText(t)) / 2, 117f + small.base(), small)
@@ -116,9 +116,9 @@ class ShowroomApps(ctx: Context, private val open: (AppCatalog.App) -> Unit, pri
             setMeasuredDimension(MeasureSpec.getSize(w), ceil((ceil(tiles.size / cols.toFloat()) * row + 20f) * k).toInt())
 
         override fun paint(c: Canvas) = tiles.forEachIndexed { i, t ->
-            val h = hots[i].eased; val glow = h * light; val color = colorAt(t.x); val cx = t.x + wide / 2
+            val h = hots[i].eased; val glow = h; val color = colorAt(t.x); val cx = t.x + wide / 2
             val top = t.y + 14f * g
-            Showroom.floorLight(c, cx, t.y + high * 0.63f, wide / 2, color, h, light, core = 2.9f * g, tall = 18.8f * g)
+            Showroom.floorLight(c, cx, t.y + high * 0.63f, wide / 2, color, h, core = 2.9f * g, tall = 18.8f * g)
             c.save()
             val s = 1 + 0.15f * h
             c.translate(0f, -6f * h); c.scale(s, s, cx, top + size * 0.6f)

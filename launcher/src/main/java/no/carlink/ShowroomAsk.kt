@@ -66,7 +66,7 @@ class ShowroomAsk(ctx: Context, question: String, text: String, private val answ
         hots.forEachIndexed { i, h ->
             val b = h.box; val y = b.centerY(); val s = 1 + 0.1f * h.eased; val w = word.measureText(answers[i])
             c.save(); c.scale(s, s, b.left, y)
-            if (h.eased > 0f) Showroom.spot(c, b.left + w / 2, y, w * 0.75f + 20f, word.textSize, color, 0.5f * min(h.eased * light, 1f))
+            if (h.eased > 0f) Showroom.spot(c, b.left + w / 2, y, w * 0.75f + 20f, word.textSize, color, 0.5f * min(h.eased, 1f))
             c.drawText(answers[i], b.left, y + word.base(), word); c.restore()
             Showroom.underLine(c, b.left, b.bottom - 2f, b.right)
         }

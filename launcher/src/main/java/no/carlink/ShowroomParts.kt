@@ -40,9 +40,8 @@ class Growth(private val v: View, private val whole: Float = 0f, private val fro
         set(on) { if (field != on) { field = on; wake() } }
     private var grown = 0f
     private var at = 0L
-    /** Hvor langt den har vokst (0–1), og hvor sterkt det skal lyse. */
+    /** Hvor langt den har vokst (0–1). */
     val hot get() = 1 - (1 - grown) * (1 - grown)
-    var light = 1f; private set
 
     fun part(p: View, by: Float, fromLeft: Boolean = false) { parts += Part(p, by, fromLeft) }
 
@@ -60,13 +59,13 @@ class Growth(private val v: View, private val whole: Float = 0f, private val fro
 
     /** Sett veksten rett til [g]. (Het «to»: inni [tick] ble det Kotlins eget «to», som bare lager et par, og ingenting vokste.) */
     fun grow(g: Float) {
-        grown = g; light = Showroom.light(v.context)
+        grown = g
         for (p in parts) {
             val s = 1 + p.by * hot
             p.v.pivotX = if (p.fromLeft) 0f else p.v.width / 2f; p.v.pivotY = p.v.height / 2f
             p.v.scaleX = s; p.v.scaleY = s
             if (p.fromLeft) (p.v as? TextView)?.let { t ->
-                if (hot > 0f && light > 0f) t.setShadowLayer(12.dp.toFloat(), 0f, 0f, Showroom.alpha(Ambient.theme.value.accent, min(1f, 0.8f * hot * light))) else t.setShadowLayer(0f, 0f, 0f, 0)
+                if (hot > 0f) t.setShadowLayer(12.dp.toFloat(), 0f, 0f, Showroom.alpha(Ambient.theme.value.accent, min(1f, 0.8f * hot))) else t.setShadowLayer(0f, 0f, 0f, 0)
             }
         }
         v.invalidate()
@@ -78,7 +77,7 @@ class Growth(private val v: View, private val whole: Float = 0f, private val fro
         val n = c.save()
         val s = 1 + whole * hot
         if (s != 1f) c.scale(s, s, if (fromLeft) 0f else v.width / 2f, v.height / 2f)
-        plate?.draw(c, v.width.toFloat(), v.height.toFloat(), hot, light)
+        plate?.draw(c, v.width.toFloat(), v.height.toFloat(), hot)
         return n
     }
 
@@ -97,14 +96,14 @@ class Plate(private val radius: Float, private val top: Int = Showroom.GREY_TOP,
         fun red(r: Float) = Plate(r, 0xFFBD2D29.toInt(), 0xFF6F1312.toInt(), 0xFFFF5046.toInt())
         private val box = RectF()
     }
-    fun draw(c: Canvas, w: Float, h: Float, hot: Float, light: Float) {
+    fun draw(c: Canvas, w: Float, h: Float, hot: Float) {
         box.set(0f, 0f, w, h)
         val r = min(radius * Ui.density, h / 2); val blur = min(14 * Ui.density, h * 0.4f)
         if (accent) {
             val a = Ambient.theme.value.accent; val s = Showroom.shareFor(a, 0.56f)
-            Showroom.plate(c, box, r, Showroom.mix(a, s), Showroom.mix(a, s * 0.57f), halo = a, haloA = shine * (0.5f + 0.3f * hot * light), blur = blur)
-        } else if (halo != 0) Showroom.plate(c, box, r, top, low, halo = halo, haloA = 0.5f + 0.3f * hot * light, blur = blur)
-        else Showroom.plate(c, box, r, top, low, Showroom.GREY_MID, warm = hot * light)
+            Showroom.plate(c, box, r, Showroom.mix(a, s), Showroom.mix(a, s * 0.57f), halo = a, haloA = shine * (0.5f + 0.3f * hot), blur = blur)
+        } else if (halo != 0) Showroom.plate(c, box, r, top, low, halo = halo, haloA = 0.5f + 0.3f * hot, blur = blur)
+        else Showroom.plate(c, box, r, top, low, Showroom.GREY_MID, warm = hot)
     }
 }
 

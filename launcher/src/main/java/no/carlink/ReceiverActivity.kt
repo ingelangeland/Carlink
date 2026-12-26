@@ -570,7 +570,6 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
             .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
         if (DemoFeeder.active && i.hasExtra("dotx")) {
-            prefs().edit().putInt(JoyMouseService.GLOW, i.getIntExtra("glow", 2)).apply()
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)
         }
         // Simuleringen: spill av bilens meldinger fra et opptak (tools/simulate.sh, avspillingstesten)

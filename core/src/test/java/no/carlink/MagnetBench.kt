@@ -165,7 +165,7 @@ object MagnetBench {
          * Som [go], men han kjører bil: han ser på skjermen i korte blikk ([LOOK] ms), og beveger stikka mens blikket er på veien ([ROAD] ms).
          * Det første han oppfatter, er bildet 0,2 s etter at blikket kom, og han bruker 0,2 s på å svare på det. Lyser riktig knapp i ro
          * (128 ms), trykker han. Ellers gjør han ett strekk mot knappen uten å se – like unøyaktig som i [go]. Han vet ikke hvilken mus han
-         * bruker, og regner alltid med at prikken går like langt som hånden. Svært store flater lyser ikke i appen (GlowView): der ser han
+         * bruker, og regner alltid med at prikken går like langt som hånden. Svært store flater lyser ikke: der ser han
          * bare at prikken er på flaten og at ingenting annet lyser. Et feil trykk fører ikke noe annet med seg enn at han må prøve igjen.
          * Han lærer ikke underveis: faller stikka i hakket rett ved siden av knappen, prøver han det samme om igjen, og gir opp etter 40 s.
          */
@@ -258,7 +258,7 @@ object MagnetBench {
     /** Hvor lenge han ser på skjermen om gangen, og hvor lenge blikket er på veien imellom (ms). */
     val LOOK = 600..1000
     val ROAD = 1000..2000
-    /** Fra denne størrelsen lyser ikke flaten i appen (en åttedel av skjermen, GlowView.show). */
+    /** Fra denne størrelsen lyser ikke flaten (en åttedel av skjermen). */
     const val DARK = 1920f * 720f / 8
 
     /** Én tur med korte blikk: [first] = første trykk traff, [wrong] = feil trykk, [afterFirst] = riktig knapp var valgt etter bare ett strekk. */

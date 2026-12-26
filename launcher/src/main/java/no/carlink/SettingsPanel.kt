@@ -332,12 +332,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     context.prefs().edit().putInt("joySnap", it).apply()
                 }
                 if (magnet.on) notUsed()
-                if (magnet.on || context.prefs().getInt("joySnap", 1) != 0) {
-                    choice(PickWay.SLIDER, "Button highlight", "Shows which button a press will hit",
-                        listOf("Off", "Low", "Medium", "High"), context.prefs().getInt(JoyMouseService.GLOW, JoyMouseService.GLOW_DEFAULT)) {
-                        context.prefs().edit().putInt(JoyMouseService.GLOW, it).apply()
-                    }
-                }
                 toggle("Sideways notch correction", "The joystick clicks into fixed steps from side to side. This makes it easier to hit what lies between them",
                     context.prefs().getBoolean("joyClicks", true)) { context.prefs().edit().putBoolean("joyClicks", it).apply() }
                 choice(PickWay.SWAP, "Up/down direction", "Flip if the dot moves the wrong way vertically",

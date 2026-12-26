@@ -685,13 +685,13 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         }
 
         override fun paint(c: Canvas) = subs.forEachIndexed { i, s ->
-            val l = 36f + i * pitch; val h = hots[i].eased; val glow = h * light
+            val l = 36f + i * pitch; val h = hots[i].eased; val glow = h
             val col = if (top) Showroom.groupColors[i] else color
             val cx = if (top) l + wide / 2 else l + 93f
             val g = min(glow, 1f)
             // Lyset, ikonet og speilingen
             if (!quiet) {
-                Showroom.floorLight(c, cx, OVER + 138f, if (top) wide / 2 else 97f, col, h, light)
+                Showroom.floorLight(c, cx, OVER + 138f, if (top) wide / 2 else 97f, col, h)
                 c.save()
                 val grow = 1 + (if (top) 0.17f else 0.12f) * h
                 c.translate(0f, (if (top) -8f else -3f) * h); c.scale(grow, grow, cx, OVER + 63f)
@@ -746,7 +746,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         override fun placeHots() = hots.forEachIndexed { i, h -> move(h, AIR, UP + i * pitch, AIR + if (strip) NARROW_WIDE else wide, UP + (i + 1) * pitch) }
 
         override fun paint(c: Canvas) = subs.forEachIndexed { i, s ->
-            val h = hots[i].eased; val g = min(h * light, 1f); val col = colorOf(i); val y = UP + (i + 0.5f) * pitch; val sel = i == chosen
+            val h = hots[i].eased; val g = min(h, 1f); val col = colorOf(i); val y = UP + (i + 0.5f) * pitch; val sel = i == chosen
             if (!top && !quiet) Showroom.spot(c, AIR + 4f + size / 2 + 18f, y + size * 0.42f + 13f, size / 2 + 18f, 13f, col, 0.6f)
             if (h > 0f) Showroom.spot(c, AIR + 22f + size / 2, y, size * 0.8f, size * 0.8f, col, 0.35f * g)
             c.save(); val big = 1 + 0.15f * h; c.scale(big, big, AIR + 22f, y)
@@ -802,7 +802,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             val h = hots[i].eased; val y = UP + (i + 0.5f) * pitch; val sel = o.key == chosen; val x = AIR + 32f
             val t = o.name; val line = word.textSize * 1.2f; val at = y - (t.height + line) / 2
             c.save(); val grow = 1 + 0.06f * h; c.scale(grow, grow, x, at + t.height / 2f)
-            Showroom.halo(c, t, x, at, color, 0.85f * min(h * light, 1f))
+            Showroom.halo(c, t, x, at, color, 0.85f * min(h, 1f))
             c.translate(x, at); t.paint.color = Showroom.alpha(if (sel || h > 0.5f) Showroom.WHITE else 0xFFB4B7BC.toInt(), if (o.gone) 0.4f else 1f); t.draw(c); c.restore()
             word.color = Showroom.alpha(if (sel) tint else 0xFF8F949E.toInt(), if (o.gone) 0.4f else 1f)
             c.drawText(TextUtils.ellipsize(o.value, word, 350f, TextUtils.TruncateAt.END).toString(), x, at + t.height + line / 2 + word.base(), word)
@@ -864,7 +864,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         private fun path(c: Canvas, n: List<String>, x0: Float, y: Float, color: Int, a: Float, last: Float) {
             val h = back.eased; val grow = 1 + 0.06f * h; val w = widthOf(n)
             c.save(); c.scale(grow, grow, x0, y)
-            Showroom.spot(c, x0 + w / 2, y, w * 0.75f, 40f * f, color, 0.45f * h * light * a)
+            Showroom.spot(c, x0 + w / 2, y, w * 0.75f, 40f * f, color, 0.45f * h * a)
             var x = put(c, mark, "‹", x0, y - 4f, color, a) + 14f
             if (n.size > 1) x = put(c, em, before(n), x, y, Showroom.QUIET, a) + 14f
             put(c, b, n.last(), x, y, Showroom.WHITE, last)

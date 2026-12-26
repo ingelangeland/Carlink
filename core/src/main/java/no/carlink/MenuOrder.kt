@@ -12,7 +12,7 @@ object MenuOrder {
         "Look" to listOf(row("Theme", "Album cover dimming", "Menu style"), row("Top icon size", "Battery and weather size"),
             // Det samme valget heter noe annet i Classic, der det ikke gjelder skiltet
             row("Top icon background", "Battery, weather and sign background", "Battery and weather background"), row("Top icon colours")),
-        "Pointer" to listOf(row("Smart magnet", "Strength"), row("Pointer size", "Faster pointer"), row("Snap to buttons", "Button highlight"),
+        "Pointer" to listOf(row("Smart magnet", "Strength"), row("Pointer size", "Faster pointer"), row("Snap to buttons"),
             row("Sideways notch correction", "Up/down direction"), row("Button sound", "Button sound volume"), row("Button sound tone")),
         "Car buttons" to listOf(row("Home closes all windows", "Menu button goes back"), row("Menu button – one press", "Home button – one press"),
             row("Menu button – two presses", "Home button – two presses"), row("Menu button – hold", "Home button – hold"),

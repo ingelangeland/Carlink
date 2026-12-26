@@ -64,17 +64,17 @@ class ShowroomMark(ctx: Context, px: Float, private val s: MarkSession, drawable
         // Overskriften
         var x = 36f
         if (f != null) {
-            Showroom.button(c, backBox, "Back", key, false, Showroom.WHITE, backHot?.eased ?: 0f, light, 26f)
+            Showroom.button(c, backBox, "Back", key, false, Showroom.WHITE, backHot?.eased ?: 0f, 26f)
             icon?.draw(c, 284f, 28f); x = 412f
         }
         val head = f?.title ?: "What is wrong?"
         c.drawText(head, x, 80f + title.base(), title); x += title.measureText(head) + 30f
         check.draw(c, x, 61f); x += 42f
         c.drawText("${s.facts.time} saved", x, 80f + saved.base(), saved)
-        Showroom.button(c, closeBox, "Close", key, false, Showroom.WHITE, closeHot.eased, light, 26f)
+        Showroom.button(c, closeBox, "Close", key, false, Showroom.WHITE, closeHot.eased, 26f)
 
         for (t in tiles) {
-            val h = t.hot.eased; val cx = t.box.centerX(); val glow = h * light
+            val h = t.hot.eased; val cx = t.box.centerX(); val glow = h
             if (t.limit) {
                 // Skiltet vokser, flisen står stille
                 sign(t)?.apply { scaleX = 1 + 0.1f * h; scaleY = scaleX }
@@ -84,7 +84,7 @@ class ShowroomMark(ctx: Context, px: Float, private val s: MarkSession, drawable
             }
             // Høye fliser (fem valg): det samme, midt i flisen
             val top = t.box.top + (t.box.height() - 252f) / 2
-            Showroom.floorLight(c, cx, top + 154f, minOf(t.box.width() / 2, 223f), t.color, h, light, core = 2.8f, tall = 17.6f)
+            Showroom.floorLight(c, cx, top + 154f, minOf(t.box.width() / 2, 223f), t.color, h, core = 2.8f, tall = 17.6f)
             c.save(); val g = 1 + 0.07f * h
             c.scale(g, g, cx, top + 150f)
             t.pic?.let { it.draw(c, cx - it.size / 2, top + 80f - it.size / 2) }

@@ -40,9 +40,6 @@ open class JoyMouseService : AccessibilityService() {
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
         const val PASSIVE = "carlink-passive"
-        /** Hvor mye knappen lyser opp: 0 av, 1 lite, 2 middels, 3 mye. */
-        const val GLOW = "joyGlow"
-        const val GLOW_DEFAULT = 2
         /** «Fast response» – av som standard (eieren slår det på og sammenligner). */
         const val FAST = "joyFast"
         /** Holde-rulling på rulleknappen – på som standard (eier ba om det). */
@@ -1524,7 +1521,7 @@ open class JoyMouseService : AccessibilityService() {
                 pressed -> { sx = px; sy = py; snapTarget = null }
                 else -> snap(px, py)   // magnet mot nærmeste knapp
             }
-            glow?.show(snapTarget)
+            Hover.take(snapTarget)
             if (cx < 0) { cx = sx; cy = sy }
             val dx = sx - cx; val dy = sy - cy
             val base = learn?.follow() ?: 0.45f
@@ -1595,7 +1592,7 @@ open class JoyMouseService : AccessibilityService() {
         if (s.x < 0f) { animating = false; return }     // ikke fått noen stilling ennå
         cx = s.x; cy = s.y; sx = cx; sy = cy
         snapTarget = smartTg.rects.getOrNull(s.target)
-        glow?.show(snapTarget)
+        Hover.take(snapTarget)
         placeDot()
         record(now)
         if (logging()) log("FRAME raw=%.0f,%.0f dot=%.0f,%.0f pressed=%s drag=%s smart=%s".format(
@@ -1626,7 +1623,7 @@ open class JoyMouseService : AccessibilityService() {
         if (!animating) { animating = true; Choreographer.getInstance().postFrameCallback(frame) }
     }
 
-    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; glow?.show(null); if ((smart?.frames ?: 0) >= 3000) smartCost() } }
+    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; Hover.away(); if ((smart?.frames ?: 0) >= 3000) smartCost() } }
 
     private fun placeDot() {
         val d = dot ?: return
@@ -2043,8 +2040,6 @@ open class JoyMouseService : AccessibilityService() {
         val pt = Point(); @Suppress("DEPRECATION") w.defaultDisplay.getRealSize(pt)
         screenW = pt.x.toFloat(); screenH = pt.y.toFloat()
         val root = KeyEater(this).apply { contentDescription = PASSIVE }
-        val g = GlowView(this).apply { alpha = 0f }
-        root.addView(g, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         val d = DotView(this)
         root.addView(d, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
         d.alpha = 0f
@@ -2055,7 +2050,7 @@ open class JoyMouseService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)
         @Suppress("DEPRECATION") run { root.systemUiVisibility = barsFlags() }
-        runCatching { w.addView(root, lp); overlay = root; dot = d; glow = g; overlayLp = lp; keyFocus = false }
+        runCatching { w.addView(root, lp); overlay = root; dot = d; overlayLp = lp; keyFocus = false }
         smartSetup.run()   // første gang, og hvis skjermen har fått en annen størrelse
     }
 
@@ -2191,9 +2186,8 @@ open class JoyMouseService : AccessibilityService() {
     private fun removeOverlay() {
         overlay?.let { o -> runCatching { wm?.removeView(o) } }
         main.removeCallbacks(dropFocus)
-        overlay = null; dot = null; glow = null; overlayLp = null; keyFocus = false
+        overlay = null; dot = null; overlayLp = null; keyFocus = false
     }
 
-    private var glow: GlowView? = null
 
 }
