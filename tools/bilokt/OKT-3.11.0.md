@@ -91,8 +91,8 @@ Ikke prøvd i bil når dette er gjort: samtalevinduet, meldingskortet, Legg på 
 
 **Resultat 26. des. 13:05–13:42:** N1–N6, F1, F3 (59 og 19 ms) og F6 bestått. F2 og lyset under musa: feil, rettet i PLAN 2.38. N7 (minne), F4, F5 og R10 gjenstår.
 
-## Bil-økt 4: `3.11.0-beta-samlet3` (78bfd2b på `bil-3110-samlet`), parkert, ca. 15 min + kjøretur
-Menyrettingene (2.38), raskere tilbake etter rygging (2.39) og svart stripe over støyen (2.40). Ta vare på loggen først. `CarLink-beta-samlet3.apk` med `adb install -r -d`, ingen
+## Bil-økt 4: `3.11.0-beta-samlet4` (150df9e på `bil-3110-samlet`), parkert, ca. 15 min + kjøretur
+Menyrettingene (2.38), raskere tilbake etter rygging (2.39) og svart stripe over støyen (2.40). Ta vare på loggen først. `CarLink-beta-samlet4.apk` med `adb install -r -d`, ingen
 tvungen stopp, se etter ny linje «mouse service connected». Eieren bruker joysticken, én ting om gangen. Reserve: `CarLink-beta-menyer.apk`.
 **Rygging: bilen står stille, fot på bremsen, fritt rundt bilen, se i speilene.** Mangler kamerabildet én gang: stopp, legg inn reserven, og 2.39 tas ut.
 
