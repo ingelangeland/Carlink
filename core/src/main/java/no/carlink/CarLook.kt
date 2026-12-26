@@ -11,12 +11,17 @@ enum class CarLook(val label: String) {
 
     companion object {
         const val KEY = "look"
-        /** Hvor mye coveret dempes på hjemmeskjermen, 0–100 %. Gjelder bare Showroom, som de to under. */
+        /** Hvor mye coveret dempes på hjemmeskjermen, 0–100 %. Gjelder bare Showroom. */
         const val COVER_DIM = "coverDim"
         const val COVER_DIM_DEFAULT = 30
         const val COVER_DIM_STEP = 5
         const val COVER_DIM_MAX = 100
-        /** 0 = Colour, 1 = White. */
+        /** Ikonene øverst: 0 = de runde knappene fra Classic, 1 = de frittstående fra Showroom. Ikke valgt = som temaet har fra før. */
+        const val ICON_TYPE = "iconType"
+        val iconTypes = listOf("Round", "Floating")
+        fun iconType(look: CarLook, stored: Int) = if (stored == 0 || stored == 1) stored else if (look == SHOWROOM) 1 else 0
+        fun floatingIcons(ctx: Context) = iconType(of(ctx), ctx.prefs().getInt(ICON_TYPE, -1)) == 1
+        /** 0 = Colour, 1 = White. Gjelder de frittstående ikonene, som den under. */
         const val ICON_COLOURS = "iconColours"
         val iconColours = listOf("Colour", "White")
         /** 0 = Soft dark, 1 = Outline. */
@@ -27,7 +32,7 @@ enum class CarLook(val label: String) {
         const val MENU_STYLE = "menuStyle"
 
         /** Theme er ett valg for eieren (26. desember 2026), men lagres som før i [KEY] og [MENU_STYLE], så dagens valg overlever oppdateringen. */
-        val themes = listOf("Classic", "Classic with new menu", "Showroom")
+        val themes = listOf("Classic", "Classic, new menu", "Showroom")
         fun theme(look: CarLook, menuStyle: Int) = if (look == SHOWROOM) 2 else if (menuStyle == 1) 1 else 0
         /** Det som skal lagres for et valg. null = menyvalget blir som det er (det betyr ingenting i Showroom). */
         fun stored(theme: Int): Pair<CarLook, Int?> = if (theme == 2) SHOWROOM to null else CLASSIC to theme

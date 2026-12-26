@@ -10,7 +10,7 @@ class MenuOrderTest {
     private fun rows(page: String, titles: List<String>) = MenuOrder.rows(page, titles)!!.map { r -> r.map { titles[it] } }
     private val pairs = listOf(
         "Brightness" to ("Automatic brightness" to "Dim in tunnels"), "Brightness" to ("Daytime brightness" to "Night brightness"), "Brightness" to ("Evening dimming starts" to "Morning full brightness"),
-        "Brightness" to ("Evening dimming curve" to "Morning brightening curve"), "Look" to ("Theme" to "Album cover dimming"), "Look" to ("Top icon size" to "Battery and weather size"),
+        "Brightness" to ("Evening dimming curve" to "Morning brightening curve"), "Look" to ("Theme" to "Album cover dimming"), "Look" to ("Top icons" to "Top icon colours"), "Look" to ("Top icon size" to "Battery and weather size"),
         "Look" to ("Top icon background" to "Battery, weather and sign background"), "Pointer" to ("Pointer size" to "Faster pointer"),
         "Pointer" to ("Sideways notch correction" to "Up/down direction"), "Pointer" to ("Button sound" to "Button sound volume"), "Speed limit" to ("Speed limit sign" to "Saved road data"),
         "Speed limit" to ("Sign position" to "Sign size"), "Speed limit" to ("Speeding warning" to "Warning starts at"), "Car screen" to ("Start-up picture" to "Car's own start-up screen"),
@@ -32,8 +32,8 @@ class MenuOrderTest {
     }
 
     /** Classic: det som bare gjelder Showroom, er ikke der. */
-    @Test fun lookInClassic() = assertEquals(listOf(listOf("Theme"), listOf("Battery and weather size"), listOf("Battery and weather background")),
-        rows("Look", listOf("Battery and weather background", "Battery and weather size", "Theme")))
+    @Test fun lookInClassic() = assertEquals(listOf(listOf("Theme"), listOf("Top icons"), listOf("Top icon size", "Battery and weather size"), listOf("Battery and weather background")),
+        rows("Look", listOf("Battery and weather background", "Battery and weather size", "Top icon size", "Top icons", "Theme")))
 
     @Test fun nothingIsLost() {
         for (page in MenuOrder.pages.keys) { val t = shown(page) + "Something new"; assertEquals(t.toSet(), rows(page, t).flatten().toSet()); assertEquals(t.size, rows(page, t).flatten().size); assertEquals(listOf("Something new"), rows(page, t).last()) }

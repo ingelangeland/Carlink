@@ -295,7 +295,7 @@ class ReceiverActivity : AppCompatActivity() {
         frame.addView(settings, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         Perf.part("content view") { setContentView(frame) }
         Perf.step("views")
-        AppLog.i("look", "look: ${CarLook.themes[CarLook.theme(this)]}")
+        AppLog.i("look", "look: ${CarLook.themes[CarLook.theme(this)]}, icons ${CarLook.iconTypes[if (CarLook.floatingIcons(this)) 1 else 0]}")
         StartPicture.atActivityStart(this, window.decorView as android.view.ViewGroup)   // ny prosess etter bilstart: bildet før hjemmeskjermen vises
 
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
@@ -557,8 +557,13 @@ class ReceiverActivity : AppCompatActivity() {
             prefs().edit().putInt(CarLook.MENU_STYLE, i.getIntExtra("menustyle", 0)).apply()
             setIntent(i); recreate(); return
         }
+        // Simuleringen: ikonene øverst (0 = Round, 1 = Floating, -1 = som temaet har)
+        if (DemoFeeder.active && i.hasExtra("icontype") && i.getIntExtra("icontype", -1) != prefs().getInt(CarLook.ICON_TYPE, -1)) {
+            prefs().edit().putInt(CarLook.ICON_TYPE, i.getIntExtra("icontype", -1)).apply()
+            setIntent(i); recreate(); return
+        }
         // Simuleringen: valgene for hjemmeskjermen i Showroom, og hva slags cover som vises
-        if (DemoFeeder.active) for ((extra, key) in listOf("coverdim" to CarLook.COVER_DIM, "iconcolour" to CarLook.ICON_COLOURS, "iconback" to CarLook.ICON_BACKGROUND))
+        if (DemoFeeder.active) for ((extra, key) in listOf("coverdim" to CarLook.COVER_DIM, "iconcolour" to CarLook.ICON_COLOURS, "iconback" to CarLook.ICON_BACKGROUND, "iconsize" to IconSize.KEY, "roundsize" to IconSize.KEY_ROUND))
             if (i.hasExtra(extra)) prefs().edit().putInt(key, i.getIntExtra(extra, 0)).apply()
         if (DemoFeeder.active && i.hasExtra("song")) DemoFeeder.songDemo(i.getStringExtra("song").orEmpty())
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)

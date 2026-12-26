@@ -415,21 +415,26 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             }
             "Look" -> {
                 val p = context.prefs()
-                choice(PickWay.LINES, "Theme", "Classic is the look CarLink has had until now. Showroom has a dark floor and its own menu. You can also have Classic with that menu",
+                choice(PickWay.LINES, "Theme", "Showroom has a dark floor and its own menu. Classic can use that menu too",
                     CarLook.themes, CarLook.theme(context)) { CarLook.choose(context, it); host.lookChanged() }
                 val sign = CarLook.showroom(context)
                 // Noen av valgene gjelder bare Showroom, og vises bare der. Batteri og vær flyttet hit fra Display (eier, 25. desember 2026)
                 into?.takeIf { sign }?.let { page ->
                     page.cards += ShowPage.Card("Album cover dimming", "Makes the music cover darker. 0 % is the same as in Classic",
                         ShowPage.Slide(CarLook.COVER_DIM_MAX, CarLook.COVER_DIM_STEP, CarLook.coverDim(context)) { v -> p.edit().putInt(CarLook.COVER_DIM, v).apply() })
-                    choice(PickWay.SLIDER, "Top icon size", "The icons at the top of the home screen",
-                        IconSize.entries.map { it.label }, IconSize.read(p.getInt(IconSize.KEY, 0)).ordinal) { p.edit().putInt(IconSize.KEY, it).apply() }
                 }
+                // Ikonene velges for seg i begge temaer (eier, 26. desember 2026)
+                val floating = CarLook.floatingIcons(context)
+                choice(PickWay.SWAP, "Top icons", "At the top of the home screen. Round is a dark button. Floating has colours, and grows under the mouse",
+                    CarLook.iconTypes, if (floating) 1 else 0) { p.edit().putInt(CarLook.ICON_TYPE, it).apply(); host.lookChanged() }
+                val size = IconSize.key(floating)
+                choice(PickWay.SLIDER, "Top icon size", "The icons at the top of the home screen",
+                    IconSize.entries.map { it.label }, IconSize.read(p.getInt(size, 0)).ordinal) { p.edit().putInt(size, it).apply() }
                 choice(PickWay.SLIDER, "Battery and weather size", "At the top right of the home screen",
                     listOf("Normal", "Large", "Extra large"), HomeView.statusSize(context)) {
                     context.prefs().edit().putInt("topStatusSize", it).apply()
                 }
-                if (sign) choice(PickWay.SWAP, "Top icon colours", "The icons at the top of the home screen. The app logos keep their colours",
+                if (floating) choice(PickWay.SWAP, "Top icon colours", "The icons at the top of the home screen. The app logos keep their colours",
                     CarLook.iconColours, if (CarLook.whiteIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_COLOURS, it).apply() }
                 // I Showroom gjelder valget også fartsskiltet og farten
                 choice(PickWay.SWAP, if (sign) "Battery, weather and sign background" else "Battery and weather background",
@@ -437,7 +442,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     listOf("Soft dark", "Outline"), HomeView.statusStyle(context)) {
                     context.prefs().edit().putInt("topStatusStyle", it).apply()
                 }
-                if (sign) choice(PickWay.SWAP, "Top icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
+                if (floating) choice(PickWay.SWAP, "Top icon background", "Same choice as for battery and weather. Outline has no dark area behind the icons",
                     CarLook.iconBackgrounds, if (CarLook.outlineIcons(context)) 1 else 0) { p.edit().putInt(CarLook.ICON_BACKGROUND, it).apply() }
             }
             "Brightness" -> {

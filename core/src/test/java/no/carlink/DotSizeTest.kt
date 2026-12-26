@@ -30,6 +30,20 @@ class DotSizeTest {
         assertEquals(IconSize.XLARGE, IconSize.read(2))
     }
 
+    /** De runde: Normal er som før, de får plass ved siden av hverandre og i toppstripen, og størrelsen er lagret for seg. */
+    @Test fun roundButtons() {
+        assertEquals(44 to 52, IconSize.NORMAL.dp(IconSize.SMALL, false) to IconSize.NORMAL.dp(IconSize.APPS, false))
+        assertEquals(listOf(44, 48, 53), IconSize.entries.map { it.dp(IconSize.SMALL, false) })
+        for (s in IconSize.entries) assertTrue("$s", IconSize.STEP - s.dp(IconSize.SMALL, false) >= 5)
+        assertEquals("iconSize", IconSize.key(true)); assertEquals("roundIconSize", IconSize.key(false))
+    }
+
+    /** Under musa blir alle like store, og godt større enn prikken (bil-økt 3: på Normal og Large syntes veksten nesten ikke). */
+    @Test fun growsWellOutsideTheDot() {
+        val big = IconSize.entries.map { it.dp(IconSize.SMALL) * 0.51f * (1 + it.grow) }
+        assertTrue("$big", big.all { it > DotSize.DP * 1.6f }); assertTrue("$big", big.max() - big.min() < 1f)
+    }
+
     /** Det røde tallet når lengst ut (øverst i hjørnet). Med full vekst når det verken naboens ikon eller kanten av skjermen (44 dp over midten). */
     @Test fun neverOverTheNeighbour() {
         for (s in IconSize.entries) {

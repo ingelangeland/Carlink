@@ -55,6 +55,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     /** Utseendet Showroom: de samme delene på de samme plassene, tegnet av ShowroomHome.kt. */
     private val sr = CarLook.showroom(ctx)
+    /** Ikonene øverst: de frittstående (HomeIcon) eller de runde knappene. Velges for seg i begge utseendene. */
+    private val floating = CarLook.floatingIcons(ctx)
+    /** Settes av [sizeIcons]. Må stå før init, ellers nullstilles den etterpå. */
+    private var iconSize = IconSize.NORMAL
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
 
@@ -66,6 +70,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private class Glass(
         val view: View, val alpha: Int, val radiusDp: Int,
         val solid: Boolean = false, val soft: Boolean = false, val featherDp: Int = FEATHER,
+        /** En rund knapp øverst: den har flaten sin i begge utseendene. */ val icon: Boolean = false,
     )
 
     private val glass = mutableListOf<Glass>()
@@ -81,9 +86,9 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (k?.startsWith("speed") == true) placeSign()
         if (k?.startsWith("phoneUi") == true || k == "notifShow") placePhoneButtons()
         if (k == "topStatusSize") sizeTopStatus()
-        if (sr && k == IconSize.KEY) { sizeIcons(); placeAppsButton() }
+        if (k == IconSize.key(floating)) { sizeIcons(); placeAppsButton() }
         if (k == "topStatusStyle") protectTopRight(Ambient.theme.value, Ambient.topRightNeed.value)
-        if (sr && (k == CarLook.ICON_COLOURS || k == CarLook.ICON_BACKGROUND || k == CarLook.COVER_DIM)) {
+        if ((sr || floating) && (k == CarLook.ICON_COLOURS || k == CarLook.ICON_BACKGROUND || k == CarLook.COVER_DIM)) {
             icons.forEach { it.restyle() }; favPills.forEach { it.invalidate() }; updateShades()
         }
     }
@@ -96,11 +101,11 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val topBar = LinearLayout(ctx)
     /** Snarveiene midt oppe. Ligger oppå toppstripen, så skillestreken alltid kan stå midt på skjermen. */
     private val shortcuts = LinearLayout(ctx)
-    private val iconField = if (sr) HomeField(ctx, shortcuts) else null
+    private val iconField = if (floating) HomeField(ctx, shortcuts) else null
     private val phoneBtn: View by lazy { roundIcon(R.drawable.ic_phone, 44, 0xFF5FE07A) { actions.openCalls() } }
     private val smsBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
     private val smsBtn: View by lazy {
-        if (sr) roundIcon(R.drawable.ic_sms, 44, 0xFF4AA8FF) { actions.openMessages() } else FrameLayout(context).apply {
+        if (floating) roundIcon(R.drawable.ic_sms, 44, 0xFF4AA8FF) { actions.openMessages() } else FrameLayout(context).apply {
             clipChildren = false
             addView(roundIcon(R.drawable.ic_sms, 44, 0) { actions.openMessages() }, FrameLayout.LayoutParams(44.dp, 44.dp))
             addView(smsBadge, FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.TOP or Gravity.END))
@@ -110,7 +115,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val notifBadge = ctx.label("", 11f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER; background = rounded(0xFFE53935.toInt(), 10); visibility = GONE }
     /** Notifikasjoner fra telefonen (eier, 13. desember): rett til høyre for meldinger. */
     private val notifBtn: View by lazy {
-        if (sr) roundIcon(R.drawable.ic_bell, 44, 0xFF2FD6C4) { actions.openNotifs() } else FrameLayout(context).apply {
+        if (floating) roundIcon(R.drawable.ic_bell, 44, 0xFF2FD6C4) { actions.openNotifs() } else FrameLayout(context).apply {
             clipChildren = false
             addView(roundIcon(R.drawable.ic_bell, 44, 0) { actions.openNotifs() }, FrameLayout.LayoutParams(44.dp, 44.dp))
             addView(notifBadge, FrameLayout.LayoutParams(20.dp, 20.dp, Gravity.TOP or Gravity.END))
@@ -180,7 +185,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Midten: snarveier
         val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         mids.addView(quickFirst)
-        mids.addView(roundIcon(if (sr) R.drawable.ic_map else R.drawable.ic_nav, 44, 0xFFFFB02E) { actions.openMaps("arrow icon") }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
+        mids.addView(roundIcon(if (floating) R.drawable.ic_map else R.drawable.ic_nav, 44, 0xFFFFB02E) { actions.openMaps("arrow icon") }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         // Meldinger før telefon (eier, 20. desember 2026: lettere å treffe med joystickens hakk sidelengs).
         // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
@@ -190,7 +195,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() })
         mids.addView(roundIcon(R.drawable.ic_recent, 44, 0xFFFF6FAE) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_power, 44, 0xFFFF7A62) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        if (sr) sizeIcons()
+        sizeIcons()
         top.addView(View(ctx), LinearLayout.LayoutParams(0, 1, 1f))
         // Høyre: fart + vær
         top.addView(speedTv)
@@ -198,7 +203,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         top.addView(weatherTv, lp(WRAP, WRAP))
         sizeTopStatus()
         val topFrame = FrameLayout(ctx).apply { clipChildren = false }
-        iconField?.let { topFrame.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)); ShowroomWindow.open(shortcuts) }
+        iconField?.let { topFrame.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)); ShowroomWindow.open(shortcuts, top, col) }
         topFrame.addView(top, FrameLayout.LayoutParams(MATCH, MATCH))
         topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
         val align = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignTop() }
@@ -310,6 +315,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     // ------------------------------------------------------------------ farger fra coveret
 
     private fun glassBg(t: Ambient.Theme, g: Glass): android.graphics.drawable.Drawable? = when {
+        g.icon -> rounded(Ambient.alpha(t.dark, g.alpha), g.radiusDp, Ambient.alpha(t.accent, 0x38))
         // Showroom: ingen flater bak knappene. Musikklinja har feltet sitt når den ligger på et cover, ikke på gulvet
         sr && g.view === navBox -> navBox.background as? HomeCard ?: HomeCard(26.dp.toFloat())
         sr && g !== barGlass -> null
@@ -323,9 +329,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private fun applyTheme(t: Ambient.Theme) {
         (glass + favGlass).forEach { it.view.background = glassBg(t, it) }
         accentLine.background = if (sr) HomeStripe(t.accent) else rounded(t.accent, 2)
+        iconField?.shade = shadeColor(t)
         if (sr) {
             ball?.accent = t.accent; navBox.arrowColor(t.accent)
-            val d = shadeColor(t); iconField?.shade = d; speedSign.shade = d
+            val d = shadeColor(t); speedSign.shade = d
             favPills.forEach { (it as? HomeFavourite)?.shade = d }
             shadeStatus()
         }
@@ -375,17 +382,18 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     /** Regn ut på nytt (nytt cover, ny demping, noe har flyttet seg). Er det som før, skjer ingenting; ellers tones feltene over. */
     private fun updateShades() {
-        if (!sr || width == 0 || height == 0) return
-        val light = Ambient.coverLight.value; val dim = CarLook.coverDim(context)
+        if (!sr && !floating || width == 0 || height == 0) return
+        val light = Ambient.coverLight.value; val dim = if (sr) CarLook.coverDim(context) else 0
         fun need(l: Int, t: Int, r: Int, b: Int) = if (light == null) 0f else
             (CoverRules.field(light.brightest(l / width.toFloat(), t / height.toFloat(), r / width.toFloat(), b / height.toFloat(), dim)) * 50).roundToInt() / 50f
         fun need(v: View) = xIn(v).let { x -> yIn(v).let { y -> need(x, y, x + v.width, y + v.height) } }
-        val soft = statusStyle(context) != 1
+        // I Classic har bare de frittstående ikonene et felt; teksten og favorittene har sitt eget fra før
+        val soft = sr && statusStyle(context) != 1
         val goal = FloatArray(3 + favPills.size)
-        goal[0] = if (CarLook.outlineIcons(context)) 0f else need(shortcuts)
+        goal[0] = if (!floating || CarLook.outlineIcons(context)) 0f else need(shortcuts)
         goal[1] = if (soft && speedSign.isShown) xIn(speedSign).let { x -> yIn(speedSign).let { y -> need(x, y + speedSign.height * 6 / 10, x + speedSign.width, y + speedSign.height) } } else 0f
         goal[2] = if (soft) need(weatherTv) else 0f
-        favPills.forEachIndexed { i, v -> if (v.width > 0) xIn(v).let { x -> yIn(v).let { y -> goal[3 + i] = need(x + 12.dp, y, x + minOf(v.width, 205.dp), y + v.height) } } }
+        if (sr) favPills.forEachIndexed { i, v -> if (v.width > 0) xIn(v).let { x -> yIn(v).let { y -> goal[3 + i] = need(x + 12.dp, y, x + minOf(v.width, 205.dp), y + v.height) } } }
         if (goal.contentEquals(shadeGoal)) return
         val from = if (shades.size == goal.size) shades.copyOf() else FloatArray(goal.size) { shades.getOrElse(it) { 0f } }
         shadeGoal = goal
@@ -398,6 +406,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private fun putShades() {
         iconField?.field = shades.getOrElse(0) { 0f }
+        if (!sr) return
         speedSign.field = shades.getOrElse(1) { 0f }
         favPills.forEachIndexed { i, v -> (v as? HomeFavourite)?.field = shades.getOrElse(3 + i) { 0f } }
         shadeStatus()
@@ -430,15 +439,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             Hub.loc.collect { l -> speedTv.text = if (l == null) "" else "${(l.speed * 3.6f).roundToInt()} km/h"; updateSign() }
         }
         scope.launch { RoadWatch.speed.collect { updateSign() } }
-        if (sr) {
+        if (floating) {
             scope.launch { CarPhone.unread.collect { n -> (smsBtn as HomeIcon).badge = n } }
             scope.launch { CarNotifs.unread.collect { n -> (notifBtn as HomeIcon).badge = n } }
-            scope.launch { Ambient.coverLight.collect { updateShades() } }
+        }
+        if (sr || floating) { scope.launch { Ambient.coverLight.collect { updateShades() } }; icons.forEach { it.restyle() } }
+        if (sr) {
             scope.launch { Ambient.floor.collect { barGlass?.let { g -> g.view.background = glassBg(Ambient.theme.value, g) } } }
             // Logoen viker for neste sving
             scope.launch { combine(Ambient.floor, Ambient.nav) { f, n -> if (n == null) f else 0f }.collect { logo?.show(it) } }
             scope.launch { CarViews.changed.collect { logo?.load() } }
-            icons.forEach { it.restyle() }
         }
         scope.launch { CarPhone.unread.collect { n -> smsBadge.text = if (n > 9) "9+" else "$n"; smsBadge.visibility = if (n > 0) VISIBLE else GONE } }
         scope.launch { CarNotifs.unread.collect { n -> notifBadge.text = if (n > 9) "9+" else "$n"; notifBadge.visibility = if (n > 0) VISIBLE else GONE } }
@@ -558,19 +568,23 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         }
     }
 
-    /** Showroom: valgt størrelse på snarveiene. Mellomrommene minker like mye som knappene vokser, så ikonene står på samme sted. */
+    /** Valgt størrelse på snarveiene. Mellomrommene minker like mye som knappene vokser, så ikonene står på samme sted. */
     private fun sizeIcons() {
-        val size = IconSize.read(context.prefs().getInt(IconSize.KEY, 0)); val s = size.dp(IconSize.SMALL).dp
-        for (i in 0 until shortcuts.childCount) (shortcuts.getChildAt(i) as? HomeIcon)?.let { v ->
-            v.size = size
+        iconSize = IconSize.read(context.prefs().getInt(IconSize.key(floating), 0)); val s = iconSize.dp(IconSize.SMALL, floating).dp
+        for (i in 0 until shortcuts.childCount) shortcuts.getChildAt(i).takeIf { it !== appsBtn }?.let { v ->
+            (v as? HomeIcon)?.size = iconSize
+            // De med rødt tall: knappen ligger i en ramme, og tallet følger hjørnet
+            val round = (v as? FrameLayout)?.getChildAt(0)?.also { it.layoutParams = FrameLayout.LayoutParams(s, s) } ?: v
+            if (!floating) pad(round, IconSize.SMALL)
             v.layoutParams = (v.layoutParams as LinearLayout.LayoutParams).apply {
                 width = s; height = min(s, TOP_DP.dp)
                 if (leftMargin != 0) leftMargin = iconGap(s)
                 if (rightMargin != 0) rightMargin = iconGap(s)
             }
         }
-        (appsBtn as? HomeIcon)?.size = size
+        (appsBtn as? HomeIcon)?.size = iconSize
     }
+    private fun pad(v: View, base: Int) { val p = (iconSize.dp(base, floating) * 0.26f).toInt().dp; v.setPadding(p, p, p, p) }
     private fun iconGap(button: Int) = IconSize.SMALL.dp + (IconSize.STEP - IconSize.SMALL).dp - button
 
     /** Snarveiene midt på skjermen, og fart, batteri og vær midt på høyden av snarveiene – uansett valgt størrelse. */
@@ -598,10 +612,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val byShortcuts = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 3
         (appsBtn.parent as? android.view.ViewGroup)?.removeView(appsBtn)
         if (byShortcuts) {
-            val p = (44 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
+            pad(appsBtn, IconSize.SMALL)
             shortcuts.addView(appsBtn, shortcuts.indexOfChild(quickFirst), appsLp(IconSize.SMALL).apply { rightMargin = iconGap(width) })
         } else {
-            val p = (52 * 0.26f).toInt().dp; appsBtn.setPadding(p, p, p, p)
+            pad(appsBtn, IconSize.APPS)
             topBar.addView(appsBtn, 0, appsLp(IconSize.APPS))
         }
         // Telefonstatusen blir stående når All apps er større
@@ -610,7 +624,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     }
 
     private fun appsLp(base: Int): LinearLayout.LayoutParams {
-        val s = ((appsBtn as? HomeIcon)?.size ?: IconSize.NORMAL).dp(base).dp
+        // Den runde er alltid rund, også der den er så stor som toppstripen
+        val s = iconSize.dp(base, floating).dp.let { if (floating) it else min(it, TOP_DP.dp) }
         return LinearLayout.LayoutParams(s, min(s, TOP_DP.dp))
     }
 
@@ -783,8 +798,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             favGlass += Glass(this, 0xA6, 24, soft = true, featherDp = PILL_FEATHER)
         }
 
-    /** [color] gjelder bare Showroom. */
-    private fun roundIcon(res: Int, sizeDp: Int, color: Long, click: () -> Unit): View = if (sr) HomeIcon(context, res, 0.51f, color.toInt()).apply {
+    /** [color] gjelder de frittstående. */
+    private fun roundIcon(res: Int, sizeDp: Int, color: Long, click: () -> Unit): View = if (floating) HomeIcon(context, res, 0.51f, color.toInt()).apply {
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
         icons += this
@@ -794,7 +809,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         setPadding(p, p, p, p)
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
-        glass += Glass(this, 0x8C, sizeDp / 2)
+        glass += Glass(this, 0x8C, sizeDp, icon = true)        // rundere enn halve knappen: rund i alle størrelser
     }
 
     private fun ctrl(res: Int, sizeDp: Int, click: () -> Unit): View = if (sr) HomeIcon(context, res, 0.565f, 0xFFE4EAF4.toInt(), music = true).apply {

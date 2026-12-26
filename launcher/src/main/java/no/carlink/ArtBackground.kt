@@ -39,6 +39,8 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
     /** Showroom: gulvet ligger over alt det andre når det ikke er noe cover, og coveret kan dempes. Classic har ikke noe av dette. */
     private val floor: View? = if (CarLook.showroom(ctx)) View(ctx).apply { background = Showroom.menuFloor() } else null
+    /** De frittstående ikonene på hjemmeskjermen trenger et mørkt felt der coveret er lyst, også i Classic. */
+    private val measure = floor != null || CarLook.floatingIcons(ctx)
     private val dimmer = View(ctx)
     private val dimPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k -> if (k == CarLook.COVER_DIM) applyDim() }
 
@@ -70,8 +72,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         addView(View(ctx).apply { background = scrimVert }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         if (floor != null) {
             addView(floor, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-            showFloor(1f); Ambient.coverLight.value = null; applyDim()
+            showFloor(1f); applyDim()
         }
+        Ambient.coverLight.value = null
         applyScrim(Ambient.theme.value)
     }
 
@@ -118,7 +121,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     /** Skarpt cover: kvadrat i full høyde (maks 62 % av bredden), helt til høyre. */
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (floor != null) post { shareLight() }
+        if (measure) post { shareLight() }
         val size = minOf(h, (w * 0.62f).toInt())
         post {
             val lp = sharp.layoutParams as LayoutParams
@@ -163,7 +166,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             if (ph != null) { showArt(ph); return }
             pending = null; stopFade()
             for (iv in listOf(a, b)) iv.animate().alpha(0f).setDuration(800).start()
-            blurShown = false; shownThumb = null
+            blurShown = false; shownThumb = null; light = null; Ambient.coverLight.value = null
             sharp.animate().alpha(0f).setDuration(800).start()
             animateTheme(Ambient.DEFAULT)
             Ambient.topRightNeed.value = 0f
@@ -296,7 +299,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
 
         val small = Bitmap.createScaledBitmap(bmp, 96, (96 * bmp.height / bmp.width.coerceAtLeast(1)).coerceAtLeast(1), true)
         Ambient.topRightNeed.value = measureTopRight(small)
-        if (floor != null) measureLight(small)
+        if (measure) measureLight(small)
         Palette.from(small).generate { p ->
             if (toFloor) return@generate          // musikken stoppet imens: gulvet har sine egne farger
             val dominant = p?.getDominantColor(C.ACCENT) ?: C.ACCENT
@@ -308,7 +311,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         }
     }
 
-    /** Showroom: lysheten i hele coveret (24 × 24 ruter), så hjemmeskjermen vet hvor det trengs et mørkt felt. */
+    /** Showroom og de frittstående ikonene: lysheten i hele coveret (24 × 24 ruter), så hjemmeskjermen vet hvor det trengs et mørkt felt. */
     private fun measureLight(b: Bitmap) {
         val n = 24; val px = IntArray(n * n)
         Bitmap.createScaledBitmap(b, n, n, true).getPixels(px, 0, n, 0, 0, n, n)

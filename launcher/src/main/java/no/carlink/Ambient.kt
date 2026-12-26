@@ -40,7 +40,7 @@ object Ambient {
      */
     val topRightNeed = MutableStateFlow(0f)
 
-    /** Bare Showroom: hvor lyst coveret er rundt på hjemmeskjermen (null = ikke noe cover), og hvor mye av gulvet med logoen som vises (0–1). */
+    /** Hvor lyst coveret er rundt på hjemmeskjermen (null = ikke noe cover; måles bare når noen bruker det), og i Showroom hvor mye av gulvet med logoen som vises (0–1). */
     val coverLight = MutableStateFlow<CoverLight?>(null)
     val floor = MutableStateFlow(0f)
 

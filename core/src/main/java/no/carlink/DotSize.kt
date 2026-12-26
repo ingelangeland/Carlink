@@ -20,16 +20,20 @@ enum class DotSize(val label: String, /** Ganger den minste. */ val part: Float)
 }
 
 /**
- * Størrelsen på ikonene øverst på hjemmeskjermen og All apps i Showroom (Settings → Screen → Look, PLAN 2.33). Trykkflaten følger med, og mellomrommet
- * minker like mye, så ikonene blir stående der de står. [grow] = veksten under musa: mindre på den største, så den aldri når naboen eller skjermkanten.
+ * Størrelsen på ikonene øverst på hjemmeskjermen og All apps (Settings → Screen → Look, PLAN 2.33). Trykkflaten følger med, og mellomrommet minker
+ * like mye, så ikonene blir stående der de står. [grow] = veksten under musa: alle vokser til samme størrelse, godt utenfor prikken, men aldri til
+ * naboen eller skjermkanten. [round] = de runde knappene: de fyller hele plassen sin, så de vokser mindre.
  */
-enum class IconSize(val label: String, val part: Float, val grow: Float) {
-    NORMAL("Normal", 1f, 0.6f), LARGE("Large", 1.15f, 0.6f), XLARGE("Extra large", 1.3f, 0.45f);
+enum class IconSize(val label: String, val part: Float, val grow: Float, private val round: Float) {
+    NORMAL("Normal", 1f, 0.9f, 1f), LARGE("Large", 1.15f, 0.65f, 1.1f), XLARGE("Extra large", 1.3f, 0.45f, 1.2f);
 
-    fun dp(base: Int) = Math.round(base * part)
+    fun dp(base: Int, floating: Boolean = true) = Math.round(base * if (floating) part else round)
 
     companion object {
+        /** De to slagene husker hver sin størrelse, så den som har valgt en i Showroom, ikke får større knapper i Classic. */
         const val KEY = "iconSize"
+        const val KEY_ROUND = "roundIconSize"
+        fun key(floating: Boolean) = if (floating) KEY else KEY_ROUND
         /** Fra midten av ett ikon til midten av det neste. */
         const val STEP = 58
         const val SMALL = 44; const val APPS = 52

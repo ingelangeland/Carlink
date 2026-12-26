@@ -9,9 +9,9 @@ object MenuOrder {
     val pages: Map<String, List<List<String>>> = mapOf(
         "Brightness" to listOf(row("Automatic brightness", "Dim in tunnels"), row("Daytime brightness", "Night brightness"), row("Evening dimming starts", "Morning full brightness"),
             row("Evening dimming curve", "Morning brightening curve"), row("Twilight length")),
-        "Look" to listOf(row("Theme", "Album cover dimming"), row("Top icon size", "Battery and weather size"),
+        "Look" to listOf(row("Theme", "Album cover dimming"), row("Top icons", "Top icon colours"), row("Top icon size", "Battery and weather size"),
             // Det samme valget heter noe annet i Classic, der det ikke gjelder skiltet
-            row("Top icon background", "Battery, weather and sign background", "Battery and weather background"), row("Top icon colours")),
+            row("Top icon background", "Battery, weather and sign background", "Battery and weather background")),
         "Pointer" to listOf(row("Smart magnet", "Strength"), row("Pointer size", "Faster pointer"), row("Snap to buttons"),
             row("Sideways notch correction", "Up/down direction"), row("Button sound", "Button sound volume"), row("Button sound tone")),
         "Car buttons" to listOf(row("Home closes all windows", "Menu button goes back"), row("Menu button – one press", "Home button – one press"),

@@ -462,7 +462,11 @@ object Hover {
     /** Enkeltknapper på hjemmeskjermen og i vinduene ([Growth]). */
     internal val singles = LinkedHashSet<View>()
     /** Prikken følger alltid denne: den kan ikke bli stående liten når det den sto på, er borte. */
-    private val at = HoverNow<Target>({ it.slim }, { h, on -> h.under = on })
+    private val at = HoverNow<Target>({ it.slim }, { h, on ->
+        h.under = on
+        // Simuleringen teller disse: bare i demomodus, der alt innhold er oppdiktet
+        if (on && DemoFeeder.active) AppLog.i("ui", "under the mouse: ${(h as? HotPane.Hot)?.name ?: h.javaClass.simpleName}")
+    })
     private var last: Rect? = null
     private var answer = false
     private var askedAt = 0L
