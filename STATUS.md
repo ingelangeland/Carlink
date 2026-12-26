@@ -5,8 +5,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt:** 3.10.0 (bygg 375), 23. des. Telefonen har denne.
-- **På bilskjermen:** testversjonen 3.11.0-beta-rettet (`bilokt-resultat/CarLink-beta-rettet.apk`, `bil-3110-rett` 5a1308a, sha256 cdb3ecf8…), alt grønt i kjøring 51836969008.
-  Bil-økt 2 25. des. 21:07–21:30: R1–R4 og R6–R9 bestått. Trygg å kjøre med.
+- **På bilskjermen siden 26. des. 13:05:** testversjonen 3.11.0-beta-menyer (`bil-menyer` 91b4dfb). Bil-økt 3 pågår: N1–N6 og F1 bestått, F3 målt 59 og 19 ms (før 111–289).
+  Fire funn fra eieren skal rettes før utgivelse: PLAN 2.38. Gjenstår: N7 minne, F4–F6, kjøretur (R10).
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
 
 ## Neste: 3.11.0
