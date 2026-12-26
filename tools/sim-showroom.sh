@@ -176,28 +176,9 @@ for s in 0 1 2; do home --ei iconsize 0 --ei roundsize $s; shot 35-showroom-rund
 home --ei roundsize 0; at --es look CLASSIC --ei icontype -1 --es show home; sleep 5
 cp "$OUT/logcat-stream.txt" "$OUT/logcat-classic-meny.txt"
 
-# Bilens vei i økt 4 (26. desember, 17:11), med musa i gang på hver side: Learning, hjem, Settings, Screen, Look, Tilbake. Uten rettelsene, med
-# hver av dem, og med begge (sjekk-plasser.sh). Musetjenesten starter på nytt hver gang: som i bilen har Android da ikke begynt å melde endringer
-at --es look CLASSIC --ei menustyle 1 --ei snap 1 --es show home; at --ef uiscale 1.15 --es show home; sleep 5
-walk() { at --es walk "$1" --ei stops 8; sleep 8; }      # 0,9 s + 8 stopp på 0,7 s
-for m in "true true" "false true" "true false" "false false"; do
-  adb shell settings put secure accessibility_enabled 0; adb shell settings delete secure enabled_accessibility_services > /dev/null; sleep 2
-  adb shell settings put secure enabled_accessibility_services no.carlink.launcher/no.carlink.JoyMouseService
-  adb shell settings put secure accessibility_enabled 1; sleep 4
-  at --ez pageold ${m% *} --ez netoff ${m#* } --es show menu --es menupage JOYSTICK --es menusub Learning; sleep 2; walk Learning
-  at --es show home; sleep 1; walk Home
-  at --es show menu; sleep 2; walk Settings
-  adb shell input tap 504 371; sleep 2; walk Screen
-  adb shell input tap 740 623; sleep 2; walk Look
-  [ "$m" = "true true" ] && shot 36-plasser-uten-rettelsene 1
-  back; sleep 2; walk Back
-  at --es show home; sleep 2; at --es show drawer; walk Apps        # rett etter at All apps er åpnet
-done
-shot 36-plasser-med-rettelsene 1
-at --es show home; at --ef uiscale 1.0 --es show home; sleep 5
-cp "$OUT/logcat-stream.txt" "$OUT/logcat-plasser.txt"
-grep -a 'mouse: demo walk ' "$OUT/logcat-plasser.txt" | sed 's/^.*mouse: //' || true      # også rett i kjøringens logg, om den skulle bli avbrutt
+# (Musas vei over sidene i menyen har sin egen jobb: sim-musevei.sh)
 # All apps i de tre temaene: den nye menyen i Classic har den samme siden som Showroom, den originale Classic sin egen
+at --es look CLASSIC --ei menustyle 1 --ei snap 1 --es show home; sleep 5
 at --es show drawer;                 shot 37-alle-apper-classic-ny-meny 4
 at --es show home; at --es look SHOWROOM --es show home; sleep 5
 at --es show drawer;                 shot 37-alle-apper-showroom 4

@@ -580,6 +580,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Musa går over knappene på siden (JoyMouseService.demoWalk). «pageold» og «netoff» slår hver av rettelsene fra 26. desember av
         if (DemoFeeder.active && i.hasExtra("pageold")) OwnPage.old = i.getBooleanExtra("pageold", false)
         if (DemoFeeder.active && i.hasExtra("netoff")) Hover.trusting = i.getBooleanExtra("netoff", false)
+        if (DemoFeeder.active && i.hasExtra("stick")) JoyMouseService.instance?.demoStick(i.getBooleanExtra("stick", false))
         if (DemoFeeder.active && i.hasExtra("walk")) window.decorView.postDelayed({ JoyMouseService.instance?.demoWalk(i.getStringExtra("walk").orEmpty(), i.getIntExtra("stops", 12)) }, 900)
         if (DemoFeeder.active && i.hasExtra("dotx")) {
             window.decorView.postDelayed({ JoyMouseService.instance?.demoPoint(i.getIntExtra("dotx", 0).toFloat(), i.getIntExtra("doty", 0).toFloat()) }, 1500)

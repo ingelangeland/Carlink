@@ -3,7 +3,7 @@
 # SIM=21x9 (1920x824) eller SIM=16x9 (1920x1080). Emulatoren starter direkte i riktig størrelse.
 set -u
 # Avspillingstesten (ekte bilmeldinger) har sitt eget skript og sin egen jobb, så de andre simuleringene ikke tar lengre tid
-case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; esac
+case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; bil-musevei*) exec bash tools/sim-musevei.sh;; esac
 ADB_BIN="$(command -v adb)"
 adb() { timeout 120 "$ADB_BIN" "$@"; }
 alive() { [ "$(timeout 10 "$ADB_BIN" get-state 2>/dev/null)" = "device" ]; }
@@ -343,7 +343,7 @@ adb logcat -d > "$OUT/logcat.txt"
   [ -f "$OUT/hjem-start.txt" ] && { echo; cat "$OUT/hjem-start.txt"; }
   echo; bash tools/sjekk-meldingskort.sh "$CLASSIC" "$OUT/MELDINGSKORT-FEIL-$SIM$TAG.txt"
   [ "$W" = 1920 ] && { echo; bash tools/sjekk-noe-er-feil.sh valg "$CLASSIC" "$OUT/NOEERFEIL-FEIL-$SIM$TAG.txt"; }
-  [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-SHOWROOM.txt"; echo; bash tools/sjekk-classic-meny.sh "$OUT/logcat-classic-meny.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-NEW.txt"; echo; bash tools/sjekk-plasser.sh "$OUT/logcat-plasser.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt"; echo; cat "$OUT/minne-utseende.txt"; }
+  [ -f "$OUT/minne-utseende.txt" ] && { echo; bash tools/sjekk-showroom.sh "$OUT/logcat-showroom.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-SHOWROOM.txt"; echo; bash tools/sjekk-classic-meny.sh "$OUT/logcat-classic-meny.txt" "$OUT/SHOWROOM-FEIL-$SIM$TAG.txt" "$OUT/ro-CLASSIC.txt" "$OUT/ro-NEW.txt"; echo; cat "$OUT/minne-utseende.txt"; }
   echo; echo "Skjermskalering:"; cat "$OUT/ui.txt" 2>/dev/null | tail -6
   echo; echo "APK-størrelser:"; ls -l ut/*.apk | awk '{printf "  %s  %.1f MB\n", $9, $5/1048576}'
   echo; cat "$OUT/tunnel-rapport.txt" 2>/dev/null

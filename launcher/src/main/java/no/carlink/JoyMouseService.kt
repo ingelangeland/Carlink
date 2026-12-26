@@ -1152,11 +1152,25 @@ open class JoyMouseService : AccessibilityService() {
 
     /** Simuleringen: stemmer lista musa nettopp fikk, med det som står på siden nå? Og hva hentingen kostet (skjermtråden + resten). */
     private fun demoPlaces(own: Int?, pageNs: Long, ns: Long) {
-        val f = tg.found ?: return; val over = f.over ?: return
+        demoFetches++; demoNs += pageNs + ns; demoPageNs += pageNs; demoMaxNs = maxOf(demoMaxNs, pageNs + ns)
+        val t = tg; demoWindows = minOf(demoWindows, t.windows)..maxOf(demoWindows, t.windows); demoButtons = maxOf(demoButtons, t.boxes.size)
+        val f = t.found ?: return; val over = f.over ?: return      // vinduet med siden er ikke blant dem Android ga
+        if (demoListed++ == 0) demoFirst = SystemClock.uptimeMillis() - demoFrom
         val real = OwnPage.read(own)?.buttons.orEmpty().filter { Places.free(over, it) }
-        demoWrong = maxOf(demoWrong, Places.wrong(f.mine, real)); demoFetches++; demoNs += pageNs + ns; demoPageNs += pageNs; demoMaxNs = maxOf(demoMaxNs, pageNs + ns)
+        demoWrong = maxOf(demoWrong, Places.wrong(f.mine, real))
     }
+    private fun minOf(r: IntRange?, n: Int) = minOf(r?.first ?: n, n)
+    private fun maxOf(r: IntRange?, n: Int) = maxOf(r?.last ?: n, n)
     private var demoWrong = 0; private var demoFetches = 0; private var demoNs = 0L; private var demoPageNs = 0L; private var demoMaxNs = 0L
+    private var demoWindows: IntRange? = null; private var demoButtons = 0; private var demoListed = 0; private var demoFrom = 0L; private var demoFirst = -1L
+    @Volatile private var demoAsked = 0; @Volatile private var demoStarted = 0
+
+    /**
+     * Simuleringen: tommelen hviler på stikka, så meldingene fra bilen kommer hele tiden. Da tar musa tastefokuset ([joyActive]), og det er en endring av
+     * vinduene som får Android til å lage vinduslista på nytt. Uten dette går musa i simuleringen på en måte den aldri gjør i bilen.
+     */
+    fun demoStick(on: Boolean) = main.post { main.removeCallbacks(demoThumb); if (on) demoThumb.run() }
+    private val demoThumb = object : Runnable { override fun run() { if (instance !== this@JoyMouseService) return; if (overlay == null) addOverlay(); joyActive(); main.postDelayed(this, 500) } }
 
     /**
      * Simuleringen: musa går over knappene på siden og stopper på hver ([most] av dem, jevnt fordelt), som i bilen. Skriver hvor mange av dem som lyste
@@ -1167,16 +1181,24 @@ open class JoyMouseService : AccessibilityService() {
         val all = OwnPage.read(OwnPage.window())?.buttons.orEmpty(); val n = minOf(most, all.size)
         val stops = (0 until n).map { all[it * all.size / n] }
         demoWrong = 0; demoFetches = 0; demoNs = 0L; demoPageNs = 0L; demoMaxNs = 0L
+        demoWindows = null; demoButtons = 0; demoListed = 0; demoFrom = SystemClock.uptimeMillis(); demoFirst = -1L; demoAsked = 0; demoStarted = 0
         var lit = 0; var asked = 0; val dark = ArrayList<String>()
-        fun go(i: Int) {
+        // [late] = så lenge etter at det skulle lyst: et mørkt sted sees etter igjen i 0,8 s, så «kom sent» og «kom aldri» holdes fra hverandre
+        fun go(i: Int, late: Int = 0) {
             if (i > 0) {
                 val v = OwnPage.hit(cx, cy)
-                if (v is Hover.Target) { asked++; if (Hover.on(v)) lit++ else dark += "%.0f,%.0f".format(cx, cy) }
+                if (v is Hover.Target) {
+                    val on = Hover.on(v)
+                    if (!on && late < 800) { main.postDelayed({ go(i, late + 50) }, 50); return }
+                    asked++; if (on && late == 0) lit++ else dark += "%.0f,%.0f%s".format(cx, cy, if (on) "(after $late ms)" else "(never)")
+                }
             }
             if (i == stops.size) {
                 AppLog.i("mouse", "demo walk $name (page ${if (OwnPage.old) "from Android" else "read directly"}, safety net ${if (Hover.trusting) "off" else "on"}): $lit of $asked lit" +
                     " · worst list: $demoWrong places not on the page · $demoFetches fetches, mean %.1f ms (%.1f on the main thread), worst %.1f".format(java.util.Locale.US,
-                        demoNs / 1e6 / maxOf(1, demoFetches), demoPageNs / 1e6 / maxOf(1, demoFetches), demoMaxNs / 1e6) + if (dark.isEmpty()) "" else " · dark at ${dark.joinToString(" ")}")
+                        demoNs / 1e6 / maxOf(1, demoFetches), demoPageNs / 1e6 / maxOf(1, demoFetches), demoMaxNs / 1e6) +
+                    " · page in the list $demoListed times, first after $demoFirst ms · asked $demoAsked, started $demoStarted, done $demoFetches · ${demoWindows?.let { "${it.first}–${it.last}" } ?: "no"} windows from Android, " +
+                    "at most $demoButtons buttons · own window ${OwnPage.window()} · stick ${if (keyFocus) "in use" else "at rest"}" + if (dark.isEmpty()) "" else " · dark at ${dark.joinToString(" ")}")
                 return
             }
             // Bort til midten av neste på 0,3 s, og stå i 0,4 s
@@ -2083,7 +2105,7 @@ open class JoyMouseService : AccessibilityService() {
      * 3.0.1: hentes i en egen tråd. Før sto skjermtråden og ventet mens Android gikk gjennom alle knappene (loggen 12. desember 22:07:29:
      * pekeren sto i 1 s). Lista byttes ut i ett stykke når den er ferdig, så pekeren alltid ser en hel liste.
      */
-    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "", val found: Places.Found? = null)
+    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "", val found: Places.Found? = null, val windows: Int = 0)
     @Volatile private var tg = Targets(emptyList(), emptyList())
     private val targets: List<Rect> get() = tg.rects
     /** Drar du nå (det er rulling)? */
@@ -2101,11 +2123,11 @@ open class JoyMouseService : AccessibilityService() {
     private fun requestTargets() {
         if (collecting || instance == null) return
         val h = magnet ?: android.os.HandlerThread("carlink-magnet").also { it.start(); magnetThread = it }.let { Handler(it.looper) }.also { magnet = it }
-        collecting = true; askedAt = SystemClock.uptimeMillis(); val asked = askedAt
+        collecting = true; askedAt = SystemClock.uptimeMillis(); val asked = askedAt; demoAsked++
         // CarLinks egen side leses her, på skjermtråden: Androids mellomlager kan ha den forrige (se Places)
         val t0 = System.nanoTime(); val own = OwnPage.window(); OwnPage.big = bigArea(); val page = if (OwnPage.old) null else OwnPage.read(own); val pageNs = System.nanoTime() - t0
         h.post {
-            val t1 = System.nanoTime()
+            val t1 = System.nanoTime(); demoStarted++
             try { tg = collectTargets(own, page) } finally { collecting = false }
             val ns = System.nanoTime() - t1
             main.post {
@@ -2119,9 +2141,9 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun collectTargets(own: Int?, page: PagePlaces?): Targets {
-        val seen = ArrayList<String>(8); var found: Places.Found? = null
+        val seen = ArrayList<String>(8); var found: Places.Found? = null; var count = 0
         runCatching {
-            val ws = windows ?: return@runCatching
+            val ws = windows ?: return@runCatching; count = ws.size
             found = Places.find(ws.sortedByDescending { it.layer }.asSequence().map { w ->
                 val wb = Rect(); w.getBoundsInScreen(wb)
                 Places.Window(w.id, box(wb)) { read(w, wb, seen) }
@@ -2130,7 +2152,7 @@ open class JoyMouseService : AccessibilityService() {
         }
         val boxes = found?.boxes.orEmpty()
         return Targets(boxes.map { Rect(it.l.toInt(), it.t.toInt(), it.r.toInt(), it.b.toInt()) }, boxes,
-            if (boxes.isEmpty()) seen.joinToString(", ").ifEmpty { "no windows" } else "", found)
+            if (boxes.isEmpty()) seen.joinToString(", ").ifEmpty { "no windows" } else "", found, count)
     }
 
     /** Knappene Android kjenner i vinduet [w], eller null når det skal hoppes over. */
