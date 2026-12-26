@@ -70,7 +70,7 @@ Eieren bruker joysticken, én ting om gangen. Ta vare på loggen fra beta-rettet
 
 | # | Hva | Eier gjør | Godt nok |
 |---|---|---|---|
-| N1 | Showroom: Joystick → Pointer → tilbake, to ganger, og bytt i linjen øverst | trykker | glir jevnt som i økt 2. Logg: `menu glide`, «late» |
+| N1 | Showroom: Joystick → Pointer → tilbake, to ganger, og bytt i linjen øverst | trykker | glir jevnt som i økt 2, og svarer med en gang også første gang Pointer åpnes. Logg: `menu glide`, «late», og «drawn in» for Pointer (simuleringen: 97–127 ms første gang, 12–15 før) |
 | N2 | Showroom: Brightness → Night brightness, velg to nivåer, vent. Så Evening dimming curve, og Meny-knappen uten å velge | velger, venter | valgene glir inn nedenfra, lyset følger, menyen går tilbake selv etter ca. 2 s; Meny går ett hakk tilbake uten å endre |
 | N3 | Showroom: Car buttons, rull med rulleknappen (også holdt inne) og med joysticken | ruller ned og opp | raden under synes svakt og toner inn, linjen øverst går ut og kommer igjen, ingen feil trykk |
 | N4 | Revers mens Night brightness er åpen | setter i R | kameraet alene, menyen står på siden etterpå |

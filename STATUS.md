@@ -23,7 +23,7 @@ Koordinatoren har lest endringene og sett bildene 25. des., ingen feil funnet. 3
 
 1. ☑ Eieren har sett bildene. Pekeren er grei, og Small er rettet slik han ønsket.
 2. ☑ Full simulering grønn. Testversjon: `bilokt-resultat/CarLink-beta-ferdig.apk` (3.11.0-beta-ferdig, bygg 375, sha256 1a043cdc2620…, 352 tester, lint 0).
-3. ◐ **Eieren 26. des.: de nye menyene (2.37, `bil-menyer` 91b4dfb) skal være med i den vi tester.** Full simulering går (51868560835). Er den grønn og bildene i orden, brukes `CarLink-beta-menyer.apk`; ellers `CarLink-beta-ferdig.apk`.
+3. ◐ **Eieren 26. des.: de nye menyene (2.37, `bil-menyer` 91b4dfb) skal være med i den vi tester.** Alt grønt (51868560835), bildene sett. **Brukes i bilen: `CarLink-beta-menyer.apk`** (3.11.0-beta-menyer, bygg 375, sha256 08ceb6548400…, 368 tester, lint 0). Reserve uten menyene: `CarLink-beta-ferdig.apk`. Åpent: første åpning av Pointer er tregere i simuleringen (2.37 b); les «drawn in» i bilen.
    Bil-økt 3 når eieren sier «i bilen»: N1–N7, F1–F6 i `tools/bilokt/OKT-3.11.0.md` (ca. 20 min), så kjøretur med logg (R10).
 4. ☐ Eierens ja → VERSION 3.11.0, flett (`bil-menyer` hvis menyene er godkjent) til `main`, gi ut. Si først hva som ikke er prøvd i bil: samtalevinduet, meldingskortet og Legg på i en ekte samtale.
 
