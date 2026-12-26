@@ -9,9 +9,10 @@ OUT=sim; SIM="${SIM:-bil-musevei}"; TAG="${TAG:-}"; mkdir -p "$OUT"
 L=no.carlink.launcher/no.carlink.ReceiverActivity; MUS=no.carlink.launcher/no.carlink.JoyMouseService
 at() { adb shell am start -W -n "$L" --ez demo true --es phonedemo none "$@" > /dev/null; }
 shot() { sleep "$2"; adb exec-out screencap -p > "$OUT/$SIM$TAG-$1.png"; echo "skjermbilde $SIM$TAG-$1"; }
+# «look» er det som slår på CarLinks linjer i systemloggen, og må med hver gang: etter en omstart er de av igjen
 # 0,9 s + 8 stopp på 0,7 s, mer når noe ikke lyser: vent på linja den skriver, høyst 25 s
 linjer() { grep -ac 'mouse: demo walk ' "$OUT/logcat-stream.txt"; }
-walk() { local n i; n=$(linjer); at --es walk "$1" --ei stops 8; for i in $(seq 50); do sleep 0.5; [ "$(linjer)" -gt "$n" ] && return; done; echo "FEIL veien over $1 ble aldri ferdig"; }
+walk() { local n i; n=$(linjer); at --es look CLASSIC --es walk "$1" --ei stops 8; for i in $(seq 50); do sleep 0.5; [ "$(linjer)" -gt "$n" ] && return; done; echo "FEIL veien over $1 ble aldri ferdig"; }
 # Som ved bilstart: Android har stoppet CarLink, appen starter, og musetjenesten settes på igjen (MouseRescue.write, uten root her)
 bilstart() {
   adb shell am force-stop no.carlink.launcher; adb shell settings delete secure enabled_accessibility_services > /dev/null; sleep 2
