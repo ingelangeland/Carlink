@@ -111,6 +111,22 @@ tvungen stopp, se etter ny linje «mouse service connected». Eieren bruker joys
 | M6 | Én vanlig bilstart | av i 2 min, på | hjemmeskjerm, musa, musikk |
 | R10 | Kjøretur, så Settings → Updates → Send log to Claude | kjører som vanlig | ingen feil i loggen, ingen tall verre enn 3.10.0 |
 
+**Resultat 26. des. 16:51–17:12:** K1–K3, K5, M1 og M2 bestått. K4: dør bestått; Hjem i R går til bilens skjerm og blir som nå, Meny i R rettes i 2.42. M3 feilet (rettet i 2.38). M4–M6 og R10 gjenstår.
+
+## Bil-økt 5: `3.11.0-beta-samlet6` (2dadf56 på `bil-3110-samlet`, sha256 08acbec6…), parkert, ca. 10 min + kjøretur
+Loggen først. `CarLink-beta-samlet6.apk` med `adb install -r -d`, ingen tvungen stopp, se etter «mouse service connected». Reserve: `CarLink-beta-samlet4.apk`.
+
+| # | Hva | Eier gjør | Godt nok |
+|---|---|---|---|
+| L1 | **Lys og zoom i menyene**, bilens vei fra økt 4: Joystick → Learning, Hjem, Settings → Screen → Look, Tilbake | flytter musa rolig over valgene på hver side | alt lyser og vokser hver gang. Loggen: ingen «had old places (wrong …)» |
+| L2 | All apps i Classic, new menu | åpner, går over ikonene, ruller, åpner en app, Hjem | lik Showroom, ikonene vokser |
+| L3 | Top icons | velger i lista | listen åpnes, valget slår inn |
+| L4 | Telefonnavnet i Settings | ser på det | helt til høyre, på linje med Settings |
+| L5 | F4 og F5 fra økt 3 | sklir over klokka, en favoritt og play; leser navnene | vokser én gang; lett å forstå |
+| L6 | Én rygging: R i 5 s, så P | skifter | som i økt 4 |
+| L7 | Én vanlig bilstart | av i 2 min, på | hjemmeskjerm, musa, musikk |
+| R10 | Kjøretur, så Settings → Updates → Send log to Claude | kjører som vanlig | ingen feil i loggen, ingen tall verre enn 3.10.0. Se også etter «no buttons known» (2.46) |
+
 ## Merknader
 - Si til eieren før punkt 7: i simuleringen ga **Glide flere feil trykk når det rister** (3,9 per 100, dagens mus 2,3), **Nearest ingen**. Velges under kjøring bare når bilen står.
 - Punkt 8: skjermens klokke hopper ca. 3 min tilbake ved start. Bruk CarLinks egne tellere, ikke klokkeslettene. Ta hele systemloggen straks etterpå.
