@@ -1243,7 +1243,7 @@ open class JoyMouseService : AccessibilityService() {
     fun callWindowBack(how: String): Boolean {
         val w = callWindow ?: return false
         if (!w.hiddenInCall()) return false
-        if (w.showAgain() && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+        if (w.showAgain() && overlay != null) { Hover.away(); removeOverlay(); addOverlay(); dot?.refresh() }
         AppLog.i("phone", "call window shown again ($how)")
         return true
     }
@@ -1341,7 +1341,9 @@ open class JoyMouseService : AccessibilityService() {
         val call = c?.takeIf { CarPhone.windowOn(this) }
         if (call != null) { uncover(); backCover?.away("the call window"); cameraCover?.away("the call window") }
         if (call != null && black != null) hideBlack()
-        if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+        // Prikken legges øverst igjen og er usynlig til stikka beveges: da skal det den sto på, ikke stå forstørret bak vinduet. Bare her: under en
+        // samtale bruker trykk aldri det som lyser ([lightPage]). I de andre vinduene kan et trykk være på vei til knappen som lyser
+        if (callWindow?.show(call) == true && overlay != null) { Hover.away(); removeOverlay(); addOverlay(); dot?.refresh() }
         callWindow?.reversing = Reversing.known
         callWindow?.updateShade()
     }
