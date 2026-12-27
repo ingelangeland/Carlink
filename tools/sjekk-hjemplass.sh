@@ -12,7 +12,9 @@ least 'look: Showroom' 1 "Showroom i bruk"
 least 'look: Classic' 1 "Classic i bruk"
 least 'ui: call window shown' 1 "samtalevinduet kom"
 for v in HomeIcon StillRow HomeFavourite HomeBall StillTap; do least "ui: under the mouse: $v" 1 "vokste under musa ($v)"; done
-n=$(echo "$L" | grep -c 'caught WARN'); if [ "$n" = 0 ]; then echo "  OK   feil fanget: 0"; else echo "  FEIL feil fanget: $n"; ok=0; fi
+# Emulatoren har ikke root for appen, slik skjermen i bilen har: den ene linja er ventet (som i replay.sh)
+noroot='root command: IOException: Cannot run program "su"'
+n=$(echo "$L" | grep -vF "$noroot" | grep -c 'caught WARN'); if [ "$n" = 0 ]; then echo "  OK   feil fanget: 0"; else echo "  FEIL feil fanget: $n"; ok=0; fi
 for p in "Classic:$3" "Showroom:$4"; do
   n=$(cat "${p#*:}" 2>/dev/null)
   if [ -z "$n" ]; then echo "  FEIL bilder tegnet i ro, ${p%%:*}: ikke målt"; ok=0
