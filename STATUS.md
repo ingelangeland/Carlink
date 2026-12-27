@@ -13,14 +13,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Neste (eierens rekkefølge, 27. des.)
 0. Korte ned CLAUDE.md (4.8): vis eieren hva som slås sammen før noe endres.
 1. **3.12.0:** svart inn i R (2.51, ferdig på PC, cc12a62 på `bil-rygging-3`, skal leses), Legg på-knappen: valg for to trykk og hold (2.45), magneten «lys, ikke dra» (1.17, `smart-magnet`), spillelister og tom kø, minne (2.6, 3.3) og animasjoner (2.7, 2.50), småfeil (2.28), oppsummering per tur (2.15).
-2. **3.13.0:** musikksiden med Maps (2.26, tegning låst) for seg selv.
+2. **3.13.0:** musikksiden med Maps (2.26, tegning låst) for seg selv. Eieren 27. des.: kalender ved trykk på klokka (2.52) skal også med. App-veksleren i ny stil (2.53) avventer ja.
 3. Deretter: bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
 **Bil-økt 7 kjørt 27. des. 11:47–12:00 med `CarLink-beta-samlet3.apk`** (`bil-3120` d75b31a, full test 52092284054 grønn, 452 tester). Resultat i `tools/bilokt/OKT-3.12.0.md`. Versjonen ligger i bilen, magneten på.
 Bestått: bremsen, svart inn i R, magneten («liker den»), to trykk, bilstart, turoppsummeringen. To ting rettes før utgivelse:
-- `noe-er-feil` (`bil-leggpaa-2`): hold på Legg på skjer av seg selv etter 650 ms. Bare HangUpWheel.
+- ☑ `noe-er-feil` (b8b5899): hold på Legg på skjer av seg selv etter 650 ms. Lest og tatt inn i `bil-3120` lokalt, ikke prøvd i bilen.
 - `etter-rygging` (`bil-sikring`): sikringen hentet kameraet uten grunn da signalet hang 4,8 s. Har JoyMouseService nå.
 Så: les, slå sammen, bygg, én full test, kort bil-prøve av de to, eierens ja, VERSION 3.12.0, gi ut.
 Når 3.12.0 er ute: bytt CLAUDE.md med `bilokt-resultat/forslag/CLAUDE-kortere.md` (4.8, eierens ja 27. des.). Er CLAUDE.md endret imens, tas endringen med.
