@@ -1,0 +1,32 @@
+# Bil-økt for 3.13.0 (ikke kjørt)
+
+Skjerm: `bilokt-resultat/CarLink-beta-samlet1.apk` (b0e443a3bd9316a0…). Telefon: `CarLink-Sender-beta-samlet1.apk` (937cc452072bb5fc…). Begge `bil-3130` d85ad95, versionCode 430, 471 kjernetester, lint 0.
+Turnus: `Turnus-beta-carlink.apk` (gren `carlink-rotasjon` 6c4132a). Jobben `bil-kalender` grønn (52106205133). Full test: 52107394991, må være grønn først.
+Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra sin utgivelse.
+
+## A. Hjemme på telefonen (eieren), før bilen
+1. Legg inn CarLink-telefonfila og Turnus-fila over de gamle. Aldri avinstaller: da går turnusen tapt.
+2. Åpne Turnus én gang, og se at turnusen er som før.
+3. Åpne CarLink, og svar ja på spørsmålet om kalenderen (kommer bare når «Calls and messages» er på).
+
+## B. I bilen, parkert
+0. Fra PC-en: `pm list features | grep secondary` og Maps-versjonen. Mangler `android.software.activities_on_secondary_displays`, kan ikke Maps stå i musikksiden på den måten (2.26): si det til eieren, og prøv ikke mer der.
+1. Lagre innstillinger og logg, installer skjermversjonen, «mouse service connected» som ny linje, start opptak.
+
+| Nr. | Eieren gjør | Godt nok |
+|---|---|---|
+| K1 | Trykk på klokka | avtalene stemmer med telefonens kalender i dag og neste uke; jobb, reisedager og «days to» stemmer med Turnus-appen |
+| K2 | Trykk på dager, neste måned, Today, Meny, åpne igjen, Hjem | Meny går tilbake, Hjem lukker; musa treffer dagene |
+| K3 | Endre turnusen i Turnus-appen, se på skjermen, endre tilbake | skjermen følger innen noen sekunder. `calendar: rotation received` |
+| K4 | Legg til en avtale på telefonen | den kommer innen ca. 15 s |
+| K5 | Hotspot av i 20 s med kalenderen åpen, så på | turnusen står, avtalene borte, og kommer igjen |
+| K6 | App-veksleren (hold Meny) | nytt utseende; åpne en app og lukke en app virker; minnetallene kommer |
+| K7 | Lexus-systemet: Meny ett trykk, to trykk, hold; så to trykk på Hjem | Lexus reagerer selv, CarLink kommer aldri fram; Hjem tar tilbake. Hva gjør Lexus på to trykk og hold? |
+| K8 | Meny og Hjem ellers: ett, to og hold på hjemmeskjermen og i Maps | som før |
+| K9 | Rygging to ganger, også med kalenderen åpen | kameraet kommer; kalenderen eller hjemmeskjermen er der etterpå |
+| K10 | Bil av og på | start, musa, telefonen og musikken som før |
+
+Fra PC-en: `calendar opened (… ms)`, lesetiden på telefonen («read in … ms»), minne før kalenderen åpnes og etter at den er lukket, og at loggen ikke har avtaletekst.
+
+## Resultat
+(fylles ut)

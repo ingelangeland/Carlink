@@ -10,10 +10,10 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.11.1-publisert.apk`.
 
 ## 3.13.0 i gang
-- **App-veksleren (2.53) og kalenderen (2.52):** `showroom-1-meny`, `bil-kalender` (7419eb4, dcc00d3, 205ae4a). Lest og godkjent av koordinatoren. PUSH gitt til én prøve av den nye jobben på `bil-kalender-lab`. Avventer rapport.
+- **App-veksleren (2.53) og kalenderen (2.52):** `showroom-1-meny`, `bil-kalender` (7419eb4, dcc00d3, 205ae4a). Lest og godkjent av koordinatoren. Prøven på `bil-kalender-lab` ble grønn.
 - **Turnus-delen:** Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`, `carlink-rotasjon` 6c4132a, lest, lokalt. Prøves mot CarLink på eierens telefon før utgivelse; ingen utgivelse uten eierens ja. Appen må åpnes én gang etterpå.
 - **Meny i fred i Lexus-systemet (2.54) og slipp uten trykk er ikke hold (2.55):** levert, lest og godkjent (281df74, cded8a2).
-- **Samlet lokalt i `bil-3130`** (min klon): Meny-rettingene, app-veksleren, kalenderen og rettet hjelpetekst. Bygges på PC som `3.13.0-beta-samlet1`, skjerm og telefon. Ikke pushet.
+- **Samlet i `bil-3130` d85ad95, pushet:** Meny-rettingene, app-veksleren, kalenderen, rettet hjelpetekst. 471 tester, lint 0, skjerm og telefon bygget (`samlet1`). Jobben `bil-kalender` alene: grønn (52106205133), 26 bilder sett. **Full test 52107394991 går.** Så bil-økt etter `tools/bilokt/OKT-3.13.0.md`. Turnus-testfil bestilt.
 - **Musikksiden med Maps (2.26):** tegning låst, prøven er klar for bil-økt, bygges først etterpå (`kartvindu`).
 Så: les, slå sammen, én full test, bil-prøve, eierens ja.
 
