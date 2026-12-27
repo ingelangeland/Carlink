@@ -1,7 +1,7 @@
 # Bil-økt for 3.13.0 (ikke kjørt)
 
 Skjerm: `bilokt-resultat/CarLink-beta-samlet2.apk` (0b18f086d301360c…). Telefon: `CarLink-Sender-beta-samlet2.apk` (342a017c5f752f24…). `bil-3130`: skjermen acf9e05, telefonen ea8af43 (skjuler avslåtte avtaler), versionCode 430, 480 kjernetester, lint 0.
-Turnus: `Turnus-beta-carlink.apk` (gren `carlink-rotasjon` 6c4132a). Jobben `bil-kalender` grønn (52106205133). Full test: 52111574894, må være grønn først.
+Turnus: `Turnus-beta-carlink.apk` (gren `carlink-rotasjon` 6c4132a). Jobben `bil-kalender` grønn (52106205133). Full test: 52111574894, grønn unntatt tunneltesten (veidata kunne ikke hentes, nettfeil i emulatoren).
 Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra sin utgivelse.
 
 ## A. Hjemme på telefonen (eieren), før bilen
