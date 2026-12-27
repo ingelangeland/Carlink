@@ -83,18 +83,18 @@ class HangUpPairs {
 
 /**
  * Hva et trykk på Legg på gjør uten samtale (eier, 25. desember: telefonmenyen kom fram et øyeblikk før «Noe er feil»). Åpningen venter litt, så
- * to raske trykk rekker å bli «Noe er feil». Alt annet virker med en gang.
+ * to raske trykk rekker å bli to trykk (standard: «Noe er feil»). Alt annet virker med en gang.
  */
 object HangUpMenu {
     /** Raske par i bilen: 119–222 ms. */
     const val WAIT_MS = 250L
 
-    enum class Do { NOTHING, WRONG, TOGGLE, OPEN_LATER }
+    enum class Do { NOTHING, TWO, TOGGLE, OPEN_LATER }
 
     /** [stopped] = samtale, ringing, rett etter, rygging eller bil av. [afterCall] = bilen meldte nettopp at samtalen var slutt. */
     fun next(stopped: Boolean, double: Boolean, menuOpen: Boolean, afterCall: Boolean) = when {
         stopped -> Do.NOTHING
-        double -> Do.WRONG
+        double -> Do.TWO
         menuOpen || afterCall -> Do.TOGGLE
         else -> Do.OPEN_LATER
     }
@@ -116,7 +116,7 @@ data class MarkFacts(
 }
 
 /** Ett merke, fra de to trykkene til et valg er gjort eller vinduet er borte. Gir logglinjene; hver avslutning skrives bare én gang. */
-class MarkSession(val facts: MarkFacts, private val gapMs: Long) {
+class MarkSession(val facts: MarkFacts, gapMs: Long, private val how: String = "gap $gapMs ms") {
     enum class End(val text: String) {
         ITSELF("by itself"), CLOSE("Close"), HANG_UP("hang up"), BACK("Back"), HOME("Home"), REVERSING("reversing"), CALL("call"),
         DOOR("door"), CAR_OFF("car off"), STOPPED("CarLink stopped"), FAILED("the window could not be shown")
@@ -136,7 +136,7 @@ class MarkSession(val facts: MarkFacts, private val gapMs: Long) {
         val sign = if (limit == null) "sign unknown" else "sign $limit (${if (sure) "sure" else "not sure"})"
         val speed = loc?.let { "${Math.round(it.speed * 3.6f)} km/h" } ?: "speed unknown"
         val age = when { loc == null -> "no position"; locAt < 0 || at < locAt -> "position age unknown"; else -> "position ${sec(at - locAt)} s old" }
-        "something is wrong at $clock · showing ${showing ?: "?"} · $sign · $speed · phone ${if (connected) "connected" else "not connected"}, $age · gap $gapMs ms"
+        "something is wrong at $clock · showing ${showing ?: "?"} · $sign · $speed · phone ${if (connected) "connected" else "not connected"}, $age · $how"
     }
 
     /** Et valg er gjort: linjen til loggen. Stedet (slik det var ved trykket) skrives bare for fartsskiltet. */

@@ -17,6 +17,7 @@ class MenuOrderTest {
         "Car screen" to ("Climate pop-up" to "Door warning style"), "Car screen" to ("My car pictures" to "Car's side panel"),
         "Car buttons" to ("Home closes all windows" to "Menu button goes back"), "Car buttons" to ("Menu button – one press" to "Home button – one press"),
         "Car buttons" to ("Menu button – two presses" to "Home button – two presses"), "Car buttons" to ("Menu button – hold" to "Home button – hold"),
+        "Car buttons" to ("Hang up button – two presses" to "Hang up button – hold"),
         "Connection" to ("Faster Wi-Fi connection" to "Reset Wi-Fi learning"), "Connection" to ("Pair new Bluetooth phone" to "Bluetooth settings"),
         "Connection" to ("Reconnect phone" to "Block tracking by screen maker"))
 

@@ -21,6 +21,9 @@ object CarFrames {
         return line.substring(i + 7, end).trim()
     }
 
+    /** Når bilens program skrev linja (logcat -v epoch: sekunder først), i ms. null = uten tid. */
+    fun lineTime(line: String): Long? = line.trimStart().substringBefore(' ').toDoubleOrNull()?.takeIf { it > 0 }?.let { Math.round(it * 1000) }
+
     /** Tallene (heksadesimale); et tall som ikke kan leses blir -1. */
     fun bytes(parts: List<String>): IntArray = IntArray(parts.size) { parts[it].toIntOrNull(16) ?: -1 }
 
@@ -49,8 +52,10 @@ object CarFrames {
     /** En knapp på rattet eller ved joysticken som CarLink ikke kjenner (skrives i loggen, så den kan tas i bruk). */
     fun unknownButton(b: IntArray) = b.size >= 4 && (b[0] == 0x21 && b[2] !in KNOWN_WHEEL || b[0] == 0x22 && b[2] !in KNOWN_STICK)
 
-    /** Legg på (21 02 05 01). */
-    fun hangUp(b: IntArray) = b[0] == 0x21 && b[2] == 0x05 && b[3] == 1
+    /** Legg på (21 02 05 XX): 1 = ned, 0 = sluppet. Hva XX er mens knappen holdes, er ikke kjent ennå. null = en annen melding. */
+    fun hangUpValue(b: IntArray): Int? = if (b[0] == 0x21 && b[2] == 0x05) b[3] else null
+    /** Legg på trykket ned (21 02 05 01). */
+    fun hangUp(b: IntArray) = hangUpValue(b) == 1
     /** Svar (21 02 04 01). */
     fun answer(b: IntArray) = b[0] == 0x21 && b[2] == 0x04 && b[3] == 1
 
