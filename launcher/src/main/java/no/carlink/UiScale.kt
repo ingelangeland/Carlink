@@ -39,6 +39,9 @@ object UiScale {
         return out
     }
 
+    /** For vinduene musetjenesten har: den tar vare på dem lenge, så tekststørrelsen kan være endret siden [now] ble laget. */
+    fun fresh(service: Context, now: Context): Context = if (dpi(service) == now.resources.configuration.densityDpi) now else wrap(service)
+
     /** Lager en kontekst med justert tetthet (brukes i attachBaseContext). */
     fun wrap(base: Context): Context {
         val old = base.resources.configuration
