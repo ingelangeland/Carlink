@@ -16,7 +16,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
   - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Godkjent i bilen.** Måneden glir nå sideveis: da20087, **godkjent i bilen**. Avtalene og måneden ruller hver for seg (6cc523d), **godkjent i bilen**.
   - Rundede kanter på hjemskjermen i show-temaene (2.61): under arbeid hos `showroom-1-meny`. Så bygges neste testversjon fra `bil-3140` (6a3a7e4 har alt annet).
-  - Utkast til telefon, meldinger og varsler i samme stil (2.62): tegnet, A/B/C vist eieren 27. des. (B anbefalt); venter på valget. Ikke i 3.14.0.
+  - Utkast til telefon, meldinger og varsler i samme stil (2.62): tegnet; eieren formet det videre til kombo 2 («dette ser bra ut») og kombo 3 (mørkt glass). Venter på valget mellom dem. Ikke i 3.14.0.
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
