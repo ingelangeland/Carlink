@@ -33,4 +33,14 @@ Fra PC-en: `calendar opened (… ms)`, lesetiden på telefonen («read in … ms
 ## Resultat
 **Del A, 27. des.:** CarLink `samlet2` og Turnus-testfilen lagt over på telefonen, eieren: «Ja, alt er bra» (installert, turnusen som før). At kalenderen er tillatt, sees først i loggen i bilen.
 
-(del B fylles ut)
+**Del B, 27. des. 14:30–14:45, parkert, `samlet2` (opptak lokalt i `okt9-3130-20261227-1430`). Alt godkjent av eieren.**
+- Punkt 0: skjermen HAR `android.software.activities_on_secondary_displays`, Maps 26.40. Maps i musikksiden (2.26) kan prøves.
+- K1–K2: 155 avtaler og turnusen fram 5 s etter start, «Ja, alt stemmer». Åpnet på 5–26 ms, også første gang etter bilstart.
+- K3–K4: turnusen endret og satt tilbake, begge kom fram (14:35:30, 14:35:41); prøveavtalen kom (156, 14:36:02).
+- K6: app-veksleren «alt virket», Chrome lukket derfra. K7: Meny i Lexus ett trykk, to trykk og hold: «left to the car» fire av fire, CarLink kom aldri fram; to trykk på Hjem tok tilbake.
+- K7b: Messages ved 650–655 ms, i CarLink og over Maps; ett trykk lukker; hold lukker (14:40:20).
+- K9: R tre ganger, svart borte etter 496–561 ms, CarLink tilbake 315–357 ms etter P, kalenderen sto åpen etterpå. Hold på Legg på i R: ingenting åpnet.
+- K10: bil av og på: «Ja, alt kom». Telefonen etter 8,6 s, musikken etter ca. 20 s (som før), turnusen husket før telefonen var på.
+- Minne: 123 MB før installeringen, 133–164 MB under prøvene, 137 MB etter bilstart. Ikke en ren sammenligning.
+- Sett, ikke feil: «the mouse had old places» når kalenderen åpnes og lukkes; knappen ble funnet likevel hver gang, 0 bom.
+- Ikke prøvd: K5 (hotspot av med kalenderen åpen), hold på Legg på med samtalene åpne, avslått avtale mot ekte kalender, kjøring, ekte samtale.
