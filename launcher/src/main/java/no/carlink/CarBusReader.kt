@@ -146,6 +146,7 @@ internal class CarBusReader(private val host: Host) {
     private fun noteLag(lag: Long, now: Long) {
         if (lag < -2000 || lag > 120_000) return               // klokka ikke stilt ennå, eller en gammel linje
         val l = lag.coerceAtLeast(0)
+        TripCounts.lag(l, now, System.currentTimeMillis())
         if (!firstLiveLogged && l < 700) {
             firstLiveLogged = true
             AppLog.i("joystick", "first live car signal ${(now - lagSinceStart) / 100 / 10.0} s after the reading started")

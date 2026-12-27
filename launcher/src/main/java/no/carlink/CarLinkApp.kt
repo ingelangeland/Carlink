@@ -5,6 +5,8 @@ import android.app.Application
 class CarLinkApp : Application() {
     override fun onCreate() {
         super.onCreate()
+        AppLog.trips = TripLog(java.io.File(filesDir, "trip.txt"),
+            runCatching { android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT) }.getOrDefault(-1))
         AppLog.init(this)
         StartPicture.noteProcessStart(this)   // før noe skriver at CarLink lever
         Perf.startup("app process ready")

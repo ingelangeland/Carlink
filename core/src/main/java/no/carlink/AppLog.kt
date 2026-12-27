@@ -29,7 +29,10 @@ object AppLog {
     private const val MAX_BYTES = 8L * 1024 * 1024
     private const val FLUSH_MS = 3000L
 
-    private val pending = ArrayList<String>()
+    private class Row(val stamp: String, val line: TripLog.Line)
+    private val pending = ArrayList<Row>()
+    /** Oppsummering per tur (bare bilskjermen). Settes før [init]. Brukes bare når loggen skrives, aldri på skjermtråden. */
+    @Volatile var trips: TripLog? = null
     private val fmt = SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
     private val dayFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     private val fileLock = Any()
@@ -96,7 +99,8 @@ object AppLog {
 
     private fun add(text: String, urgent: Boolean) {
         if (mirror) android.util.Log.i("CarLinkApp", text)
-        val line = synchronized(fmt) { fmt.format(Date()) } + " " + text
+        val wall = System.currentTimeMillis()
+        val line = Row(synchronized(fmt) { fmt.format(Date(wall)) }, TripLog.Line(SystemClock.elapsedRealtime(), wall, text))
         val w = writer
         synchronized(pending) {
             pending.add(line)
@@ -135,11 +139,20 @@ object AppLog {
         synchronized(fileLock) {
             val day = synchronized(dayFmt) { dayFmt.format(Date()) }
             FileOutputStream(File(d, "carlink-$day.txt"), true).bufferedWriter().use { w ->
-                batch.forEach { w.write(it); w.write("\n") }
+                batch.forEach { r ->
+                    w.write(r.stamp); w.write(" "); w.write(r.line.text); w.write("\n")
+                    trip(r.line).forEach { t -> w.write(r.stamp); w.write(" "); w.write(t); w.write("\n"); if (mirror) android.util.Log.i("CarLinkApp", t) }
+                }
             }
+            trips?.let { t -> runCatching { t.written() }.onFailure { trips = null } }
             if (day != lastDay) { lastDay = day; tidy() }
         }
     }
+
+    /** En feil i oppsummeringen skal aldri stoppe loggen: da slås den av til CarLink starter igjen. */
+    private fun trip(l: TripLog.Line): List<String> = trips?.let { t ->
+        runCatching { t.feed(l) }.getOrElse { trips = null; listOf("trip: stopped because of an error: ${it.javaClass.simpleName}") }
+    }.orEmpty()
 
     // ---------------------------------------------------------------- rydding og hjelpere
 
