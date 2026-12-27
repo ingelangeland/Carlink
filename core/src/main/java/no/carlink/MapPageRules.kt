@@ -45,6 +45,13 @@ object MapField {
      */
     fun front(pkg: String?, inField: Boolean, carlink: String): String? = if (inField && pkg == MAPS) carlink else pkg
 
+    /**
+     * Målet kartets skjerm opprettes med: aldri mindre enn hele skjermen, også når feltet er smalt. Android 9 lager lagene som alt tegnes i, med
+     * `max(bredde, høyde) * 2` da skjermen opprettes, og endrer dem aldri (DisplayContent.mSurfaceSize). Åpnet med 952 punkter ble alt kuttet
+     * ved 1904 når kartet siden fylte 1920 (27. desember 2026 23:35). Etterpå settes skjermen til feltets mål, før Maps startes.
+     */
+    fun createdSize(w: Int, h: Int, screenW: Int, screenH: Int): Pair<Int, Int> = maxOf(w, screenW) to maxOf(h, screenH)
+
     /** Så lenge har Maps tastene etter at Tilbake er sendt. */
     const val BACK_MS = 600L
     /**

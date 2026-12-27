@@ -21,6 +21,7 @@ import java.lang.reflect.InvocationTargetException
  */
 object MapHelper {
     private const val SHELL = 2000
+    private const val RESIZE_MS = 300L
     private lateinit var ctx: Context
     private lateinit var provider: Any
     private var display: VirtualDisplay? = null
@@ -117,11 +118,14 @@ object MapHelper {
         if (d == null) {
             val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
             // Samme valg som Androids egen ActivityView bruker
-            display = dm.createVirtualDisplay("CarLink map", w, h, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
+            val (cw, ch) = MapField.createdSize(w, h, c.getInt("screenW"), c.getInt("screenH"))
+            made = "${cw}x$ch"
+            display = dm.createVirtualDisplay("CarLink map", cw, ch, dpi, s, DisplayManager.VIRTUAL_DISPLAY_FLAG_PUBLIC or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY)
             runCatching {
                 val wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null)!!
                 wm.javaClass.getMethod("dontOverrideDisplayInfo", int).invoke(wm, displayId)
             }.onFailure { event("error", "dontOverrideDisplayInfo: ${cause(it)}") }
+            if (cw != w || ch != h) toField(w, h, dpi)
             runCatching {
                 val im = Class.forName("android.hardware.input.InputManager")
                 forwarder = im.getMethod("createInputForwarder", int).invoke(im.getMethod("getInstance").invoke(null), displayId)
@@ -130,9 +134,27 @@ object MapHelper {
         shown = true; cameraAt = 0L
         window = c.getBinder("window")
         excludeTaps(c.getInt("screenW"), c.getInt("screenH"))
-        if (d == null) event("display-created", "id $displayId ${w}x$h dpi $dpi")
+        if (d == null) event("display-created", "id $displayId created $made, field ${w}x$h dpi $dpi")
         else { event("resized", "${w}x$h"); if (component != null && !own && (!mapsHere() || !focusedHere())) launch() }
     }
+
+    /** Målet skjermen ble opprettet med, til loggen. */
+    private var made = ""
+    /**
+     * Fra målet skjermen ble opprettet med ([MapField.createdSize]) til feltets. dontOverrideDisplayInfo har alt laget skjermens lag (getDisplayContentOrCreate).
+     * Android melder endringen videre i sine egne tråder, og Maps startes først etterpå: vent til vindustjenesten har feltets mål, men aldri lenge.
+     */
+    private fun toField(w: Int, h: Int, dpi: Int) = runCatching {
+        val wm = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null)!!
+        val size = wm.javaClass.getMethod("getBaseDisplaySize", int, android.graphics.Point::class.java)
+        fun now() = android.graphics.Point().also { size.invoke(wm, displayId, it) }
+        val t0 = SystemClock.elapsedRealtime()
+        while (now().x == 0 && SystemClock.elapsedRealtime() - t0 < RESIZE_MS) Thread.sleep(4)       // lagene er ikke laget ennå
+        display?.resize(w, h, dpi)
+        var p = now()
+        while ((p.x != w || p.y != h) && SystemClock.elapsedRealtime() - t0 < RESIZE_MS) { Thread.sleep(4); p = now() }
+        made += if (p.x == w && p.y == h) " (${SystemClock.elapsedRealtime() - t0} ms)" else " (still ${p.x}x${p.y} after $RESIZE_MS ms)"
+    }.getOrElse { display?.resize(w, h, dpi); event("error", "waiting for the field's size: ${cause(it)}") }
 
     /** Trykk hvor som helst i CarLinks vindu flytter ikke fokus. Uten dette settes Maps på pause hver gang musikkortet eller feltet trykkes. 0 x 0 = av igjen. */
     private fun excludeTaps(w: Int, h: Int) {

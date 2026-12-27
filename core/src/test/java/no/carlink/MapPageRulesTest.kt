@@ -95,6 +95,15 @@ class MapPageRulesTest {
         assertFalse(l.giveUp(false, MapLife.START_MS + 100))
     }
 
+    // ---- svart stripe til høyre etter en smal visning (27. desember 23:35)
+    @Test fun theMapScreenIsCreatedLargeEnoughForEveryView() {
+        for (w in listOf(952, 1256, 1920)) {
+            val (cw, ch) = MapField.createdSize(w, 720, 1920, 720)
+            assertEquals(1920 to 720, cw to ch); assertTrue("lagene kuttes ved ${maxOf(cw, ch) * 2}", maxOf(cw, ch) * 2 >= 1920)
+        }
+        assertEquals("skjermens mål er ukjent", 952 to 720, MapField.createdSize(952, 720, 0, 0))
+    }
+
     // ---- to kopier av siden (27. desember 17:07:03)
     @Test fun onlyTheNewestFieldControlsTheHelper() {
         val o = FieldOwner<String>()
