@@ -12,9 +12,9 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Neste
 - **Turnus 1.8:** eieren sa ja 27. des. Gis ut av Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`. Alt er klart, men chatten vil ha eierens ja direkte hos seg før den gir ut. Så kontrolleres filen.
 - **3.14.0 startet 27. des. (eier: «start»):**
-  - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). **Levert og godkjent for bilen: 25b4b82 (507 tester, ikke pushet).** Bil-økt etter `tools/bilokt/OKT-3.14.0-2.md`, i ett bygg med kalenderen, før push. Med i bygget (eier 27. des.): ved bilstart kommer kartvisningen tilbake hvis den sto framme ved bil av, ellers hjemmeskjermen; vanlig Maps skal ikke vises, bare CarLinks kartside.
+  - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). **Prøvd i bilen 27. des. kl. 17: seks feil sendt tilbake (`tools/bilokt/OKT-3.14.0-2.md`).** Avventer rapport. Skjermen har 3.13.0 igjen.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
-  - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Levert og godkjent (6e74165).** Begge samlet i `bil-3140` 1c24efa = `3.14.0-beta-samlet`, **klar for bilen**, ikke pushet.
+  - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Godkjent i bilen.** Nå skal måneden gli sideveis; avventer ny commit.
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
