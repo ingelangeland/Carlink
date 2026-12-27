@@ -1,4 +1,4 @@
-# Bil-økt 5 for 3.14.0: runde hjørner, kartsiden i full størrelse, ferske delingslenker (ikke kjørt)
+# Bil-økt 5 for 3.14.0: runde hjørner, kartsiden i full størrelse, ferske delingslenker (kjørt 27. des. 23:33–23:53)
 
 Bygg: `3.14.0-beta-samlet4` = `bil-3140` cc1093e (samlet3 + lenkene 395589a + hjørnene 00db28c + full størrelse cc1093e). 563 tester, lint 0 feil. APK `bilokt-resultat/CarLink-beta-samlet4.apk` (500a0cb8…, 434).
 Godkjent før og ikke endret siden: bilstart, kalenderen, trykk og taster i kartet, Hjem mens kartet åpnes. De prøves ikke på nytt for seg.
@@ -22,4 +22,17 @@ Går alt bra: `bil-3140` pushes én gang, full simulering, eierens ja, utgivelse
 Kjent og ikke rettet: lista i Favorites slutter 16 punkter over kanten, så en rad kan se avkuttet ut (på lista over små utseendefeil).
 
 ## Resultat
-(fylles ut)
+**To feil funnet, resten virker.** Rådata: `bilokt-resultat/okt14-3140-20261227/`. Først `samlet4`, fra 23:43 `samlet5` (= `bil-3140` 4d272bf, 564 tester, 1202357f…).
+
+| Hva | Resultat |
+|---|---|
+| Bilstart med `samlet3` etter to timer (23:32) | ✓ vanlig Maps stoppet, hjemskjermen først, musikken etter ca. 22 s |
+| Hjørner på hjemskjermen | ✓ skjermbilde og eieren. Bilbilde bak ikke prøvd |
+| Kartsiden i alle visninger | ✗ → ✓ Eieren: «maps har ikke avrundede hjørner på høgre side i full skjerm». Åpnet i 952 bredde ble alt kuttet ved 1904 (Android 9 lager lagene med det dobbelte av skjermens første mål). Rettet i 4d272bf, prøvd på nytt i `samlet5`: fyller til kanten. Koster 25–56 ms ved åpning |
+| Trykk ved kantene | ✓ «Ja, de treffer» |
+| R og P | ✗ én av åtte: R igjen 3 s etter P, mens bilen ennå var i revers (23:39:21): CarLink fikk aldri hendelsen om kameravinduet, og Lexus-menyene synte 1,6 s etter P. De sju andre riktige (300–350 ms tilbake). Rettes i `bil-rask-revers` |
+| Delte steder og ruter | ✓ 9 av 9. Seks fikk 404 først og virket ved forsøk 2–3, senest etter 5,1 s |
+| Bil av og på fra kartsiden | ✓ siden og musikken av seg selv. Men ruten som lå klar, var borte: bilskjermen lukker alle apper ved bil av |
+| Minne | 127 MB før, 103 MB etter |
+
+**Neste økt:** `samlet6` med ryggerettelsen: R–P–R på ca. 1 s, 10–15 ganger fra kartsiden, og vanlige R fra hjemskjermen, kartsiden og en annen app.
