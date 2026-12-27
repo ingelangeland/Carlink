@@ -314,8 +314,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 submenu("Tools", "Train the joystick, system report")
             }
             "Pointer" -> {
-                toggle("Light up the nearest button", "On CarLink's own pages, a press hits the button that is lit. The pointer is never moved",
-                    context.prefs().getBoolean(LightMagnet.KEY, false)) { context.prefs().edit().putBoolean(LightMagnet.KEY, it).apply() }
                 toggle("Faster pointer", "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
                     context.prefs().getBoolean(JoyMouseService.FAST, false)) {
                     context.prefs().edit().putBoolean(JoyMouseService.FAST, it).apply()
@@ -325,6 +323,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     listOf("Off", "Light", "Strong"), context.prefs().getInt("joySnap", 1)) {
                     context.prefs().edit().putInt("joySnap", it).apply()
                 }
+                toggle("Light up the nearest button", "On CarLink's own pages, a press hits the button that is lit. The pointer is never moved",
+                    context.prefs().getBoolean(LightMagnet.KEY, false)) { context.prefs().edit().putBoolean(LightMagnet.KEY, it).apply() }
                 toggle("Sideways notch correction", "The joystick clicks into fixed steps from side to side. This makes it easier to hit what lies between them",
                     context.prefs().getBoolean("joyClicks", true)) { context.prefs().edit().putBoolean("joyClicks", it).apply() }
                 choice(PickWay.SWAP, "Up/down direction", "Flip if the dot moves the wrong way vertically",
