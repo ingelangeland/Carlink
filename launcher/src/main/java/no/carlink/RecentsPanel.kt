@@ -24,10 +24,10 @@ import no.carlink.label as plainLabel
  * Lista over åpne apper hentes fra Android med root (vanlige apper får ikke se den).
  */
 @SuppressLint("ViewConstructor")
-class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroom(ctx)) Showroom.roomFloor() else null) {
+class RecentsPanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget, floor = if (CarLook.showroomApps(ctx)) Showroom.roomFloor() else null) {
 
-    /** Showroom: appene svever over gulvet uten kort bak, og vokser under musa. Ellers likt. */
-    private val sr = CarLook.showroom(ctx)
+    /** Showroom, og Classic med den nye menyen: appene svever over gulvet uten kort bak, og vokser under musa. Ellers likt. */
+    private val sr = CarLook.showroomApps(ctx)
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): android.widget.TextView =
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
 
