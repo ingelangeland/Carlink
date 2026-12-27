@@ -343,6 +343,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         })
 
         addView(col, LayoutParams(MATCH, MATCH))
+        if (CornerDrawable.on(ctx)) foreground = CornerDrawable()
         applyTheme(Ambient.theme.value)
     }
 

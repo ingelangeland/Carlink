@@ -26,7 +26,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.min
 import kotlin.math.sin
 
 /**
@@ -36,14 +35,14 @@ import kotlin.math.sin
  */
 @SuppressLint("ViewConstructor")
 class MusicPage(private val act: Activity, start: MusicView?, private val leave: () -> Unit, private val broken: () -> Unit, private val changed: (MusicView) -> Unit) : FrameLayout(act) {
-    private val s = android.graphics.Point().let { @Suppress("DEPRECATION") act.windowManager.defaultDisplay.getRealSize(it); min(it.x / 1920f, it.y / 720f) }
+    private val s = android.graphics.Point().let { @Suppress("DEPRECATION") act.windowManager.defaultDisplay.getRealSize(it); RoundCorners.scale(it.x, it.y) }
     private fun px(v: Int) = (v * s + 0.5f).toInt()
 
     private var chosen = start ?: MusicView.read(act.prefs().getString(MusicView.KEY, null))
     private var works = true
     val view get() = MusicView.shown(chosen, works)
 
-    private val field = MapFieldView(act, 32 * s, leave) { works = false; show(false); broken() }
+    private val field = MapFieldView(act, RoundCorners.RADIUS * s, leave) { works = false; show(false); broken() }
     private val card = MusicCard(act, s)
     private val mapBtn = button(R.drawable.ic_page_map, "Map") { step(view.moreMap(), again = true) }
     private val musicBtn = button(R.drawable.ic_page_music, "Music") { step(view.moreMusic()) }
@@ -115,7 +114,7 @@ class MusicPage(private val act: Activity, start: MusicView?, private val leave:
     fun carOn() = field.carOn()
 
     companion object {
-        const val BACK = 0xFF0B0B0A.toInt()
+        const val BACK = RoundCorners.COLOR
         const val GAP = 16
         const val HEIGHT = 688
         fun round(color: Int, r: Float) = GradientDrawable().apply { setColor(color); cornerRadius = r }
@@ -129,7 +128,7 @@ class MusicPage(private val act: Activity, start: MusicView?, private val leave:
 @SuppressLint("ViewConstructor")
 class MusicCard(ctx: Context, private val s: Float) : NowPlayingPanel(ctx, page = true) {
     private fun px(v: Int) = (v * s + 0.5f).toInt()
-    private val ground = Ground(32 * s)
+    private val ground = Ground(RoundCorners.RADIUS * s)
     private val body = FrameLayout(ctx)
     private var small = false
     private val songsPill = pill("Songs") { toggleSongs() }

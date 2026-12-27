@@ -94,6 +94,7 @@ object StartPicture {
         val b = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return
         val v = ImageView(ctx).apply {
             setImageBitmap(b); scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(Color.BLACK)
+            if (CornerDrawable.on(ctx)) foreground = CornerDrawable()          // samme form som hjemmeskjermen den toner bort fra
             setOnClickListener { hide(now = true) }
         }
         val added = if (host != null) runCatching { host.addView(v, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }.isSuccess
