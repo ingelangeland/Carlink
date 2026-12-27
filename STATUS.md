@@ -10,7 +10,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.12.0-publisert.apk`.
 
 ## Neste
-- **Turnus 1.8:** eieren sa ja 27. des. Gis ut av Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`. Alt er klart, men chatten vil ha eierens ja direkte hos seg før den gir ut. Så kontrolleres filen.
+- **Turnus 1.8 er gitt ut 27. des. kl. 20 (norsk tid)** (2356d21, versionCode 9, b0cfa173…). Filen er kontrollert: samme signatur (3fd0eb3a…), `no.turnus.app.rotation` med, ingen nye tillatelser. Eieren må oppdatere Turnus på telefonen; oppdatering fra testfilen er ikke prøvd.
 - **3.14.0 startet 27. des. (eier: «start»):**
   - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). **Prøvd i bilen 27. des. kl. 17: seks feil sendt tilbake (`tools/bilokt/OKT-3.14.0-2.md`).** **Rettet i 8d3f290 og lest;** samlet med kalenderen i `3.14.0-beta-samlet2` (`bil-3140` 4099346). **Prøvd 27. des. kl. 18 (`tools/bilokt/OKT-3.14.0-3.md`):** trykk, statuslinje og steder virker; bilstart, Hjem under åpning og delingslenker er rettet i 544d362 (527 tester) og lest, ikke prøvd i bilen. Samles når avtalelista i kalenderen er ferdig. Skjermen har 3.13.0. Androids bakgrunnsbilde på skjermen er gjort svart 27. des. 18:27 (eierens ja), mot det lilla glimtet i R; prøves med neste testversjon. Tilbake: `bilokt-resultat/bakgrunnsbilde/`.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
