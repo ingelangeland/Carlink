@@ -69,6 +69,7 @@ object Launch {
         if ((i.component?.packageName ?: i.`package`) == MAPS) {
             if (i.resolveActivity(ctx.packageManager) == null) throw ActivityNotFoundException()
             if (!normal && mapPage(ctx, "opened", i.data?.toString())) return true
+            if (i.component != null) i.addCategory(BY_USER)       // vakten stopper bare bilskjermens egen start (MapsAtStart)
             MapLink.openingMaps()     // står Maps i feltet på kartsiden, gir det slipp først
         }
         val opts = prepare(ctx, i, mode)

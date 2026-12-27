@@ -279,4 +279,28 @@ class HomeAtStartTest {
         val boot = started(1_500)                               // like etter omstart av skjermen er 0 «aldri», ikke «nettopp»
         assertNull(boot.why(usedAt = 0L))
     }
+
+    // ---- bilskjermens egen start av Google Maps (27. desember 2026 17:19:00.219)
+    private fun MapsAtStart.screen(now: Long) = stops(maps, plain = true, named = true, byUser = false, now = now)
+
+    @Test fun theScreensOwnMapsIsStoppedAtTheStart() {
+        val m = MapsAtStart()
+        assertFalse("under kjøring", m.screen(1_000))
+        m.pending(true, 2_000)
+        assertTrue(m.screen(9_000_000))
+        m.pending(false, 9_000_100)                             // starten er avgjort: skjermen kan starte Maps like etter CarLink
+        assertTrue(m.screen(9_000_100 + MapsAtStart.AFTER_MS - 1))
+        assertFalse(m.screen(9_000_100 + MapsAtStart.AFTER_MS))
+    }
+    @Test fun nothingElseIsStoppedAtTheStart() {
+        val m = MapsAtStart().apply { pending(true, 0) }
+        assertFalse("hjelperen for kartfeltet", m.stops(maps, true, named = false, byUser = false, now = 1))
+        assertFalse("CarLink selv", m.stops(maps, true, named = true, byUser = true, now = 1))
+        assertFalse("sted eller rute", m.stops(maps, false, named = true, byUser = false, now = 1))
+        for (a in listOf("com.spd.xhsntg", "com.google.android.apps.youtube.music", home, null)) assertFalse("$a", m.stops(a, true, true, false, 1))
+    }
+    @Test fun aGuardThatStartsWhileDrivingStopsNothing() {
+        val m = MapsAtStart(); m.pending(false, 500)
+        assertFalse(m.screen(501))
+    }
 }

@@ -33,6 +33,7 @@ object StartGuard {
     @Volatile private var callBlock = false
     /** Bilskjermens egne hjemmeskjermer skal ikke åpne seg. Vakten lever bare mens CarLink gjør det, så de er fortsatt reserven. */
     @Volatile private var otherHome = false
+    private val mapsAtStart = MapsAtStart()
     @Volatile private var reversing = false
     @Volatile private var callBlockedAt = -1_000_000L
 
@@ -93,6 +94,7 @@ object StartGuard {
             System.`in`.bufferedReader().forEachLine { l ->
                 when {
                     l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
+                    l.startsWith("MAPSBLOCK") -> mapsAtStart.pending(l.trim().endsWith("1"), SystemClock.elapsedRealtime())
                     l.startsWith("OTHERHOME") -> otherHome = l.trim().endsWith("1")
                     l.startsWith("CALLBLOCK") -> callBlock = l.trim().endsWith("1")
                     l.startsWith("PHONEBLOCK") -> phoneBlock = l.trim().endsWith("1")
@@ -105,6 +107,12 @@ object StartGuard {
     }
 
     private fun allow(intent: Intent?, pkg: String?): Boolean {
+        if (intent != null && mapsAtStart.stops(pkg, intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER), intent.`package` != null,
+                intent.hasCategory(Launch.BY_USER), SystemClock.elapsedRealtime())) {
+            Log.i(TAG, "blocked the screen's own start of Google Maps")
+            println("MAPS-BLOCKED")
+            return false
+        }
         if (otherHome && (pkg == "com.spd.home" || pkg == "com.android.launcher3") && "Recents" !in (intent?.component?.className ?: "")) {
             Log.i(TAG, "blocked the screen's own home screen")
             println("OTHER-HOME ${intent?.component?.flattenToShortString() ?: pkg}")

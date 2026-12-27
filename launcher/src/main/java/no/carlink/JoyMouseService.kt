@@ -320,7 +320,7 @@ open class JoyMouseService : AccessibilityService() {
 
     /** Bilen har vært av, og starten er ikke avgjort. Lagres: prosessen startes ofte på nytt mens bilen er av, eller idet den slås på. */
     fun startPending() = prefs().getBoolean(START_PENDING, prefs().getBoolean("carIsOff", false))
-    private fun startPending(on: Boolean) { if (startPending() != on) prefs().edit().putBoolean(START_PENDING, on).apply() }
+    private fun startPending(on: Boolean) { if (startPending() != on) { prefs().edit().putBoolean(START_PENDING, on).apply(); tellGuard(mapsFlag(on)) } }
 
     /** Det som står framme, lagres når det endres: ved neste bilstart kommer samme kartvisning, ellers hjemmeskjermen (PLAN 2.26 d). */
     private var remembered: String? = null
@@ -336,7 +336,11 @@ open class JoyMouseService : AccessibilityService() {
         if (!atStart.carWasOff && !atStart.waiting) { startPending(false); ReceiverActivity.shown?.get()?.carOn() }
         when (seen) {
             HomeAtStart.Seen.SETTINGS, HomeAtStart.Seen.APP -> if (DemoFeeder.active) main.post { carSignalAtStart() }   // emulatoren har ingen bil som melder seg
-            HomeAtStart.Seen.LOOK_AGAIN -> main.postDelayed({ if (started) lookInFront("second look") }, HomeAtStart.LOOK_MS)
+            HomeAtStart.Seen.LOOK_AGAIN -> {
+                // Bare Google Maps avgjøres tidlig. Alt annet venter til det andre blikket, som før
+                for (ms in MapsAtStart.EARLY_LOOKS_MS) main.postDelayed({ if (started && atStart.carWasOff && lit() && topApp() == Launch.MAPS) lookInFront("early look") }, ms)
+                main.postDelayed({ if (started) lookInFront("second look") }, HomeAtStart.LOOK_MS)
+            }
             HomeAtStart.Seen.OTHER -> if (pkg!!.startsWith("com.spd.") && pkg != CAR_SYSTEM && pkg !in otherHomes)
                 AppLog.i("app", "in front when the car was switched on: $pkg – left alone (the car's own picture)")
             HomeAtStart.Seen.NOTHING -> Unit
@@ -410,8 +414,8 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             ReceiverActivity.shown?.get()?.carOff()
-            AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
+            AppLog.i("app", "car off – CarLink is resting (joystick, light and phone search paused)")
+            stop(); restGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget(); hangUpOpen.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -590,7 +594,7 @@ open class JoyMouseService : AccessibilityService() {
                 p.outputStream.flush()   // holdes åpen: når CarLink stopper, stopper vakten også
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
-                        if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
+                        if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); if (Hub.parked.value) restGuard() else sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
                         if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); if (on) backCover?.reverse() else backCover?.out(); Reversing.known = on; main.post { cameraSays(on) } }
@@ -602,6 +606,7 @@ open class JoyMouseService : AccessibilityService() {
                             }
                         }
                         if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
+                        if (l.startsWith("MAPS-BLOCKED")) AppLog.i("app", "the screen's own start of Google Maps was stopped before it opened")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
                         // 3.3.3 (til bil-økten): bilens eget system startet uten at et pilknapp-trykk var sett like før – slik oppstår hoppene
@@ -621,18 +626,30 @@ open class JoyMouseService : AccessibilityService() {
         guard = null; guardOk = false
     }
 
+    /**
+     * Bilen er av: vakten står, men stopper bare bilskjermens egen start av Google Maps. Startes den først når bilen slås på, kommer den 3 s for sent.
+     * Den venter bare på linjer og på Android, holder ingenting våkent, og slutter når CarLink slutter.
+     */
+    private fun restGuard() { if (guardOk) tellGuard("CARBLOCK 0\nHOMEBLOCK 0\nPHONEBLOCK 0\nCALLBLOCK 0\nOTHERHOME 0\n" + mapsFlag(startPending())) }     // er den på vei i gang, sendes dette når den er klar
+
+    private fun mapsFlag(on: Boolean) = "MAPSBLOCK ${if (on && prefs().getBoolean("replaceFactoryHome", true)) 1 else 0}\n"
+    /** Én tråd, så linjene kommer i rekkefølge. */
+    private val guardTalk = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "carlink-guard-talk").apply { isDaemon = true } }
+    private fun tellGuard(lines: String) {
+        val g = guard ?: return
+        runCatching { guardTalk.execute { runCatching { g.outputStream.write(lines.toByteArray()); g.outputStream.flush() } } }
+    }
+
     /** Fortell vakten hva den skal stoppe: bilens system etter rulleknappene, og/eller bilens eget «Hjem». */
     private fun sendGuardFlags() {
-        val g = guard ?: return
+        if (guard == null) return
         val car = homeOnly(this); val home = MenuButton.homeBlockWanted(this)
-        Thread {
-            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\nCALLBLOCK ${if (callOn && CarPhone.stayOn(this)) 1 else 0}\nOTHERHOME ${if (SystemFix.homesAway(this)) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
-        }.start()
+        tellGuard("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\nCALLBLOCK ${if (callOn && CarPhone.stayOn(this)) 1 else 0}\nOTHERHOME ${if (SystemFix.homesAway(this)) 1 else 0}\n" + mapsFlag(startPending()))
         AppLog.i("joystick", "start guard: car system after arrows ${if (car) "stopped" else "allowed"}, car's own Home after the Home button ${if (home) "stopped" else "allowed"}")
     }
 
     private fun apply() {
-        if (Hub.parked.value) { stop(); stopGuard(); return }
+        if (Hub.parked.value) { stop(); restGuard(); return }
         val homeBlock = MenuButton.homeBlockWanted(this)
         if (homeOnly(this) || homeBlock || phoneBlock(this) || CarPhone.stayOn(this) || SystemFix.homesAway(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
         if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged() || Doors.on(this)) start() else stop()
