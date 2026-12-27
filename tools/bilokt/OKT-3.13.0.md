@@ -1,6 +1,6 @@
 # Bil-økt for 3.13.0 (ikke kjørt)
 
-Skjerm: `bilokt-resultat/CarLink-beta-samlet1.apk` (b0e443a3bd9316a0…). Telefon: `CarLink-Sender-beta-samlet1.apk` (937cc452072bb5fc…). Begge `bil-3130` d85ad95, versionCode 430, 471 kjernetester, lint 0.
+Skjerm: `bilokt-resultat/CarLink-beta-samlet1.apk` (b0e443a3bd9316a0…). Telefon: `CarLink-Sender-beta-samlet2.apk` (342a017c5f752f24…). `bil-3130`: skjermen d85ad95, telefonen ea8af43 (skjuler avslåtte avtaler), versionCode 430, 471/472 kjernetester, lint 0.
 Turnus: `Turnus-beta-carlink.apk` (gren `carlink-rotasjon` 6c4132a). Jobben `bil-kalender` grønn (52106205133). Full test: 52107394991, må være grønn først.
 Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra sin utgivelse.
 
@@ -19,6 +19,7 @@ Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra 
 | K2 | Trykk på dager, neste måned, Today, Meny, åpne igjen, Hjem | Meny går tilbake, Hjem lukker; musa treffer dagene |
 | K3 | Endre turnusen i Turnus-appen, se på skjermen, endre tilbake | skjermen følger innen noen sekunder. `calendar: rotation received` |
 | K4 | Legg til en avtale på telefonen | den kommer innen ca. 15 s |
+| K4b | Har eieren en avtale med svaret nei: se etter den | den vises ikke; andre vises. Loggen på telefonen: «declined left out» |
 | K5 | Hotspot av i 20 s med kalenderen åpen, så på | turnusen står, avtalene borte, og kommer igjen |
 | K6 | App-veksleren (hold Meny) | nytt utseende; åpne en app og lukke en app virker; minnetallene kommer |
 | K7 | Lexus-systemet: Meny ett trykk, to trykk, hold; så to trykk på Hjem | Lexus reagerer selv, CarLink kommer aldri fram; Hjem tar tilbake. Hva gjør Lexus på to trykk og hold? |
