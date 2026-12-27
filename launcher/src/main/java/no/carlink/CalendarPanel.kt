@@ -15,6 +15,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
@@ -190,9 +191,26 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
         for (i in 0 until childCount) (getChildAt(i) as Spot).let { val x = (it.box.left * k).roundToInt(); val y = (it.box.top * k).roundToInt(); it.layout(x, y, x + it.measuredWidth, y + it.measuredHeight) }
     }
 
+    // Rulleknappene (eier, 27. desember 2026) er sveip der musa står: rull ned = neste måned, rull opp = forrige
+    private val swipe = MonthSwipe()
+    /** Er dette et sveip? Da skifter måneden, høyst én gang for hvert sveip. */
+    private fun swiped(e: MotionEvent): Boolean {
+        val by = swipe.move(e.x, e.y, e.eventTime, height) ?: return false
+        if (by != 0) { step(by); AppLog.i("ui", "calendar scrolled to the ${if (by > 0) "next" else "previous"} month") }
+        return true
+    }
+    /** Begynte sveipet på en dag eller en knapp, tas det fra den, så den ikke blir trykket. */
+    override fun onInterceptTouchEvent(e: MotionEvent) = when (e.actionMasked) {
+        MotionEvent.ACTION_DOWN -> { swipe.down(e.x, e.y); false }
+        MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> swiped(e)
+        else -> false
+    }
     /** Trykk mellom knappene gjør ingenting (ellers lukket de kalenderen). */
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(e: android.view.MotionEvent) = true
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked == MotionEvent.ACTION_MOVE || e.actionMasked == MotionEvent.ACTION_UP) swiped(e)
+        return true
+    }
 
     // ---------------------------------------------------------------- tegning
 
