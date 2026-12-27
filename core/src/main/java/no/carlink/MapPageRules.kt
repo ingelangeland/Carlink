@@ -4,8 +4,8 @@ package no.carlink
  * Musikksiden med Google Maps ved siden av (eier, 23. desember 2026, PLAN 2.26; tegningen er musikk-knapper-6). «Map» gir mer kart, «Music» mer musikk,
  * ett steg per trykk. Uten Android, testet i MapPageRulesTest.
  */
-enum class MusicView(/** Kartets bredde på en 1920 bred skjerm, 0 = ikke noe kart. */ val map: Int) {
-    MAP(1888), BIG_MAP(1240), EQUAL(936), MUSIC(0);
+enum class MusicView(/** Kartets bredde på en 1920 bred skjerm, helt fra venstre kant. 0 = ikke noe kart. */ val map: Int) {
+    MAP(PageShape.WIDE), BIG_MAP(1256), EQUAL(952), MUSIC(0);
 
     val hasMap get() = map > 0
     fun moreMap(): MusicView = if (this == MAP) MAP else entries[ordinal - 1]
@@ -18,6 +18,21 @@ enum class MusicView(/** Kartets bredde på en 1920 bred skjerm, 0 = ikke noe ka
         /** Det som vises. Kan ikke kartet vises, er det bare musikk, som før. Valget til eieren endres ikke av det. */
         fun shown(chosen: MusicView, mapWorks: Boolean): MusicView = if (mapWorks) chosen else MUSIC
     }
+}
+
+/** Målene på siden, på 1920 × 720. Kartet og musikken går helt ut til skjermkanten (eier, 27. desember 2026, PLAN 2.64), med en stripe mellom seg. */
+object PageShape {
+    const val WIDE = 1920
+    const val TALL = 720
+    /** Stripen mellom kartet og musikken. */
+    const val STRIPE = 16
+    /** Så langt fra skjermkanten begynner det som står i musikken: der flaten sluttet før den gikk helt ut, så ingenting har flyttet seg. */
+    const val EDGE = 16
+
+    /** Der musikken begynner. */
+    fun card(v: MusicView) = if (v.hasMap) v.map + STRIPE else 0
+    /** Der innholdet i musikken begynner. */
+    fun inside(v: MusicView) = if (v.hasMap) card(v) else EDGE
 }
 
 /** Hva som hører til CarLink mens Google Maps står i feltet på musikksiden. */

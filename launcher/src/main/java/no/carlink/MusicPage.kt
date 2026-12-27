@@ -86,18 +86,18 @@ class MusicPage(private val act: Activity, start: MusicView?, private val leave:
 
     private fun show(again: Boolean) {
         val v = view
-        val left = if (v.hasMap) GAP + v.map + GAP else GAP
+        val left = PageShape.card(v)
         field.visibility = if (v.hasMap) VISIBLE else GONE
-        if (v.hasMap) field.layoutParams = place(GAP, v.map)
+        if (v.hasMap) field.layoutParams = place(0, v.map)
         card.visibility = if (v == MusicView.MAP) GONE else VISIBLE
-        if (v != MusicView.MAP) { card.layoutParams = place(left, 1920 - GAP - left); card.arrange(v) }
+        if (v != MusicView.MAP) { card.layoutParams = place(left, PageShape.WIDE - left); card.arrange(v) }
         for ((b, on) in listOf(mapBtn to (v != MusicView.MAP), musicBtn to (v != MusicView.MUSIC))) { b.alpha = if (on) 1f else 0.32f; b.isClickable = on }
         // Bare kart og kartet stort: øverst til høyre. Ellers øverst til venstre i musikken
         val right = v == MusicView.MAP || v == MusicView.BIG_MAP
-        switch.layoutParams = LayoutParams(-2, px(88), Gravity.TOP or if (right) Gravity.END else Gravity.START).apply { topMargin = px(40); if (right) rightMargin = px(40) else leftMargin = px(left + 24) }
+        switch.layoutParams = LayoutParams(-2, px(88), Gravity.TOP or if (right) Gravity.END else Gravity.START).apply { topMargin = px(40); if (right) rightMargin = px(40) else leftMargin = px(PageShape.inside(v) + 24) }
         field.wanted(v.hasMap, again)
     }
-    private fun place(left: Int, width: Int) = LayoutParams(px(width), px(HEIGHT)).apply { leftMargin = px(left); topMargin = px(GAP) }
+    private fun place(left: Int, width: Int) = LayoutParams(px(width), px(PageShape.TALL)).apply { leftMargin = px(left) }
 
     /** Ett steg tilbake i musikken (Songs, Favorites). */
     fun back(): Boolean = card.visibility == VISIBLE && card.back()
@@ -115,8 +115,6 @@ class MusicPage(private val act: Activity, start: MusicView?, private val leave:
 
     companion object {
         const val BACK = RoundCorners.COLOR
-        const val GAP = 16
-        const val HEIGHT = 688
         fun round(color: Int, r: Float) = GradientDrawable().apply { setColor(color); cornerRadius = r }
         fun Context.text(t: String, size: Float, color: Int, bold: Boolean = false) = label(t, 1f, color, bold).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_PX, size); includeFontPadding = false; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
@@ -179,6 +177,8 @@ class MusicCard(ctx: Context, private val s: Float) : NowPlayingPanel(ctx, page 
 
     fun arrange(v: MusicView) {
         small = v == MusicView.BIG_MAP
+        // Flaten går ut til skjermkanten. Alt som står på den, står der det sto
+        px(PageShape.EDGE).let { setPadding(px(PageShape.inside(v) - PageShape.card(v)), it, it, it) }
         body.removeAllViews()
         for (x in listOf(time, length)) size(x, 24)
         size(source, 24, side = if (small) Gravity.CENTER else Gravity.START)

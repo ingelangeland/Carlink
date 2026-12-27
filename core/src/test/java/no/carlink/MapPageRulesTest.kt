@@ -5,6 +5,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MapPageRulesTest {
+    /** Siden går helt ut til skjermkanten, stripen er 16, og innholdet i musikken begynner der det alltid har gjort. */
+    @Test fun thePageFillsTheScreen() {
+        assertEquals(1920, MusicView.MAP.map); assertEquals(0, PageShape.card(MusicView.MUSIC)); assertEquals(720, PageShape.TALL)
+        for (v in listOf(MusicView.BIG_MAP, MusicView.EQUAL)) assertEquals(16, PageShape.card(v) - v.map)
+        assertEquals(listOf(1272, 968, 16), listOf(MusicView.BIG_MAP, MusicView.EQUAL, MusicView.MUSIC).map(PageShape::inside))
+    }
     private val me = "no.carlink.launcher"
 
     // ---- visningene
