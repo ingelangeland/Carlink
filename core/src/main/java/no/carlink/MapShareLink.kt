@@ -1,6 +1,5 @@
 package no.carlink
 
-import java.net.URI
 import java.net.URLDecoder
 
 /**
@@ -11,15 +10,13 @@ object MapShareLink {
     const val MAX_HOPS = 5
     private const val MAX_LENGTH = 8000
 
-    private fun uri(url: String) = runCatching { URI(url.trim()) }.getOrNull()
+    // Det som kan stå i en kort lenke. Et punktum, en parentes eller et anførselstegn etter lenken i teksten hører ikke med: Google svarer da 400 (prøvd 27. desember)
+    private val SHORT = Regex("""^https?://(maps\.app\.goo\.gl/[A-Za-z0-9_-]+|goo\.gl/maps/[A-Za-z0-9_-]+)/?(\?[A-Za-z0-9_=&%-]*)?""", RegexOption.IGNORE_CASE)
 
     /** Må lenken følges før Google Maps kan få den? */
-    fun short(url: String): Boolean {
-        val u = uri(url) ?: return false
-        val path = u.rawPath.orEmpty()
-        if (u.scheme?.lowercase() !in setOf("http", "https") || path.length < 2) return false
-        return when (u.host?.lowercase()) { "maps.app.goo.gl" -> true; "goo.gl" -> path.startsWith("/maps/"); else -> false }
-    }
+    fun short(url: String): Boolean = clean(url) != null
+    /** Bare lenken selv, alltid kryptert. null = ikke en kort lenke. */
+    fun clean(url: String): String? = SHORT.find(url.trim())?.value?.let { secure(it) }
 
     /** Alltid kryptert. */
     fun secure(url: String): String = url.trim().replaceFirst(Regex("^http://", RegexOption.IGNORE_CASE), "https://")
@@ -29,20 +26,24 @@ object MapShareLink {
         data class Done(val url: String) : Next
         /** En kort lenke til: følg den også. */
         data class Follow(val url: String) : Next
-        data object Dead : Next
+        /** [why] til loggen, aldri med adresse. */
+        data class Dead(val why: String) : Next
     }
 
     /** Svaret pekte videre til [location]. Bare Googles egne kartadresser godtas, også inne i samtykkesiden (consent.google.com?continue=…). */
     fun next(location: String?): Next {
-        if (location.isNullOrBlank() || location.length > MAX_LENGTH) return Next.Dead
-        if (short(location)) return Next.Follow(secure(location))
+        if (location.isNullOrBlank()) return Next.Dead("no Location")
+        if (location.length > MAX_LENGTH) return Next.Dead("Location too long (${location.length})")
+        clean(location)?.let { return Next.Follow(it) }
         if (maps(location)) return Next.Done(secure(location))
         if (host(location)?.startsWith("consent.google.") == true) {
             val inner = Regex("[?&]continue=([^&#]+)").find(location)?.groupValues?.get(1)?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
             if (inner != null && maps(inner)) return Next.Done(secure(inner))
-            if (inner != null && short(inner)) return Next.Follow(secure(inner))
+            inner?.let { clean(it) }?.let { return Next.Follow(it) }
+            return Next.Dead("consent page without a map address")
         }
-        return Next.Dead
+        val h = host(location) ?: return Next.Dead("not a web address")
+        return Next.Dead(if (GOOGLE.matches(h) || h.endsWith(".google.com")) "a Google page that is not a map" else "unknown host")
     }
 
     // Med regex, ikke URI: Google skriver tegn i adressene sine som URI ikke godtar
