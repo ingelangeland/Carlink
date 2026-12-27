@@ -137,7 +137,13 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val statusDot = View(ctx)
     private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }.shadow()
 
-    private val clockCard: LinearLayout = if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else if (grows) StillRow(ctx, ::growClock) else LinearLayout(ctx)
+    /** Bildene av det som vokser ([FaceLayer]): øverst og i musikklinjen. Hver rad med favoritter har sitt eget ([layoutFavGrid]). */
+    private val topFaces by lazy { FaceLayer(context) }
+    private val barFaces by lazy { FaceLayer(context) }
+
+    /** Showroom: innholdet på klokkekortet, som vokser samlet inni kortet. */
+    private val clockIn: LinearLayout? = if (sr) LinearLayout(ctx) else null
+    private val clockCard: LinearLayout = if (sr) StillRow(ctx) { card, hot -> clockIn?.let { it.pivotX = 0f; it.pivotY = card.height / 2f; it.scaleX = 1 + 0.05f * hot; it.scaleY = it.scaleX } } else if (grows) StillRow(ctx, ::growClock) else LinearLayout(ctx)
     private val timeTv = TextClock(ctx)
     private val dateTv = TextClock(ctx)
     /** Alt på kortet samlet, fra venstre kant. Det mørke feltet bak står. */
@@ -154,6 +160,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private val favGrid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val leftCol = LinearLayout(ctx)
+    private fun over(v: android.view.ViewGroup, faces: FaceLayer) = FrameLayout(context).apply { ShowroomWindow.open(this); addView(v, FrameLayout.LayoutParams(MATCH, MATCH)); addView(faces, FrameLayout.LayoutParams(MATCH, MATCH)) }
     private val rightCol = FrameLayout(ctx)
     private var ultraWide = false
 
@@ -201,9 +208,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
+        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         placePhoneButtons()
-        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() })
+        // Mellomrommet hører til Split selv, så det er der også når knappene foran er skjult
+        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_recent, 44, 0xFFFF6FAE) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_power, 44, 0xFFFF7A62) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         sizeIcons()
@@ -217,6 +225,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         iconField?.let { topFrame.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)); ShowroomWindow.open(shortcuts, top, col) }
         topFrame.addView(top, FrameLayout.LayoutParams(MATCH, MATCH))
         topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
+        if (floating) topFrame.addView(topFaces, FrameLayout.LayoutParams(MATCH, MATCH))
         val align = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignTop() }
         top.addOnLayoutChangeListener(align); mids.addOnLayoutChangeListener(align)
         col.addView(topFrame, lp(MATCH, TOP_DP.dp))
@@ -225,7 +234,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val mid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 14.dp) }
 
         val left = leftCol.apply { orientation = LinearLayout.VERTICAL }
-        clockCard.apply {
+        clockIn?.let { ShowroomWindow.open(it); clockCard.orientation = LinearLayout.VERTICAL; clockCard.addView(it, lp(MATCH, WRAP)); clockCard.setOnClickListener { actions.openSettings() } }
+        (clockIn ?: clockCard).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((26 + FEATHER).dp, (14 + FEATHER).dp, (26 + FEATHER).dp, (18 + FEATHER).dp)
             addView(timeTv.apply {
@@ -248,7 +258,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
                 timeTv.typeface = Typeface.create("sans-serif-condensed-light", Typeface.NORMAL); timeTv.letterSpacing = 0f
                 dateTv.typeface = Showroom.narrowPlain; dateTv.letterSpacing = 0.01f
             }
-            setOnClickListener { actions.openSettings() }
+            if (!sr) setOnClickListener { actions.openSettings() }
         }
         glass += Glass(clockCard, 0xB3, 34, soft = true)
         left.addView(clockCard, lp(MATCH, WRAP).apply { setMargins(-FEATHER.dp, -FEATHER.dp, -FEATHER.dp, -FEATHER.dp) })
@@ -288,6 +298,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             if (!grows) setOnClickListener { Hub.mediaCommand("toggle") }
         }
         glass += Glass(playBtn, 0xFF, 30, solid = true)
+        ball?.layer = barFaces; art?.layer = barFaces
         ball?.setOnClickListener { Hub.mediaCommand("toggle") }
         if (grows) {
             // Knappen er større enn plassen sin når den vokser. Feltet rundt har plass til det, og er det eneste som tegnes på nytt
@@ -306,21 +317,27 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         art?.setOnClickListener { actions.openMusic() }
         bar.addView(art ?: cover, lp(54.dp, 54.dp).apply { leftMargin = 20.dp })
         if (sr) { artist.typeface = Showroom.narrowPlain; artist.setTextColor(0xFFE3DDE8.toInt()); artist.textSize = 14.6f }
-        val txt = (if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else LinearLayout(ctx)).apply {
+        val txtAir = if (sr) 4.dp else 0
+        val txt = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14.dp, 0, 18.dp, 0)
+            setPadding(14.dp, txtAir, 18.dp, txtAir)
+            if (sr) ShowroomWindow.open(this)
             addView(sourceTv)
             addView(title); addView(artist)
-            addView(progress, LinearLayout.LayoutParams(MATCH, 3.dp).apply { topMargin = 7.dp })
-            setOnClickListener { actions.openMusic() }
+            // Linjen tegner så vidt utenfor sine 3 dp: litt luft over og under, så rammen ikke tar av den
+            if (sr) { val air = 2.dp; progress.setPadding(air, air, air, air)
+                addView(framed(progress, FrameLayout.LayoutParams(MATCH, 3.dp + 2 * air).apply { setMargins(-air, 7.dp - air, -air, -air) }), LinearLayout.LayoutParams(MATCH, WRAP)) }
+            else addView(progress, LinearLayout.LayoutParams(MATCH, 3.dp).apply { topMargin = 7.dp })
+            if (!sr) setOnClickListener { actions.openMusic() }
         }
-        bar.addView(txt, LinearLayout.LayoutParams(0, WRAP, 0.42f))
-        bar.addView(viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
+        if (sr) bar.addView(StillText(ctx, txt, txtAir).apply { tap.setOnClickListener { actions.openMusic() } }, LinearLayout.LayoutParams(0, MATCH, 0.42f))
+        else bar.addView(txt, LinearLayout.LayoutParams(0, WRAP, 0.42f))
+        bar.addView(if (sr) framed(viz, FrameLayout.LayoutParams(MATCH, MATCH)) else viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
         if (DebugFlags.noVisualizer) viz.visibility = View.INVISIBLE
         // Sanglinja viser selv hvor langt sangen er kommet: da trengs ikke linja under sang og artist (eier, 22. desember 2026)
         viz.onStyle = { progress.visibility = if (it == VisualizerView.Style.HILLS) View.GONE else View.VISIBLE }
         // Linjen er større enn plassen sin med fadingen, så selve flaten står der den sto
-        col.addView(bar, lp(MATCH, (88 + 2 * BAR_FEATHER).dp).apply {
+        col.addView(if (sr) over(bar, barFaces) else bar, lp(MATCH, (88 + 2 * BAR_FEATHER).dp).apply {
             setMargins(-BAR_FEATHER.dp, -BAR_FEATHER.dp, -BAR_FEATHER.dp, -BAR_FEATHER.dp)
         })
 
@@ -540,6 +557,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (favs.size < HomeEditor.MAX) pills += favPill(context.getDrawable(R.drawable.ic_add), "Add", true, { HomeEditor.show(context) }) { _ -> HomeEditor.show(context) }
         favPills = pills
         layoutFavGrid()
+        post { arrangeSign() }
         applyTheme(Ambient.theme.value)
     }
 
@@ -682,6 +700,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     /** Lag plass til skiltet der det står helt oppe, så det ikke dekker klokka, favorittene eller toppstripen. */
     private fun arrangeSign() {
         val taken = speedSign.parent === this && speedSign.visibility != GONE
+        speedSign.scale = signScale()
         val pos = if (taken) SpeedSignView.position(context) else -1
         if (taken) speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val w = speedSign.measuredWidth
@@ -721,6 +740,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val room = (leftCol.height - clockCard.bottom + FEATHER.dp).coerceAtLeast(0)
         clockCard.translationY = if (pos == 3 && ultraWide) (bottom - clockTop).coerceIn(0, room).toFloat() else 0f
         if (sr) post { updateShades() }
+    }
+
+    /** Som valgt, men litt mindre over favorittene når det er akkurat det som skal til for at alle seks synes (største skilt og største tekst). */
+    private fun signScale(): Float {
+        val chosen = SpeedSignView.sizes[SpeedSignView.sizeIndex(context)]
+        if (speedSign.parent !== this || SpeedSignView.position(context) != 1 || !ultraWide || leftCol.height == 0) return chosen
+        val per = SpeedSignView.PER_SIZE * resources.displayMetrics.density
+        val rows = (favPills.size + 2) / 3
+        val room = yIn(leftCol) + leftCol.height - signTop - SpeedSignView.AIR * resources.displayMetrics.density - chosen * per - 2
+        return HomeFit.sign(chosen, rows * ROW_LEAST.dp - room, per)
     }
 
     private val statusPx = statusTv.textSize
@@ -778,7 +807,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val n = favPills.size
         favGrid.removeAllViews()
         if (n == 0) return
-        val fit = HomeFit.rows(n, 3, favGrid.height - favGrid.paddingTop, 66.dp, 50.dp)
+        val fit = HomeFit.rows(n, 3, favGrid.height - favGrid.paddingTop, 66.dp, ROW_LEAST.dp)
         val rows = fit.rows
         val tall = (54 + PILL_FEATHER).dp - (66.dp - fit.pitch)
         val cols = if (favGrid.height == 0) 2 else ((n + rows - 1) / rows).coerceIn(2, 3)
@@ -786,15 +815,18 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val shown = if (favGrid.height == 0) favPills else favPills.take(rows * cols)
         shown.chunked(cols).forEach { chunk ->
             val row = (if (sr) HomeFavourites(context) else LinearLayout(context)).apply { orientation = LinearLayout.HORIZONTAL }
+            // Et lag for hver rad: feltet bak favorittene i neste rad ligger da over speilingen av denne
+            val faces = if (sr) FaceLayer(context) else null
             for (i in 0 until cols) {
                 val v = chunk.getOrNull(i) ?: View(context)
+                (v as? HomePiece)?.layer = faces
                 // Knappene overlapper litt, så fadingen ikke lager store hull mellom dem
                 row.addView(v, LinearLayout.LayoutParams(0, tall, 1f).apply {
                     if (i > 0) leftMargin = (6 - PILL_FEATHER).dp
                     if (i < cols - 1) rightMargin = (6 - PILL_FEATHER).dp
                 })
             }
-            favGrid.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = (12 - PILL_FEATHER).dp })
+            favGrid.addView(if (faces != null) over(row, faces) else row, LinearLayout.LayoutParams(MATCH, if (faces != null) tall else WRAP).apply { bottomMargin = (12 - PILL_FEATHER).dp })
         }
     }
 
@@ -818,7 +850,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         timeTv.textSize = (if (compact) 46f else 64f) * k
         dateTv.textSize = (if (compact) 14f else 16f) * k
         if (sr) { timeTv.textSize = (if (compact) 47f else 65f) * k; dateTv.textSize = (if (compact) 16f else 18f) * k }
-        clockCard.setPadding((22 + FEATHER).dp, ((if (compact) 8 else 12).dp * k).toInt() + FEATHER.dp, (22 + FEATHER).dp, ((if (compact) 10 else 16).dp * k).toInt() + FEATHER.dp)
+        (clockIn ?: clockCard).setPadding((22 + FEATHER).dp, ((if (compact) 8 else 12).dp * k).toInt() + FEATHER.dp, (22 + FEATHER).dp, ((if (compact) 10 else 16).dp * k).toInt() + FEATHER.dp)
     }
 
     private fun adaptToAspect(w: Int, h: Int) {
@@ -891,6 +923,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     /** [color] gjelder de frittstående. */
     private fun roundIcon(res: Int, sizeDp: Int, color: Long, click: () -> Unit): View = if (floating) HomeIcon(context, res, 0.51f, color.toInt()).apply {
+        layer = topFaces
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
         icons += this
@@ -904,6 +937,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     }
 
     private fun ctrl(res: Int, sizeDp: Int, click: () -> Unit): View = if (sr) HomeIcon(context, res, 0.565f, 0xFFE4EAF4.toInt(), music = true).apply {
+        layer = barFaces
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
         icons += this
@@ -914,6 +948,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
     }
 
+    /**
+     * En ramme som klipper. I Showroom klipper ikke linjen rundt, så ikonene kan vokse, og da tegner Android hele skjermen på nytt når noe i den
+     * endres. Det som endres mens musikken spiller, ligger derfor i hver sin ramme: da tegnes bare den.
+     */
+    private fun framed(v: View, at: FrameLayout.LayoutParams) = FrameLayout(context).apply { addView(v, at) }
+
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
 
     private fun TextView.shadow() = apply { setShadowLayer(10f, 0f, 2f, 0x99000000.toInt()) }
@@ -921,6 +961,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     companion object {
         /** Høyden på toppstripen. */
         private const val TOP_DP = 56
+        /** Så tett kan to rader favoritter stå. Merket er 42. */
+        private const val ROW_LEAST = 46
         val STATUS_SIZES = floatArrayOf(1f, 1.2f, 1.4f)
         /** 0 = myk mørk flate bak, 1 = tynn mørk kant rundt tegnene. */
         fun statusStyle(ctx: Context) = ctx.prefs().getInt("topStatusStyle", 0).coerceIn(0, 1)

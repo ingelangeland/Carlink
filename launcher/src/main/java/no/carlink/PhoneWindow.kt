@@ -11,8 +11,9 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 
 /** Telefonkortet over andre apper (svarknappen på rattet når CarLink ikke er fremme): appen under blir bare mørkere. */
-class PhoneWindow(service: Context, private val wm: WindowManager) {
-    private val ctx = UiScale.wrap(service)
+class PhoneWindow(private val service: Context, private val wm: WindowManager) {
+    /** Tekststørrelsen leses på nytt hver gang kortet åpnes. */
+    private var ctx = UiScale.wrap(service)
     private val main = Handler(Looper.getMainLooper())
     private var view: FrameLayout? = null
     private val timeout = Runnable { close() }
@@ -23,6 +24,7 @@ class PhoneWindow(service: Context, private val wm: WindowManager) {
     /** Gir true hvis vinduet ble lagt til (da må museprikken legges øverst igjen). */
     fun open(m: PhoneCard.Mode): Boolean {
         if (view != null) return false
+        ctx = UiScale.fresh(service, ctx)
         val pt = Point(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(pt)
         val root = object : FrameLayout(ctx) {
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { rest(); return super.dispatchTouchEvent(e) }

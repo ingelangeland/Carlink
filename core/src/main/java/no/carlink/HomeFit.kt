@@ -29,6 +29,17 @@ object HomeFit {
         return if (now < want && room / want >= least) Rows(want, room / want) else Rows(now, full)
     }
 
+    /**
+     * Skiltet over favorittene: [chosen] = valgt størrelse. Mangler det [short] i høyden for at alle favorittene skal synes, og er det høyst en tidel
+     * (litt avrundet) av skiltet, blir skiltet så mye mindre. [per] = høyden på skiltet når størrelsen er 1. Hjelper det ikke, blir det som valgt.
+     */
+    fun sign(chosen: Float, short: Float, per: Float): Float {
+        if (short <= 0f) return chosen
+        val s = chosen - short / per
+        return if (s >= chosen * SIGN) s else chosen
+    }
+    private const val SIGN = 0.88f
+
     /** Går en boks som slutter [right] og begynner [top], inn i hjørnet øverst til høyre ([wide] bredt og [deep] dypt) i en flate som er [column] bred? */
     fun meets(right: Int, top: Int, column: Int, wide: Int, deep: Int) = wide > 0 && right > column - wide && top < deep
 }

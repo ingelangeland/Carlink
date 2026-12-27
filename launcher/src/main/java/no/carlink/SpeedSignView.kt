@@ -14,6 +14,8 @@ import kotlin.math.roundToInt
  */
 class SpeedSignView(ctx: Context) : View(ctx) {
     companion object {
+        /** Høyden i dp: [PER_SIZE] ganger størrelsen, og [AIR] rundt (det samme som [onMeasure]). */
+        const val PER_SIZE = 64f * (1f + 0.10f + 0.30f * 1.25f); const val AIR = 12f
         /** Størrelser å velge mellom (Settings → Navigation → Speed limit). */
         val sizes = floatArrayOf(0.7f, 0.85f, 1f, 1.25f, 1.5f, 1.8f)
         fun sizeIndex(ctx: Context) = ctx.prefs().getInt("speedSignSize", 2).coerceIn(0, sizes.size - 1)
