@@ -42,12 +42,21 @@ class HomeFitTest {
 
     @Test fun `all six favourites have a place when the sign is above them`() {
         val lost = ArrayList<String>(); val before = ArrayList<String>()
-        for (size in sizes) for (s in signs) { val room = (middle(size) - maxOf(0f, 8 + signH(s) - 82)).toInt(); val r = HomeFit.rows(6, 3, room, 66, 50)
-            assertTrue(r.rows * r.pitch <= room || r.rows == 1); assertTrue(r.pitch in 50..66)
+        for (size in sizes) for (s in signs) { val room = (middle(size) - maxOf(0f, 8 + signH(s) - 82)).toInt(); val r = HomeFit.rows(6, 3, room, 66, 46)
+            assertTrue(r.rows * r.pitch <= room || r.rows == 1); assertTrue(r.pitch in 46..66)
             if (room / 66 >= 2) assertEquals("likt som før $size $s", 66, r.pitch)
             if (r.rows < 2) lost += "$size $s"; if (room / 66 < 2) before += "$size $s" }
         assertEquals(listOf("1.15 1.8", "1.3 1.25", "1.3 1.5", "1.3 1.8"), before)
         assertEquals(listOf("1.3 1.8"), lost)
+    }
+    @Test fun `only the largest sign with the largest text gets smaller, by a tenth`() {
+        val changed = ArrayList<String>(); val per = 64 * 1.475f
+        for (size in sizes) for (s in signs) { fun room(k: Float) = middle(size) - maxOf(0f, 8 + signH(k) - 82)
+            val k = HomeFit.sign(s, 92 - room(s), per)
+            if (k != s) { changed += "$size $s"; assertEquals(0.9f, k / s, 0.02f) }
+            assertEquals("$size $s", 2, HomeFit.rows(6, 3, Math.round(room(k)), 66, 46).rows.coerceAtMost(2)) }
+        assertEquals(listOf("1.3 1.8"), changed)
+        assertEquals(1.8f, HomeFit.sign(1.8f, 0f, per), 0f); assertEquals("hjelper det ikke, som valgt", 1.8f, HomeFit.sign(1.8f, 60f, per), 0f)
     }
     @Test fun `rows stay as they were when closer rows do not help`() {
         assertEquals(66, HomeFit.rows(6, 3, 90, 66, 50).pitch); assertEquals(1, HomeFit.rows(6, 3, 0, 66, 50).rows)

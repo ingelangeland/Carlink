@@ -541,6 +541,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (favs.size < HomeEditor.MAX) pills += favPill(context.getDrawable(R.drawable.ic_add), "Add", true, { HomeEditor.show(context) }) { _ -> HomeEditor.show(context) }
         favPills = pills
         layoutFavGrid()
+        post { arrangeSign() }
         applyTheme(Ambient.theme.value)
     }
 
@@ -683,6 +684,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     /** Lag plass til skiltet der det står helt oppe, så det ikke dekker klokka, favorittene eller toppstripen. */
     private fun arrangeSign() {
         val taken = speedSign.parent === this && speedSign.visibility != GONE
+        speedSign.scale = signScale()
         val pos = if (taken) SpeedSignView.position(context) else -1
         if (taken) speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val w = speedSign.measuredWidth
@@ -722,6 +724,16 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val room = (leftCol.height - clockCard.bottom + FEATHER.dp).coerceAtLeast(0)
         clockCard.translationY = if (pos == 3 && ultraWide) (bottom - clockTop).coerceIn(0, room).toFloat() else 0f
         if (sr) post { updateShades() }
+    }
+
+    /** Som valgt, men litt mindre over favorittene når det er akkurat det som skal til for at alle seks synes (største skilt og største tekst). */
+    private fun signScale(): Float {
+        val chosen = SpeedSignView.sizes[SpeedSignView.sizeIndex(context)]
+        if (speedSign.parent !== this || SpeedSignView.position(context) != 1 || !ultraWide || leftCol.height == 0) return chosen
+        val per = SpeedSignView.PER_SIZE * resources.displayMetrics.density
+        val rows = (favPills.size + 2) / 3
+        val room = yIn(leftCol) + leftCol.height - signTop - SpeedSignView.AIR * resources.displayMetrics.density - chosen * per - 2
+        return HomeFit.sign(chosen, rows * ROW_LEAST.dp - room, per)
     }
 
     private val statusPx = statusTv.textSize
@@ -779,7 +791,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val n = favPills.size
         favGrid.removeAllViews()
         if (n == 0) return
-        val fit = HomeFit.rows(n, 3, favGrid.height - favGrid.paddingTop, 66.dp, 50.dp)
+        val fit = HomeFit.rows(n, 3, favGrid.height - favGrid.paddingTop, 66.dp, ROW_LEAST.dp)
         val rows = fit.rows
         val tall = (54 + PILL_FEATHER).dp - (66.dp - fit.pitch)
         val cols = if (favGrid.height == 0) 2 else ((n + rows - 1) / rows).coerceIn(2, 3)
@@ -922,6 +934,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     companion object {
         /** Høyden på toppstripen. */
         private const val TOP_DP = 56
+        /** Så tett kan to rader favoritter stå. Merket er 42. */
+        private const val ROW_LEAST = 46
         val STATUS_SIZES = floatArrayOf(1f, 1.2f, 1.4f)
         /** 0 = myk mørk flate bak, 1 = tynn mørk kant rundt tegnene. */
         fun statusStyle(ctx: Context) = ctx.prefs().getInt("topStatusStyle", 0).coerceIn(0, 1)
