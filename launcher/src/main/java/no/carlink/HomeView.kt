@@ -61,6 +61,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val floating = CarLook.floatingIcons(ctx)
     /** Settes av [sizeIcons]. Må stå før init, ellers nullstilles den etterpå. */
     private var iconSize = IconSize.NORMAL
+    /** Hvor store fart, spenning og vær er av det som er valgt ([fitTopStatus]). */
+    private var statusFit = 1f
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
 
@@ -80,6 +82,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private val weatherTv = OutlineText(ctx, 0xFFFFFFFF.toInt())
     private val speedTv: TextView = if (sr) OutlineText(ctx, 0xFFFFFFFF.toInt()).apply { textSize = 15f } else ctx.label("", 15f, 0xFFFFFFFF.toInt(), true).shadow()
+    private val speedPx = speedTv.textSize
     /** Fartsskiltet (fartsgrense + farten under). Står øverst til høyre eller over favorittene. */
     private val speedSign = SpeedSignView(ctx)
     /** Første hurtigknapp i toppstripen (skiltet «over favorittene» sentreres mellom telefonstatus og denne). */
@@ -87,7 +90,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     private val signPrefs = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, k ->
         if (k?.startsWith("speed") == true) placeSign()
         if (k?.startsWith("phoneUi") == true || k == "notifShow") placePhoneButtons()
-        if (k == "topStatusSize") sizeTopStatus()
+        if (k == "topStatusSize") { sizeTopStatus(); post { arrangeSign() } }
         if (k == IconSize.key(floating)) { sizeIcons(); placeAppsButton() }
         if (k == "topStatusStyle") protectTopRight(Ambient.theme.value, Ambient.topRightNeed.value)
         if ((sr || floating) && (k == CarLook.ICON_COLOURS || k == CarLook.ICON_BACKGROUND || k == CarLook.COVER_DIM)) {
@@ -132,9 +135,15 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     }
     private val appsBtn: View by lazy { roundIcon(R.drawable.ic_grid, 52, 0xFFE4EAF4) { actions.openApps() } }
     private val statusDot = View(ctx)
-    private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).shadow()
+    private val statusTv = ctx.label("", 13f, 0xE6FFFFFF.toInt(), true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }.shadow()
 
-    private val clockCard: LinearLayout = if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else if (grows) StillRow(ctx, ::growClock) else LinearLayout(ctx)
+    /** Bildene av det som vokser ([FaceLayer]): øverst og i musikklinjen. Hver rad med favoritter har sitt eget ([layoutFavGrid]). */
+    private val topFaces by lazy { FaceLayer(context) }
+    private val barFaces by lazy { FaceLayer(context) }
+
+    /** Showroom: innholdet på klokkekortet, som vokser samlet inni kortet. */
+    private val clockIn: LinearLayout? = if (sr) LinearLayout(ctx) else null
+    private val clockCard: LinearLayout = if (sr) StillRow(ctx) { card, hot -> clockIn?.let { it.pivotX = 0f; it.pivotY = card.height / 2f; it.scaleX = 1 + 0.05f * hot; it.scaleY = it.scaleX } } else if (grows) StillRow(ctx, ::growClock) else LinearLayout(ctx)
     private val timeTv = TextClock(ctx)
     private val dateTv = TextClock(ctx)
     /** Alt på kortet samlet, fra venstre kant. Det mørke feltet bak står. */
@@ -151,6 +160,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     private val favGrid = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
     private val leftCol = LinearLayout(ctx)
+    private fun over(v: android.view.ViewGroup, faces: FaceLayer) = FrameLayout(context).apply { ShowroomWindow.open(this); addView(v, FrameLayout.LayoutParams(MATCH, MATCH)); addView(faces, FrameLayout.LayoutParams(MATCH, MATCH)) }
     private val rightCol = FrameLayout(ctx)
     private var ultraWide = false
 
@@ -188,6 +198,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Skiltet «over favorittene» følger midten mellom telefonstatus og hurtigknappene
         statusTv.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { arrangeSign() } }
         speedSign.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol || l != ol) post { arrangeSign() } }
+        for (tv in listOf(voltTv, weatherTv)) tv.addOnLayoutChangeListener { _, l, _, r, _, ol, _, or, _ -> if (r - l != or - ol) post { arrangeSign() } }
         quickFirst.addOnLayoutChangeListener { _, l, _, _, _, ol, _, _, _ -> if (l != ol) post { arrangeSign() } }
         // Midten: snarveier
         val mids = shortcuts.apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -197,9 +208,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
+        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         placePhoneButtons()
-        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() })
+        // Mellomrommet hører til Split selv, så det er der også når knappene foran er skjult
+        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_recent, 44, 0xFFFF6FAE) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_power, 44, 0xFFFF7A62) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         sizeIcons()
@@ -213,6 +225,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         iconField?.let { topFrame.addView(it, FrameLayout.LayoutParams(MATCH, MATCH)); ShowroomWindow.open(shortcuts, top, col) }
         topFrame.addView(top, FrameLayout.LayoutParams(MATCH, MATCH))
         topFrame.addView(mids, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL))
+        if (floating) topFrame.addView(topFaces, FrameLayout.LayoutParams(MATCH, MATCH))
         val align = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> alignTop() }
         top.addOnLayoutChangeListener(align); mids.addOnLayoutChangeListener(align)
         col.addView(topFrame, lp(MATCH, TOP_DP.dp))
@@ -221,7 +234,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val mid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 14.dp) }
 
         val left = leftCol.apply { orientation = LinearLayout.VERTICAL }
-        clockCard.apply {
+        clockIn?.let { ShowroomWindow.open(it); clockCard.orientation = LinearLayout.VERTICAL; clockCard.addView(it, lp(MATCH, WRAP)); clockCard.setOnClickListener { actions.openSettings() } }
+        (clockIn ?: clockCard).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((26 + FEATHER).dp, (14 + FEATHER).dp, (26 + FEATHER).dp, (18 + FEATHER).dp)
             addView(timeTv.apply {
@@ -244,7 +258,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
                 timeTv.typeface = Typeface.create("sans-serif-condensed-light", Typeface.NORMAL); timeTv.letterSpacing = 0f
                 dateTv.typeface = Showroom.narrowPlain; dateTv.letterSpacing = 0.01f
             }
-            setOnClickListener { actions.openSettings() }
+            if (!sr) setOnClickListener { actions.openSettings() }
         }
         glass += Glass(clockCard, 0xB3, 34, soft = true)
         left.addView(clockCard, lp(MATCH, WRAP).apply { setMargins(-FEATHER.dp, -FEATHER.dp, -FEATHER.dp, -FEATHER.dp) })
@@ -284,6 +298,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             if (!grows) setOnClickListener { Hub.mediaCommand("toggle") }
         }
         glass += Glass(playBtn, 0xFF, 30, solid = true)
+        ball?.layer = barFaces; art?.layer = barFaces
         ball?.setOnClickListener { Hub.mediaCommand("toggle") }
         if (grows) {
             // Knappen er større enn plassen sin når den vokser. Feltet rundt har plass til det, og er det eneste som tegnes på nytt
@@ -302,21 +317,27 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         art?.setOnClickListener { actions.openMusic() }
         bar.addView(art ?: cover, lp(54.dp, 54.dp).apply { leftMargin = 20.dp })
         if (sr) { artist.typeface = Showroom.narrowPlain; artist.setTextColor(0xFFE3DDE8.toInt()); artist.textSize = 14.6f }
-        val txt = (if (sr) GrowRow(ctx, 0.05f, fromLeft = true) else LinearLayout(ctx)).apply {
+        val txtAir = if (sr) 4.dp else 0
+        val txt = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(14.dp, 0, 18.dp, 0)
+            setPadding(14.dp, txtAir, 18.dp, txtAir)
+            if (sr) ShowroomWindow.open(this)
             addView(sourceTv)
             addView(title); addView(artist)
-            addView(progress, LinearLayout.LayoutParams(MATCH, 3.dp).apply { topMargin = 7.dp })
-            setOnClickListener { actions.openMusic() }
+            // Linjen tegner så vidt utenfor sine 3 dp: litt luft over og under, så rammen ikke tar av den
+            if (sr) { val air = 2.dp; progress.setPadding(air, air, air, air)
+                addView(framed(progress, FrameLayout.LayoutParams(MATCH, 3.dp + 2 * air).apply { setMargins(-air, 7.dp - air, -air, -air) }), LinearLayout.LayoutParams(MATCH, WRAP)) }
+            else addView(progress, LinearLayout.LayoutParams(MATCH, 3.dp).apply { topMargin = 7.dp })
+            if (!sr) setOnClickListener { actions.openMusic() }
         }
-        bar.addView(txt, LinearLayout.LayoutParams(0, WRAP, 0.42f))
-        bar.addView(viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
+        if (sr) bar.addView(StillText(ctx, txt, txtAir).apply { tap.setOnClickListener { actions.openMusic() } }, LinearLayout.LayoutParams(0, MATCH, 0.42f))
+        else bar.addView(txt, LinearLayout.LayoutParams(0, WRAP, 0.42f))
+        bar.addView(if (sr) framed(viz, FrameLayout.LayoutParams(MATCH, MATCH)) else viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
         if (DebugFlags.noVisualizer) viz.visibility = View.INVISIBLE
         // Sanglinja viser selv hvor langt sangen er kommet: da trengs ikke linja under sang og artist (eier, 22. desember 2026)
         viz.onStyle = { progress.visibility = if (it == VisualizerView.Style.HILLS) View.GONE else View.VISIBLE }
         // Linjen er større enn plassen sin med fadingen, så selve flaten står der den sto
-        col.addView(bar, lp(MATCH, (88 + 2 * BAR_FEATHER).dp).apply {
+        col.addView(if (sr) over(bar, barFaces) else bar, lp(MATCH, (88 + 2 * BAR_FEATHER).dp).apply {
             setMargins(-BAR_FEATHER.dp, -BAR_FEATHER.dp, -BAR_FEATHER.dp, -BAR_FEATHER.dp)
         })
 
@@ -536,6 +557,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (favs.size < HomeEditor.MAX) pills += favPill(context.getDrawable(R.drawable.ic_add), "Add", true, { HomeEditor.show(context) }) { _ -> HomeEditor.show(context) }
         favPills = pills
         layoutFavGrid()
+        post { arrangeSign() }
         applyTheme(Ambient.theme.value)
     }
 
@@ -570,7 +592,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     /** Størrelsen på batteri og vær øverst til høyre (Settings → Screen → Display). */
     private fun sizeTopStatus() {
-        val f = STATUS_SIZES[statusSize(context)]
+        val f = STATUS_SIZES[statusSize(context)] * statusFit
+        speedTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, speedPx * statusFit)
         voltTv.textSize = 15f * f
         weatherTv.textSize = 20f * f
         for (tv in arrayOf(voltTv, weatherTv)) tv.setPadding(12.dp, 6.dp, 12.dp, 6.dp)
@@ -578,6 +601,35 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             d.setBounds(0, 0, (d.intrinsicWidth * f).toInt(), (d.intrinsicHeight * f).toInt())
             voltTv.setCompoundDrawablesRelative(d, null, null, null)
         }
+    }
+
+    /** Holder plass til skiltet ([sign] bredt, 0 = det står ikke der), og setter [statusFit]: fart, spenning og vær litt mindre når de ellers går inn i snarveiene (stor tekst, særlig med skiltet der været står). */
+    private fun fitTopStatus(sign: Int) {
+        val lp = weatherTv.layoutParams as LinearLayout.LayoutParams
+        fun keep(px: Int) { if (lp.rightMargin != px) { lp.rightMargin = px; weatherTv.layoutParams = lp } }
+        val usual = if (sign > 0) sign + 6.dp else 0
+        if (topBar.width == 0 || shortcuts.width == 0) { keep(usual); return }
+        val f = STATUS_SIZES[statusSize(context)]; val sp = resources.displayMetrics.scaledDensity
+        fun wide(tv: TextView, t: String, px: Float) = android.text.TextPaint(tv.paint).apply { textSize = px }.measureText(t)
+        var fixed = 0f; var text = 0f
+        if (speedTv.visibility == VISIBLE && speedTv.length() > 0) {
+            fixed += speedTv.paddingLeft + speedTv.paddingRight
+            text += wide(speedTv, "888 km/h", speedPx)          // alltid tre siffer, så størrelsen ikke følger farten
+        }
+        if (voltTv.visibility == VISIBLE) {
+            fixed += 8.dp + voltTv.paddingLeft + voltTv.paddingRight + voltTv.compoundDrawablePadding
+            text += wide(voltTv, voltTv.text.toString(), 15f * f * sp) + (voltTv.compoundDrawablesRelative[0]?.intrinsicWidth ?: 0) * f
+        }
+        fixed += weatherTv.paddingLeft + weatherTv.paddingRight
+        text += wide(weatherTv, weatherTv.text.toString(), 20f * f * sp)
+        // Den første teksten begynner 12 dp inn i feltet sitt, og det er luft nok til knappen ved siden av
+        val room = topBar.width - (shortcuts.translationX + shortcuts.width) + (if (speedTv.visibility == VISIBLE && speedTv.length() > 0) -4.dp else 6.dp)
+        val least = HomeFit.STATUS / f
+        // Største skilt og største tekst: også litt av luften mellom været og skiltet
+        val margin = if (sign > 0 && fixed + usual + text * least > room) sign - 8.dp else usual
+        keep(margin); fixed += margin
+        val k = HomeFit.scale(fixed + text, room, least, fixed)
+        if (kotlin.math.abs(k - statusFit) > 0.01f || k == 1f && statusFit != 1f) { statusFit = k; sizeTopStatus() }
     }
 
     /** Valgt størrelse på snarveiene. Mellomrommene minker like mye som knappene vokser, så ikonene står på samme sted. */
@@ -648,17 +700,25 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     /** Lag plass til skiltet der det står helt oppe, så det ikke dekker klokka, favorittene eller toppstripen. */
     private fun arrangeSign() {
         val taken = speedSign.parent === this && speedSign.visibility != GONE
+        speedSign.scale = signScale()
         val pos = if (taken) SpeedSignView.position(context) else -1
         if (taken) speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
         val w = speedSign.measuredWidth
         val bottom = signTop + speedSign.measuredHeight
 
         // Der været står: været ett steg til venstre. Helt oppe til venstre: telefonstatusen til høyre.
-        (weatherTv.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
-            val want = if (pos == 2) w + 6.dp else 0
-            if (lp.rightMargin != want) { lp.rightMargin = want; weatherTv.layoutParams = lp }
-        }
-        if (sr) fitStatus(if (pos == 3 && shortcuts.width > 0) xIn(shortcuts) - signSide - w - 52.dp else Int.MAX_VALUE)
+        fitTopStatus(if (pos == 2) w else 0)
+        // Skiltet der været står, kan gå ned i pilboksen
+        val corner = RoadWatch.speedSignOn(context) && SpeedSignView.position(context) == 2 && speedSign.parent === this
+        if (corner) speedSign.measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        navBox.corner(if (corner) speedSign.measuredWidth else 0, if (corner) signTop + speedSign.measuredHeight - yIn(rightCol) else 0)
+        fitStatus(when {
+            shortcuts.width == 0 -> Int.MAX_VALUE
+            pos == 3 -> xIn(shortcuts) - signSide - w - 52.dp
+            // Skiltet mellom statusen og knappene, med litt luft på hver side (det er 6 dp luft i selve skiltet)
+            pos == 1 -> xIn(shortcuts) - xIn(statusTv) - w + 4.dp
+            else -> xIn(shortcuts) - xIn(statusTv) - 6.dp
+        }, if (pos == 3) 8.dp else 0)
         // Showroom: telefonstatusen får en tredel av plassen mellom skiltet og knappene til venstre for seg (fra skiltet til prikken er det 24 dp i Classic)
         val apart = if (sr && pos == 3 && shortcuts.width > 0)
             CoverRules.statusGap(xIn(shortcuts) - signSide - w - 18.dp - statusTv.width, 24.dp, 28.dp) - 24.dp else 0
@@ -675,18 +735,53 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         if (leftCol.paddingTop != colPad) leftCol.setPadding(0, colPad, 0, 0)
         val favPad = if (pos == 1 && ultraWide) (bottom - yIn(leftCol)).coerceAtLeast(0) else 0
         if (favGrid.paddingTop != favPad) { favGrid.setPadding(0, favPad, 0, 0); post { layoutFavGrid() } }
+        fitClock(if (pos == 3 && ultraWide) yIn(leftCol) + leftCol.height - bottom + 10.dp else Int.MAX_VALUE)
         val clockTop = yIn(leftCol) + clockCard.top + FEATHER.dp
         val room = (leftCol.height - clockCard.bottom + FEATHER.dp).coerceAtLeast(0)
         clockCard.translationY = if (pos == 3 && ultraWide) (bottom - clockTop).coerceIn(0, room).toFloat() else 0f
         if (sr) post { updateShades() }
     }
 
+    /** Som valgt, men litt mindre over favorittene når det er akkurat det som skal til for at alle seks synes (største skilt og største tekst). */
+    private fun signScale(): Float {
+        val chosen = SpeedSignView.sizes[SpeedSignView.sizeIndex(context)]
+        if (speedSign.parent !== this || SpeedSignView.position(context) != 1 || !ultraWide || leftCol.height == 0) return chosen
+        val per = SpeedSignView.PER_SIZE * resources.displayMetrics.density
+        val rows = (favPills.size + 2) / 3
+        val room = yIn(leftCol) + leftCol.height - signTop - SpeedSignView.AIR * resources.displayMetrics.density - chosen * per - 2
+        return HomeFit.sign(chosen, rows * ROW_LEAST.dp - room, per)
+    }
+
     private val statusPx = statusTv.textSize
-    /** Showroom, største tekst med skiltet til venstre: telefonstatusen blir litt mindre i stedet for å gå inn i knappene. */
-    private fun fitStatus(room: Int) {
-        val p = android.text.TextPaint(statusTv.paint).apply { textSize = statusPx }
-        val px = statusPx * (room / p.measureText(statusTv.text.toString()).coerceAtLeast(1f)).coerceIn(0.7f, 1f)
+    /** Stor tekst: telefonstatusen blir litt mindre i stedet for å gå inn i skiltet eller knappene. Er det ikke nok, brukes luften ([air]) foran knappen, og så slutter navnet med «…». */
+    private fun fitStatus(room: Int, air: Int) {
+        val need = android.text.TextPaint(statusTv.paint).apply { textSize = statusPx }.measureText(statusTv.text.toString())
+        val px = statusPx * HomeFit.scale(need, room.toFloat(), HomeFit.TEXT)
         if (kotlin.math.abs(statusTv.textSize - px) > 0.5f) statusTv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, px)
+        val most = if (need * HomeFit.TEXT > room.toFloat() + air) (room + air).coerceAtLeast(0) else Int.MAX_VALUE
+        if (statusTv.maxWidth != most) statusTv.maxWidth = most
+    }
+
+    /** Skiltet øverst til venstre: klokka flyttes ned under det, og blir litt mindre når det ikke er høyde nok. */
+    private var clockFit = 1f
+    private var clockRoom = Int.MAX_VALUE
+    private var clockDate = ""
+    private fun fitClock(room: Int) {
+        if (clockCard.width == 0) return
+        // En lengre dato kan trenge en linje til
+        val date = if (room == Int.MAX_VALUE) "" else dateTv.text.toString()
+        if (room == clockRoom && date == clockDate) return
+        clockRoom = room; clockDate = date
+        var k = 1f
+        fun tall(): Int { sizeClock(k); clockCard.measure(MeasureSpec.makeMeasureSpec(clockCard.width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)); return clockCard.measuredHeight - 2 * FEATHER.dp }
+        if (room == Int.MAX_VALUE) { if (clockFit != 1f) sizeClock(1f) } else {
+            val was = clockFit; val full = tall()
+            k = HomeFit.scale(full.toFloat(), room.toFloat(), HomeFit.CLOCK)
+            while (k < 1f && k > HomeFit.CLOCK && tall() > room) k -= 0.02f
+            sizeClock(k)
+            if (k != was) post { arrangeSign() }
+        }
+        clockFit = k
     }
 
     private fun xIn(v: View): Int { val a = IntArray(2); val b = IntArray(2); v.getLocationInWindow(a); getLocationInWindow(b); return a[0] - b[0] }
@@ -712,22 +807,26 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val n = favPills.size
         favGrid.removeAllViews()
         if (n == 0) return
-        val rowH = 66.dp
-        val rows = ((favGrid.height - favGrid.paddingTop) / rowH).coerceAtLeast(1)
+        val fit = HomeFit.rows(n, 3, favGrid.height - favGrid.paddingTop, 66.dp, ROW_LEAST.dp)
+        val rows = fit.rows
+        val tall = (54 + PILL_FEATHER).dp - (66.dp - fit.pitch)
         val cols = if (favGrid.height == 0) 2 else ((n + rows - 1) / rows).coerceIn(2, 3)
         favPills.forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         val shown = if (favGrid.height == 0) favPills else favPills.take(rows * cols)
         shown.chunked(cols).forEach { chunk ->
             val row = (if (sr) HomeFavourites(context) else LinearLayout(context)).apply { orientation = LinearLayout.HORIZONTAL }
+            // Et lag for hver rad: feltet bak favorittene i neste rad ligger da over speilingen av denne
+            val faces = if (sr) FaceLayer(context) else null
             for (i in 0 until cols) {
                 val v = chunk.getOrNull(i) ?: View(context)
+                (v as? HomePiece)?.layer = faces
                 // Knappene overlapper litt, så fadingen ikke lager store hull mellom dem
-                row.addView(v, LinearLayout.LayoutParams(0, (54 + PILL_FEATHER).dp, 1f).apply {
+                row.addView(v, LinearLayout.LayoutParams(0, tall, 1f).apply {
                     if (i > 0) leftMargin = (6 - PILL_FEATHER).dp
                     if (i < cols - 1) rightMargin = (6 - PILL_FEATHER).dp
                 })
             }
-            favGrid.addView(row, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = (12 - PILL_FEATHER).dp })
+            favGrid.addView(if (faces != null) over(row, faces) else row, LinearLayout.LayoutParams(MATCH, if (faces != null) tall else WRAP).apply { bottomMargin = (12 - PILL_FEATHER).dp })
         }
     }
 
@@ -741,11 +840,17 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w > 0 && h > 0) post { adaptToAspect(w, h) }
-        val compact = h < 560.dp
-        timeTv.textSize = if (compact) 46f else 64f
-        dateTv.textSize = if (compact) 14f else 16f
-        if (sr) { timeTv.textSize = if (compact) 47f else 65f; dateTv.textSize = if (compact) 16f else 18f }
-        clockCard.setPadding((22 + FEATHER).dp, (if (compact) 8 else 12).dp + FEATHER.dp, (22 + FEATHER).dp, (if (compact) 10 else 16).dp + FEATHER.dp)
+        clockRoom = Int.MAX_VALUE; clockFit = 1f
+        sizeClock(1f)
+    }
+
+    /** [k] = 1 som vanlig, mindre når skiltet tar av høyden ([fitClock]). */
+    private fun sizeClock(k: Float) {
+        val compact = height < 560.dp
+        timeTv.textSize = (if (compact) 46f else 64f) * k
+        dateTv.textSize = (if (compact) 14f else 16f) * k
+        if (sr) { timeTv.textSize = (if (compact) 47f else 65f) * k; dateTv.textSize = (if (compact) 16f else 18f) * k }
+        (clockIn ?: clockCard).setPadding((22 + FEATHER).dp, ((if (compact) 8 else 12).dp * k).toInt() + FEATHER.dp, (22 + FEATHER).dp, ((if (compact) 10 else 16).dp * k).toInt() + FEATHER.dp)
     }
 
     private fun adaptToAspect(w: Int, h: Int) {
@@ -818,6 +923,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
 
     /** [color] gjelder de frittstående. */
     private fun roundIcon(res: Int, sizeDp: Int, color: Long, click: () -> Unit): View = if (floating) HomeIcon(context, res, 0.51f, color.toInt()).apply {
+        layer = topFaces
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
         icons += this
@@ -831,6 +937,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     }
 
     private fun ctrl(res: Int, sizeDp: Int, click: () -> Unit): View = if (sr) HomeIcon(context, res, 0.565f, 0xFFE4EAF4.toInt(), music = true).apply {
+        layer = barFaces
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
         icons += this
@@ -841,6 +948,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
     }
 
+    /**
+     * En ramme som klipper. I Showroom klipper ikke linjen rundt, så ikonene kan vokse, og da tegner Android hele skjermen på nytt når noe i den
+     * endres. Det som endres mens musikken spiller, ligger derfor i hver sin ramme: da tegnes bare den.
+     */
+    private fun framed(v: View, at: FrameLayout.LayoutParams) = FrameLayout(context).apply { addView(v, at) }
+
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
 
     private fun TextView.shadow() = apply { setShadowLayer(10f, 0f, 2f, 0x99000000.toInt()) }
@@ -848,6 +961,8 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
     companion object {
         /** Høyden på toppstripen. */
         private const val TOP_DP = 56
+        /** Så tett kan to rader favoritter stå. Merket er 42. */
+        private const val ROW_LEAST = 46
         val STATUS_SIZES = floatArrayOf(1f, 1.2f, 1.4f)
         /** 0 = myk mørk flate bak, 1 = tynn mørk kant rundt tegnene. */
         fun statusStyle(ctx: Context) = ctx.prefs().getInt("topStatusStyle", 0).coerceIn(0, 1)

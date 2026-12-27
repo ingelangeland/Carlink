@@ -26,6 +26,17 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
     var keepRight = 0
         set(v) { if (field != v) { field = v; requestLayout() } }
 
+    /** Skiltet der været står: et hjørne øverst til høyre, [cornerWide] bredt og [cornerDeep] dypt. Boksen viker bare hvis den går inn i det. */
+    private var cornerWide = 0
+    private var cornerDeep = 0
+    /** Har den veket, blir den der så lenge det navigeres, så den ikke hopper fram og tilbake når teksten endres. */
+    private var gaveWay = false
+    private var gaveIn = 0
+    fun corner(wide: Int, deep: Int) {
+        if (cornerWide == wide && cornerDeep == deep) return
+        cornerWide = wide; cornerDeep = deep; gaveWay = false; requestLayout()
+    }
+
     /** Showroom: smal, fet skrift i alle linjene, pila i fargen fra coveret, og boksen vokser litt under musa. Classic har ikke noe av dette. */
     private val growth = if (CarLook.showroom(ctx)) Growth(this, 0.04f) else null
     private var arrow = 0
@@ -56,6 +67,7 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
 
     fun show(n: Hub.NavInfo?) {
         visibility = if (n == null) GONE else VISIBLE
+        if (n == null) gaveWay = false
         if (n == null || n == info) return
         val p = parts ?: build()
         if (n.icon !== info?.icon) p.icon.setImageBitmap(n.icon)
@@ -78,9 +90,15 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
         val n = info; val v = parts
         if (n == null || v == null) { setMeasuredDimension(0, 0); return }
         val dm = resources.displayMetrics
-        val column = (MeasureSpec.getSize(widthMeasureSpec) - keepRight).coerceAtLeast(0)
-        val p = NavFit.plan(column, MeasureSpec.getSize(heightMeasureSpec), dm.density, dm.scaledDensity,
+        fun plan(column: Int) = NavFit.plan(column, MeasureSpec.getSize(heightMeasureSpec), dm.density, dm.scaledDensity,
             n.icon != null, n.title, n.text.isNotBlank(), n.sub, this)
+        var column = (MeasureSpec.getSize(widthMeasureSpec) - keepRight).coerceAtLeast(0)
+        var p = plan(column)
+        if (gaveIn != column) { gaveIn = column; gaveWay = false }        // plassen er en annen: regn på nytt
+        if (gaveWay || HomeFit.meets((column + p.width) / 2, p.top, column, cornerWide, cornerDeep)) {
+            gaveWay = true
+            column = (column - cornerWide).coerceAtLeast(0); p = plan(column)
+        }
         plan = p
         v.icon.measure(exactly(p.arrow), exactly(p.row))
         fill(v.title, n.title.trim(), p.titlePx, p.titleLines, p.inner - p.titleX)

@@ -21,6 +21,9 @@ object CarFrames {
         return line.substring(i + 7, end).trim()
     }
 
+    /** Når bilens program skrev linja (logcat -v epoch: sekunder først), i ms. null = uten tid. */
+    fun lineTime(line: String): Long? = line.trimStart().substringBefore(' ').toDoubleOrNull()?.takeIf { it > 0 }?.let { Math.round(it * 1000) }
+
     /** Tallene (heksadesimale); et tall som ikke kan leses blir -1. */
     fun bytes(parts: List<String>): IntArray = IntArray(parts.size) { parts[it].toIntOrNull(16) ?: -1 }
 
@@ -49,8 +52,10 @@ object CarFrames {
     /** En knapp på rattet eller ved joysticken som CarLink ikke kjenner (skrives i loggen, så den kan tas i bruk). */
     fun unknownButton(b: IntArray) = b.size >= 4 && (b[0] == 0x21 && b[2] !in KNOWN_WHEEL || b[0] == 0x22 && b[2] !in KNOWN_STICK)
 
-    /** Legg på (21 02 05 01). */
-    fun hangUp(b: IntArray) = b[0] == 0x21 && b[2] == 0x05 && b[3] == 1
+    /** Legg på (21 02 05 XX): 1 = ned, 0 = sluppet. Hva XX er mens knappen holdes, er ikke kjent ennå. null = en annen melding. */
+    fun hangUpValue(b: IntArray): Int? = if (b[0] == 0x21 && b[2] == 0x05) b[3] else null
+    /** Legg på trykket ned (21 02 05 01). */
+    fun hangUp(b: IntArray) = hangUpValue(b) == 1
     /** Svar (21 02 04 01). */
     fun answer(b: IntArray) = b[0] == 0x21 && b[2] == 0x04 && b[3] == 1
 
@@ -73,6 +78,10 @@ object CarFrames {
     /** 51 08 ?? XX: girspaken. 0 = ikke en slik melding (eller en ukjent stilling). */
     fun gear(b: IntArray): Int = if (b[0] == 0x51 && b[1] == 8 && (b[3] == GEAR_P || b[3] == GEAR_R || b[3] == GEAR_N || b[3] == GEAR_D)) b[3] else 0
     fun gearName(g: Int): String = when (g) { GEAR_P -> "P"; GEAR_R -> "R"; GEAR_N -> "N"; GEAR_D -> "D"; else -> "?" }
+    /** 51 08 ?? ?? ?? ?? XX: bit 0 er bremsepedalen (bekreftet i bilen 27. desember 2026). null = ikke en slik melding. */
+    fun brake(b: IntArray): Boolean? = if (b[0] == 0x51 && b[1] == 8 && b.size >= 7 && b[6] >= 0) b[6] and 1 != 0 else null
+    /** 24 02 XX: rattvinkelen til ryggelinjene. Kommer når rattet flyttes, og i R uansett minst hvert 2,14 s (45 av 45 rygginger 20.–27. desember 2026). */
+    fun steering(b: IntArray): Boolean = b[0] == 0x24 && b[1] == 2
     /** 0a 04 XX: bilens eget reverssignal er 0x40 i XX (e0 = revers, a0 = ikke). null = ikke en slik melding. */
     fun reverseSignal(b: IntArray): Boolean? = if (b[0] == 0x0a && b[1] == 4 && b[2] >= 0) b[2] and 0x40 != 0 else null
 }

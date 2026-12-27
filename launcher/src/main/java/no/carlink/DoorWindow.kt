@@ -60,9 +60,12 @@ object Doors {
 /** Varsel midt på skjermen når en dør eller bagasjeluken er åpen: bilen til venstre, teksten til høyre. */
 class DoorWindow(service: Context, private val wm: WindowManager, private val layer: () -> FrameLayout? = { null }) {
     private val base = service
-    private val ctx = UiScale.wrap(service)
+    /** Tekststørrelsen leses på nytt hver gang varselet bygges. */
+    private var ctx = UiScale.wrap(service)
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
+    /** Er dørmeldingen (kortet eller stripen) på skjermen nå? */
+    val showing get() = view != null
     /** Det mørke laget bak kortet. */
     private var dim: View? = null
     private companion object { const val FADE = 400L }
@@ -100,6 +103,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
     /** Under rygging: en smal stripe øverst, uten å gjøre skjermen mørkere, så ryggekameraet er fritt. Står til du er ferdig. */
     private fun showStrip(added: () -> Unit) {
         hideView(now = true)
+        ctx = UiScale.fresh(base, ctx)
         val sr = CarLook.showroom(ctx)
         val bar = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
@@ -147,6 +151,7 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
 
     @SuppressLint("ClickableViewAccessibility")
     private fun add(w: Int, h: Int, added: () -> Unit) {
+        ctx = UiScale.fresh(base, ctx)
         val card = FrameLayout(ctx).apply { setOnClickListener { hide() } }
         val fill = FrameLayout.LayoutParams.MATCH_PARENT
         // Mørkt felt uten ramme, like mørkt bak teksten som bak bilen, som toner ut i dempingen rundt

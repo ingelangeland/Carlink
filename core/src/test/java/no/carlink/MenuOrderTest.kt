@@ -11,12 +11,13 @@ class MenuOrderTest {
     private val pairs = listOf(
         "Brightness" to ("Automatic brightness" to "Dim in tunnels"), "Brightness" to ("Daytime brightness" to "Night brightness"), "Brightness" to ("Evening dimming starts" to "Morning full brightness"),
         "Brightness" to ("Evening dimming curve" to "Morning brightening curve"), "Look" to ("Theme" to "Album cover dimming"), "Look" to ("Top icons" to "Top icon colours"), "Look" to ("Top icon size" to "Battery and weather size"),
-        "Look" to ("Top icon background" to "Battery, weather and sign background"), "Pointer" to ("Pointer size" to "Faster pointer"),
+        "Look" to ("Top icon background" to "Battery, weather and sign background"), "Pointer" to ("Snap to buttons" to "Light up the nearest button"), "Pointer" to ("Pointer size" to "Faster pointer"),
         "Pointer" to ("Sideways notch correction" to "Up/down direction"), "Pointer" to ("Button sound" to "Button sound volume"), "Speed limit" to ("Speed limit sign" to "Saved road data"),
         "Speed limit" to ("Sign position" to "Sign size"), "Speed limit" to ("Speeding warning" to "Warning starts at"), "Car screen" to ("Start-up picture" to "Car's own start-up screen"),
         "Car screen" to ("Climate pop-up" to "Door warning style"), "Car screen" to ("My car pictures" to "Car's side panel"),
         "Car buttons" to ("Home closes all windows" to "Menu button goes back"), "Car buttons" to ("Menu button – one press" to "Home button – one press"),
         "Car buttons" to ("Menu button – two presses" to "Home button – two presses"), "Car buttons" to ("Menu button – hold" to "Home button – hold"),
+        "Car buttons" to ("Hang up button – two presses" to "Hang up button – hold"),
         "Connection" to ("Faster Wi-Fi connection" to "Reset Wi-Fi learning"), "Connection" to ("Pair new Bluetooth phone" to "Bluetooth settings"),
         "Connection" to ("Reconnect phone" to "Block tracking by screen maker"))
 

@@ -50,4 +50,10 @@ class MenuListTest {
         // Bytte øverst: fra den gamle sidens plass til den nyes
         m.jump(listOf(3, 0)); m.press(1, 2); assertEquals(200f, m.scrolled({ 0f }, 200f), 0f); m.at(1f); assertEquals(0f, m.scrolled({ 0f }, 200f), 0f)
     }
+
+    @Test fun `the line under a row stays with its own row when they are close`() {
+        for (g in listOf(6.9f, 9f, 16f, Float.MAX_VALUE)) assertEquals(7f, MenuList.line(g), 0f)          // som før
+        assertEquals(2.5f, MenuList.line(2f), 0f)
+        for (g in 0..160) assertTrue(MenuList.line(g / 10f) <= g / 10f + 0.5f)
+    }
 }

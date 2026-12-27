@@ -49,8 +49,8 @@ object ReverseRules {
  *  - inn i revers: kameraprogrammet, som før
  *  - ut: med en gang giret er ute av R (eier, 26. desember 2026, PLAN 2.41), når begge er sett «på» i denne ryggingen og signalet er kjent –
  *    uten det finnes ingen sikring. Ellers når kameraprogrammet sier det
- *  - sikring mot én feil girmelding (bilen sender bare én per skift): er signalet på [RESCUE_MS] etter turen tilbake ([overdue]), eller går det av
- *    og på, vises kameraet igjen. Høyst én gang per tur ut av R. Så går CarLink tilbake når signalet er av eller giret sier ute av R en gang til
+ *  - sikring mot en feil eller tapt girmelding: kan bilen være i R mens signalet er på ([overdue], [ReverseBeat]), eller går signalet av og på,
+ *    vises kameraet igjen. Høyst én gang per tur ut av R. Så går CarLink tilbake når signalet er av eller giret sier ute av R en gang til
  *  - tilbake i R (gir eller signal) før kameraprogrammet har sagt «ute»: kameraet åpnes med en gang
  *  - kameraprogrammet sier «ute» mens giret eller signalet sier R: kameraet står
  * Uten Android og uten tider ([overdue] kalles utenfra): bare rekkefølgen teller. Bare på skjermtråden.
@@ -76,6 +76,8 @@ class ReverseFlow {
     private var sawOn = false
     /** Tilbake på girets ord mens signalet ennå sier R: [overdue] skal spørres om [RESCUE_MS]. */
     var watch = false; private set
+    /** Giret har sagt «ute av R» to ganger etter hverandre. Bilen sender giret på nytt når bremsen endrer seg: da er den første bekreftet. */
+    var sure = false; private set
     /** Sikringen er brukt siden giret sist sa R. */
     private var rescued = false
     /** Kameraet står fordi sikringen hentet det: da trengs giret meldt en gang til (også uendret), eller signalet av. */
@@ -108,6 +110,7 @@ class ReverseFlow {
         gear = g
         if (g == CarFrames.GEAR_R) rescued = false
         else if (g != 0 && rescue) return back()                  // ute av R, meldt for andre gang
+        else if (g != 0 && !active && watch) sure = true
         return car(false)
     }
 
@@ -118,8 +121,15 @@ class ReverseFlow {
         return car(turnedOn)
     }
 
-    /** [RESCUE_MS] er gått siden CarLink kom tilbake på girets ord. Er signalet fortsatt på, var girmeldingen kanskje feil: kameraet fram. */
-    fun overdue(): Do = if (!active && watch && signal == true) reopen(true) else Do.NOTHING
+    /**
+     * Minst [RESCUE_MS] er gått siden CarLink kom tilbake på girets ord, og signalet er fortsatt på. Det kan henge (inntil 4,8 s): med foten på
+     * bremsen ([brake] true) venter vi til [LONGEST_MS]. Slippes den, sender bilen giret på nytt – R henter kameraet, noe annet er [sure].
+     */
+    fun overdue(brake: Boolean?, since: Long): Do =
+        if (!active && watch && signal == true && !sure && (brake != true || since >= LONGEST_MS)) reopen(true) else Do.NOTHING
+
+    /** [ReverseBeat] sier at bilen sender som i R. Gjelder også når giret er [sure]: en ny R-melding kan ha falt bort siden. */
+    fun beats(): Do = if (!active && watch && signal == true) reopen(true) else Do.NOTHING
 
     /** Ingen meldinger fra bilen lenger: girspaken og signalet kan ikke stoles på, og kameraprogrammet bestemmer alene. */
     fun carSilent(): Do {
@@ -133,7 +143,7 @@ class ReverseFlow {
 
     /** Tilbake til CarLink. Har kameraprogrammet ikke sagt «ute» ennå, er vi tidlig ute. */
     private fun back(): Do {
-        active = false; early = camera; watch = signal == true && !rescued
+        active = false; early = camera; watch = signal == true && !rescued; sure = false
         return if (early) Do.BACK_EARLY else Do.BACK
     }
 
@@ -160,8 +170,35 @@ class ReverseFlow {
     }
 
     companion object {
-        /** Signalet går av 0,2–1,1 s etter giret (33 skift 20.–26. desember 2026, ett på 4,0 s). */
+        /** Signalet går vanligvis av 0,2–1,5 s etter giret. */
         const val RESCUE_MS = 1500L
+        /** Signalet har hengt inntil 4,8 s med bilen i P (27. desember 2026 11:49:34). Mer enn 8 s er ukjent: da er kameraet tryggest. */
+        const val LONGEST_MS = 8000L
+        /** Så ofte spørres [overdue] etter [RESCUE_MS]. */
+        const val AGAIN_MS = 500L
+    }
+}
+
+/**
+ * Er bilen i R selv om giret sier noe annet? I R sender den rattvinkelen minst hvert 2,14 s, også når rattet står stille; ellers bare når rattet
+ * flyttes og hvert 17. s. Etter turen ut av R kom det høyst to til, innen 0,44 s, og siden ingen rekke (45 av 45 skift, også når signalet hang).
+ */
+class ReverseBeat {
+    private var leftAt = 0L
+    private var from = -1L
+    private var last = -1L
+    fun left(now: Long) { leftAt = now; from = -1L }
+    /** En melding om rattvinkelen. true når det er en rekke av dem: minst [SPAN_MS] uten opphold. */
+    fun beat(now: Long): Boolean {
+        if (now - leftAt < SETTLE_MS) return false
+        if (from < 0 || now - last > GAP_MS) from = now
+        last = now
+        return now - from >= SPAN_MS
+    }
+    companion object {
+        const val SETTLE_MS = 500L
+        const val GAP_MS = 2300L
+        const val SPAN_MS = 1000L
     }
 }
 
@@ -236,5 +273,87 @@ class ReverseBlack {
     companion object {
         const val MAX_MS = 1000L
         const val FADE_MS = 200L
+    }
+}
+
+/**
+ * Den svarte flaten på vei INN i revers (eier, 26. desember 2026): dekker glimtet av fabrikkens hjemmeskjerm og bilens system til ryggekameraet er
+ * framme. Bare mens bilen holdes på bremsen, og aldri lenger enn [LIMIT_MS]. Lesetråden sier fra om bremsen, giret og signalet direkte ([car]),
+ * så flaten kan tas bort selv om skjermtråden er opptatt.
+ */
+class CameraBlack {
+    @get:Synchronized var black = false; private set
+    private var shownAt = 0L
+    private var brakeOn: Boolean? = null
+    private var brakeAt = 0L
+    private var signal: Boolean? = null
+    private var gear = 0
+    /** Signalet gikk fra av til på, og er ikke brukt ennå. */
+    private var onAt = -1L
+    /** Forrige gang meldte kameraet seg aldri: ingen ny flate før det er sett, eller [PAUSE_MS] er gått. */
+    private var missedAt = -1L
+
+    /**
+     * En melding fra bilen (lesetråden). [gear] 0, [on] null, [brake] null = står ikke i meldingen. [late]: for gammel til å stole på.
+     * Gir grunnen når flaten dekker noe nå og må bort straks, ellers null.
+     */
+    @Synchronized fun car(gear: Int, on: Boolean?, brake: Boolean?, late: Boolean, now: Long): String? {
+        if (brake != null) { brakeOn = if (late) null else brake; brakeAt = now }
+        if (on != null) {
+            onAt = if (on && signal == false && !late) now else if (!on) -1L else onAt
+            signal = if (late) null else on
+        }
+        if (gear != 0) this.gear = gear
+        val why = when {
+            brake != null && brakeOn != true -> "the brake being released"
+            gear != 0 && gear != CarFrames.GEAR_R -> "the gear not being in R"
+            on == false -> "the reverse signal going off"
+            else -> return null
+        }
+        return if (away()) why else null
+    }
+
+    /** Til loggen. */
+    @Synchronized fun brake(now: Long): String = when {
+        brakeOn == null -> "unknown"
+        now - brakeAt > BRAKE_MS -> "too old (${(now - brakeAt) / 1000} s)"
+        else -> "${if (brakeOn == true) "on" else "off"} (${now - brakeAt} ms old)"
+    }
+
+    /**
+     * Skjermtråden: vis flaten nå? [opening]: CarLink åpner kameraet selv i dette øyeblikket. Ellers må signalet nettopp ha gått på: er skjermtråden
+     * sen, er kameraet snart framme uansett.
+     */
+    @Synchronized fun show(opening: Boolean, now: Long): Boolean {
+        val fresh = onAt >= 0 && now - onAt <= FRESH_MS
+        if (!opening) onAt = -1L
+        if (black || !opening && !fresh) return false
+        if (gear != CarFrames.GEAR_R && signal != true) return false      // bilen er alt ute av R igjen: skjermtråden var sen
+        if (brakeOn != true || now - brakeAt > BRAKE_MS) return false
+        if (missedAt >= 0 && now - missedAt < PAUSE_MS) return false
+        black = true; shownAt = now
+        return true
+    }
+
+    /** Bilens vindu er meldt. Gir true når flaten skal bort om [SETTLE_MS]. */
+    @Synchronized fun camera(): Boolean { missedAt = -1L; return black }
+    /** Tidsgrensen, uansett hva som ellers skjer. */
+    @Synchronized fun expired(now: Long): Boolean {
+        if (!black || now - shownAt < LIMIT_MS) return false
+        black = false; missedAt = now
+        return true
+    }
+    /** Bort nå. Gir true når den dekket noe. */
+    @Synchronized fun away(): Boolean = black.also { black = false }
+
+    companion object {
+        /** Flaten tas ned da: det siste bildet er borte før 0,8 s, som er grensen eieren har fått. */
+        const val LIMIT_MS = 750L
+        /** Bilens oppstartsbilde toner bort 4–56 ms etter at vinduet er meldt (33 av 36 åpninger 22.–26. desember 2026). */
+        const val SETTLE_MS = 40L
+        /** 51 sendes ved hver endring og gjentas hvert 17. sekund (lengst 17,05 s av 481): eldre enn dette mangler det en melding. */
+        const val BRAKE_MS = 18_000L
+        const val FRESH_MS = 150L
+        const val PAUSE_MS = 5000L
     }
 }

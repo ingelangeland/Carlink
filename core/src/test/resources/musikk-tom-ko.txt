@@ -1,0 +1,118 @@
+# 12-22 13:59:32.542 start
+12-22 13:59:09.120 APP YT.mlplayer: MedialibPlayer.stopVideo(), STOPPAGE_DIRECTOR_RESET_INTERNALLY
+12-22 13:59:09.120 APP YT.mlplayer: MedialibPlayerEvents[49].onStopped()
+12-22 13:59:09.125 APP YT.mlplayer: MedialibPlayer.stopVideo(), STOPPAGE_DIRECTOR_RESET_INTERNALLY
+12-22 13:59:09.136 APP YT.mlplayer: MedialibPlayer.loadOnesieVideo(
+12-22 13:59:09.178 APP YT.mlplayer: MedialibPlayer.loadVideo(
+12-22 13:59:09.184 APP YT.mlplayer: MedialibPlayerEvents[42].onPreparing()
+12-22 13:59:09.205 APP YT.mlplayer: MedialibPlayerEvents[42].onBuffering()
+12-22 13:59:09.881 APP YT.mlplayer: MedialibPlayerEvents[42].onPlaying(
+12-22 13:59:39.610 READY
+12-22 13:59:39.616 PLAY
+12-22 13:59:39.776 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 13:59:41.629 PLAY
+12-22 13:59:41.637 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 13:59:41.638 APP QueueRestorationCtlr: Queue is already being restored.
+12-22 13:59:43.428 APP QueueRestorationCtlr: Restoration successful
+12-22 13:59:43.634 PLAY
+12-22 14:46:20.638 OPENED
+12-22 14:46:21.105 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:46:21.454 APP YT.mlplayer: MedialibPlayer.loadOnesieVideo(
+12-22 14:46:22.884 PLAY
+12-22 14:46:24.901 PLAY
+12-22 14:46:26.003 APP YT.mlplayer: MedialibPlayer.loadVideo(
+12-22 14:46:26.016 APP YT.mlplayer: MedialibPlayerEvents[40].onPreparing()
+12-22 14:46:26.074 APP YT.mlplayer: MedialibPlayerEvents[40].onBuffering()
+12-22 14:46:26.390 APP QueueRestorationCtlr: QueueRestorationController onFailure ()
+12-22 14:46:26.552 APP QueueRestorationCtlr: restore(START_PAUSED)
+12-22 14:46:26.552 APP QueueRestorationCtlr: restoreFromHomepage
+12-22 14:46:26.589 APP YT.mlplayer: MedialibPlayerEvents[40].onPlaying(
+12-22 14:46:28.477 APP YT.mlplayer: MedialibPlayer.stopVideo(), STOPPAGE_DIRECTOR_RESET_INTERNALLY
+12-22 14:46:28.478 APP YT.mlplayer: MedialibPlayerEvents[40].onStopped()
+12-22 14:46:28.492 APP YT.mlplayer: MedialibPlayer.stopVideo(), STOPPAGE_DIRECTOR_RESET_INTERNALLY
+12-22 14:46:28.506 APP YT.mlplayer: MedialibPlayer.stopVideo(), STOPPAGE_DIRECTOR_RESET_INTERNALLY
+12-22 14:46:28.923 PLAY
+12-22 14:46:29.045 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:46:29.146 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:46:29.192 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:46:29.267 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:46:30.942 PLAY
+12-22 14:46:32.967 PLAY
+12-22 14:46:32.969 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:46:32.974 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:46:34.981 PLAY
+12-22 14:46:36.007 GAVE-UP
+# 12-22 14:47:28.716 phone connected
+12-22 14:47:04.424 APP QueueRestorationCtlr: restoreFromHomepage
+12-22 14:47:28.736 READY
+12-22 14:47:28.740 PLAY
+12-22 14:47:28.743 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:28.746 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:30.777 PLAY
+12-22 14:47:32.816 PLAY
+12-22 14:47:32.819 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:32.824 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:37.395 PLAY
+12-22 14:47:39.488 PLAY
+12-22 14:47:39.494 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:39.499 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:41.523 PLAY
+12-22 14:47:43.578 PLAY
+12-22 14:47:43.583 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:43.587 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:45.614 PLAY
+12-22 14:47:47.686 PLAY
+12-22 14:47:47.689 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:47.692 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:49.717 PLAY
+12-22 14:47:51.767 PLAY
+12-22 14:47:51.771 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:51.775 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:53.798 PLAY
+12-22 14:47:55.820 PLAY
+12-22 14:47:55.823 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:47:55.825 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:47:57.850 OPENED
+12-22 14:47:58.194 APP QueueRestorationCtlr: restoreFromHomepage
+12-22 14:47:59.933 PLAY
+12-22 14:48:01.947 PLAY
+12-22 14:48:01.951 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:48:01.956 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:48:03.967 PLAY
+12-22 14:48:05.997 PLAY
+12-22 14:48:06.000 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:48:06.005 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:48:08.016 PLAY
+12-22 14:48:10.049 PLAY
+12-22 14:48:10.053 APP QueueRestorationCtlr: restore(START_PLAYING)
+12-22 14:48:10.059 APP QueueRestorationCtlr: Succeeded in fetching persisted queue but queue was empty
+12-22 14:48:12.064 PLAY
+12-22 14:48:13.079 GAVE-UP
+# 12-22 14:50:57.717 you pressed play
+12-22 14:50:57.720 READY
+12-22 14:50:57.726 PLAY
+12-22 14:50:59.736 PLAY
+12-22 14:51:01.782 PLAY
+12-22 14:51:02.798 OPENED
+12-22 14:51:04.836 PLAY
+12-22 14:51:06.863 PLAY
+12-22 14:51:08.879 PLAY
+12-22 14:51:10.899 PLAY
+12-22 14:51:12.914 PLAY
+12-22 14:51:14.930 PLAY
+12-22 14:51:16.946 PLAY
+12-22 14:51:17.959 GAVE-UP
+# 12-22 14:51:28.079 you pressed play
+12-22 14:51:28.082 READY
+12-22 14:51:28.088 PLAY
+12-22 14:51:30.100 PLAY
+12-22 14:51:32.157 PLAY
+12-22 14:51:33.164 OPENED
+12-22 14:51:35.210 PLAY
+12-22 14:51:37.230 PLAY
+12-22 14:51:39.267 PLAY
+12-22 14:51:41.301 PLAY
+12-22 14:51:43.354 PLAY
+12-22 14:51:45.380 PLAY
+12-22 14:51:47.399 PLAY
+12-22 14:51:48.409 GAVE-UP

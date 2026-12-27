@@ -3,7 +3,9 @@ package no.carlink
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 
@@ -56,4 +58,18 @@ class StillIcon(ctx: Context) : ImageView(ctx), Hover.Target {
     override fun onAttachedToWindow() { super.onAttachedToWindow(); growth.attached() }
     override fun onDetachedFromWindow() { growth.detached(); super.onDetachedFromWindow() }
     override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); if (v != VISIBLE) Hover.gone(this) }
+}
+
+/**
+ * Sangen og artisten i musikklinjen i Showroom. [text] vokser fra venstre og har [air] over og under seg til skyggene. Trykkflaten [tap] er bare det som
+ * står i den, og står stille.
+ */
+@SuppressLint("ViewConstructor")
+class StillText(ctx: Context, private val text: View, private val air: Int) : FrameLayout(ctx) {
+    val tap = StillTap(ctx) { hot -> text.pivotX = 0f; text.pivotY = text.height / 2f; text.scaleX = 1 + 0.05f * hot; text.scaleY = text.scaleX }
+    init {
+        addView(text, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL).apply { topMargin = -air; bottomMargin = -air })
+        addView(tap, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+    }
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); tap.layout(text.left, text.top + air, text.right, text.bottom - air) }
 }

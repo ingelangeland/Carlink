@@ -103,7 +103,7 @@ open class JoyMouseService : AccessibilityService() {
     private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "joyMouse" || key == "joyInvertY" || key == "pointer" || key == "carHomeOnly" || key == "phoneBlock" || key == "phoneUiStay" || key == "showBars" || key == "doorCard" || key == "replaceFactoryHome" ||
             MenuButton.Press.entries.any { it.key == key }) main.post { apply() }
-        else if (key == MagnetPointer.WAY || key == MagnetPointer.STRENGTH) { main.removeCallbacks(smartSetup); main.postDelayed(smartSetup, 200) }
+        else if (key == LightMagnet.KEY) main.post { lightSetup() }
     }
 
     override fun onServiceConnected() {
@@ -163,6 +163,7 @@ open class JoyMouseService : AccessibilityService() {
         callWindow = CallWindow(this, wm!!) { overlay as? FrameLayout }
         noiseCover = NoiseCover(this, wm!!)
         backCover = BlackCover(this, wm!!, main)
+        cameraCover = CameraCover(this, wm!!)
         doorWindow = DoorWindow(this, wm!!) { overlay as? FrameLayout }
         notifWindow = NotifWindow(this, wm!!)
         Hub.clockChanged = { main.post { Brightness.tick(this) } }
@@ -199,6 +200,7 @@ open class JoyMouseService : AccessibilityService() {
         doorWindow?.hide(now = true); doorWindow = null
         noiseCover?.hide(); noiseCover = null
         backCover?.release(); backCover = null
+        cameraCover?.release(); cameraCover = null
         uncover()
         magnetThread?.quitSafely(); magnetThread = null; magnet = null
         tapThread?.quitSafely(); tapThread = null; tapCheck = null
@@ -389,8 +391,8 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop()
-            markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUps.forget()
+            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
+            markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -430,6 +432,7 @@ open class JoyMouseService : AccessibilityService() {
                 if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
             }
             if (ownLayer && top != null && top != packageName) return
+            if (pkg == CAR_SYSTEM) cameraCover?.camera()
             if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
@@ -619,7 +622,7 @@ open class JoyMouseService : AccessibilityService() {
     /** Scrolleknappen (0x32 opp / 0x33 ned) og Hjem (0x34: 1 ned, 2 holdes, 0 slipp). */
     private fun onCarButton(code: Int, state: Int) {
         if (code == 0x34 && phoneWindow?.isOpen == true) main.post { phoneWindow?.close() }
-        if (state == 1 && (code == 0x34 || code == 0x2a)) main.removeCallbacks(phoneLater)     // Hjem og Meny gjelder det siste du ba om
+        if (state == 1 && (code == 0x34 || code == 0x2a)) { main.removeCallbacks(phoneLater); main.post { hangUp.otherButton() } }     // Hjem og Meny gjelder det siste du ba om
         val now = SystemClock.elapsedRealtime()
         Hub.userActiveAt = now
         when (code) {
@@ -633,7 +636,7 @@ open class JoyMouseService : AccessibilityService() {
             }
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
             0x34 -> { homeKeyAt = now; main.post {
-                if (state == 1) { recent.add(now, "Home"); markWindow?.close(MarkSession.End.HOME) }
+                if (state == 1) { recent.add(now, "Home"); lightEnd("Home"); markWindow?.close(MarkSession.End.HOME) }
                 if (!wakePress(0x34, state)) { if (state == 1) { homeInReverse = reverseNow; homeInTail = flow.early && Reversing.camera; homeClosesWindows() }; homeButton.on(state) }
             } }
         }
@@ -696,6 +699,7 @@ open class JoyMouseService : AccessibilityService() {
         val now = SystemClock.uptimeMillis()
         if (now - backAt < 250) return
         backAt = now; noFocusUntil = now + 350
+        lightEnd("went back")
         main.removeCallbacks(dropFocus)
         if (!keyFocus) { performGlobalAction(GLOBAL_ACTION_BACK); return }
         setKeyFocus(false)
@@ -816,7 +820,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun showDoors(opened: Int, reversing: Boolean) {
         if (doorMask <= 0 || !Doors.on(this)) return
-        backCover?.away("the door message")
+        backCover?.away("the door message"); cameraCover?.away("the door message")
         doorWindow?.show(doorMask, opened, reversing) { if (overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() } }
     }
 
@@ -835,8 +839,10 @@ open class JoyMouseService : AccessibilityService() {
     // Siste gir og reverssignal på lesetråden: bare endringer sendes til skjermtråden
     private var lastGear = 0
     private var lastSignal: Boolean? = null
-    /** Sikringen viser kameraet: da skal også et uendret gir (det gjentas hvert 17. sekund) til skjermtråden. */
+    /** Sikringen passer på eller viser kameraet: da skal også et uendret gir (sendes når bremsen endres og hvert 17. sekund) til skjermtråden. */
     @Volatile private var gearRepeats = false
+    /** Bremsepedalen i siste melding. null = ukjent. */
+    @Volatile private var brake: Boolean? = null
 
     /** Ett trykk på Hjem i bilens eget bilde. Kameraet dekkes aldri: rygges det fortsatt, huskes trykket. */
     private fun homeWhileReversing() {
@@ -879,21 +885,41 @@ open class JoyMouseService : AccessibilityService() {
     private fun doorsAfterReverse() { if (doorWindow?.strip == true) { if (doorMask > 0) showDoors(0, false) else doorWindow?.hide() } }
 
     private fun signalSays(on: Boolean, at: Long, late: Boolean) {
+        if (on) blackUntilCamera(opening = false)          // kameraprogrammet åpner det selv nå
         reverseTrace.signal(on, at)?.let { AppLog.i("app", it) }
         reverseDo(flow.signal(if (late && !on) null else on), "the reverse signal")
     }
 
-    /** Sikringen mot én feil girmelding (PLAN 2.41): er reverssignalet fortsatt på 1,5 s etter turen tilbake, vises kameraet igjen. */
-    private val gearWrong = Runnable { if (started && !Hub.parked.value) reverseDo(flow.overdue(), "the check after ${ReverseFlow.RESCUE_MS} ms") }
+    /** Sikringen mot en feil eller tapt girmelding: er reverssignalet fortsatt på etter turen tilbake, og kan bilen være i R, vises kameraet igjen. */
+    private val gearWrong = object : Runnable {
+        override fun run() {
+            if (!started || Hub.parked.value || !flow.watch || flow.active || flow.sure) return
+            val since = SystemClock.elapsedRealtime() - gearLeftAt
+            val on = brake
+            val d = flow.overdue(on, since)
+            if (d == ReverseFlow.Do.NOTHING) main.postDelayed(this, ReverseFlow.AGAIN_MS)
+            else reverseDo(d, "the check after $since ms, brake ${if (on == null) "unknown" else if (on) "on" else "off"}")
+        }
+    }
+    private var gearLeftAt = 0L
+    private val beat = ReverseBeat()
+    /** Rattvinkelen, mens sikringen passer på. */
+    private fun steeringSays(at: Long) {
+        if (flow.watch && !flow.active && beat.beat(at)) reverseDo(flow.beats(), "the steering messages the car sends in R")
+    }
 
     /** [by]: hva som utløste det, til loggen. */
     private fun reverseDo(d: ReverseFlow.Do, by: String = "the camera program") {
         // Først av alt: ingenting svart over kameraet
         if (d == ReverseFlow.Do.BEGIN || d == ReverseFlow.Do.REOPEN || d == ReverseFlow.Do.KEEP) backCover?.reverse()
+        if (d == ReverseFlow.Do.BACK || d == ReverseFlow.Do.BACK_EARLY) cameraCover?.away("the car being out of reverse")
         Reversing.held = flow.held
-        gearRepeats = flow.rescue
+        gearRepeats = flow.rescue || flow.watch
         if (d != ReverseFlow.Do.NOTHING) main.removeCallbacks(gearWrong)
-        if (d != ReverseFlow.Do.NOTHING && flow.watch) main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
+        if (d != ReverseFlow.Do.NOTHING && flow.watch) {
+            gearLeftAt = SystemClock.elapsedRealtime(); beat.left(gearLeftAt)
+            main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
+        }
         when (d) {
             ReverseFlow.Do.NOTHING -> Unit
             ReverseFlow.Do.BEGIN -> reverseChanged(true)
@@ -921,6 +947,13 @@ open class JoyMouseService : AccessibilityService() {
     @Volatile private var backCover: BlackCover? = null
     /** Bare når CarLink selv hentes, og ikke når en samtale eller en åpen dør alt vises der: de skal aldri dekkes. */
     private fun blackUntilCarLink() { if (!callShown && !(doorMask > 0 && Doors.on(this))) backCover?.show() }
+    /** Svart fra reverssignalet til ryggekameraet er framme. */
+    @Volatile private var cameraCover: CameraCover? = null
+    /** Ikke når bilens bilde alt står der, mens bilens startbilde vises, med svart skjerm, eller når en samtale eller en åpen dør vises: de skal aldri dekkes. */
+    private fun blackUntilCamera(opening: Boolean) {
+        if (currentPkg == CAR_SYSTEM || SystemClock.elapsedRealtime() < Hub.introUntil || Hub.parked.value || black != null || callShown || doorMask > 0 && Doors.on(this)) return
+        cameraCover?.show(opening)
+    }
     /** Støyen øverst i ryggebildet (PLAN 2.40): spørres når ryggingen eller appen som er framme, endrer seg. */
     private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, currentPkg == CAR_SYSTEM) }
 
@@ -949,6 +982,7 @@ open class JoyMouseService : AccessibilityService() {
         fun start() = runCatching { startActivity(intent!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
             .onFailure { AppLog.w("app", "could not open the camera: $it") }
         start()
+        blackUntilCamera(opening = true)          // etter åpningen: kameraet skal aldri vente på den
         cameraCheck?.let { main.removeCallbacks(it) }
         val check = Runnable {
             cameraCheck = null
@@ -979,7 +1013,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun reverseChanged(on: Boolean, by: String = "", again: Boolean = false) {
         callWindow?.reversing = on
         if (on) phoneWindow?.close(now = true)
-        if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUps.forget() }
+        if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUp.forget() }
         if (on) notifWindow?.hide()
         if (on) {
             uncover()
@@ -1040,34 +1074,53 @@ open class JoyMouseService : AccessibilityService() {
     @Volatile private var carCallEndedAt = -1_000_000L
 
     /**
-     * Legg på-knappen på rattet når du ikke er i en samtale: åpner og lukker favoritter og siste samtaler (samme som telefonikonet).
-     * Ringer det, er du i en samtale eller la du nettopp på, gjør bilen bare det den alltid har gjort.
+     * Legg på-knappen på rattet når du ikke er i en samtale: ett trykk åpner og lukker favoritter og siste samtaler (samme som
+     * telefonikonet), to trykk og hold velges i Settings → Joystick → Car buttons (HangUpWheel, PLAN 2.45). Ringer det, er du i en
+     * samtale eller la du nettopp på, gjør bilen bare det den alltid har gjort.
      */
-    private fun wheelPhone(f: MarkFacts) {
-        markWindow?.takeIf { it.isOpen }?.let { m ->
-            if (MarkRules.hangUpCloses(m.openedBy, f.at)) m.close(MarkSession.End.HANG_UP)
-            hangUps.forget()
-            return
-        }
-        main.removeCallbacks(phoneLater)
-        if (hangUpStopped()) { hangUps.forget(); return }
-        val afterCall = f.at - carCallEndedAt < 2500
-        val p = hangUps.press(f.at, justAfterCall = afterCall)
-        p.gapMs?.let { AppLog.i("buttons", "hang-up pair: $it ms") }
-        when (HangUpMenu.next(false, p.double, phoneMenuShown(), afterCall)) {
-            HangUpMenu.Do.WRONG -> somethingWrong(f, p.gapMs ?: 0)
-            HangUpMenu.Do.TOGGLE -> phoneMenu()
-            HangUpMenu.Do.OPEN_LATER -> if (CarPhone.phoneOn(this)) main.postDelayed(phoneLater, HangUpMenu.left(f.at, SystemClock.elapsedRealtime()))
-            HangUpMenu.Do.NOTHING -> Unit
-        }
+    private val hangUpHost = object : HangUpWheel.Host {
+        override fun now() = SystemClock.elapsedRealtime()
+        override fun twoSet() = MenuButton.get(this@JoyMouseService, MenuButton.Press.HANGUP_DOUBLE) != "none"
+        override fun holdSet() = MenuButton.get(this@JoyMouseService, MenuButton.Press.HANGUP_LONG) != "none"
+        override fun stopped() = hangUpStopped()
+        override fun afterCall(at: Long) = at - carCallEndedAt < 2500
+        override fun menuOpen() = phoneMenuShown()
+        override fun markOpen() = markWindow?.isOpen == true
+        override fun closeMark(at: Long) { markWindow?.takeIf { it.isOpen && MarkRules.hangUpCloses(it.openedBy, at) }?.close(MarkSession.End.HANG_UP) }
+        override fun phoneOn() = CarPhone.phoneOn(this@JoyMouseService)
+        override fun toggleMenu() = phoneMenu()
+        override fun menuIn(ms: Long) { main.postDelayed(phoneLater, ms) }
+        override fun cancelMenu() = main.removeCallbacks(phoneLater)
+        override fun limitIn(ms: Long) { main.postDelayed(hangUpLimit, ms) }
+        override fun cancelLimit() = main.removeCallbacks(hangUpLimit)
+        override fun two(f: MarkFacts, gapMs: Long) = hangUpRun(MenuButton.Press.HANGUP_DOUBLE, f, "gap $gapMs ms")
+        override fun hold(f: MarkFacts, heldMs: Long) = hangUpRun(MenuButton.Press.HANGUP_LONG, f, "held $heldMs ms")
+        override fun log(text: String) = AppLog.i("buttons", text)
+    }
+    private val hangUp: HangUpWheel = HangUpWheel(hangUpHost)
+    private val hangUpLimit: Runnable = Runnable { hangUp.limitTimer() }
+
+    /** To trykk eller hold på Legg på: det som er valgt. Telefonmenyen, om den er åpen, lukkes først. */
+    private fun hangUpRun(p: MenuButton.Press, f: MarkFacts, how: String) {
+        val v = MenuButton.get(this, p)
+        if (v == MenuButton.WRONG) { somethingWrong(f, how); return }
+        AppLog.i("buttons", "hang-up: $how → ${MenuButton.label(this, v)}")
+        if (buttonHost.cameraStays()) { AppLog.i("buttons", "hang-up: the camera stays, nothing is opened"); return }
+        buttonHost.pressedIn(buttonHost.front())
+        closePhoneMenu()
+        if (v != "screenoff") { uncover(); if (black != null) hideBlack() }
+        MenuButton.run(this, v, this)
+    }
+
+    private fun closePhoneMenu() {
+        phoneWindow?.close()
+        ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.closePhone()
     }
 
     private fun phoneMenuShown() = phoneWindow?.isOpen == true || ReceiverActivity.front?.phoneMenuOpen == true
 
-    /** Ett trykk på Legg på venter litt før telefonmenyen åpnes: kommer det ett til, er det «Noe er feil» (HangUpMenu). */
-    private val phoneLater = Runnable {
-        if (HangUpMenu.stillOpens(hangUpStopped(), phoneMenuShown(), markWindow?.isOpen == true)) phoneMenu()
-    }
+    /** Ett trykk på Legg på venter litt før telefonmenyen åpnes: kommer det ett til, er det to trykk (HangUpMenu). */
+    private val phoneLater: Runnable = Runnable { hangUp.menuTimer() }
 
     private fun phoneMenu() {
         val w = phoneWindow
@@ -1085,7 +1138,6 @@ open class JoyMouseService : AccessibilityService() {
         Hub.parked.value || Reversing.known || SystemClock.elapsedRealtime() - lastCallAt < 2500
 
     // ---- «Noe er feil» (PLAN 2.13): to raske trykk på Legg på
-    private val hangUps = HangUpPairs()
     private var markWindow: MarkWindow? = null
     private val recent = RecentEvents()
     private var markX = 0; private var markY = 0
@@ -1102,10 +1154,9 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     /** Det andre av to raske trykk: telefonmenyen fra det første bort igjen, tiden i loggen, og så vinduet. */
-    private fun somethingWrong(f: MarkFacts, gapMs: Long) {
-        phoneWindow?.close()
-        ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.closePhone()
-        val s = MarkSession(if (f.showing == null) f.copy(showing = frontPackage()) else f, gapMs)
+    private fun somethingWrong(f: MarkFacts, how: String) {
+        closePhoneMenu()
+        val s = MarkSession(if (f.showing == null) f.copy(showing = frontPackage()) else f, 0, how)
         AppLog.i("mark", s.first())
         recent.text(f.at)?.let { AppLog.i("mark", "${f.clock} last mouse and button events: $it") }
         if (kbChecks > 0) AppLog.i("mark", "keyboard check after a click, in the background: %d times, %.1f ms on average, %.1f ms at most"
@@ -1150,8 +1201,8 @@ open class JoyMouseService : AccessibilityService() {
     /** Simuleringen: to trykk på Legg på med 430 ms mellom, gjennom samme vei som rattknappen. */
     fun demoMark() {
         val f = markFacts()
-        wheelPhone(f)
-        main.postDelayed({ wheelPhone(markFacts().copy(at = f.at + 430)) }, 430)
+        hangUp.message(1, f, f.at, null); hangUp.message(0, null, f.at + 100, null)
+        main.postDelayed({ hangUp.message(1, markFacts().copy(at = f.at + 430), f.at + 430, null); hangUp.message(0, null, f.at + 530, null) }, 430)
     }
 
     /** Svarknappen på rattet: er et navn eller nummer markert (grønt) i telefonmenyen, ringes det (eier, 12. desember). */
@@ -1244,7 +1295,7 @@ open class JoyMouseService : AccessibilityService() {
         if (!CarNotifs.popupOn(this) || !(if (msg) CarPhone.smsOn(this) else CarNotifs.on(this)) || CarPhone.call.value != null || Reversing.known || Hub.parked.value) return
         if (markWindow?.isOpen == true) { AppLog.i("phone", "no card: «What is wrong?» is open"); return }
         if (msg && PhoneCard.showing(n.conv)) { AppLog.i("phone", "no message card: the conversation is open"); return }
-        backCover?.away("a message card")
+        backCover?.away("a message card"); cameraCover?.away("a message card")
         if (notifWindow?.show(n) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
         if (msg) AppLog.i("phone", if (notifWindow?.showing == true) "message card shown (${n.app}${if (n.more > 0) ", ${n.more} more" else ""})" else "message card could not be shown")
     }
@@ -1254,7 +1305,7 @@ open class JoyMouseService : AccessibilityService() {
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
-        if (call != null) { uncover(); backCover?.away("the call window") }
+        if (call != null) { uncover(); backCover?.away("the call window"); cameraCover?.away("the call window") }
         if (call != null && black != null) hideBlack()
         if (callWindow?.show(call) == true && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
         callWindow?.reversing = Reversing.known
@@ -1482,7 +1533,6 @@ open class JoyMouseService : AccessibilityService() {
         runCatching { voltProc?.destroy() }
         voltProc = null
         removeOverlay()
-        smartCost()   // bilen slås av: appen kan bli stoppet når som helst
     }
 
     // ---- Batterispenningen: egen lesing med lav prioritet, så den aldri forsinker joysticken
@@ -1604,7 +1654,10 @@ open class JoyMouseService : AccessibilityService() {
     private val carState = Any()
     /** Girspaken og bilens reverssignal (lesetråden): bare endringer til skjermtråden. En sen «ute av R» regnes som ukjent til neste melding. */
     private fun carReverse(b: IntArray, late: Boolean) {
-        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b)
+        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val foot = CarFrames.brake(b)
+        if (foot != null) brake = if (late) null else foot
+        if (g != 0 || r != null || foot != null) cameraCover?.car(g, r, foot, late)       // rett herfra, som [backCover] under
+        if (gearRepeats && CarFrames.steering(b)) { val now = SystemClock.elapsedRealtime(); main.post { if (started) steeringSays(now) } }
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
@@ -1635,9 +1688,13 @@ open class JoyMouseService : AccessibilityService() {
             if ((unknownKeys[k] ?: 0) < 20) { unknownKeys[k] = (unknownKeys[k] ?: 0) + 1; AppLog.i("joystick", "unknown car button: $k") }
         }
         newSignal(parts, b)
-        // Legg på på rattet: 21 02 05 01. Svar, 21 02 04: ringer bare den som er markert i telefonmenyen (bilen ringer selv siste
+        // Legg på på rattet: 21 02 05 XX (HangUpWheel). Svar, 21 02 04: ringer bare den som er markert i telefonmenyen (bilen ringer selv siste
         // nummer når den trykkes 2–3 ganger, så uten noe markert gjør CarLink ingenting).
-        if (CarFrames.hangUp(b) && SystemClock.elapsedRealtime() - bus.startedAt > 800) { val f = markFacts(); main.post { wheelPhone(f) } }
+        CarFrames.hangUpValue(b)?.let { v -> if (SystemClock.elapsedRealtime() - bus.startedAt > 800) {
+            val f = if (v == 1) markFacts() else null; val at = f?.at ?: SystemClock.elapsedRealtime()
+            val carAt = CarFrames.lineTime(line)
+            main.post { hangUp.message(v, f, at, carAt) }
+        } }
         if (CarFrames.answer(b) && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { wheelAnswer() }
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
         CarFrames.inCall(b)?.let {
@@ -1694,7 +1751,6 @@ open class JoyMouseService : AccessibilityService() {
         motion.sample(now, tx, ty)
         speed = speed * 0.4f + hypot(tx - lastPx, ty - lastPy) / (now - posAt).coerceIn(20, 200) * 0.6f
         lastPx = tx; lastPy = ty; posAt = now
-        smart?.stick(now, tx, ty)
         kick(); main.removeCallbacks(settled); main.postDelayed(settled, 140)
     }
 
@@ -1710,7 +1766,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun fast() = speed > 1.2f && SystemClock.uptimeMillis() - posAt < 120
 
     /** Simuleringen: sett pekeren her. */
-    fun demoPoint(x: Float, y: Float) = main.post { if (overlay == null) addOverlay(); tx = x; ty = y; smart?.place(SystemClock.uptimeMillis(), x, y); lastHoverCheck = 0; kick(); main.postDelayed(settled, 500) }
+    fun demoPoint(x: Float, y: Float) = main.post { if (overlay == null) addOverlay(); tx = x; ty = y; lastHoverCheck = 0; kick(); main.postDelayed(settled, 500) }
 
     private val frame = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -1720,20 +1776,17 @@ open class JoyMouseService : AccessibilityService() {
             if (!refresh && now - lastHoverCheck > 300) { lastHoverCheck = now; requestTargets() }
             // Trykk: stikka flytter seg litt når den trykkes ned. Prikken holdes i ro der den var
             // like før trykket, helt til du tydelig drar (da blir det rulling).
-            val s = smart
-            val fastMode = s == null && fastResponse()
+            val fastMode = fastResponse()
             val dragAt = (learn?.dragThreshold() ?: 70f).let { if (fastMode) PointerMotion.dragThreshold(it) else it }
             if (pressed && !dragging && hypot(tx - rawPressX, ty - rawPressY) > dragAt && Build.VERSION.SDK_INT >= 26) {
                 dragging = true; strokeX = downX; strokeY = downY; stroke = null
                 dragHeldMs = SystemClock.uptimeMillis() - downAt
                 log("DRAG start from %.0f,%.0f".format(downX, downY))
-                s?.drag(now, rawPressX, rawPressY)
             }
-            if (s != null) { smartFrame(s, now); return }
             // «Fast response»: målet er der stikka trolig er nå (forutsagt mellom bilens meldinger), ellers siste melding som før
             val (px, py) = if (fastMode) motion.predict(now) else tx to ty
             when {
-                pressed && !dragging -> { sx = downX; sy = downY }
+                pressed && !dragging -> { sx = downX - besideX; sy = downY - besideY }
                 now < holdUntil -> { sx = holdX; sy = holdY }
                 pressed -> { sx = px; sy = py; snapTarget = null }
                 else -> snap(px, py)   // magnet mot nærmeste knapp
@@ -1750,7 +1803,7 @@ open class JoyMouseService : AccessibilityService() {
                 tx, ty, sx, sy, cx, cy, pressed, dragging, snapTarget?.flattenToString() ?: "-"))
             if (pressed && dragging) dragUpdate()
             hoverUpdate()
-            if (abs(dx) > 0.5f || abs(dy) > 0.5f || fastMode && motion.moving(now)) {
+            if (abs(dx) > 0.5f || abs(dy) > 0.5f || fastMode && motion.moving(now) || light.pending) {
                 lastMoveAt = now
                 Choreographer.getInstance().postFrameCallback(this)
             } else {
@@ -1760,78 +1813,68 @@ open class JoyMouseService : AccessibilityService() {
         }
     }
 
-    // ---- «Smart magnet» (Settings → Joystick → Pointer): bestemmer selv hvilken knapp du er på vei mot – se SmartMagnet og MagnetPointer.
-    // null = av: da går musa nøyaktig som før. Alt her skjer på skjermtråden.
-    private var smart: MagnetPointer? = null
-    private var smartTold: String? = null
-    /** Knappelista magneten har nå: nummeret på knappen gjelder bare den. */
-    private var smartTg = Targets(emptyList(), emptyList())
-    private var smartStops = FloatArray(0)
-    private val noTargets = Targets(emptyList(), emptyList())
-    private var askedAt = 0L
+    // ---- Magneten «lys, ikke dra» (LightMagnet): bare på CarLinks hjemmeskjerm og menyer. Av, og alle andre steder: musa er som før.
 
-    private fun smartChoice() = MagnetPointer.inUse(prefs().getInt(MagnetPointer.WAY, 0), prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
+    private val light = LightMagnet()
+    private var lightOn = false
+    /** Lista [light] har nå (nummeret på knappen gjelder bare den), eller null når magneten ikke gjaldt i det siste bildet. */
+    private var lightTg: Targets? = null
+    /** Så langt ved siden av prikken trykket går, når magneten avgjorde det. Prikken blir stående; under rulling følger fingeren den i samme avstand. */
+    private var besideX = 0f; private var besideY = 0f
 
-    /** Slå på, av eller bytt, uten at prikken flytter seg. Aldri midt i et trykk. */
-    private val smartSetup: Runnable = object : Runnable {
-        override fun run() {
-            if (!started || screenW <= 0f) return
-            val now = SystemClock.uptimeMillis()
-            main.removeCallbacks(this)
-            val want = smartChoice(); val old = smart
-            if (if (old == null) !want.on else old.choice == want && old.w == screenW - 1 && old.h == screenH - 1) { smartSay(want); return }
-            if (pressed || now < holdUntil) { main.postDelayed(this, 300); return }
-            smartCost()
-            smartTg = noTargets
-            smart = if (!want.on) null else MagnetPointer(screenW - 1, screenH - 1, want) { android.os.Debug.threadCpuTimeNanos() }.also { if (cx >= 0 && tx >= 0) it.startAt(now, tx, ty, cx, cy) }
-            smartSay(want)
-        }
+    private fun lightSetup() {
+        val on = prefs().getBoolean(LightMagnet.KEY, false)
+        if (on == lightOn) return
+        lightOn = on; light.reset(); lightTg = null
+        AppLog.i("joystick", "light magnet ${if (on) "on" else "off"}")
     }
 
-    /** Ved start og når valget er endret. */
-    private fun smartSay(c: MagnetPointer.Choice) {
-        if (c.label == smartTold) return
-        smartTold = c.label
-        AppLog.i("joystick", "smart magnet ${c.label}")
+    /** CarLinks egen side, når magneten gjelder der prikken er nå. Ellers null: under rygging, samtalevinduet, dørmeldingen og andre vinduer over siden. */
+    private fun lightPage(t: Targets): Places.Found? {
+        if (!lightOn || currentPkg != packageName) return null
+        val f = t.found ?: return null
+        if (reverseNow || flow.active || callShown || doorWindow?.showing == true || markWindow?.isOpen == true || notifWindow?.showing == true ||
+            phoneWindow?.isOpen == true || CarLinkKeyboard.showing || collecting && SystemClock.uptimeMillis() - askedAt > 1500) return null
+        return f.takeIf { it.clear(cx, cy) }
     }
 
-    private fun smartCost() {
-        val s = smart ?: return
-        val c = s.cost()
-        if (c.isNotEmpty()) AppLog.i("joystick", "smart magnet ${s.choice.label} cost: $c · ${smartTg.rects.size} buttons now")
+    /** Ett bilde på CarLinks side: finn det som skal lyse, og la prikken gå dit stikka er. false = magneten gjelder ikke her. */
+    private fun lightFrame(x: Float, y: Float): Boolean {
+        val t = tg; val f = lightPage(t)
+        if (f == null) { if (lightTg != null) { light.reset(); lightTg = null }; return false }
+        lightTg = t
+        snapTarget = t.mine.getOrNull(light.frame(SystemClock.uptimeMillis(), f.mine, cx, cy, fast()))
+        sx = x; sy = y
+        return true
     }
 
-    private fun smartFrame(s: MagnetPointer, now: Long) {
-        val t = if (collecting && now - askedAt > MagnetPointer.STALE_MS) noTargets else tg
-        // Mens knappen er nede, står lista stille: trykket treffer det som lyste
-        if (t !== smartTg && (!pressed || dragging)) { smartTg = t; smartStops = learn?.stops(screenW - 1) ?: smartStops }
-        s.frame(now, learn?.follow() ?: 0.45f, smartTg.boxes, smartStops)
-        if (s.x < 0f) { animating = false; return }     // ikke fått noen stilling ennå
-        cx = s.x; cy = s.y; sx = cx; sy = cy
-        snapTarget = smartTg.rects.getOrNull(s.target)
-        Hover.take(snapTarget)
-        placeDot()
-        record(now)
-        if (logging()) log("FRAME raw=%.0f,%.0f dot=%.0f,%.0f pressed=%s drag=%s smart=%s".format(
-            tx, ty, cx, cy, pressed, dragging, snapTarget?.flattenToString() ?: "-"))
-        if (pressed && dragging) dragUpdate()
-        hoverUpdate()
-        if (s.moving(now)) { lastMoveAt = now; Choreographer.getInstance().postFrameCallback(frame) }
-        else { animating = false; main.removeCallbacks(fade); main.postDelayed(fade, 10_000) }
+    /** Trykket på CarLinks side, eller null når magneten ikke gjelder der. Ved siden av prikken treffer det bare en knapp som virkelig lyser på skjermen. */
+    private fun lightPress(now: Long, ax: Float, ay: Float): LightMagnet.Press? {
+        val f = lightTg?.found ?: return null
+        if (lightPage(tg) == null) return null
+        val p = light.press(now, ax, ay, cx, cy)
+        if (p.beside(f.mine.getOrNull(p.button)) == 0f) return p
+        val v = OwnPage.hit(p.x, p.y)
+        return if (v is Hover.Target && Hover.on(v)) p else LightMagnet.Press(-1, p.dotX, p.dotY, p.dotX, p.dotY)
     }
 
-    /**
-     * Trykket treffer knappen som lyser. Lyser ingen (ingen knapper kjent, eller du sikter midt på en åpen flate), treffer det der prikken var
-     * like før trykket, som i dag.
-     */
-    private fun smartPress(s: MagnetPointer, now: Long): Pair<Float, Float> {
-        val i = s.press(now)
-        snapTarget = smartTg.rects.getOrNull(i)
-        if (snapTarget != null) return s.landX to s.landY
-        val (ax, ay) = trail.aimBefore(now, tx, ty, cx, cy)
-        s.startAt(now, tx, ty, ax, ay)
-        cx = ax; cy = ay; placeDot()
-        return ax to ay
+    // Til loggen: hvert trykk magneten avgjorde, og om du gikk rett tilbake (tegn på feil treff). Stedet utelates i telefonmenyen, som i [noteTouch]
+    private var lightTold: String? = null
+    private var lightAt = 0L
+    private val lightKept = Runnable { lightEnd("kept") }
+    private fun lightTap() {
+        val b = snapTarget; val d = hypot(besideX, besideY)
+        if (b == null || d == 0f) return
+        lightEnd("next press")
+        lightAt = SystemClock.uptimeMillis()
+        lightTold = "light magnet: hit the lit button ${d.toInt()} px from the dot (${besideX.toInt()}, ${besideY.toInt()}), " +
+            if (ReceiverActivity.front?.phoneMenuOpen == true) "place not kept" else "${b.width()}x${b.height()} at ${b.centerX()},${b.centerY()} on ${Perf.where()}"
+        main.postDelayed(lightKept, 3000)
+    }
+    private fun lightEnd(how: String) {
+        val t = lightTold ?: return
+        lightTold = null; main.removeCallbacks(lightKept)
+        AppLog.i("joystick", if (how == "kept") "$t · kept" else "$t · $how after ${SystemClock.uptimeMillis() - lightAt} ms")
     }
 
     private fun kick() {
@@ -1840,7 +1883,7 @@ open class JoyMouseService : AccessibilityService() {
         if (!animating) { animating = true; Choreographer.getInstance().postFrameCallback(frame) }
     }
 
-    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; Hover.away(); if ((smart?.frames ?: 0) >= 3000) smartCost() } }
+    private val fade = Runnable { if (!pressed) { dot?.animate()?.alpha(0f)?.setDuration(600)?.start(); snapTarget = null; light.reset(); Hover.away() } }
 
     private fun placeDot() {
         val d = dot ?: return
@@ -1863,7 +1906,7 @@ open class JoyMouseService : AccessibilityService() {
     private val recorder = MouseRecorder(this, main)
 
     fun startLog(seconds: Int) = recorder.start(seconds,
-        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)} fast=${fastResponse()} smart magnet=${smartChoice().label}")
+        "CarLink mouse log · ${Build.MODEL} · screen ${screenW.toInt()}x${screenH.toInt()} · snap=${prefs().getInt("joySnap", 1)} invertY=${prefs().getBoolean("joyInvertY", false)} fast=${fastResponse()} light magnet=${if (lightOn) "on" else "off"}")
 
     private fun logging() = recorder.on()
 
@@ -1891,20 +1934,14 @@ open class JoyMouseService : AccessibilityService() {
             if (pressed) return
             pressed = true; dragging = false; releasePending = false
             val now = SystemClock.uptimeMillis()
-            val s = smart
-            if (s != null) {
-                val (px, py) = smartPress(s, now)
-                downX = px; downY = py; downAt = now
-                rawPressX = tx; rawPressY = ty
-                log("PRESS aims at %.0f,%.0f (smart magnet)".format(px, py))
-                kick(); dot?.setPressed(true)
-                return
-            }
             val (ax, ay, slipNow) = trail.aimBefore(now, tx, ty, cx, cy)
-            val (px, py) = landOnButton(ax, ay)
+            val lit = lightPress(now, ax, ay)
+            if (lit != null) snapTarget = lightTg?.mine?.getOrNull(lit.button)
+            val (px, py) = if (lit != null) lit.x to lit.y else landOnButton(ax, ay)
+            besideX = if (lit != null) px - lit.dotX else 0f; besideY = if (lit != null) py - lit.dotY else 0f; lightHeld = lit != null
             downX = px; downY = py; downAt = now
             rawPressX = tx; rawPressY = ty
-            cx = px; cy = py; placeDot()
+            cx = px - besideX; cy = py - besideY; placeDot()
             log("PRESS aims at %.0f,%.0f (slip so far %.0f)".format(px, py, slipNow))
             kick()
             dot?.setPressed(true)
@@ -1914,7 +1951,6 @@ open class JoyMouseService : AccessibilityService() {
             // Stikka spretter tilbake når den slippes: hold prikken der den var (etter rulling: der rullingen sluttet)
             holdX = cx; holdY = cy
             holdUntil = SystemClock.uptimeMillis() + (if (dragging) 450 else 250)
-            smart?.release(holdUntil)
             log("RELEASE at %.0f,%.0f dragging=%s held=%dms".format(cx, cy, dragging, SystemClock.uptimeMillis() - downAt))
             dot?.setPressed(false)
             if (dragging) {
@@ -1925,6 +1961,7 @@ open class JoyMouseService : AccessibilityService() {
                 learn?.pressSlip(hypot(tx - rawPressX, ty - rawPressY) + 0f)
                 val held = SystemClock.uptimeMillis() - downAt
                 tap(downX, downY, if (held > 650) 900L else 60L)
+                if (held <= 650) lightTap()
             }
         }
     }
@@ -1938,8 +1975,9 @@ open class JoyMouseService : AccessibilityService() {
     /** Til loggen ved bom: hvor langt det første klikket var fra nærmeste knapp, og om magneten holdt en knapp. */
     private var lastTapNearest = -1f
     private var lastTapSnapped = false
-    /** Var den smarte magneten på da trykket ble gjort? Trykket bedømmes først 1,6 s senere, og da kan den være slått av. */
-    private var lastTapSmart = false
+    /** Gjaldt magneten «lys, ikke dra» da knappen gikk ned ([lightHeld]), og ved det siste trykket? Det bedømmes først 1,6 s senere. */
+    private var lightHeld = false
+    private var lastTapLight = false
     private var lastTapWhy = ""
     private var missLogs = 0
     private var missLogDay = ""
@@ -1949,7 +1987,8 @@ open class JoyMouseService : AccessibilityService() {
     private fun judged(corrected: Boolean) {
         lastTapJudged = true
         val v = TapRules.verdict(buttonsKnown = lastTapNearest >= 0f, corrected)
-        if (TapRules.learns(v, lastTapSmart)) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
+        TripCounts.tap(v == TapRules.Verdict.MISS)          // til turoppsummeringen (TripLog)
+        if (TapRules.learns(v, lastTapLight)) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
         if (corrected) log("LEARN $v in $lastTapPkg")
     }
 
@@ -1959,13 +1998,14 @@ open class JoyMouseService : AccessibilityService() {
         val moved = hypot(x - lastTapX, y - lastTapY)
         if (!lastTapJudged && TapRules.triedAgain(now - lastTapAt, moved)) {
             judged(corrected = true)
+            lightEnd("tapped again beside it")
             logMiss("tapped again", now - lastTapAt, x - lastTapX, y - lastTapY)
         } else if (!lastTapJudged) judged(corrected = false)
         main.removeCallbacks(judgeHit)
         lastTapAt = now; lastTapX = x; lastTapY = y; lastTapPkg = currentPkg; lastTapJudged = false
         val t = tg
         lastTapNearest = t.rects.minOfOrNull { dist(it, x, y) } ?: -1f; lastTapWhy = t.why
-        lastTapSnapped = snapTarget != null; lastTapSmart = smart != null
+        lastTapSnapped = snapTarget != null; lastTapLight = lightHeld
         main.postDelayed(judgeHit, 1600)
     }
 
@@ -1994,11 +2034,11 @@ open class JoyMouseService : AccessibilityService() {
             else -> "${lastTapNearest.toInt()} px from the nearest button"
         }
         val moved = if (dx != null && dy != null) " · 2nd tap ${dx.toInt().let { if (it >= 0) "+$it" else "$it" }},${dy.toInt().let { if (it >= 0) "+$it" else "$it" }} px" else ""
-        val magnet = smart?.let { "smart ${it.choice.label}" } ?: listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
+        val magnet = if (lastTapLight) "lights only" else listOf("off", "light", "strong").getOrElse(prefs().getInt("joySnap", 1)) { "?" }
         val what = if (lastTapNearest < 0f) "tap with no buttons known, not counted as a miss, in" else "miss in"
         AppLog.i("joystick", "$what $app ($how after ${afterMs} ms): first tap $where, $near$moved · " +
             "magnet $magnet${if (lastTapSnapped) " (held a button)" else ""}, learned boost ${"%.2f".format(learn?.boost(lastTapPkg) ?: 0f)}" +
-            (if (smart == null && fastResponse()) " · fast response" else ""))
+            (if (fastResponse()) " · fast response" else ""))
     }
 
     // Siste vanlige klikk (for å angre et klikk øverst som trakk ned statuslinja)
@@ -2070,7 +2110,7 @@ open class JoyMouseService : AccessibilityService() {
         } else send()
         // Etter at klikket er sendt, så det aldri venter på dette
         val hit = when { duration >= 300 || CarLinkKeyboard.showing -> ""; lastTapNearest < 0f -> ", no buttons known"; lastTapNearest == 0f -> ", on a button"
-            else -> ", ${lastTapNearest.toInt()} px from a button" } + if (lastTapSnapped && duration < 300) " (${smart?.let { "smart magnet ${it.choice.label}" } ?: "magnet"})" else ""
+            else -> ", ${lastTapNearest.toInt()} px from a button" } + if (lastTapSnapped && duration < 300) " (${if (lastTapLight) "light magnet" else "magnet"})" else ""
         main.post { noteTouch(if (duration < 300) "tap" else "long press", x, y, hit) }
     }
     private var tapThread: android.os.HandlerThread? = null
@@ -2108,7 +2148,7 @@ open class JoyMouseService : AccessibilityService() {
     /** Hold-og-dra: en sammenhengende berøring som følger prikken (rulling i lister og kart). */
     private fun dragStep(end: Boolean) {
         if (Build.VERSION.SDK_INT < 26) return
-        var toX = cx; var toY = cy
+        var toX = cx + besideX; var toY = cy + besideY
         if (abs(toX - strokeX) < 1f && abs(toY - strokeY) < 1f) toY = strokeY + 1f   // tom strek godtas ikke
         val path = Path().apply { moveTo(strokeX, strokeY); lineTo(toX, toY) }
         val s = runCatching {
@@ -2137,7 +2177,10 @@ open class JoyMouseService : AccessibilityService() {
      * 3.0.1: hentes i en egen tråd. Før sto skjermtråden og ventet mens Android gikk gjennom alle knappene (loggen 12. desember 22:07:29:
      * pekeren sto i 1 s). Lista byttes ut i ett stykke når den er ferdig, så pekeren alltid ser en hel liste.
      */
-    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "", val found: Places.Found? = null, val windows: Int = 0)
+    private class Targets(val rects: List<Rect>, val boxes: List<SnapLogic.Box>, val why: String = "", val found: Places.Found? = null, val windows: Int = 0) {
+        /** Knappene på CarLinks egen side (samme rekkefølge som i [found]). Lages bare når magneten der er på. */
+        val mine by lazy(LazyThreadSafetyMode.NONE) { found?.mine.orEmpty().map { Rect(it.l.toInt(), it.t.toInt(), it.r.toInt(), it.b.toInt()) } }
+    }
     @Volatile private var tg = Targets(emptyList(), emptyList())
     private val targets: List<Rect> get() = tg.rects
     /** Drar du nå (det er rulling)? */
@@ -2145,6 +2188,7 @@ open class JoyMouseService : AccessibilityService() {
     private var magnetThread: android.os.HandlerThread? = null
     private var magnet: Handler? = null
     @Volatile private var collecting = false
+    private var askedAt = 0L
     /** Neste bilde er bare for å bruke en ny knappeliste: det henter ikke en ny (ellers ville hentingen aldri stoppe). */
     private var refreshOnly = false
     private var sx = -1f
@@ -2233,6 +2277,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun snap(x: Float, y: Float) {
         val level = prefs().getInt("joySnap", 1)
+        if (lightFrame(x, y)) return
         sx = x; sy = y
         if (level == 0 || fast()) { snapTarget = null; return }
         val t = choose(x, y, snapTarget)
@@ -2289,7 +2334,7 @@ open class JoyMouseService : AccessibilityService() {
             PixelFormat.TRANSLUCENT)
         @Suppress("DEPRECATION") run { root.systemUiVisibility = barsFlags() }
         runCatching { w.addView(root, lp); overlay = root; dot = d; overlayLp = lp; keyFocus = false }
-        smartSetup.run()   // første gang, og hvis skjermen har fått en annen størrelse
+        lightSetup()
     }
 
     // ---- Bilens Tab/Enter går forbi tilgjengelighetsfilteret, rett til vinduet som har fokus.

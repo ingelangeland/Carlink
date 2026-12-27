@@ -8,7 +8,6 @@ import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
@@ -56,8 +55,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         fun checkUpdates()
         fun installUpdate()
     }
-
-    private val NOT_USED = "Not used while Smart magnet is on. Your choice is kept for when you turn it off"
 
     private enum class Group(val label: String, val icon: Int) {
         MUSIC("Music", R.drawable.ic_music), MAP("Navigation", R.drawable.ic_map),
@@ -246,6 +243,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         toggle("Resume music at start-up", "The app that was playing when you switched the car off (YouTube Music, NRK Radio, Tidal …) continues",
             LocalResume.enabled(context)) { context.prefs().edit().putBoolean("resumeLocal", it).apply(); post { refresh() } }
         if (LocalResume.enabled(context)) {
+            val lists = Playlists.list(context); val none = "Do nothing"
+            choice(PickWay.LINES, "If the queue is empty", "Only YouTube Music, when the car is switched on. Your lists are under Favorites in the music window",
+                listOf(none) + lists.map { l -> l.name.ifBlank { "Playlist without a name" }.let { if (it.length > 26) it.take(25).trim() + "…" else it } }, lists.indexOfFirst { it.id == Playlists.whenEmpty(context) } + 1, long = lists.size > 3) {
+                Playlists.setWhenEmpty(context, lists.getOrNull(it - 1)?.id)
+            }
             toggle("Learn each music app", LocalResume.learnedSummary(context), LocalResume.learnOn(context)) {
                 context.prefs().edit().putBoolean("resumeLearn", it).apply()
             }
@@ -312,26 +314,17 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                 submenu("Tools", "Train the joystick, system report")
             }
             "Pointer" -> {
-                val magnet = MagnetPointer.inUse(context.prefs().getInt(MagnetPointer.WAY, 0),
-                    context.prefs().getInt(MagnetPointer.STRENGTH, MagnetPointer.STRENGTH_DEFAULT))
-                // Skjult til en bedre utgave er godkjent (MagnetPointer.trial): bare simuleringen ser det
-                if (MagnetPointer.trial) choice(PickWay.LINES, "Smart magnet", "The dot works out which button you are heading for and slides onto it. " +
-                    "Glide: a small push goes to the next button that way. Nearest: the button closest to the dot pulls it in",
-                    listOf("Off", "Glide", "Nearest"), when (magnet.way) { null -> 0; SmartMagnet.Way.NEXT -> 1; SmartMagnet.Way.NEAREST -> 2 }) {
-                    context.prefs().edit().putInt(MagnetPointer.WAY, it).apply()
-                }
-                if (MagnetPointer.trial) strength(magnet)
-                toggle("Faster pointer", if (magnet.on) NOT_USED else "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
+                toggle("Faster pointer", "The dot keeps up with the joystick when you move fast, and scrolling starts sooner. Aiming slowly is as steady as before",
                     context.prefs().getBoolean(JoyMouseService.FAST, false)) {
                     context.prefs().edit().putBoolean(JoyMouseService.FAST, it).apply()
                     AppLog.i("joystick", "fast response ${if (it) "on" else "off"}")
                 }
-                if (magnet.on) notUsed()
-                choice(PickWay.SLIDER, "Snap to buttons", if (magnet.on) NOT_USED else "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
+                choice(PickWay.SLIDER, "Snap to buttons", "Picks the nearest thing you can tap – a press hits it even if the dot is a little outside",
                     listOf("Off", "Light", "Strong"), context.prefs().getInt("joySnap", 1)) {
                     context.prefs().edit().putInt("joySnap", it).apply()
                 }
-                if (magnet.on) notUsed()
+                toggle("Light up the nearest button", "On CarLink's own pages, a press hits the button that is lit. The pointer is never moved",
+                    context.prefs().getBoolean(LightMagnet.KEY, false)) { context.prefs().edit().putBoolean(LightMagnet.KEY, it).apply() }
                 toggle("Sideways notch correction", "The joystick clicks into fixed steps from side to side. This makes it easier to hit what lies between them",
                     context.prefs().getBoolean("joyClicks", true)) { context.prefs().edit().putBoolean("joyClicks", it).apply() }
                 choice(PickWay.SWAP, "Up/down direction", "Flip if the dot moves the wrong way vertically",
@@ -703,8 +696,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     /** [way]: hvordan det velges i Showroom. [curve]: valgfri liten kurve foran hvert valg – lysnivået (0 = mørkt, 1 = lyst) over tid (0–1). */
     private fun choice(way: PickWay, title: String, sub: String?, options: List<String>, selected: Int,
-                       curve: ((Int) -> ((Double) -> Double))? = null, pick: (Int) -> Unit) {
-        if (card(title, sub, ShowPage.Choice(way, options, selected, curve) { AppLog.i("ui", "$title: ${options[it]}"); pick(it); build() })) return
+                       curve: ((Int) -> ((Double) -> Double))? = null, long: Boolean = false, pick: (Int) -> Unit) {
+        if (card(title, sub, ShowPage.Choice(way, options, selected, curve, long) { AppLog.i("ui", "$title: ${options[it]}"); pick(it); build() })) return
         val r = rowBox(title)
         r.addView(texts(title, sub))
         val chips = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 0) }
@@ -731,53 +724,6 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         })
     }
 
-    /** Raden som nettopp ble laget, gjelder ikke nå: grå, og kan ikke trykkes på. Det som er valgt, står. */
-    private fun notUsed() {
-        into?.let { it.cards.last().off = true; return }
-        fun off(v: View) { v.isClickable = false; v.isEnabled = false; if (v is android.view.ViewGroup) for (i in 0 until v.childCount) off(v.getChildAt(i)) }
-        page.getChildAt(page.childCount - 1)?.let { it.alpha = 0.4f; off(it) }
-    }
-
-    /** Styrken på den smarte magneten: dra med fingeren, eller trykk − og + (enklest med joysticken). Raden bygges ikke på nytt imens. */
-    private fun strength(magnet: MagnetPointer.Choice) {
-        val step = MagnetPointer.STRENGTH_STEP
-        val help = if (magnet.on) "How much the magnet helps. Higher: you move less and it takes hold from further away. 25 % is standard"
-            else "Turn on Smart magnet to change this"
-        if (card("Strength", help, ShowPage.Slide(MagnetPointer.STRENGTH_MAX, step, magnet.strength) { context.prefs().edit().putInt(MagnetPointer.STRENGTH, it).apply() })) {
-            if (!magnet.on) notUsed()
-            return
-        }
-        val r = rowBox("Strength")
-        r.addView(texts("Strength", help))
-        val value = context.label("${magnet.strength} %", 16f, C.TEXT, true).apply { gravity = Gravity.CENTER }
-        val bar = SeekBar(context).apply {
-            max = MagnetPointer.STRENGTH_MAX / step; progress = magnet.strength / step
-            progressTintList = android.content.res.ColorStateList.valueOf(theme.accent); thumbTintList = progressTintList
-            contentDescription = "Strength"
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onStartTrackingTouch(s: SeekBar) {}
-                override fun onStopTrackingTouch(s: SeekBar) {}
-                override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
-                    value.text = "${p * step} %"
-                    context.prefs().edit().putInt(MagnetPointer.STRENGTH, p * step).apply()
-                }
-            })
-        }
-        fun button(t: String, name: String, by: Int) = context.label(t, 22f, C.TEXT, true).apply {
-            gravity = Gravity.CENTER; contentDescription = name
-            background = rounded(0x1FFFFFFF, 18)
-            setOnClickListener { bar.progress += by }
-        }
-        r.addView(LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 10.dp, 0, 0)
-            addView(button("−", "Less", -1), LinearLayout.LayoutParams(64.dp, 48.dp))
-            addView(bar, LinearLayout.LayoutParams(0, 48.dp, 1f).apply { leftMargin = 8.dp; rightMargin = 8.dp })
-            addView(button("+", "More", 1), LinearLayout.LayoutParams(64.dp, 48.dp))
-            addView(value, LinearLayout.LayoutParams(72.dp, LinearLayout.LayoutParams.WRAP_CONTENT))
-        })
-        if (!magnet.on) notUsed()
-    }
-
     /**
      * Ingenting slettes med ett trykk (bilbildene forsvant slik i bilen 25. desember). Cancel er det trygge valget: Tilbake, Hjem og
      * et trykk utenfor gjør det samme. Knappene er store nok til å treffes med joysticken.
@@ -799,7 +745,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     /** Det samme valget i den nye menyen: en liste som de andre, og «An app …» åpner en liste med appene. Gir false i den gamle. */
     private fun pickInMenu(p: MenuButton.Press, now: String): Boolean {
-        val keys = MenuButton.functions.keys.toList() + "app"; val app = now.startsWith("app:")
+        val keys = MenuButton.choices(p).keys.toList() + "app"; val app = now.startsWith("app:")
         fun set(v: String) { AppLog.i("ui", "${p.title}: ${MenuButton.label(context, v)}"); MenuButton.set(context, p, v); build() }
         val apps = ShowPage.Inner(keys.lastIndex, "Choose an app") {
             val all = AppCatalog.apps.value
@@ -808,14 +754,14 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
             }
         }
         return card(p.title, if (now != p.default) "Standard: ${MenuButton.label(context, p.default)}" else null,
-            ShowPage.Choice(PickWay.LINES, MenuButton.functions.values + "An app …", if (app) keys.lastIndex else keys.indexOf(now), null,
+            ShowPage.Choice(PickWay.LINES, MenuButton.choices(p).values + "An app …", if (app) keys.lastIndex else keys.indexOf(now), null,
                 long = true, value = MenuButton.label(context, now), inner = apps) { set(keys[it]) })
     }
 
     /** Velg hva Meny-knappen skal gjøre: en CarLink-funksjon eller en app. */
     private fun pickMenuAction(p: MenuButton.Press) {
-        val keys = MenuButton.functions.keys.toList() + "app"
-        val names = MenuButton.functions.values.toList() + "An app …"
+        val keys = MenuButton.choices(p).keys.toList() + "app"
+        val names = MenuButton.choices(p).values.toList() + "An app …"
         android.app.AlertDialog.Builder(context).setTitle(p.title)
             .setItems(names.toTypedArray()) { _, i ->
                 if (keys[i] == "app") {

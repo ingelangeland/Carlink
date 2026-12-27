@@ -43,8 +43,15 @@ abstract class HomePiece(ctx: Context) : View(ctx), Hover.Target {
     override var under by growth::under
     override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) growth.wake() }
     override fun onHoverChanged(h: Boolean) { super.onHoverChanged(h); growth.hovered(h) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); growth.attached() }
-    override fun onDetachedFromWindow() { growth.detached(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (face == null) face = layer?.put(this); growth.attached() }
+    override fun onDetachedFromWindow() { growth.detached(); face?.let { f -> layer?.removeView(f) }; face = null; super.onDetachedFromWindow() }
+
+    /** Der bildet av knappen ligger ([FaceLayer]). Settes før knappen legges til. */
+    var layer: FaceLayer? = null
+    private var face: View? = null
+    override fun invalidate() { val f = face; if (f != null) f.invalidate() else super.invalidate() }
+    abstract fun paint(c: Canvas)
+    final override fun onDraw(c: Canvas) { if (face == null) paint(c) }
 
     /** En app er åpnet over hjemmeskjermen, eller skjermen er av. */
     override fun onWindowVisibilityChanged(v: Int) { super.onWindowVisibilityChanged(v); if (v != VISIBLE) Hover.gone(this) }
@@ -120,7 +127,7 @@ class HomeIcon(ctx: Context, private val res: Int, private val share: Float, pri
         tail = if (music) null else Showroom.mirror(n, 0.42f, 0.3f) { it.drawBitmap(face, 0f, 0f, null) }
     }
 
-    override fun onDraw(c: Canvas) {
+    override fun paint(c: Canvas) {
         val g = width * share; val x = width / 2f; val y = height / 2f
         if (pic == null) make(g)
         val h = growth.hot; val col = if (white) WHITE else color
@@ -163,7 +170,7 @@ class HomeBall(ctx: Context) : HomePiece(ctx) {
         top.shader = RadialGradient(0f, 0f, 1f, 0x80FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(width * 0.6f, height * 0.34f); postTranslate(r, height * 0.09f) }) }
     }
 
-    override fun onDraw(c: Canvas) {
+    override fun paint(c: Canvas) {
         if (body.shader == null) paint()
         val r = width / 2f; val y = height / 2f; val h = growth.hot
         Showroom.floorLight(c, r, height * 1.045f, width * 0.46f, accent, h, core = 2f, tall = height * 0.12f)
@@ -214,7 +221,7 @@ class HomeFavourite(ctx: Context, icon: Drawable?, private val name: String, tin
         pic = b; tail = Showroom.mirror(n, 0.24f, 0.26f) { it.drawBitmap(b, 0f, 0f, null) }
     }
 
-    override fun onDraw(c: Canvas) {
+    override fun paint(c: Canvas) {
         if (pic == null) make()
         val y = height / 2f; val cx = pad + size / 2; val h = growth.hot
         Showroom.floorLight(c, cx, y + size * 0.56f, size * 0.65f, if (CarLook.whiteIcons(context)) Color.WHITE else color, h, core = 1.6f, tall = size * 0.13f)
@@ -265,7 +272,7 @@ class HomeCover(ctx: Context) : HomePiece(ctx) {
     fun show(b: Bitmap?) { if (b === art && (b != null || p.shader == null)) return; art = b; p.shader = null; tail = null; invalidate() }
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { super.onSizeChanged(w, h, ow, oh); p.shader = null; tail = null }
 
-    override fun onDraw(c: Canvas) {
+    override fun paint(c: Canvas) {
         val w = width.toFloat(); val r = 11 * Ui.density; val b = art
         if (b != null && p.shader == null) {
             // Samme utsnitt som CENTER_CROP

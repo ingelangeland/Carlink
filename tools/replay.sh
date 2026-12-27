@@ -55,8 +55,8 @@ adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling.txt"
 adb shell dumpsys gfxinfo no.carlink.launcher > "$OUT/avspilling-bilder.txt"
 
 # «Noe er feil» (PLAN 2.13): to raske trykk på Legg på, som et eget lite opptak etterpå, så fasiten under er urørt
-# Med den smarte magneten: bytt måte og styrke mens musa er i gang
-[ -n "${EXTRA:-}" ] && { adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --ei smartmagnet 2 --ei smartstrength 50 --es show home > /dev/null; sleep 2; }
+# Med magneten «lys, ikke dra»: slå den av mens musa er i gang
+[ -n "${EXTRA:-}" ] && { adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --ez lightmagnet false --es show home > /dev/null; sleep 2; }
 adb push tools/simulering/to-raske-legg-paa.txt "$DIR/par.txt" > /dev/null
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay par.txt --es show home > /dev/null
 for i in $(seq 1 24); do sleep 5; [ "$(adb logcat -d -s CarLinkReplay:I | grep -cE 'done:|FAILED')" -ge 2 ] && break; done
@@ -127,7 +127,7 @@ A="$OUT/avspilling.txt"
     # Med magneten på treffer trykkene andre steder enn i fasiten: her prøves det at magneten er i gang, og at alt over fortsatt stemmer
     # (fra loggen som tas opp hele tiden: magneten slås på før avspillingen)
     grep 'CarLinkApp.*joystick: .*magnet' "$OUT/avspilling-logcat.txt" > "$OUT/avspilling-magnet.txt"
-    for what in 'smart magnet Glide 25 %$' 'smart magnet Glide 25 % cost: ' 'smart magnet Nearest 50 %$'; do
+    for what in 'light magnet on$' 'light magnet off$'; do
       tr -d '\r' < "$OUT/avspilling-magnet.txt" | grep -q "$what" && echo "  OK   «$what»" || fail "ingen «$what» i loggen"
     done
     sed 's/^/    /' "$OUT/avspilling-magnet.txt" | head -40
