@@ -79,7 +79,35 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         else -> null
     }
 
+    /** Hva nå, etter bilens første melding? [why]: grunnen når skjermen skal være i fred. */
+    class Answer(val what: What, val why: String? = null)
+    enum class What { SHOW, WAIT, LEAVE }
+
+    /**
+     * Som [leave], men en ukjent app er aldri en grunn til å gi opp: 27. desember 18:18:14 visste ikke Android hva som lå foran mens Google Maps startet,
+     * CarLink ga opp for godt, og Maps ble stående uten musikk og telefon. [front]: appen Android sier ligger foran, [last]: den siste som meldte et vindu,
+     * [waited]: ms siden bilens melding.
+     */
+    fun decide(front: String?, last: String?, waited: Long, leave: (String?) -> String?): Answer {
+        val app = if (known(front)) front else if (front == null && waited >= LAST_MS && known(last)) last else null
+        val why = leave(app)
+        if (why == null) return Answer(What.SHOW)
+        val other = if (app == null) leave(over) else why           // gjelder noe annet uansett hvilken app det er?
+        return if (other != null) Answer(What.LEAVE, other) else if (waited < UNKNOWN_MS) Answer(What.WAIT) else Answer(What.LEAVE, why)
+    }
+
     companion object {
+        /** Fortsatt ukjent: spør igjen så ofte, stol på det siste vinduet etter [LAST_MS], og slutt etter [UNKNOWN_MS]. */
+        const val AGAIN_MS = 300L
+        const val LAST_MS = 1_500L
+        const val UNKNOWN_MS = 10_000L
+
+        /**
+         * CarLinks prosess starter: skal CarLink be om skjermen selv, uten å vente på noe? [pending]: bilen har vært av, og starten er ikke avgjort.
+         * [lit]: skjermen er tent. [asked]: Android har alt bedt om hjemskjermen. Mens bilen er av, starter lytteren prosessen på mørk skjerm uten det.
+         */
+        fun showAtProcessStart(pending: Boolean, lit: Boolean, asked: Boolean, allowed: Boolean) = pending && lit && asked && allowed
+
         /** Bilskjermens egne innstillinger. */
         const val SETTINGS = "com.spd.spdsettings"
         private val ANDROID = setOf("com.android.phone", "com.android.server.telecom", "com.android.packageinstaller", "com.google.android.packageinstaller")

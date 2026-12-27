@@ -47,7 +47,8 @@ class ReceiverActivity : AppCompatActivity() {
          */
         fun intent(ctx: android.content.Context): Intent =
             if (shown?.get()?.let { !it.isFinishing && !it.isDestroyed } == true) Intent(ctx, ReceiverActivity::class.java)
-            else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(ctx.packageName)
+            else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(ctx.packageName).putExtra(OWN, true)
+        private const val OWN = "carlink_own"
         /** CarLinks skjerm finnes ikke da bilen slås av: gjør klart det som skal vises når den lages igjen. */
         fun prepareStart(ctx: android.content.Context) {
             val v = AtStart.read(ctx.prefs().getString(AT_START, null))
@@ -724,9 +725,11 @@ class ReceiverActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME) && pageShows?.hasMap == true && android.os.SystemClock.elapsedRealtime() - LocalResume.cameBackAt in 0..2000 && LocalResume.cameBackAt > 0)
+        // CarLink henter seg selv fram: ikke et trykk på Hjem, så siden som står der, blir stående
+        val pressed = intent.hasCategory(Intent.CATEGORY_HOME) && !intent.getBooleanExtra(OWN, false)
+        if (pressed && pageShows?.hasMap == true && android.os.SystemClock.elapsedRealtime() - LocalResume.cameBackAt in 0..2000 && LocalResume.cameBackAt > 0)
             AppLog.i("map", "the music start is done – the map page stays")
-        else if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); calendar?.close(); showHome() }
+        else if (pressed) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); calendar?.close(); showHome() }
         handleIntent(intent)
     }
 
