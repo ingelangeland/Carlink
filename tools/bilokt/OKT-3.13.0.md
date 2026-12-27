@@ -1,7 +1,7 @@
 # Bil-økt for 3.13.0 (ikke kjørt)
 
-Skjerm: `bilokt-resultat/CarLink-beta-samlet1.apk` (b0e443a3bd9316a0…). Telefon: `CarLink-Sender-beta-samlet2.apk` (342a017c5f752f24…). `bil-3130`: skjermen d85ad95, telefonen ea8af43 (skjuler avslåtte avtaler), versionCode 430, 471/472 kjernetester, lint 0.
-Turnus: `Turnus-beta-carlink.apk` (gren `carlink-rotasjon` 6c4132a). Jobben `bil-kalender` grønn (52106205133). Full test: 52107394991, må være grønn først.
+Skjerm: `bilokt-resultat/CarLink-beta-samlet2.apk` (0b18f086d301360c…). Telefon: `CarLink-Sender-beta-samlet2.apk` (342a017c5f752f24…). `bil-3130`: skjermen acf9e05, telefonen ea8af43 (skjuler avslåtte avtaler), versionCode 430, 480 kjernetester, lint 0.
+Turnus: `Turnus-beta-carlink.apk` (gren `carlink-rotasjon` 6c4132a). Jobben `bil-kalender` grønn (52106205133). Full test: 52111574894, må være grønn først.
 Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra sin utgivelse.
 
 ## A. Hjemme på telefonen (eieren), før bilen
@@ -23,6 +23,7 @@ Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra 
 | K5 | Hotspot av i 20 s med kalenderen åpen, så på | turnusen står, avtalene borte, og kommer igjen |
 | K6 | App-veksleren (hold Meny) | nytt utseende; åpne en app og lukke en app virker; minnetallene kommer |
 | K7 | Lexus-systemet: Meny ett trykk, to trykk, hold; så to trykk på Hjem | Lexus reagerer selv, CarLink kommer aldri fram; Hjem tar tilbake. Hva gjør Lexus på to trykk og hold? |
+| K7b | Velg «Messages» for hold på Legg på (Settings → Joystick → Car buttons). Hold i CarLink og over Maps, to ganger hver; ett trykk med meldingene åpne; hold med samtalene åpne; hold i R | åpner og lukker; Maps blir stående; ett trykk lukker; i R åpnes ingenting |
 | K8 | Meny og Hjem ellers: ett, to og hold på hjemmeskjermen og i Maps | som før |
 | K9 | Rygging to ganger, også med kalenderen åpen | kameraet kommer; kalenderen eller hjemmeskjermen er der etterpå |
 | K10 | Bil av og på | start, musa, telefonen og musikken som før |

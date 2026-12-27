@@ -13,9 +13,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **App-veksleren (2.53) og kalenderen (2.52):** `showroom-1-meny`, `bil-kalender` (7419eb4, dcc00d3, 205ae4a). Lest og godkjent av koordinatoren. Prøven på `bil-kalender-lab` ble grønn.
 - **Turnus-delen:** Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`, `carlink-rotasjon` 6c4132a, lest, lokalt. Prøves mot CarLink på eierens telefon før utgivelse; ingen utgivelse uten eierens ja. Appen må åpnes én gang etterpå.
 - **Meny i fred i Lexus-systemet (2.54) og slipp uten trykk er ikke hold (2.55):** levert, lest og godkjent (281df74, cded8a2).
-- **Samlet i `bil-3130` d85ad95, pushet:** Meny-rettingene, app-veksleren, kalenderen, rettet hjelpetekst. 471 tester, lint 0, skjerm og telefon bygget (`samlet1`). Jobben `bil-kalender` alene: grønn (52106205133), 26 bilder sett. **Full test 52107394991 går.** Så bil-økt etter `tools/bilokt/OKT-3.13.0.md`. Turnus-testfilen er klar (`Turnus-beta-carlink.apk`, cb23ab85…, 1.7/8, samme signatur som utgitt).
-- **Avslåtte avtaler skjules** (eierens ja): ea8af43, lest, lagt på `bil-3130` lokalt (pushes når full test er ferdig). Ny telefonfil `CarLink-Sender-beta-samlet2.apk` (342a017c…) gjelder i stedet for `samlet1`; skjermfila er fortsatt `samlet1`.
-- **«Messages» på Legg på (2.57, eierens ja):** `noe-er-feil`, `bil-leggpaa-sms` fra d85ad95. Avventer rapport; krever ny skjermfil.
+- **Alt samlet i `bil-3130` acf9e05, pushet:** Meny-rettingene, app-veksleren, kalenderen, avslåtte avtaler skjult, «Messages» på Legg på (2.57). 480 tester, lint 0. Første full test (d85ad95, 52107394991) helt grønn. **Ny full test 52111574894 går** (acf9e05).
+- **Filer til prøven:** skjerm `CarLink-beta-samlet2.apk` (0b18f086…), telefon `CarLink-Sender-beta-samlet2.apk` (342a017c…), `Turnus-beta-carlink.apk` (cb23ab85…). Når telefondelen av testen er grønn: eieren prøver hjemme (del A i `tools/bilokt/OKT-3.13.0.md`); bilen når alt er grønt.
 - **Musikksiden med Maps (2.26):** tegning låst, prøven er klar for bil-økt, bygges først etterpå (`kartvindu`).
 Så: les, slå sammen, én full test, bil-prøve, eierens ja.
 
