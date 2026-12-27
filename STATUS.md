@@ -17,7 +17,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Godkjent i bilen.** Måneden glir nå sideveis: da20087, **godkjent i bilen**. Avtalene og måneden ruller hver for seg (6cc523d), **godkjent i bilen**.
   - Runde hjørner på hjemskjermen i show-temaene, uten kant og uten å krympe (2.61): under arbeid hos `showroom-1-meny`. Så bygges neste testversjon fra `bil-3140` (6a3a7e4 har alt annet).
   - Utkast til telefon, meldinger og varsler i samme stil (2.62): **eieren valgte kombo 3 B**; ferdig tegnet og beskrevet (`BYGG-kombo-3-B.md`). Bygges etter 3.14.0.
-  - Telefonappen i Showroom-stil med ryddigere menyer (2.63): utkast tegnes av `nytt-utseende`; eieren velger. Ikke i 3.14.0.
+  - Telefonappen i Showroom-stil med ryddigere menyer (2.63): to forslag vist eieren 27. des. (1 anbefalt); venter på valget. Ikke i 3.14.0.
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
