@@ -100,6 +100,12 @@ performance or smoothness on screen.
 
 ## Log (newest first)
 
+- **27 Dec 2026 (afternoon) – 3.13.0 published** (owner: «Ja, gi ut 3.13.0»). cd16741, versionCode 434, run 52117725938; the released files are checked.
+  Same code as the car test build `samlet2` (acf9e05). In it: calendar behind the clock (appointments and shift from the phone, declined ones hidden), app switcher
+  in the new look also in «Classic, new menu», Menu left to the Lexus system, a lost press is never a hold, «Messages» as a choice on Hang up. Car session passed
+  (`tools/bilokt/OKT-3.13.0.md`). The screen has `activities_on_secondary_displays`, so Maps inside the music page (2.26) can be tried. In run 52111574894 the
+  tunnel test was red only because the emulator could not fetch road data («Connection reset by peer»). The owner's Turnus app has the shift provider only in
+  a test build on the phone; releasing it needs the owner's yes. Sounds for the owner: `bilokt-resultat/varsel/` (gaa-ut, sporsmaal).
 - **27 Dec 2026 – 3.12.0 published** (owner: «ok gi ut»). 7173101, versionCode 430, run 52105759084; the released files are checked (version, v3 signature,
   same signer). Same code as the car test build `samlet4` (67c9a25, full test 52100377169 all green). In it: black before the reversing camera, choices for two
   presses and hold on Hang up, the light magnet, a list when the queue is empty, trip summary, lighter drawing. Two car sessions passed
