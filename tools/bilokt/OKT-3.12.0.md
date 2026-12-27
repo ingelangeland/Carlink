@@ -36,3 +36,15 @@ Ikke prøvd uansett: hold i en ekte samtale (skal ikke gjøre noe), samtalevindu
 - **C4 magneten: eieren «liker den».** 27 trykk, 0 bom i økta; magneten avgjorde tre. Kjøring ikke prøvd. Står på.
 - **C6 bilstart: loggen ser riktig ut** (musa 1,2 s før hjemmeskjermen var klar til bruk, telefon 7,7 s, musikk 4 s etter play). `trip:` kom ved neste start med riktige tall. Eieren: «Ja, alt kom».
 - Ikke prøvd: C5 app-veksleren, C7 tom kø, Maps med magneten på (ikke nevnt av eieren).
+
+# Kort økt 2 for 3.12.0 (ikke kjørt)
+Testversjon: `bilokt-resultat/CarLink-beta-samlet4.apk` (`bil-3120` 67c9a25, sha256 ff39b5d0078d999d…). Full test 52100377169: alle åtte jobber grønne. 455 kjernetester, lint 0. Installeres som i økt 1 (A). Opptak av rå bilmeldinger og systemlogg hele veien.
+| Nr. | Eieren gjør | Godt nok |
+|---|---|---|
+| D1 | Legg på med hold valgt: hold til det skjer, hold rundt 5 s, ett kort trykk, to raske, hold med telefonmenyen åpen | valget utføres 650 ms etter trykket, én gang; menyen blinker ikke; ett og to trykk som før |
+| D2 | Foten på bremsen: R, 3 s, P. Fem ganger, minst én til D | ingen `SAFETY` mens bremsen er på og bilen er i P/D; kameraet kommer hver gang i R |
+| D3 | Foten på bremsen: raskt R–P–R tre ganger | kameraet står hver gang bilen er i R; meldingen `24 2` kommer minst hvert 2,14 s i R |
+| D4 | Hold i R (Legg på) | CarLink gjør ingenting |
+| D5 | Maps med magneten på; app-veksleren åpen 15 s | musa i Maps som før; minnetallene kommer |
+Til senere punkter, bare opptak, ingen endring: Meny ett, to og hold i Lexus-systemet (2.54; dagens CarLink åpner seg fortsatt), og lesing av videobrikken (AHD, eierens spørsmål 27. des.): `getprop`, navn under `/sys/bus/i2c/devices`, `/dev/video*`. Aldri `dumpsys` mot spd.
+Kjent fra før: tom kø (C7) prøves bare hvis eieren vil.
