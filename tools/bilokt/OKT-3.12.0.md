@@ -46,5 +46,5 @@ Testversjon: `bilokt-resultat/CarLink-beta-samlet4.apk` (`bil-3120` 67c9a25, sha
 | D3 | Foten på bremsen: raskt R–P–R tre ganger | kameraet står hver gang bilen er i R; meldingen `24 2` kommer minst hvert 2,14 s i R |
 | D4 | Hold i R (Legg på) | CarLink gjør ingenting |
 | D5 | Maps med magneten på; app-veksleren åpen 15 s | musa i Maps som før; minnetallene kommer |
-Til senere punkter, bare opptak, ingen endring: Meny ett, to og hold i Lexus-systemet (2.54; dagens CarLink åpner seg fortsatt), og lesing av videobrikken (AHD, eierens spørsmål 27. des.): `getprop`, navn under `/sys/bus/i2c/devices`, `/dev/video*`. Aldri `dumpsys` mot spd.
+Til senere punkter, bare opptak, ingen endring: Meny ett, to og hold i Lexus-systemet (2.54; dagens CarLink åpner seg fortsatt). AHD-kamera: droppet av eieren 27. des. («vi glemmer kamera greiene»). Aldri `dumpsys` mot spd.
 Kjent fra før: tom kø (C7) prøves bare hvis eieren vil.
