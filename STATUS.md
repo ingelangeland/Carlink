@@ -18,12 +18,9 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
-**Alle delene er bygget, lest og slått sammen:** `bil-3120` d75b31a (2.51, 2.45, 2.28, 2.50, 2.1æ, 2.6, 2.15, 1.17 med menyvalg, CI-rettingen). Testversjon: `bilokt-resultat/CarLink-beta-samlet3.apk`.
-Full test 52088032370 (78f0f8c): rød bare i menysjekkene på bil-android9 og bil-240dpi. Årsak bevist: magnetvalget øverst på Pointer flyttet radene, og skriptet trykket på Pointer size i stedet for Snap to buttons (koordinatorens miss ved lesing). Rettet: valget står på den tomme plassen ved siden av Snap, resten står som i 3.11.1. 181 bilder sett, ingen andre feil.
-Igjen før bilen:
-1. Ny full test av d75b31a. Les også minnet i All apps med frittstående ikoner: 105 MB sist, mot 56 før. Samme kode ga 59 i bil-240dpi, så det er trolig opprydding som ikke hadde skjedd ennå; ikke bevist.
-2. Kort sammendrag og testversjon til eieren.
-I bilen først: bremsen slippes og tråkkes i P (opptak), Legg på holdes 2 s tre ganger; så svart inn i R og resten. Måleskript `maal-ro.sh` (4 min, bare lesing).
+**Klar for bilen:** `bil-3120` d75b31a, `bilokt-resultat/CarLink-beta-samlet3.apk` (sha 4b59097d…), 452 tester, lint 0. **Full test 52092284054: alle åtte jobber grønne**, bildene sett, minnet som i 3.11.1, 0 bilder tegnet i ro. Første fulle test (52088032370) var rød fordi magnetvalget flyttet radene skriptet trykker på; rettet.
+Neste: bil-økt etter `tools/bilokt/OKT-3.12.0.md` når eieren sier «i bilen». Bremsen (B1) og hold (B2) først. Så eierens ja, VERSION 3.12.0, flett til `main`, gi ut.
+Måleskriptet `maal-ro.sh` fra `raskere-oppstart` ble ikke funnet på PC-en; be om det, eller mål med gfxinfo som i okt6.
 Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
 
 ## Venter på eieren
