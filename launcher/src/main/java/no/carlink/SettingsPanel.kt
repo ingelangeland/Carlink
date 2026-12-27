@@ -373,7 +373,7 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
                     context.prefs().edit().putBoolean("homeClosesAll", it).apply()
                 }
                 toggle("Menu button goes back", "In apps and in CarLink's own windows one press on Menu goes back, at once. " +
-                    "On the home screen and in the Lexus screen Menu works as set below. Holding Menu works everywhere",
+                    "On the home screen Menu works as set below. In the Lexus screen Menu belongs to the car",
                     JoyMouseService.menuBack(context)) {
                     context.prefs().edit().putBoolean("menuBack", it).apply()
                 }
