@@ -15,6 +15,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). **Prøvd i bilen 27. des. kl. 17: seks feil sendt tilbake (`tools/bilokt/OKT-3.14.0-2.md`).** **Rettet i 8d3f290 og lest;** samlet med kalenderen i `3.14.0-beta-samlet2` (`bil-3140` 4099346). **Prøvd 27. des. kl. 18 (`tools/bilokt/OKT-3.14.0-3.md`):** trykk, statuslinje og steder virker; bilstart, Hjem under åpning og delingslenker er rettet i 544d362 (527 tester) og lest, ikke prøvd i bilen. Samlet i `3.14.0-beta-samlet3` (`bil-3140` fba31d2). **Prøvd 27. des. kl. 21 (`tools/bilokt/OKT-3.14.0-4.md`): alt virker, bortsett fra helt ferske delingslenker (404): rettet i 395589a (535 tester), lest, ikke prøvd i bilen.** `samlet3` står på skjermen (eier: «Ja, la den stå»). Skjermen har 3.13.0. Androids bakgrunnsbilde på skjermen er gjort svart 27. des. 18:27 (eierens ja), mot det lilla glimtet i R; prøves med neste testversjon. Tilbake: `bilokt-resultat/bakgrunnsbilde/`.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
   - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Godkjent i bilen.** Måneden glir nå sideveis: da20087, **godkjent i bilen**. Avtalene og måneden ruller hver for seg (6cc523d), **godkjent i bilen**.
+  - Rundede kanter på hjemskjermen i show-temaene (2.61): under arbeid hos `showroom-1-meny`. Så bygges neste testversjon fra `bil-3140` (6a3a7e4 har alt annet).
+  - Utkast til telefon, meldinger og varsler i samme stil (2.62): tegnes av `nytt-utseende`; eieren velger. Ikke i 3.14.0.
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
@@ -25,7 +27,6 @@ På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 ## Venter på eieren
 - Ja eller nei til skjermens lydfilter (2.22): «ja til filteret».
 - Er det greit at kameraet kommer ca. 85 ms senere med kartsiden framme? Trengs før 3.14.0.
-- Ja til (a) rundede kanter på hjemskjermen i Showroom og Classic, new menu i 3.14.0, (b) utkast til telefon, meldinger og varsler i samme stil. Eieren spurte 27. des.; bygget av neste testversjon venter på svaret.
 - Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
 ## Må ikke glemmes
