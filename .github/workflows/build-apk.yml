@@ -186,8 +186,8 @@ jobs:
           - { sim: "bil-android9", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Ekte meldinger fra bilen spilt av gjennom musa, knappene, rattet og dørene (tools/replay.sh)
           - { sim: "bil-avspilling", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          # Samme meldinger med den smarte magneten på (Glide 25 %, byttet til Nearest 50 % underveis)
-          - { sim: "bil-avspilling-magnet", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "--ei smartmagnet 1 --ei smartstrength 25", api: 28 }
+          # Samme meldinger med magneten «lys, ikke dra» på (slås av til slutt)
+          - { sim: "bil-avspilling-magnet", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "--ez lightmagnet true", api: 28 }
           # Musas vei over sidene i menyen, med og uten rettelsene fra 26. desember (tools/sim-musevei.sh)
           - { sim: "bil-musevei", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Plassen på hjemmeskjermen med stor tekst og stort skilt, og det som tegnes i ro (tools/sim-hjemplass.sh)

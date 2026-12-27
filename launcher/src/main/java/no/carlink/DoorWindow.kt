@@ -64,6 +64,8 @@ class DoorWindow(service: Context, private val wm: WindowManager, private val la
     private var ctx = UiScale.wrap(service)
     private val main = Handler(Looper.getMainLooper())
     private var view: View? = null
+    /** Er dørmeldingen (kortet eller stripen) på skjermen nå? */
+    val showing get() = view != null
     /** Det mørke laget bak kortet. */
     private var dim: View? = null
     private companion object { const val FADE = 400L }

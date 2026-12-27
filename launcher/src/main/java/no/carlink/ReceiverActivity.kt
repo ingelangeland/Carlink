@@ -572,12 +572,11 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.hasExtra("song")) DemoFeeder.songDemo(i.getStringExtra("song").orEmpty())
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
-        // Bilder av den smarte magneten i innstillingene (0 av, 1 Glide, 2 Nearest)
-        if (DemoFeeder.active && i.hasExtra("smartmagnet")) AppLog.mirror = true   // så simuleringen ser linja som skrives når magneten slås på
-        // Valget er skjult (MagnetPointer.trial). Fjernes først, så musa ser endringen også når det samme alt er lagret
-        if (DemoFeeder.active && i.hasExtra("smartmagnet")) { MagnetPointer.trial = i.getIntExtra("smartmagnet", 0) != 0; prefs().edit().remove(MagnetPointer.WAY).apply() }
-        if (DemoFeeder.active && i.hasExtra("smartmagnet")) prefs().edit().putInt(MagnetPointer.WAY, i.getIntExtra("smartmagnet", 0))
-            .putInt(MagnetPointer.STRENGTH, i.getIntExtra("smartstrength", MagnetPointer.STRENGTH_DEFAULT)).apply()
+        // Magneten «lys, ikke dra»: til valget er i innstillingene, slås den på og av her. Bare i demomodus og beta
+        if (i.hasExtra("lightmagnet") && (DemoFeeder.active || runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty().contains("-beta-"))) {
+            if (DemoFeeder.active) AppLog.mirror = true   // så simuleringen ser linja som skrives når den slås på
+            prefs().edit().putBoolean(LightMagnet.KEY, i.getBooleanExtra("lightmagnet", false)).apply()
+        }
         // «Snap to buttons» (0 Off, 1 Light, 2 Strong). Linja forteller sjekkene hva som gjelder for det som lyser etterpå
         if (DemoFeeder.active && i.hasExtra("snap")) { prefs().edit().putInt("joySnap", i.getIntExtra("snap", 1)).apply(); AppLog.i("ui", "demo: snap ${i.getIntExtra("snap", 1)}") }
         // Musa går over knappene på siden (JoyMouseService.demoWalk). «pageold» og «netoff» slår hver av rettelsene fra 26. desember av
