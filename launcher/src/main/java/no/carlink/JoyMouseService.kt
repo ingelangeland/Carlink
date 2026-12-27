@@ -317,7 +317,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     /** Bilen har vært av, og starten er ikke avgjort. Lagres: prosessen startes ofte på nytt mens bilen er av, eller idet den slås på. */
-    private fun startPending() = prefs().getBoolean(START_PENDING, prefs().getBoolean("carIsOff", false))
+    fun startPending() = prefs().getBoolean(START_PENDING, prefs().getBoolean("carIsOff", false))
     private fun startPending(on: Boolean) { if (startPending() != on) prefs().edit().putBoolean(START_PENDING, on).apply() }
 
     /** Det som står framme, lagres når det endres: ved neste bilstart kommer samme kartvisning, ellers hjemmeskjermen (PLAN 2.26 d). */

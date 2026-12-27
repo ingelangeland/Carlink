@@ -56,6 +56,24 @@ object AtStart {
     fun read(s: String?): MusicView? = MusicView.entries.firstOrNull { it.name == s && it.hasMap }
 }
 
+/**
+ * Et sted fra telefonen. Mens bilen er av, eller starten ikke er avgjort, åpnes ingenting: CarLink over skjermspareren ville sett ut som en bilstart.
+ * Det siste stedet huskes (bare i minnet) og åpnes én gang når bilen er på. Tidene er elapsedRealtime.
+ */
+class PhonePlace<T : Any> {
+    private var kept: T? = null
+    private var at = 0L
+    /** Et sted kom. Gir det tilbake når det skal åpnes nå, null = tatt vare på. */
+    fun came(place: T, off: Boolean, now: Long): T? { kept = place; at = now; return due(off, now) }
+    /** Bilen er på: stedet som venter, bare én gang. Eldre enn [MAX_MS] kastes. */
+    fun due(off: Boolean, now: Long): T? {
+        if (off) return null
+        val p = kept; kept = null
+        return p?.takeIf { now - at <= MAX_MS }
+    }
+    companion object { const val MAX_MS = 600_000L }
+}
+
 /** Alt i CarLink som åpner Google Maps, åpner kartsiden (eier, 27. desember 2026: «slippe å se den originale maps»). */
 object MapDoor {
     /** Kartsiden, eller vanlig Google Maps? [supported]: skjermen kan vise Maps i et felt. [failedAgoMs]: siden kartet sist ikke kom i gang, null = aldri. */

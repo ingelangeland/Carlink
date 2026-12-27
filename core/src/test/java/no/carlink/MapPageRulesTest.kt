@@ -53,6 +53,20 @@ class MapPageRulesTest {
         for (p in listOf("com.spd.screen.saver", "com.android.systemui", null)) assertFalse("$p", AtStart.remember(p, pending = false, reversing = false))
     }
 
+    // ---- sted fra telefonen
+    @Test fun placeWhileTheCarIsOffWaitsForTheStart() {
+        val p = PhonePlace<String>()
+        assertNull("bil av: ingen åpning", p.came("første", off = true, now = 1_000)); assertNull(p.came("siste", off = true, now = 2_000))
+        assertNull("starten er ikke avgjort", p.due(off = true, now = 60_000))
+        assertEquals("bil på: det siste", "siste", p.due(off = false, now = 61_000)); assertNull("bare én gang", p.due(off = false, now = 61_001))
+    }
+    @Test fun placeWithTheCarOnOpensAtOnce() {
+        val p = PhonePlace<String>()
+        p.came("gammelt", off = true, now = 0)
+        assertEquals("nytt", p.came("nytt", off = false, now = 100)); assertNull(p.due(off = false, now = 200))
+        p.came("for gammelt", off = true, now = 1_000); assertNull(p.due(off = false, now = 1_001 + PhonePlace.MAX_MS)); assertNull(p.due(off = false, now = 1_002))
+    }
+
     // ---- innganger til Google Maps
     @Test fun ourMapAndNeverTheNormalOne() {
         assertTrue(MapDoor.page(true, null))

@@ -18,7 +18,7 @@ Prøveversjon `3.14.0-beta-musikkart`. Eieren bruker bare joystick-musa. Koordin
 | Nr. | Gjør (musa) | Godt nok | Loggen |
 |---|---|---|---|
 | M1 | Trykker på coveret | Kart og musikk som i tegningen, uten blink | `field opened`, `first picture … ms` |
-| M2 | **Music** til den blir grå, så **Map** til den blir grå | Fire visninger, kartet starter ikke på nytt mellom de tre med kart | `view: …`, `resized` |
+| M2 | **Music** til den blir grå, så **Map** til den blir grå | Fire visninger, kartet starter ikke på nytt mellom de tre med kart. **Dekker Map/Music-knappene noen av Maps' egne knapper øverst til høyre i «bare kart»?** Se også etter med en rute i gang (M6) | `view: …`, `resized` |
 | M3 | Songs og Favorites i alle tre størrelser, og ut igjen med Meny | Ett steg tilbake om gangen, siden blir stående | `back → one step in the music window` |
 | M4 | Trykker på et sted i kartet, så Meny | Stedskortet lukkes. Meny når ingenting er åpent: hjemskjermen | `Maps was left with Back` |
 | M5 | Sender et sted fra telefonappen, og ett med «Del» fra Google Maps: **a)** kartsiden framme **b)** hjemskjermen framme **c)** mens en rute går | Stedet kommer i kartet uten trykk på skjermen. a: samme visning, b: bare kart | `link-opened`, aldri `link-refused` |
@@ -26,9 +26,11 @@ Prøveversjon `3.14.0-beta-musikkart`. Eieren bruker bare joystick-musa. Koordin
 | M5c | Åpner Maps fra pilboksen, favorittene, All apps, app-veksleren og knappen på rattet/joysticken hvis den er satt | Alltid kartsiden, aldri vanlig Maps | `… : the map page` |
 | M6 | Starter en kort rute i feltet, bytter visning, trykker Hjem | Ruten og stemmen fortsetter | `Maps put behind` |
 | M7 | R i 5 s, så P. **Tre ganger**, den første **filmes** | Siden kommer rett tilbake, aldri vanlig Maps imellom | `out of reverse → CarLink` |
+| M7b | Med kartet framme: en samtale, legg på, så R og P med en gang etterpå. Så R først, og en samtale rett etter | Kameraet kommer som før, og kartsiden er tilbake begge ganger | `out of reverse → CarLink`, `after the phone` |
 | M8 | Drar kartet i 15 s i visningen «bare kart», og i vanlig Maps. **Tre ganger hver**, annenhver gang | Kjennes likt | Mål `felt1`–`3` og `vanlig1`–`3` **mens** det dras |
-| M9 | Slår bilen av i 30 s og på med **bare kart**, så **A**, så **B** framme | Samme visning kommer tilbake uten trykk. Noter hvor lenge vanlig Maps ses, om det ses | `the map and the helper are closed`, `field opened`, `showing CarLink (the map page …)` |
+| M9 | Slår bilen av i 30 s og på med **bare kart**, så **A**, så **B** framme | Samme visning kommer tilbake uten trykk. Noter hvor lenge vanlig Maps ses, om det ses. **Startbildet viser hjemskjermen: noter om det synes før kartet kommer** | `the map and the helper are closed`, `field opened`, `showing CarLink (the map page …)` |
 | M9b | Det samme med **bare musikk**, og med **YouTube Music** framme | Hjemskjermen. Musikken starter som før | `next at the car start: the home screen` |
+| M9d | Slår bilen av, sender et sted fra telefonen med en gang, venter 30 s og slår på | Skjermen forblir av. Stedet kommer i kartet når bilen er på, én gang | `kept until the car is on`, så `link-opened` én gang |
 | M9c | Bil av med en **rute i gang** | Bare for å vite det: er ruten der etterpå, og hva viser Maps? | `arrow shown` etter starten? |
 | M10 | Hjem. Vent 10 s | – | Mål `etter`: én skjerm, ingen hjelper |
 

@@ -232,7 +232,18 @@ class HomeAtStartTest {
         assertNotNull(h().why(front = maps, usedAt = 50_500)); assertNotNull(h().why(front = maps, allowed = false)); assertNotNull(h().why(front = "com.spd.xhsntg"))
         val m = "com.google.android.apps.youtube.music"
         val y = HomeAtStart().apply { carOff(); assertEquals(Seen.APP, sees(m, 50_000)) }
-        assertNull(y.why(front = m)); assertNotNull(y.leave(m, true, false, false, false, false, true, 0L, music = true))
+        assertNull(y.why(front = m)); assertNotNull(y.leave(m, true, false, false, false, false, true, 0L, music = m))
+    }
+
+    /** CarLink har åpnet YouTube Music for å få i gang musikken, og skjermens SpdService legger Maps oppå. */
+    @Test fun mapsOverThePlayerCarLinkOpened() {
+        val m = "com.google.android.apps.youtube.music"
+        fun HomeAtStart.over(front: String) = leave(front, true, false, false, false, false, true, 0L, music = m)
+        val a = HomeAtStart().apply { carOff(); sees(home, 5_000); assertEquals(Seen.NOTHING, sees(m, 8_600)); assertEquals(Seen.APP, sees(maps, 9_000)) }
+        assertTrue(a.signal(9_200)); assertNull("Maps foran: CarLink fram", a.over(maps))
+        val b = HomeAtStart().apply { carOff(); assertEquals(Seen.APP, sees(m, 5_000)) }     // spilleren var det første som ble sett
+        assertNotNull("spilleren foran: i fred", b.over(m))
+        assertEquals(Seen.APP, b.sees(maps, 6_000)); assertTrue(b.signal(6_200)); assertNull(b.over(maps)); assertFalse(b.watching)
     }
 
     @Test fun whatIsAnOrdinaryApp() {

@@ -274,8 +274,9 @@ object LocalResume {
     private var newest: Attempt? = null
 
     private var openedForLoad = false
-    /** CarLink har selv åpnet musikkappen for å få i gang musikken: den skal få stå. */
-    val openedPlayer get() = openedForLoad
+    private var openedPkg: String? = null
+    /** Musikkappen CarLink selv har åpnet for å få i gang musikken: den skal få stå. null når forsøket er ferdig eller gitt opp ([backHome]). */
+    val openedPlayer: String? get() = openedPkg.takeIf { openedForLoad }
     /** Da musikkstarten sist ba om å komme tilbake til CarLink (Androids Hjem). Ikke et trykk på Hjem. */
     var cameBackAt = 0L; private set
 
@@ -435,7 +436,7 @@ object LocalResume {
 
     /** Åpner appen, skjult bak CarLink når det går. */
     private fun showHidden(ctx: Context, pkg: String, launch: Intent) {
-        openedForLoad = true
+        openedForLoad = true; openedPkg = pkg
         val open = { runCatching { ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }; Unit }
         Hub.openHidden?.invoke(pkg, open) ?: open()
     }

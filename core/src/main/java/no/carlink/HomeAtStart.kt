@@ -51,7 +51,7 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         carWasOff = false; startAt = litAt
         if (now - litAt > FRONT_MS) return Seen.NOTHING
         if (pkg == screenSettings) return replace(pkg, Seen.SETTINGS)
-        if (ordinary) return replace(pkg!!, Seen.APP)
+        if (ordinary) { watching = pkg != MAPS; return replace(pkg!!, Seen.APP) }     // Maps kan komme over den også
         watching = true
         return Seen.OTHER
     }
@@ -64,13 +64,14 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         return now - startAt <= SIGNAL_MS
     }
 
-    /** Hvorfor skjermen skal være i fred, eller null. [front] er appen som ligger foran akkurat nå, null = ikke kjent. Rygging er ikke med: der ventes det (Reversing.whenNot). */
-    fun leave(front: String?, lit: Boolean, parked: Boolean, call: Boolean, carPicture: Boolean, askedForCar: Boolean, allowed: Boolean, usedAt: Long, music: Boolean = false): String? = when {
+    /** Hvorfor skjermen skal være i fred, eller null. [front] er appen som ligger foran akkurat nå, null = ikke kjent. Rygging er ikke med: der ventes det (Reversing.whenNot).
+     *  [music]: spilleren CarLink selv har åpnet for å få i gang musikken. Bare den får stå, ikke noe som har lagt seg over den. */
+    fun leave(front: String?, lit: Boolean, parked: Boolean, call: Boolean, carPicture: Boolean, askedForCar: Boolean, allowed: Boolean, usedAt: Long, music: String? = null): String? = when {
         !allowed -> "turned off in the settings"
         parked || !lit -> "the car is off"
         front == null -> "not known which app is in front"
         front != over -> "$front is in front now"
-        music -> "CarLink itself opened it to start the music"
+        music != null && front == music -> "CarLink itself opened it to start the music"
         call -> "a call is going on"
         carPicture -> "the car's start picture is showing"
         askedForCar -> "the car's own system was asked for"
