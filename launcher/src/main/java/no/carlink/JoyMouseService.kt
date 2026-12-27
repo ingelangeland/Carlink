@@ -440,7 +440,7 @@ open class JoyMouseService : AccessibilityService() {
             AppLog.i("app", "car off – CarLink is resting (joystick, light and phone search paused)")
             // Bilens siste melding, ikke «nå»: dette kan kjøre idet skjermen våkner igjen
             if (guardOk) tellGuard("REST ${bus.lastLineAt.takeIf { it > 0 } ?: SystemClock.elapsedRealtime()}\n")
-            stop(); restGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
+            stop(); restGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off"); main.removeCallbacks(cameraUnseen)
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget(); hangUpOpen.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -484,7 +484,7 @@ open class JoyMouseService : AccessibilityService() {
                 if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
             }
             if (ownLayer && top != null && top != packageName) return
-            if (pkg == CAR_SYSTEM) { cameraCover?.camera(); cameraSeen.found() }
+            if (pkg == CAR_SYSTEM) { cameraCover?.camera(); cameraSeen.reported() }
             if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
@@ -992,14 +992,14 @@ open class JoyMouseService : AccessibilityService() {
         if (d == ReverseFlow.Do.BACK || d == ReverseFlow.Do.BACK_EARLY) cameraCover?.away("the car being out of reverse")
         Reversing.held = flow.held
         gearRepeats = flow.rescue || flow.watch
-        if (d != ReverseFlow.Do.NOTHING) main.removeCallbacks(gearWrong)
+        if (d != ReverseFlow.Do.NOTHING) { main.removeCallbacks(gearWrong); main.removeCallbacks(cameraUnseen) }
         if (d != ReverseFlow.Do.NOTHING && flow.watch) {
             gearLeftAt = SystemClock.elapsedRealtime(); beat.left(gearLeftAt)
             main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
         }
         when (d) {
             ReverseFlow.Do.NOTHING -> Unit
-            ReverseFlow.Do.BEGIN -> { cameraSeen.forget(); reverseChanged(true) }
+            ReverseFlow.Do.BEGIN -> { cameraSeen.forget(); reverseChanged(true); main.postDelayed(cameraUnseen, CameraSeen.UNSEEN_MS) }
             ReverseFlow.Do.BACK_EARLY -> reverseChanged(false, by)
             ReverseFlow.Do.BACK -> reverseChanged(false, by)
             ReverseFlow.Do.REOPEN -> {
@@ -1045,12 +1045,24 @@ open class JoyMouseService : AccessibilityService() {
         else { cameraSeen.covered(); coverNoise() }
     }
 
-    /** Kontrollen fant kameraet, men hendelsen om vinduet kom aldri: gjør det samme som den ville gjort. */
+    /** Vanlig rygging, og hendelsen om kameravinduet uteble: se etter én gang. Åpner aldri kameraet og henter aldri fram noe. */
+    private val cameraUnseen = Runnable {
+        if (!started || !flow.active || Hub.parked.value || !cameraSeen.missing(currentPkg == CAR_SYSTEM)) return@Runnable
+        val top = topApp()
+        if (top == CAR_SYSTEM) { cameraSeen.foundUnseen(); cameraWithoutEvent() }
+        else AppLog.w("app", "reversing, but the camera's window was neither reported nor found (in front: ${top ?: "?"}) – nothing is done")
+    }
+
+    /**
+     * Kontrollen fant kameraet, men hendelsen om vinduet kom aldri: gjør det samme som den ville gjort. Turen ut av R går så i [reverseChanged] som
+     * ellers. «Sto der fra før» ble avgjort da ryggingen begynte, Hjem i R og døren ser ikke på dette, og en samtale flytter aldri kameraet i R ([leavePhone]).
+     */
     private fun cameraWithoutEvent() {
         val now = SystemClock.elapsedRealtime()
         AppLog.i("app", "the camera's window was never reported (showing: ${currentPkg ?: "?"}) – taken as in front from now")
         if (now >= allowCarUntil) { carCameAt = now; beforeCar = currentPkg }
         currentPkg = CAR_SYSTEM
+        if (black != null && blackPkg != CAR_SYSTEM && SystemClock.uptimeMillis() - blackAt > 1500) { AppLog.i("screen", "waking: the camera came up"); hideBlack() }
         cameraCover?.camera()
         LocalResume.carSystemShown()
         coverNoise()
