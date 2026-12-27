@@ -20,6 +20,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - Utkast til telefon, meldinger og varsler i samme stil (2.62): **eieren valgte kombo 3 B**; ferdig tegnet og beskrevet (`BYGG-kombo-3-B.md`). Bygges etter 3.14.0.
   - Telefonappen i Showroom-stil med ryddigere menyer (2.63): **eieren valgte forslag 1, fire faner**; klar til bygging etter 3.14.0.
   - Ny størrelsesstyring og navn på spillelista på kart/musikk-siden (2.68, 2.69): utkast tegnes av `nytt-utseende`; eieren velger. **3.14.0 venter på 2.68** (eier: «ja vent på dem»); knappene skal aldri flytte seg.
+  - **Rekkefølge etter 3.14.0 (eier 28. des.: «ja»):** 3.15.0 = varsler, telefon, meldinger og samtalevindu i ny stil (2.62) først, så telefonappen (2.63).
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
