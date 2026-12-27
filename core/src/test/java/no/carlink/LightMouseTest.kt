@@ -25,11 +25,14 @@ class LightMouseTest {
         assertTrue("no page: the press of today", "val f = lightTg?.found ?: return null" in body("lightPress"))
     }
 
-    /** Et lagret Glide eller Nearest er av, og ingenting i musa leser det. */
-    @Test fun oldChoicesAreOff() {
-        for (w in -1..3) assertFalse(MagnetPointer.inUse(w, 50).on)
-        assertFalse(MagnetPointer.trial); assertFalse("MagnetPointer" in src || "joyMagnet" in src); assertTrue(LightMagnet.KEY != MagnetPointer.WAY)
-        assertTrue("off until the owner has tried it", "getBoolean(LightMagnet.KEY, false)" in src)
+    /** Av til eieren slår den på, og et lagret Glide eller Nearest («joyMagnet») leses ikke noe sted. */
+    @Test fun offUntilChosen() {
+        val menu = File(launcher, "SettingsPanel.kt").readText()
+        for (f in listOf(src, menu)) { assertTrue("getBoolean(LightMagnet.KEY, false)" in f); assertFalse("getBoolean(LightMagnet.KEY, true)" in f) }
+        assertEquals(emptyList<String>(), launcher.listFiles()!!.filter { it.name.endsWith(".kt") && "joyMagnet" in it.readText() }.map { it.name })
+        assertTrue(LightMagnet.KEY != "joyMagnet")
+        assertEquals("only the menu and the simulation change it", listOf("ReceiverActivity.kt", "SettingsPanel.kt"), launcher.listFiles()!!.filter { "putBoolean(LightMagnet.KEY" in it.readText() }.map { it.name }.sorted())
+        assertTrue("the simulation only in demo mode", "if (DemoFeeder.active && i.hasExtra(\"lightmagnet\"))" in File(launcher, "ReceiverActivity.kt").readText())
     }
 
     /** Et trykk bedømmes 1,6 s senere: om magneten gjaldt, avgjøres da knappen gikk ned. */

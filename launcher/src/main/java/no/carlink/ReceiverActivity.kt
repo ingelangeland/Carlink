@@ -572,9 +572,9 @@ class ReceiverActivity : AppCompatActivity() {
         if (DemoFeeder.active && i.hasExtra("song")) DemoFeeder.songDemo(i.getStringExtra("song").orEmpty())
         // (med musepekeren på, som i bilen: da ligger varselet i pekerens lag)
         if (DemoFeeder.active && i.getBooleanExtra("mousedemo", false)) prefs().edit().putBoolean("joyMouse", true).apply()
-        // Magneten «lys, ikke dra»: til valget er i innstillingene, slås den på og av her. Bare i demomodus og beta
-        if (i.hasExtra("lightmagnet") && (DemoFeeder.active || runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty().contains("-beta-"))) {
-            if (DemoFeeder.active) AppLog.mirror = true   // så simuleringen ser linja som skrives når den slås på
+        // Magneten «lys, ikke dra»: av og på for simuleringen (ellers Settings → Joystick → Pointer)
+        if (DemoFeeder.active && i.hasExtra("lightmagnet")) {
+            AppLog.mirror = true   // så simuleringen ser linja som skrives når den slås på
             prefs().edit().putBoolean(LightMagnet.KEY, i.getBooleanExtra("lightmagnet", false)).apply()
         }
         // «Snap to buttons» (0 Off, 1 Light, 2 Strong). Linja forteller sjekkene hva som gjelder for det som lyser etterpå
