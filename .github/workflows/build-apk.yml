@@ -242,8 +242,10 @@ jobs:
         if: always()
         run: find sim -type f -empty -delete 2>/dev/null; ls -la sim || true
 
+      # Bare en kopi: kan den ikke legges ut (GitHubs grense for mange filer på kort tid, 27. des. 2026), skal kontrollen under likevel kjøre
       - name: Legg ut simuleringsresultat
         if: always() && github.ref == 'refs/heads/main'
+        continue-on-error: true
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           tag_name: simulering
@@ -264,9 +266,9 @@ jobs:
             sim/SHOWROOM-FEIL-*.txt
             sim/HJEMSTART-*.txt
 
-      # Grener legger ikke ut noe: bildene og rapportene kan hentes fra kjøringen i 7 dager
-      - name: Simuleringsbilder fra en gren
-        if: always() && github.ref != 'refs/heads/main'
+      # Bildene og rapportene kan hentes fra kjøringen i 7 dager, både på main og på grener
+      - name: Simuleringsbilder
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: sim-${{ matrix.sim }}${{ matrix.tag }}
