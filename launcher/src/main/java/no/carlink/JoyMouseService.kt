@@ -1060,6 +1060,8 @@ open class JoyMouseService : AccessibilityService() {
         val before = if (currentPkg == CAR_SYSTEM) beforeCar else currentPkg
         val app = before?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
+        // Sto vanlig Google Maps der (kartsiden fikk det ikke til), prøves kartsiden igjen
+        if (app != null && before == Launch.MAPS && Launch.mapPageFor(this, before, "out of reverse")) { blackUntilCarLink(); AppLog.i("app", "out of reverse → CarLink"); return }
         if (app != null) backPkg = before
         AppLog.i("app", "out of reverse → ${if (app != null) before else "CarLink"}")
         if (app == null) blackUntilCarLink()
@@ -1440,6 +1442,7 @@ open class JoyMouseService : AccessibilityService() {
         if (!leave) return
         val app = back?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it !in otherHomes }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
+        if (app != null && Launch.mapPageFor(this, back, "after the phone")) return
         AppLog.i("joystick", "after the phone → back to ${if (app != null) back else "CarLink"}")
         runCatching {
             if (app != null) startActivity(app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
