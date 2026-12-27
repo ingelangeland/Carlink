@@ -201,9 +201,10 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         // Ingen skillestrek mellom dem (eier, 13. desember); raden står midt på skjermen som helhet
         mids.addView(smsBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(phoneBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
-        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp; rightMargin = 14.dp })
+        mids.addView(notifBtn, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         placePhoneButtons()
-        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() })
+        // Mellomrommet hører til Split selv, så det er der også når knappene foran er skjult
+        mids.addView(roundIcon(R.drawable.ic_split, 44, 0xFFA98BFF) { actions.openSplit() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_recent, 44, 0xFFFF6FAE) { actions.openRecents() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         mids.addView(roundIcon(R.drawable.ic_power, 44, 0xFFFF7A62) { actions.screenOff() }, lp(44.dp, 44.dp).apply { leftMargin = 14.dp })
         sizeIcons()
