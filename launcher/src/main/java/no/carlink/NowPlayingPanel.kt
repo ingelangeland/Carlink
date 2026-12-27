@@ -63,9 +63,10 @@ open class NowPlayingPanel(ctx: Context, private val page: Boolean = false) : Sc
     protected val prevBtn: ImageButton
     protected val playBtn: ImageButton
     protected val nextBtn: ImageButton
-    /** Det en oversikt (Songs, Favorites) skjuler, og hvor langt ned den begynner. */
+    /** Det en oversikt (Songs, Favorites) skjuler, hvor langt ned den begynner, og hvor mye som er fritt under den. */
     protected var under: android.view.View = box
     protected var overTop = 0
+    protected var overEnd = 0
     private var dragging: Hub.Media? = null      // sangen du spoler i
     private var seekMs = 0L
     private var seekAt = -1_000_000L             // sist spolt: vis stedet du valgte til musikkappen har svart
@@ -73,7 +74,7 @@ open class NowPlayingPanel(ctx: Context, private val page: Boolean = false) : Sc
     private var lastArtId = Int.MIN_VALUE
 
     // ---- Favoritter
-    private var over: ScopedFrame? = null        // oversikten som ligger over musikken nå
+    protected var over: ScopedFrame? = null; private set        // oversikten som ligger over musikken nå
     val listsOpen get() = over is PlaylistsView
     val songsOpen get() = over is SongsView
     /** Kalles når en oversikt åpnes eller lukkes. */
@@ -107,7 +108,7 @@ open class NowPlayingPanel(ctx: Context, private val page: Boolean = false) : Sc
         over?.let { removeView(it) }
         over = v
         under.visibility = if (v == null) VISIBLE else INVISIBLE
-        if (v != null) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { topMargin = overTop })
+        if (v != null) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { topMargin = overTop; bottomMargin = overEnd })
         onLists?.invoke()
     }
 
