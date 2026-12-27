@@ -26,7 +26,7 @@ import org.json.JSONObject
 object PhoneShare {
     private val STORY = Regex("stor|histor", RegexOption.IGNORE_CASE)
     val perms = arrayOf(Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.CALL_PHONE,
-        Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS)
+        Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.READ_SMS, Manifest.permission.READ_CALENDAR)
 
     fun on(ctx: Context) = ctx.prefs().getBoolean("phoneShare", false)
 
@@ -47,6 +47,8 @@ object PhoneShare {
     }
 
     fun disallow(ctx: Context) {
+        // Turnusen huskes på skjermen: be den glemme den
+        if (trusted) Hub.send(CalendarMessages.shift(null as Rotation?))
         ctx.prefs().edit().putBoolean("phoneShare", false).remove("phoneShareKey").apply()
         AppLog.i("phone", "calls and messages turned off")
         check(ctx)
@@ -55,7 +57,7 @@ object PhoneShare {
     /** Skjermen har presentert seg. */
     fun hello(ctx: Context, key: String) { peerKey = key; check(ctx) }
 
-    fun ended() { peerKey = ""; trusted = false; book.clear(); smsSent = 0L; ui.post { smsNotifs.clear() }; AppIcons.ended() }
+    fun ended() { peerKey = ""; trusted = false; PhoneCalendar.stop(); book.clear(); smsSent = 0L; ui.post { smsNotifs.clear() }; AppIcons.ended() }
 
     /** Nøkkelen skjermen krypterer det den lagrer med (bare telefonen har den fast). */
     private fun cacheKey(ctx: Context): String = ctx.prefs().getString("phoneCacheKey", null)
@@ -64,7 +66,8 @@ object PhoneShare {
     private fun check(ctx: Context) {
         trusted = on(ctx) && peerKey.isNotBlank() && peerKey == ctx.prefs().getString("phoneShareKey", null)
         Hub.send(JSONObject().put("t", "phone").put("on", trusted).apply { if (trusted) put("ck", cacheKey(ctx)) })
-        if (!trusted) return
+        if (!trusted) { PhoneCalendar.stop(); return }
+        PhoneCalendar.start(ctx)
         AppLog.i("phone", "sharing calls and messages with the screen")
         lastCall = ""
         callState(ctx)

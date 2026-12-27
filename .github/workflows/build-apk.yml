@@ -192,6 +192,8 @@ jobs:
           - { sim: "bil-musevei", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Plassen på hjemmeskjermen med stor tekst og stort skilt, og det som tegnes i ro (tools/sim-hjemplass.sh)
           - { sim: "bil-hjemplass", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
+          # Kalenderen bak klokka og app-veksleren i «Classic, new menu» (tools/sim-kalender.sh)
+          - { sim: "bil-kalender", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -214,7 +216,7 @@ jobs:
           SIM: ${{ matrix.sim }}
         run: |
           ram=4096; cores=2; heap=""
-          if [ "$SIM" = "bil-android9" ] || [ "$SIM" = "bil-musevei" ] || [ "$SIM" = "bil-hjemplass" ]; then
+          if [ "$SIM" = "bil-android9" ] || [ "$SIM" = "bil-musevei" ] || [ "$SIM" = "bil-hjemplass" ] || [ "$SIM" = "bil-kalender" ]; then
             val() { grep -E "^$1=[0-9]+$" tools/hardware/carscreen.conf | tail -1 | cut -d= -f2 | tr -d "\r"; }
             r=$(val RAM_MB); c=$(val CORES); h=$(val HEAP_MB)
             ram=$(( ${r:-4096} > 6144 ? 6144 : ${r:-4096} )); cores=$(( ${c:-2} > 4 ? 4 : ${c:-2} )); heap="${h:+${h}M}"

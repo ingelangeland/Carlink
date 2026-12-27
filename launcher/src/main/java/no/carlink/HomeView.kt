@@ -46,6 +46,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         fun openApps()
         fun openSplit()
         fun openSettings()
+        fun openCalendar()
         fun openRecents()
         fun openMessages()
         fun openCalls()
@@ -234,7 +235,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         val mid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 14.dp) }
 
         val left = leftCol.apply { orientation = LinearLayout.VERTICAL }
-        clockIn?.let { ShowroomWindow.open(it); clockCard.orientation = LinearLayout.VERTICAL; clockCard.addView(it, lp(MATCH, WRAP)); clockCard.setOnClickListener { actions.openSettings() } }
+        clockIn?.let { ShowroomWindow.open(it); clockCard.orientation = LinearLayout.VERTICAL; clockCard.addView(it, lp(MATCH, WRAP)); clockCard.setOnClickListener { actions.openCalendar() } }
         (clockIn ?: clockCard).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((26 + FEATHER).dp, (14 + FEATHER).dp, (26 + FEATHER).dp, (18 + FEATHER).dp)
@@ -258,7 +259,7 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
                 timeTv.typeface = Typeface.create("sans-serif-condensed-light", Typeface.NORMAL); timeTv.letterSpacing = 0f
                 dateTv.typeface = Showroom.narrowPlain; dateTv.letterSpacing = 0.01f
             }
-            if (!sr) setOnClickListener { actions.openSettings() }
+            if (!sr) setOnClickListener { actions.openCalendar() }
         }
         glass += Glass(clockCard, 0xB3, 34, soft = true)
         left.addView(clockCard, lp(MATCH, WRAP).apply { setMargins(-FEATHER.dp, -FEATHER.dp, -FEATHER.dp, -FEATHER.dp) })

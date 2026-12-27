@@ -37,9 +37,13 @@ object MenuButton {
     /** «Noe er feil» (PLAN 2.13). Bare på Legg på-knappen; JoyMouseService utfører den, for den trenger tiden og stedet fra trykket. */
     const val WRONG = "wrong"
 
+    /** Meldingene fra telefonen (eier, 27. desember 2026). Bare på Legg på-knappen, og JoyMouseService åpner dem som telefonmenyen. */
+    const val MESSAGES = "messages"
+    private const val MESSAGES_NAME = "Messages"
+
     /** Det som kan velges for [p]. */
     fun choices(p: Press): Map<String, String> =
-        if (p == Press.HANGUP_DOUBLE || p == Press.HANGUP_LONG) functions + (WRONG to WRONG_NAME) else functions
+        if (p == Press.HANGUP_DOUBLE || p == Press.HANGUP_LONG) functions + (MESSAGES to MESSAGES_NAME) + (WRONG to WRONG_NAME) else functions
     private const val WRONG_NAME = "Something is wrong"
 
     fun get(ctx: Context, p: Press): String = ctx.prefs().getString(p.key, p.default) ?: p.default
@@ -58,7 +62,7 @@ object MenuButton {
             val pm = ctx.packageManager
             pm.getApplicationLabel(pm.getApplicationInfo(v.removePrefix("app:"), 0)).toString()
         }.getOrDefault(v.removePrefix("app:"))
-        else if (v == WRONG) WRONG_NAME else functions[v] ?: v
+        else if (v == WRONG) WRONG_NAME else if (v == MESSAGES) MESSAGES_NAME else functions[v] ?: v
 
     /** Utfør valget. [svc] gir tilgang til «tilbake», «skjerm av» og bilens system. */
     fun run(ctx: Context, v: String, svc: JoyMouseService?) {
