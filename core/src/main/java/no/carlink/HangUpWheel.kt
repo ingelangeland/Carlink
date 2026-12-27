@@ -4,8 +4,10 @@ package no.carlink
  * Legg på-knappen på rattet utenom samtale (PLAN 2.45): ett trykk (telefonmenyen, fast), to trykk og hold inne (valgt av eieren).
  * All tolkning av det bilen sender (21 02 05 XX) er her, så den kan rettes på ett sted.
  *
- * IKKE BEKREFTET (27. desember 2026): hva bilen sender mens knappen holdes. De 20 trykkene i opptakene er alle 1 og så 0, høyst 254 ms.
- * Derfor utføres hold først når knappen slippes, og bare når slippet kom. Er hold ikke valgt, er et trykk nøyaktig som før.
+ * Mens knappen holdes, sender bilen ingenting: bare 1 ved trykket og 0 ved slippet (opptak 27. desember 2026, fem hold på 3,3–4,9 s; alle
+ * trykk i opptakene har hatt slipp). Hold utføres derfor av seg selv [HOLD_MS] etter trykket hvis slippet ikke er kommet (eier, samme dag).
+ *
+ * En sen skjermtråd gjør aldri et kort trykk til hold: slippet legges i samme kø som tidtakeren da det kom, altså foran den.
  * Bare på skjermtråden; tidene er tatt da meldingen kom fra bilen.
  */
 class HangUpWheel(private val host: Host) {
@@ -38,7 +40,7 @@ class HangUpWheel(private val host: Host) {
     companion object {
         /** Samme tid som for Meny og Hjem uten eget signal. */
         const val HOLD_MS = 650L
-        /** Så lenge ventes det på slippet. Så lenge er også et nytt «1» uten slipp det samme trykket, regnet fra forrige melding. */
+        /** Uten hold valgt: så lenge ventes det på slippet før det står i loggen at det uteble. */
         const val LIMIT_MS = 3000L
         private const val RAW_MAX = 12
     }
@@ -53,7 +55,7 @@ class HangUpWheel(private val host: Host) {
     private var holdOn = false
     /** Hvorfor dette trykket ikke kan bli et hold. */
     private var noHold: String? = null
-    /** De 250 ms er gått mens knappen fortsatt er nede: menyen åpnes ved slipp. */
+    /** De 250 ms er gått mens knappen fortsatt er nede: menyen åpnes ved slipp, om det ikke blir hold. */
     private var menuDue = false
     private val raw = ArrayList<String>()
     private var rawMore = 0
@@ -61,11 +63,11 @@ class HangUpWheel(private val host: Host) {
 
     /** Én melding fra bilen. [value]: 1 = ned, 0 = sluppet, annet er ikke sett ennå. [carAt] = bilens egen tid for meldingen, om den er kjent. */
     fun message(value: Int, f: MarkFacts?, at: Long, carAt: Long?) {
-        val same = down && at - lastAt in 0..LIMIT_MS
+        val same = down && !holdOn && at - lastAt in 0..LIMIT_MS       // bare for loggen: hver 1 er et trykk
         if (value == 1 && f != null) {
             if (!same) begin(f, at, carAt)
             note(value, at)
-            if (!same || !holdOn) press(f)
+            press(f)
             return
         }
         if (!down) {
@@ -81,7 +83,8 @@ class HangUpWheel(private val host: Host) {
         down = true; facts = f; downAt = at; downCar = carAt
         holdOn = host.holdSet(); noHold = null; menuDue = false
         raw.clear(); rawMore = 0
-        host.cancelLimit(); host.limitIn(LIMIT_MS)
+        host.cancelLimit()
+        host.limitIn(if (holdOn) (HOLD_MS - (host.now() - at)).coerceIn(0, HOLD_MS) else LIMIT_MS)
     }
 
     private fun note(value: Int, at: Long) {
@@ -119,31 +122,25 @@ class HangUpWheel(private val host: Host) {
 
     private fun openMenu() { if (HangUpMenu.stillOpens(host.stopped(), host.menuOpen(), host.markOpen())) host.toggleMenu() }
 
-    /**
-     * Hvor lenge knappen var nede. Den korteste av de to klokkene teller for hold: kom slippet sent fram (opptil 0,7 s godtas), er bilens tid
-     * riktig, og ble klokken stilt imens, er CarLinks tid riktig. Et vanlig trykk blir derfor aldri et hold.
-     */
     private fun release(at: Long, carAt: Long?) {
-        down = false; host.cancelLimit()
-        val here = at - downAt
+        down = false; host.cancelLimit(); facts = null
         val car = downCar?.let { d -> carAt?.minus(d) }
-        val held = minOf(here, car ?: here)
-        val told = "hang-up: released after $here ms" + (car?.let { ", by the car's log $it ms" } ?: "") + " (${rawText()})"
-        val f = facts; facts = null
-        if (!holdOn || f == null) { host.log(told); return }
-        val why = noHold
-        when {
-            maxOf(here, car ?: here) > LIMIT_MS -> { host.cancelMenu(); host.log("$told – thrown away, over ${LIMIT_MS / 1000} s") }
-            held < HOLD_MS -> { host.log(told); if (menuDue) openMenu() }
-            why != null -> host.log("$told – hold thrown away: $why")
-            host.stopped() -> { host.cancelMenu(); host.log("$told – hold thrown away: call, reversing or car off") }
-            else -> { host.cancelMenu(); pairs.forget(); host.log("$told – hold"); host.hold(f, held) }
-        }
-        menuDue = false
+        host.log("hang-up: released after ${at - downAt} ms" + (car?.let { ", by the car's log $it ms" } ?: "") + " (${rawText()})")
+        if (menuDue) { menuDue = false; openMenu() }        // litt langt trykk, men ikke hold
     }
 
-    /** Ingen slipp innen [LIMIT_MS]. Ingenting utføres; bare loggen. */
-    fun limitTimer() { if (down) host.log("hang-up: no release after ${LIMIT_MS / 1000} s (${rawText()}) – nothing more is done") }
+    /** Tidtakeren fra trykket: hold skal utføres nå, eller – uten hold valgt – slippet er uteblitt (bare loggen). */
+    fun limitTimer() {
+        if (!down) return
+        if (!holdOn) { host.log("hang-up: no release after ${LIMIT_MS / 1000} s (${rawText()}) – nothing more is done"); return }
+        val f = facts ?: return
+        facts = null; menuDue = false; host.cancelMenu()     // høyst ett hold per trykk, og slippet gjør ingenting etterpå
+        val now = host.now()
+        val why = noHold ?: if (host.stopped()) "call, reversing or car off" else if (host.afterCall(now)) "right after a call"
+            else if (host.markOpen()) "«What is wrong?» is open" else null
+        if (why != null) { host.log("hang-up: hold thrown away: $why"); return }
+        pairs.forget(); host.log("hang-up: hold"); host.hold(f, now - downAt)
+    }
 
     /** Det rygges, eller bilen ble slått av: ingenting fra trykket henger igjen. */
     fun forget() { pairs.forget(); menuDue = false; noHold = "reversing or car off" }

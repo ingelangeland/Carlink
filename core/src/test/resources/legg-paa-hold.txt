@@ -1,0 +1,17 @@
+# Legg på-knappen i bilen 27. desember 2026 (bare denne knappen): fem hold og tre korte trykk
+1798368525.193 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368528.519 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368531.846 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368535.520 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368539.161 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368542.737 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368939.174 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368944.125 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368945.294 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368945.432 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368945.498 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368945.653 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368946.956 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368947.088 XCarBusLexusCar: rxData:21 2 5 0 ,length:4
+1798368981.993 XCarBusLexusCar: rxData:21 2 5 1 ,length:4
+1798368986.692 XCarBusLexusCar: rxData:21 2 5 0 ,length:4

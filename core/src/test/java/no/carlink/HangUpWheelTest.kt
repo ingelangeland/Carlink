@@ -63,39 +63,52 @@ class HangUpWheelTest {
         assertEquals("og et raskt par åpner menyen én gang", listOf("open 1450"), Car(two = false).run(*press(1000), *press(1200)))
     }
 
-    @Test fun holdRunsAtTheReleaseAndTheMenuNeverShowsFirst() {
-        assertEquals(listOf("hold 1650"), Car(true).run(*press(1000, 650)))
-        assertEquals(listOf("hold 4000"), Car(true).run(*press(1000, 3000)))
+    /** Hold utføres av seg selv ved 650 ms (eier, 27. desember 2026), uansett hvor lenge knappen holdes. */
+    @Test fun holdRunsByItselfAndTheMenuNeverShowsFirst() {
+        for (held in listOf(651L, 1000L, 3328L, 4949L, 60_000L)) assertEquals("$held ms", listOf("hold 1650"), Car(true).run(*press(1000, held)))
         assertEquals("litt lenge, men ikke hold: menyen ved slipp", listOf("open 1649"), Car(true).run(*press(1000, 649)))
         assertEquals(listOf("open 1250"), Car(true).run(*press(1000, 250)))
-        assertEquals("menyen er åpen: lukkes straks, så hold", listOf("open 1250", "close 5000", "hold 6000"), Car(true).run(*press(1000), *press(5000, 1000)))
-        assertEquals("over 3 s: ingenting", emptyList<String>(), Car(true).run(*press(1000, 3001)))
+        assertEquals("menyen er åpen: lukkes straks, så hold", listOf("open 1250", "close 5000", "hold 5650"), Car(true).run(*press(1000), *press(5000, 1000)))
+        assertEquals("trykk rett etter et hold", listOf("hold 1650", "open 2350"), Car(true).run(*press(1000, 1000), *press(2100)))
     }
 
-    @Test fun noReleaseDoesNothingAndIsNotLeftHanging() {
+    /** Tapt slipp: høyst ett hold, og neste trykk virker som vanlig – også når det kommer med en gang. */
+    @Test fun aLostReleaseGivesAtMostOneHold() {
         val c = Car(true)
-        assertEquals(emptyList<String>(), c.run(1000L to 1))
-        assertTrue(c.logs.any { it.contains("no release after 3 s") })
-        assertEquals("neste trykk virker som vanlig", listOf("open 20250"), c.run(*press(20_000)))
-        assertEquals("uten hold valgt åpner menyen som før", listOf("open 1250"), Car(false).run(1000L to 1))
+        assertEquals(listOf("hold 1650"), c.run(1000L to 1))
+        assertEquals("neste trykk virker som vanlig", listOf("hold 1650", "open 20250"), c.run(*press(20_000)))
+        assertEquals("nytt trykk før 650 ms: ikke hold", listOf("two 1300"), Car(true).run(1000L to 1, *press(1300)))
+        assertEquals("nytt trykk like etter holdet", listOf("hold 1650", "open 2050"), Car(true).run(1000L to 1, *press(1800)))
+        val n = Car(false); assertEquals("uten hold valgt åpner menyen som før", listOf("open 1250"), n.run(1000L to 1))
+        assertTrue(n.logs.any { it.contains("no release after 3 s") })
         assertEquals("bare et slipp", emptyList<String>(), Car(true).run(1000L to 0))
+        assertEquals("ukjent verdi mens den holdes", listOf("hold 1650"), Car(true).run(1000L to 1, 1300L to 2, 3000L to 0))
     }
 
-    /** Det bilen kanskje sender mens knappen holdes. */
-    @Test fun repeatsAndTwoAreTheSamePressWhenHoldIsSet() {
-        assertEquals(listOf("hold 3000"), Car(true).run(1000L to 1, 1300L to 1, 1600L to 1, 2500L to 1, 3000L to 0))
-        assertEquals(listOf("hold 3000"), Car(true).run(1000L to 1, 1700L to 2, 3000L to 0))
-        assertEquals("gjentatt i 5 s: for lenge, og ikke et nytt trykk", emptyList<String>(), Car(true).run(*(0..25).map { 1000L + it * 200 to 1 }.toTypedArray(), 6100L to 0))
-        assertEquals("mer enn 3 s uten noe: et nytt trykk", listOf("open 4251"), Car(true).run(1000L to 1, *press(4001)))
+    /**
+     * Som Androids kø på skjermtråden: jobbene går i rekkefølge etter når de skulle kjøres. Meldingene legges inn idet de kommer fra bilen,
+     * tidtakerne når koden ber om dem. Er tråden opptatt fra [busyFrom] til [busyTo], går alt som skulle vært gjort da, etterpå.
+     */
+    private fun queue(hold: Boolean, busyFrom: Long, busyTo: Long, vararg m: Pair<Long, Int>): List<String> {
+        val c = Car(hold); val msgs = m.toMutableList()
+        while (true) {
+            val due = listOfNotNull(msgs.firstOrNull()?.first, c.menu, c.limit).minOrNull() ?: return c.out
+            c.t = maxOf(c.t, due).let { if (it in busyFrom until busyTo) busyTo else it }
+            when (due) {
+                msgs.firstOrNull()?.first -> msgs.removeAt(0).let { (at, v) -> c.wheel.message(v, if (v == 1) facts(at) else null, at, at) }
+                c.menu -> { c.menu = null; c.wheel.menuTimer() }
+                else -> { c.limit = null; c.wheel.limitTimer() }
+            }
+        }
     }
 
-    /** Slippet kom sent fram, eller klokken ble stilt mens knappen var nede: aldri et hold. */
-    @Test fun aLateReleaseIsNotAHold() {
-        fun one(at: Long, car: Long): List<String> { val c = Car(true); c.until(1000); c.wheel.message(1, facts(1000), 1000, 500_000); c.until(at); c.wheel.message(0, null, at, car); c.until(20_000); return c.out }
-        assertEquals("sent fram", listOf("open 1690"), one(1690, 500_100))
-        assertEquals("klokken stilt en time", emptyList<String>(), one(1100, 4_100_100))
-        assertEquals("klokken stilt ett sekund", listOf("open 1250"), one(1100, 501_100))
-        assertEquals("ekte hold", listOf("hold 2000"), one(2000, 501_000))
+    /** Skjermtråden sto fast: et kort trykk blir aldri et hold, og et ekte hold blir det. */
+    @Test fun aLateScreenThreadNeverMakesAHold() {
+        for (from in 900L..1700L step 50) for (length in listOf(100L, 700L, 2000L, 6000L)) for (held in listOf(70L, 250L, 640L)) {
+            assertTrue("$from $length $held", queue(true, from, from + length, *press(1000, held)).let { it.size == 1 && it[0].startsWith("open") })
+        }
+        assertEquals("ekte hold", listOf("hold 2900"), queue(true, 900, 2900, *press(1000, 4000)))
+        assertEquals("ledig tråd", listOf("hold 1650"), queue(true, 0, 0, *press(1000, 4000)))
     }
 
     @Test fun nothingAroundACallInReverseOrWithTheCarOff() {
@@ -104,10 +117,10 @@ class HangUpWheelTest {
             assertEquals("det ringer mens åpningen venter", emptyList<String>(), Car(hold, stopped = { it >= 1100 }).run(*press(1000)))
         }
         assertEquals("det ringer mens knappen holdes", emptyList<String>(), Car(true, stopped = { it >= 1500 }).run(*press(1000, 1000)))
-        assertEquals("trykket i samtalen, sluppet etterpå", emptyList<String>(), Car(true, stopped = { it < 1500 }).run(*press(1000, 1000)))
+        assertEquals("trykket i samtalen, sluppet etterpå", emptyList<String>(), Car(true, stopped = { it < 1300 }).run(*press(1000, 1000)))
         assertEquals("rett etter en samtale: som før, og aldri hold", listOf("open 1000"), Car(true, after = { true }).run(*press(1000, 1000)))
         val c = Car(true); c.until(1000); c.wheel.message(1, facts(1000), 1000, 1000); c.until(1300); c.wheel.forget()
-        c.until(2000); c.wheel.message(0, null, 2000, 2000); c.until(9000)
+        assertTrue(c.logs.none { "thrown" in it }); c.until(2000); assertTrue(c.logs.any { "thrown away: reversing" in it }); c.wheel.message(0, null, 2000, 2000); c.until(9000)
         assertEquals("satt i R (eller bilen av) mens knappen var nede", emptyList<String>(), c.out)
     }
 
@@ -120,6 +133,9 @@ class HangUpWheelTest {
     @Test fun aPressThatClosesTheWindowIsNotAHold() {
         val c = Car(true); c.mark = true
         assertEquals(listOf("closeMark 1000"), c.run(*press(1000, 1000)))
+        val d = Car(true); d.until(1000); d.wheel.message(1, facts(1000), 1000, 1000); d.until(1400); d.mark = true; d.until(9000)
+        assertEquals("vinduet åpnet mens knappen holdes", emptyList<String>(), d.out)
+        val e = Car(true, after = { it > 1500 }); assertEquals("samtalen sluttet mens knappen holdes", emptyList<String>(), e.run(*press(1000, 1000)))
     }
 
     @Test fun theLogHasEveryValueAndTheTime() {
@@ -147,9 +163,22 @@ class HangUpWheelTest {
         time(Long.MAX_VALUE); return out
     }
 
-    private val real: List<Pair<Long, Int>> by lazy {
-        javaClass.classLoader!!.getResource("legg-paa-bil.txt")!!.readText().lines().filter { "rxData" in it }
+    private val real by lazy { recorded("legg-paa-bil.txt") }
+    private fun recorded(file: String): List<Pair<Long, Int>> =
+        javaClass.classLoader!!.getResource(file)!!.readText().lines().filter { "rxData" in it }
             .map { CarFrames.lineTime(it)!! to CarFrames.hangUpValue(CarFrames.bytes(CarFrames.payload(it)!!.split(' ')))!! }
+
+    /** Opptaket fra 27. desember: hvert av de fem holdene utføres 650 ms etter trykket, uten telefonmenyen; de tre korte virker som før. */
+    @Test fun theCarsOwnHolds() {
+        val m = recorded("legg-paa-hold.txt"); val downs = m.filter { it.second == 1 }.map { it.first }; val ups = m.filter { it.second == 0 }.map { it.first }
+        assertEquals(8, downs.size); assertEquals(8, ups.size)
+        val long = downs.zip(ups).filter { (d, u) -> u - d > 650 }.map { it.first }
+        assertEquals(5, long.size)
+        val out = Car(true).run(*m.toTypedArray())
+        assertEquals(long.map { "hold ${it + 650}" }, out.filter { it.startsWith("hold") })
+        assertEquals("de tre korte: et par, og så ett som åpner menyen; det siste holdet lukker den ved trykket",
+            listOf("two ${downs[5]}", "open ${downs[6] + 250}", "close ${downs[7]}"), out.filter { !it.startsWith("hold") })
+        assertEquals("uten hold valgt: som før", before(downs), Car(false).run(*m.toTypedArray()))
     }
 
     /** Bilens egne 20 trykk: samme reaksjoner til samme tid, også når hold er valgt (så nær som trykk over 250 ms, som åpner ved slipp). */
