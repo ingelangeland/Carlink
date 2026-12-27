@@ -100,6 +100,12 @@ performance or smoothness on screen.
 
 ## Log (newest first)
 
+- **27 Dec 2026 – 3.12.0 published** (owner: «ok gi ut»). 7173101, versionCode 430, run 52105759084; the released files are checked (version, v3 signature,
+  same signer). Same code as the car test build `samlet4` (67c9a25, full test 52100377169 all green). In it: black before the reversing camera, choices for two
+  presses and hold on Hang up, the light magnet, a list when the queue is empty, trip summary, lighter drawing. Two car sessions passed
+  (`tools/bilokt/OKT-3.12.0.md`). Learned from the car: the brake is bit 0 of the 7th number in frame `51`; Hang up sends only 1 at the press and 0 at the release;
+  in R the car sends `24 2` at least every 2.14 s; the reverse signal can hang up to 4.8 s; a Menu press can be lost so only its release arrives (2.55).
+  Not tried: normal driving, a real call, empty queue. CLAUDE.md was shortened the same day with the owner's yes (4.8).
 - **27 Dec 2026 (night) – 3.11.0 and 3.11.1 published** (owner: «Ja, gi ut 3.11.0», «Ja, gi ut 3.11.1»; the drive was skipped by the owner). 3.11.0 = 58d37a6,
   versionCode 422, run 52019890472, all green, released files checked. 3.11.1 = f5dc248 (test run 52021607493 green): the time limit of the black cover after
   reversing asked only once and could be missed by 1 ms if CarLink was never drawn; found by the reversing chat, missed in the coordinator's review.

@@ -32,75 +32,69 @@ The owner drives with this. «Ingen feil» comes before speed and before new fun
   optimalisering, bedre stabilitet, robusthet og Ingen feil i kode!»
 - «vi må være sikker på at de endringene vi gjør er beste praksis og ikke et skritt tilbake på noen av de nevnte punktene!»
 - «så lenge ingen funksjonalitet endres så kan du kjøre på og gjør INGEN FEIL!»
+- «vi må huske å jobbe effektivt men kontrollert uten feil hele veien»: faster means fewer rounds, never fewer checks of what changed.
 
-**Before a change:** find the real cause in the logs or by measuring, not by guessing. Write down the advantage (performance, stability or
-robustness). No clear advantage → don't make it. If it changes how something behaves for the owner, ask first.
-**While making it:** one change per area per round, on a test branch. Add unit tests, and a log line that shows the effect. Then read your own
-diff once more, looking for what could get worse: start-up, mouse, music, memory, no internet, wrong clock, power cut at ACC off.
-**Before it is published, all of this:** tests, lint and every simulation green · measured before and after, and no number worse · the owner
-has tried it in the car and said yes to that version. Never publish because «it is probably fine».
-**Test only what the change can affect (owner, 25 Dec 2026: «vi tester aldrig kode for feil om det ikke er gjort endringer som kan påvirke
-den, dette skal tas til slutt når vi tar full gjennomgang»):** say in the assignment which functions the diff can affect (also through shared
-code), and test those, on the PC and in the car. Never ask the owner to test, or wait for, anything else. «Green» above and below means the
-checks for what the change can affect. The other automatic jobs still run by themselves on GitHub: if one is red, read why; it holds nothing
-back when the diff cannot be the cause. Everything is tested together once, in the full review at the end (PLAN 3.1).
-**Telling the owner:** say what is proven and what is only likely, and what is not tested. Check the code or the log before stating how
-something works. If you were wrong, say so at once and correct PLAN/HANDOVER (22–23 Dec 2026: a delivery report was taken for a chat
-message, and a file size was misread – both from concluding too early).
-**Nothing gets lost:** every finding, idea and open question goes into PLAN.md the same day, with its real status.
+**1. Every change**
+- Before: find the real cause in the logs or by measuring, never by guessing. Write down the advantage. No clear advantage → don't make it.
+  If it changes how something behaves for the owner, ask first.
+- While: one change per area per round, on a test branch, with unit tests and a log line that shows the effect. Read your own diff once more for
+  what could get worse: start-up, mouse, music, memory, no internet, wrong clock, power cut at ACC off.
+- Before it is published, all of this: tests, lint and every simulation green · measured before and after, no number worse · the owner has tried
+  that version in the car and said yes. Never publish because «it is probably fine».
+- What can affect start-up, mouse, music, memory, calls or the reversing camera stops the work until it is explained. An unexplained result
+  counts as an error. When in doubt: stop and ask, never fill in with a guess.
 
-**Who does what (owner, 23 Dec 2026):** the owner talks only with the coordinating chat («App rebuild fra scratch»). It keeps PLAN.md, HANDOVER.md
-and this file, decides the order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes. A task goes to the existing chat whose earlier work is closest (owner,
-25 Dec 2026; list in PLAN «Hvem gjør hva»), no new chats. The chat works on a `bil-…` branch, never edits the plan or publishes, and reports back
-(proven / likely / not tested). It gets a full assignment each time and reads this file again first: long chats forget. Two chats never
-change the same files, only one builds at a time, and only one uses adb.
-**FINAL (owner, 25 Dec 2026):** only when the owner says the FINAL version is to be made, one new chat tests everything and goes through the whole
-project; it lists faults and changes nothing. Then the coordinator does the last review itself, checks the findings, and explains the result to the owner.
-**What a chat must show before its work is accepted:** (1) the cause or need, with evidence and times; (2) the advantage, with numbers before and
-after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, all simulations green; (5) the way
-back; (6) proven / likely / not tested, kept apart. The coordinator reads the diff and sends it back if anything is missing or unclear. An
-unexplained result counts as an error until it is explained. When in doubt: stop and ask, never fill in with a guess.
-**Tighter rounds (owner, 24 Dec 2026: «vi må stramme opp chattene, de bruker for mye tid og gjør for mye enkle feil»):**
-- Try it on the PC first. A new check or script is run there against a log that must pass and one that must fail before anything is pushed.
-- One push with everything gathered, then at most one correction round on GitHub. If that fails too: stop and ask the coordinator.
-- A measurement is planned before it starts (what, how, compared with what) and run once. No clear answer → report «not proven» with the numbers.
-- Only what the assignment says. Other ideas go in the report, not in the code.
-- The report is at most one page and comes as soon as the work is done.
-- The coordinator gives the whole assignment at the start, and does not add to it on the way unless the owner asks for it.
+**2. Test only what the change can affect** («vi tester aldrig kode for feil om det ikke er gjort endringer som kan påvirke den, dette skal tas til
+slutt når vi tar full gjennomgang»). The assignment names the functions the diff can affect, also through shared code; test those, on the PC and in
+the car, and never ask the owner to test, or wait for, anything else. «Green» means those checks. Another automatic job that is red: read why; it holds nothing back when
+the diff cannot be the cause. Everything is tested together once, in FINAL.
 
-**Simpler rounds (owner, 25 Dec 2026: «jeg tro vi jobber for tungvindt og at ting tare mye lenger tid en det trenge», yes to this the same day).
-Where this differs from the rules above, this applies:**
-- Parts that build on each other are made by the same chat, one after the other, without waiting for GitHub in between.
-- Each function is built and tested on the PC by itself (core tests, lint, build; only what the change can affect). When the whole of it is done, e.g. the
-  whole new look, it is pushed once and tested on GitHub. The assignment says which tests, how many times, and what is good enough. The coordinator reads the diff once and gathers the corrections.
-- «vi må huske å jobbe effektivt men kontrollert uten feil hele veien» (owner, 25 Dec 2026): faster means fewer rounds, never fewer checks of what changed.
-- A fault in a check or test script alone holds nothing back: it is corrected together with the next push.
+**3. Who does what**
+- The owner talks only with the coordinating chat («App rebuild fra scratch»). It keeps PLAN.md, HANDOVER.md, STATUS.md and this file, decides the
+  order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes.
+- A task goes to the existing chat whose earlier work is closest (list in PLAN «Hvem gjør hva»); no new chats. Parts that build on each other are
+  made by the same chat, one after the other, without waiting for GitHub in between. The chat works on a `bil-…` branch, and never edits the plan or publishes. It gets a full assignment
+  each time and reads this file again first: long chats forget.
+- Two chats never change the same files, only one builds at a time, and only one uses adb.
+- A chat started by the owner directly and not by the coordinator asks the owner before changing anything.
+- **FINAL:** only when the owner says the FINAL version is to be made, one new chat tests everything and goes through the whole project; it lists faults
+  and changes nothing. Then the coordinator does the last review itself, checks the findings, and explains the result to the owner.
+
+**4. Messages between the chats**
+- The first word from the coordinator is START, CHANGE, PUSH or STOP. The newest message replaces the older ones. Without a START a chat does nothing,
+  also not its own proposals. If messages cross, it stops and asks which one applies.
+- **Every assignment says:** (1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and
+  what is only assumed; (3) exactly what to make, and what not to touch; (4) which branch to start from; (5) which tests and measurements, how many
+  times, and the number that counts as good enough; (6) when to stop and ask; (7) what the report must contain. Anything missing → the chat asks before
+  it starts. The whole assignment comes at the start and is not added to on the way unless the owner asks for it.
+- **A correction says** what is wrong, where (file, line, log time), the cause if known, what to change, and how to check it on the PC first. The
+  coordinator reads the diff once and gathers the corrections.
+- The chat makes only what the assignment says; other ideas go in the report.
+- **The report** is at most one page, comes as soon as the work is done, and shows: (1) the cause or need, with evidence and times; (2) the advantage,
+  with numbers before and after; (3) what could get worse and how that was checked; (4) tests that fail without the change, lint 0 errors, the
+  checks green; (5) the way back; (6) proven / likely / not tested, kept apart. If anything is missing or unclear, it is sent back.
+
+**5. Control before GitHub** («VI SKAL JOBBE EFFEKTIVT OG GJØRE INGEN FEIL NÅR VI BYGGER OG FØR DET GÅR TIL GIT!»)
+- Each function is built and tested on the PC by itself first (core tests, lint, builds). A new or changed check or script is run there against a log that must pass **and**
+  one that must fail.
+- **No chat pushes before the coordinator has answered «PUSH» for that exact commit.** One «PUSH» is one push, also for lab branches. To get it, the
+  chat sends commit, changed files, the PC results as numbers, and for every new or changed check or script the result against both logs. Anything not run is written as «not run», never left out.
+- When the whole of it is done, it is pushed once and tested on GitHub, then at most one correction round. If that fails too: stop and ask.
+- **New or changed test scripts** («har vert mye rødt nå, må stramme inn!»), shown before a PUSH: the time the job will take, added up, against its limit ·
+  that the script sees its own log lines after every restart of the app · that the test uses the screen the way the car does (joystick in use, started
+  like the car) · the new part tried alone first, on a short lab run with only that job. The coordinator checks these four.
+- **The car screen is tested on Android 9 (API 28) only**, which is what the car has; the phone app on new Android. A fault seen only on an Android
+  version that app does not run on is written in PLAN and holds nothing back.
+- **A red run:** the chat stops, starts nothing new, and reports which job, the cause with evidence, and app fault / script fault / emulator fault. A
+  fault in a check or test script alone holds nothing back: it is corrected together with the next push.
+- A measurement is planned before it starts (what, how, compared with what) and run once. No clear answer → «not proven» with the numbers.
 - Small faults in the look go on the list and are corrected together after the owner has seen it in the car.
-- What can affect start-up, mouse, music, memory, calls or the reversing camera still stops the work until it is explained. Nothing is published without the
-  owner's car test and yes.
 
-**Control before GitHub (owner, 25 Dec 2026: «VI SKAL JOBBE EFFEKTIVT OG GJØRE INGEN FEIL NÅR VI BYGGER OG FØR DET GÅR TIL GIT!»; 9 of the last 16
-runs were red, mostly from our own test scripts and an Android version the car does not have). These come before the rules above:**
-1. **No chat pushes before the coordinator has answered «PUSH» for that exact commit.** One «PUSH» is one push. The same goes for lab branches.
-2. To get it, the chat sends: commit, changed files, and the PC results as numbers (core tests, lint, builds). For every new or changed check or
-   script: the result against a log that must pass **and** one that must fail. Anything not run is written as «not run», never left out.
-3. **The car screen is tested on Android 9 (API 28) only**, which is what the car has. The phone app is tested on new Android. A fault seen only on an
-   Android version that app does not run on is written in PLAN and holds nothing back.
-4. A red run: the chat stops and reports which job, the cause with evidence, and app fault / script fault / emulator fault. It starts nothing new.
-5. The first word of a message from the coordinator is START, CHANGE, PUSH or STOP. The newest message replaces the older ones. A chat without a START
-   does nothing, also not its own proposals. If messages cross, the chat stops and asks which one applies.
-6. **New or changed test scripts (owner, 26 Dec 2026: «har vert mye rødt nå, må stramme inn!»; 4 of 5 runs that day were not green, 3 of them only from our
-   test scripts).** Before a PUSH the report also shows: the time the job will take, added up, against its limit · that the script sees its own log lines after
-   every restart of the app · that the test uses the screen the way the car does (joystick in use, started like the car) · the new part tried alone first,
-   on a short lab run with only that job, before the full test. The coordinator checks these four before answering «PUSH».
+**6. Telling the owner:** say what is proven, what is only likely, and what is not tested. Check the code or the log before stating how something works.
+If you were wrong, say so at once and correct PLAN/HANDOVER (22–23 Dec 2026: a delivery report was taken for a chat message, and a file size was
+misread – both from concluding too early).
 
-**Every assignment from the coordinator says (owner, 24 Dec 2026: «tydelige og konstruktive beskjeder til de andre chatene»):**
-(1) the goal, in the owner's words, and why it matters in the car; (2) what is known, with evidence, times and files, and what is only
-assumed; (3) exactly what to make, and what not to touch; (4) which branch to start from; (5) which tests and measurements, how, and the
-number that counts as good enough; (6) when to stop and ask; (7) what the report must contain. Anything missing → the chat asks before it starts.
-A correction says what is wrong, where (file, line, log time), the cause if known, what to change, and how to check it on the PC first.
-
-If you were started by the owner directly and not by the coordinator: ask the owner before changing anything.
+**7. Nothing gets lost:** every finding, idea and open question goes into PLAN.md the same day, with its real status.
 
 ## What CarLink is
 Android Auto–like system for a Lexus with an aftermarket Android head unit.
