@@ -21,8 +21,8 @@ object TapRules {
     }
 
     /**
-     * Skal dagens magnet lære av trykket? Ikke når den smarte magneten var på da trykket ble gjort ([smartMagnet]): den bruker ikke læringen,
+     * Skal dagens magnet lære av trykket? Ikke når magneten «lys, ikke dra» gjaldt da trykket ble gjort ([light]): den bruker ikke læringen,
      * og dagens magnet skal være helt som før når eieren velger «Off» igjen.
      */
-    fun learns(v: Verdict, smartMagnet: Boolean): Boolean = v != Verdict.NOT_COUNTED && !smartMagnet
+    fun learns(v: Verdict, light: Boolean): Boolean = v != Verdict.NOT_COUNTED && !light
 }

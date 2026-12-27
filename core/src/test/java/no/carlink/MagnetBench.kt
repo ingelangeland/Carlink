@@ -97,14 +97,39 @@ object MagnetBench {
         override fun released(t: Long, x: Float, y: Float) { pressed = false; holdUntil = t + 250 }
     }
 
-    class Smart(private val boxes: List<Box>, way: SmartMagnet.Way, private val base: Float = 0.5f, tune: SmartMagnet.Tune = SmartMagnet.Tune()) : Mouse {
-        val m = SmartMagnet(W, H, way, tune).also { it.stops = stops; it.setTargets(boxes, 0) }
-        override val x get() = m.x; override val y get() = m.y; override val lit get() = m.target
-        private var pressed = false; private var lx = 0f; private var ly = 0f
-        override fun sample(t: Long, x: Float, y: Float) { lx = x; ly = y; if (!pressed) m.sample(t, x, y) }
-        override fun frame(t: Long) = m.frame(t, base)
-        override fun press(t: Long): Int { val i = m.press(t); pressed = true; return if (i < 0) hit(boxes, x, y) else hit(boxes, m.landX, m.landY) }
-        override fun released(t: Long, x: Float, y: Float) { pressed = false; m.released(lx, ly) }
+    /**
+     * Magneten «lys, ikke dra» slik musa bruker den (JoyMouseService.snap og onPress): prikken går som med «Snap to buttons» på Off, og LightMagnet
+     * sier hva som lyser. [on] = false: musa helt uten magnet – det alle ubedte flytt måles mot.
+     */
+    class Light(private val boxes: List<Box>, private val on: Boolean = true, private val base: Float = 0.5f) : Mouse {
+        override var x = -1f; override var y = -1f; override val lit get() = m.lit
+        private val m = LightMagnet()
+        private var tx = -1f; private var ty = -1f; private var speed = 0f; private var posAt = 0L; private var lpx = 0f; private var lpy = 0f
+        private val trail = PointerTrail<Box>(); private var holdUntil = 0L; private var hx = 0f; private var hy = 0f; private var pressed = false
+        /** Det siste trykket, og hva som lyste da det kom. */
+        lateinit var last: LightMagnet.Press
+        var litThen = -1; private set
+        override fun sample(t: Long, x: Float, y: Float) {
+            tx = x; ty = y
+            speed = speed * 0.4f + hypot(x - lpx, y - lpy) / (t - posAt).coerceIn(20, 200) * 0.6f
+            lpx = x; lpy = y; posAt = t
+        }
+        override fun frame(t: Long) {
+            if (tx < 0) return
+            var gx = tx; var gy = ty
+            if (pressed || t < holdUntil) { gx = hx; gy = hy }
+            else if (on) m.frame(t, boxes, if (x < 0) tx else x, if (y < 0) ty else y, speed > 1.2f && t - posAt < 120)
+            if (x < 0) { x = gx; y = gy }
+            x += (gx - x) * base; y += (gy - y) * base
+            trail.record(t, tx, ty, x, y, null)
+        }
+        override fun press(t: Long): Int {
+            val (ax, ay, _) = trail.aimBefore(t, tx, ty, x, y)
+            litThen = lit; last = if (on) m.press(t, ax, ay, x, y) else LightMagnet.Press(-1, ax, ay, ax, ay)
+            pressed = true; hx = last.dotX; hy = last.dotY; x = hx; y = hy       // prikken går dit du siktet, som i dag – ikke til knappen
+            return hit(boxes, last.x, last.y)
+        }
+        override fun released(t: Long, x: Float, y: Float) { pressed = false; holdUntil = t + 250 }
     }
 
     // ------------------------------------------------------------------ sjåføren
