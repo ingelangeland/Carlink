@@ -10,15 +10,18 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.12.0-publisert.apk`.
 
 ## Neste
-- **Turnus-appen:** `carlink-rotasjon` 6c4132a, virker mot CarLink på eierens telefon og i bilen. Gis ut av Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d` (må ha høyere versjon enn 1.7) bare etter eierens ja.
-- **3.14.0, ikke startet:** musikksiden med Maps (2.26, `kartvindu`): tegning låst, skjermen har det som trengs, prøven bygges på nytt fra 3.13.0 og kjøres i bilen før noe bygges. Musikken når Maps snakker (2.22), foreslått undersøkt samtidig. Forstørret under samtalevinduet (2.56) og andre småting i utseendet.
+- **Turnus 1.8:** eieren sa ja 27. des. Gis ut av Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`. Avventer rapport; så kontrolleres filen.
+- **3.14.0 startet 27. des. (eier: «start»). Avventer rapport fra tre chatter:**
+  - Musikksiden med Maps (2.26): `kartvindu` bygger prøven på nytt, `bil-kart-lab2` fra cd16741. Så bil-prøve før noe bygges.
+  - Musikken når Maps snakker (2.22): `raskere-oppstart`, bare undersøkelse, ingen kode.
+  - Forstørret under samtalevinduet (2.56): `smart-magnet`, `bil-under-vindu` fra cd16741.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Oppdatere skjerm og telefon til 3.13.0. Ja til å gi ut Turnus. En logg etter en vanlig tur.
+- Oppdatere skjerm og telefon til 3.13.0. En logg etter en vanlig tur.
 
 ## Må ikke glemmes
 - Systemloggen i «Noe er feil» er ikke med; den lages sammen med 2.14.
