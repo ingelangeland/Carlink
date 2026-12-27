@@ -255,7 +255,9 @@ class ReceiverActivity : AppCompatActivity() {
     /** Med kart på siden kan Maps ha fokus, og da gjelder ikke CarLinks andre ønske om å skjule linja (27. desember). Dette flagget gjelder uansett. */
     private fun mapBars() {
         val f = android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
-        if (page?.view?.hasMap == true && !prefs().getBoolean("showBars", false)) window.addFlags(f) else window.clearFlags(f)
+        val want = page?.view?.hasMap == true && !prefs().getBoolean("showBars", false)
+        if (want == (window.attributes.flags and f != 0)) return          // hvert bytte legger ut vinduet på nytt
+        if (want) window.addFlags(f) else window.clearFlags(f)
     }
 
     /** Skjuler status- og navigasjonslinja (valg under Settings → Screen). */
