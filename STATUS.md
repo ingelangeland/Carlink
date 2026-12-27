@@ -12,7 +12,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Neste
 - **Turnus 1.8:** eieren sa ja 27. des. Gis ut av Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`. Alt er klart, men chatten vil ha eierens ja direkte hos seg før den gir ut. Så kontrolleres filen.
 - **3.14.0 startet 27. des. (eier: «start»):**
-  - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). Avventer rapport.
+  - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). Avventer rapport. Med i bygget: hjemmeskjermen alltid først ved bilstart (eier: «Ja, alltid hjem»).
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
   - Rulleknappene i kalenderen (2.58): ønsket av eieren 27. des., ikke startet. START til `showroom-1-meny` når `kartvindu` har levert.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
@@ -22,7 +22,6 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Ja eller nei til at hjemmeskjermen alltid kommer først ved bilstart, også når skjermen selv starter Maps (2.26 d).
 - Ja eller nei til skjermens lydfilter (2.22): «ja til filteret».
 - Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
