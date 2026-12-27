@@ -40,6 +40,8 @@ open class JoyMouseService : AccessibilityService() {
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
         const val PASSIVE = "carlink-passive"
+        /** Skjult i Androids egne filer (WindowManager.LayoutParams, Android 9). Krever ingen rettighet på en åpen skjerm. */
+        private const val TYPE_PRESENTATION = 2037
         /** «Fast response» – av som standard (eieren slår det på og sammenligner). */
         const val FAST = "joyFast"
         /** Holde-rulling på rulleknappen – på som standard (eier ba om det). */
@@ -635,6 +637,7 @@ open class JoyMouseService : AccessibilityService() {
         if (homeOnly(this) || homeBlock || phoneBlock(this) || CarPhone.stayOn(this) || SystemFix.homesAway(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
         if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged() || Doors.on(this)) start() else stop()
         if (wanted(this)) addOverlay() else removeOverlay()
+        mapKeys()
         dot?.refresh()
     }
 
@@ -726,8 +729,11 @@ open class JoyMouseService : AccessibilityService() {
         lightEnd("went back")
         if (ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.backOnMapPage() == true) return
         main.removeCallbacks(dropFocus)
-        if (!keyFocus) { performGlobalAction(GLOBAL_ACTION_BACK); return }
-        setKeyFocus(false)
+        val map = mapHeld
+        if (!keyFocus && !map) { performGlobalAction(GLOBAL_ACTION_BACK); return }
+        // Maps på musikksiden: tastevinduet slipper, Tilbake når Maps, og så tar det tastene igjen
+        if (map) { mapBackAt = now; mapKeys(); main.postDelayed({ mapKeys() }, MapField.BACK_MS + 20) }
+        if (keyFocus) setKeyFocus(false)
         main.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 120)
     }
 
@@ -1597,7 +1603,7 @@ open class JoyMouseService : AccessibilityService() {
         bus.stop()
         runCatching { voltProc?.destroy() }
         voltProc = null
-        removeOverlay()
+        removeOverlay(); mapKeys()
     }
 
     // ---- Batterispenningen: egen lesing med lav prioritet, så den aldri forsinker joysticken
@@ -2404,6 +2410,45 @@ open class JoyMouseService : AccessibilityService() {
         lightSetup()
     }
 
+    // ---- Tastene mens Google Maps står på musikksiden. Kartets skjerm ligger øverst for Android 9, og fokus letes ovenfra: prikk-laget på hovedskjermen får aldri
+    // tastene da. Et lite gjennomsiktig vindu på SELVE kartskjermen tar dem i stedet. Det tar ikke imot berøring, og Maps settes ikke på pause.
+    private var mapEater: View? = null
+    private var mapLp: WindowManager.LayoutParams? = null
+    private var mapWm: WindowManager? = null
+    private var mapDisplay: Int? = null
+    private var mapBackAt = -1_000_000L
+    private val mapHeld get() = mapLp?.let { it.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } == true
+
+    /** Vinduet følger [MapLink.keyDisplay], fokuset [MapField.holdsKeys]. */
+    fun mapKeys() {
+        val want = MapLink.keyDisplay?.takeIf { overlay != null }
+        if (want != mapDisplay) {
+            mapEater?.let { v -> runCatching { mapWm?.removeViewImmediate(v) } }
+            mapEater = null; mapLp = null; mapWm = null; mapDisplay = want
+            if (want != null) addMapEater(want)
+        }
+        val v = mapEater ?: return; val lp = mapLp ?: return
+        val hold = MapField.holdsKeys(MapLink.inField, MapLink.ownKeys, SystemClock.uptimeMillis() - mapBackAt)
+        if (hold == mapHeld) return
+        lp.flags = lp.flags xor WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        runCatching { mapWm?.updateViewLayout(v, lp) }.onFailure { AppLog.w("map", "key window: could not be changed: ${it.javaClass.simpleName}") }
+        if (hold) v.requestFocus()
+    }
+
+    private fun addMapEater(id: Int) = runCatching {
+        val d = getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(id) ?: error("display $id not found")
+        val ctx = createDisplayContext(d)
+        val w = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val v = KeyEater(ctx, inMap = true).apply { contentDescription = PASSIVE }
+        @Suppress("DEPRECATION") run { v.systemUiVisibility = barsFlags() }     // har vinduet fokus, bestemmer det om statuslinja vises
+        val lp = WindowManager.LayoutParams(1, 1, TYPE_PRESENTATION,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.START; windowAnimations = 0; title = "CarLink map keys" }
+        w.addView(v, lp)
+        mapEater = v; mapLp = lp; mapWm = w
+        AppLog.i("map", "key window placed on the map's display $id")
+    }.onFailure { AppLog.w("map", "key window could not be placed – Tab/Enter from the car reach Maps: $it") }
+
     // ---- Bilens Tab/Enter går forbi tilgjengelighetsfilteret, rett til vinduet som har fokus.
     // Mens joysticken brukes, tar prikk-laget fokus og spiser dem, så appen under ikke hopper.
     private var overlayLp: WindowManager.LayoutParams? = null
@@ -2445,8 +2490,12 @@ open class JoyMouseService : AccessibilityService() {
         KeyEvent.KEYCODE_MUTE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_MEDIA_NEXT,
         KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
 
-    private inner class KeyEater(ctx: Context) : FrameLayout(ctx) {
+    private inner class KeyEater(ctx: Context, private val inMap: Boolean = false) : FrameLayout(ctx) {
         init { isFocusable = true; isFocusableInTouchMode = true }
+        override fun onWindowFocusChanged(has: Boolean) {
+            super.onWindowFocusChanged(has)
+            if (inMap) AppLog.i("map", if (has) "key window has the keys" else "key window let go of the keys")
+        }
         override fun dispatchKeyEvent(e: KeyEvent): Boolean = runCatching { eat(e) }.getOrDefault(true)
 
         private var nextStarts = false
@@ -2454,7 +2503,10 @@ open class JoyMouseService : AccessibilityService() {
             log("KEY ${KeyEvent.keyCodeToString(e.keyCode)} ${if (e.action == KeyEvent.ACTION_DOWN) "down" else "up"} meta=${e.metaState}")
             when (e.keyCode) {
                 KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER,
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (inMap && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) MapLink.keyStopped()
+                    return true
+                }
                 KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) { backAfterTap(); sendBack() }; return true }
             }
             // Avgjøres når knappen trykkes ned, så ned og opp alltid behandles likt

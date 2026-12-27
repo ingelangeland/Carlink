@@ -30,12 +30,14 @@ object MapField {
      */
     fun front(pkg: String?, inField: Boolean, carlink: String): String? = if (inField && pkg == MAPS) carlink else pkg
 
-    private const val TAB = 61; private const val ENTER = 66; private const val DPAD_CENTER = 23
+    /** Så lenge har Maps tastene etter at Tilbake er sendt. */
+    const val BACK_MS = 600L
     /**
-     * Bilen sender Tab og Enter ved siden av musa ([virtual]: tasten kommer ikke fra et ekte tastatur). I feltet flyttet de markeringen i Maps og trykket på knapper
-     * der (25. desember 17:33:19 og 17:37:51). Bare når tastene er på vei til Maps i feltet: bokstavene fra CarLinks tastatur går en annen vei og stoppes ikke.
+     * Skal CarLinks tastevindu på kartets skjerm ha tastene nå? Bilen sender Tab og Enter ved siden av musa, og i feltet trykket de på knapper i Maps (27. desember 17:13:39).
+     * Hele tiden mens kartet vises, ikke bare mens stikka rører seg: ellers kan Enter komme fram før vinduet har rukket å ta fokus.
+     * [own]: CarLink skriver selv i et tekstfelt. [sinceBack]: ms siden Tilbake ble sendt til Maps.
      */
-    fun stops(key: Int, virtual: Boolean, to: String?, inField: Boolean): Boolean = inField && to == MAPS && virtual && (key == TAB || key == ENTER || key == DPAD_CENTER)
+    fun holdsKeys(inField: Boolean, own: Boolean, sinceBack: Long): Boolean = inField && !own && sinceBack !in 0 until BACK_MS
 }
 
 /**

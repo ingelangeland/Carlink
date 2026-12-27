@@ -120,7 +120,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
     }
 
     /** CarLinks eget tekstfelt trenger tastaturet (navn på en spilleliste). */
-    fun keyboardForCarLink(on: Boolean) { if (life.running) MapLink.send(this, if (on) "own" else "disown") }
+    fun keyboardForCarLink(on: Boolean) { own = on; keys(); if (life.running) MapLink.send(this, if (on) "own" else "disown") }
 
     /** Tilbake er sendt til Maps: se etter med en gang om Maps ble forlatt. */
     fun backSent() { for (ms in longArrayOf(250, 700)) main.postDelayed({ if (life.running) MapLink.send(this, "look") }, ms) }
@@ -131,7 +131,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
             MapLife.Do.NOTHING -> Unit
             MapLife.Do.OPEN -> {
                 openedAt = now(); picture = false; shows = false; veil.visibility = VISIBLE
-                AppLog.i("map", "field opened (${width}x$height, keyboard ${if (Keyboards.current(act)?.contains("CarLinkKeyboard") == true) "CarLink's" else "another one: Tab/Enter from the car are NOT stopped"}) · ${Perf.memSummary()}")
+                AppLog.i("map", "field opened (${width}x$height) · ${Perf.memSummary()}")
                 MapLink.start(act, this)
                 sendSurface()          // finnes flaten ikke ennå, sendes den når den er laget
                 main.removeCallbacks(startCheck); main.postDelayed(startCheck, MapLife.START_MS + 100)
@@ -154,9 +154,14 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
     fun openLink() { if (life.running && component != null) launch() }
     private fun refused() { val l = lastLink ?: return; lastLink = null; AppLog.w("map", "Maps in the field did not take the place from the phone – normal Google Maps instead"); Launch.normal(act, l) }
 
-    private fun gone() { component = null; lastLink = null; shows = false; main.removeCallbacks(startCheck); main.removeCallbacks(tooLong); main.removeCallbacks(look); veil.visibility = VISIBLE }
+    private fun gone() { display = null; keys(); component = null; lastLink = null; shows = false; main.removeCallbacks(startCheck); main.removeCallbacks(tooLong); main.removeCallbacks(look); veil.visibility = VISIBLE }
     private fun fail() { if (!shows && MapLink.linkForField == null) MapLink.linkForField = lastLink; life.failed(now()); MapLink.failedAt = now(); gone(); update(); broken() }
-    private fun update() { if (MapLink.owner === this) MapLink.inField = life.running && visible && !away }
+    private fun update() { if (MapLink.owner === this) { MapLink.inField = life.running && visible && !away; keys() } }
+
+    /** Skjermen Maps står på, null når den er borte. */
+    private var display: Int? = null
+    private var own = false
+    private fun keys() { if (MapLink.owner === this) MapLink.keys(display, own) }
 
     /** En nyere side har tatt over kartet. */
     fun replaced() { life.ended(); gone() }
@@ -166,10 +171,11 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
         AppLog.w("map", "the helper stopped by itself – showing the music only"); fail()
     }
 
-    fun helperSaid(what: String) {
+    fun helperSaid(what: String, text: String = "") {
         if (!life.running) return
         when (what) {
             "display-created" -> {
+                display = text.split(' ').getOrNull(1)?.toIntOrNull(); keys()
                 val c = act.packageManager.getLaunchIntentForPackage(target)?.component
                 if (c == null) { AppLog.w("map", "Google Maps is not installed"); MapLink.send(this, "close"); fail() }
                 else { component = c.flattenToShortString(); launch(); if (!picture) { main.removeCallbacks(look); main.postDelayed(look, 200) } }
@@ -218,7 +224,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
         run(life.page(false, now()))
         main.removeCallbacksAndMessages(null)
         act.window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-        if (MapLink.owner === this) { MapLink.release(this); MapLink.inField = false }
+        if (MapLink.owner === this) { MapLink.inField = false; display = null; keys(); MapLink.release(this) }
     }
 
     /** Hjørner i sidens farge over kartet: billigere enn å klippe selve bildet for hver tegning. */

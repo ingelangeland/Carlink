@@ -59,7 +59,7 @@ object MapLink {
     fun event(pid: Int, what: String, text: String) {
         if (synchronized(lock) { pid != helperPid }) { AppLog.i("map", "earlier helper: $what $text"); return }
         AppLog.i("map", "$what $text".trim())
-        main.post { owner?.helperSaid(what) }
+        main.post { owner?.helperSaid(what, text) }
     }
 
     /** Hjelperen startes med root, som lysholderen. [field] får vite når den er borte. */
@@ -80,7 +80,14 @@ object MapLink {
         }, "carlink-map-helper").apply { isDaemon = true; start() }
     }
 
-    // ---- Bilens Tab og Enter som er stoppet på vei til Maps (CarLinkKeyboard). Samles til én linje i loggen
+    // ---- Tastevinduet på kartets skjerm (JoyMouseService.mapKeys)
+    /** Kartets skjerm mens Maps kjører der. */
+    @Volatile var keyDisplay: Int? = null; private set
+    /** CarLink skriver i sitt eget tekstfelt. */
+    @Volatile var ownKeys = false; private set
+    fun keys(display: Int?, own: Boolean) { keyDisplay = display; ownKeys = own; JoyMouseService.instance?.mapKeys() }
+
+    // ---- Bilens Tab og Enter som er stoppet på vei til Maps (tastevinduet). Samles til én linje i loggen
     private var stopped = 0
     private val stoppedLog = Runnable { AppLog.i("map", "$stopped Tab/Enter from the car stopped before Maps"); stopped = 0 }
     fun keyStopped() { stopped++; main.removeCallbacks(stoppedLog); main.postDelayed(stoppedLog, 3000) }

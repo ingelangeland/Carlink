@@ -28,14 +28,13 @@ class MapPageRulesTest {
     }
 
     // ---- taster fra bilen
-    @Test fun carsKeysStopInTheField() {
-        for (k in listOf(61, 66, 23)) {
-            assertTrue(MapField.stops(k, true, MapField.MAPS, true))
-            assertFalse("ekte tastatur", MapField.stops(k, false, MapField.MAPS, true))
-            assertFalse("vanlig Maps", MapField.stops(k, true, MapField.MAPS, false))
-            assertFalse("en annen app", MapField.stops(k, true, "com.android.chrome", true))
-        }
-        for (k in listOf(4, 3, 85, 87, 88, 29, 67)) assertFalse("$k", MapField.stops(k, true, MapField.MAPS, true))   // Tilbake, Hjem, musikk, bokstaver
+    @Test fun carlinkHoldsTheKeysWhileTheMapShows() {
+        assertTrue(MapField.holdsKeys(inField = true, own = false, sinceBack = 1_000_000))
+        assertFalse("kartet vises ikke", MapField.holdsKeys(false, false, 1_000_000))
+        assertFalse("CarLink skriver i et tekstfelt", MapField.holdsKeys(true, true, 1_000_000))
+        assertFalse("Tilbake er på vei til Maps", MapField.holdsKeys(true, false, 0))
+        assertFalse(MapField.holdsKeys(true, false, MapField.BACK_MS - 1))
+        assertTrue(MapField.holdsKeys(true, false, MapField.BACK_MS))
     }
 
     // ---- bilstart (eier, 27. desember)

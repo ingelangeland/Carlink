@@ -164,16 +164,7 @@ class CarLinkKeyboard : InputMethodService() {
 
     // ------------------------------------------------------------------ oppstart
 
-    /** Android sender tastene hit før de når appen. Bilens Tab og Enter skal ikke styre Maps i feltet på musikksiden (se [MapField.stops]). */
-    private fun carsKey(e: android.view.KeyEvent) = MapField.stops(e.keyCode, e.device?.isVirtual ?: true, currentInputEditorInfo?.packageName, MapLink.inField)
-    override fun onKeyDown(keyCode: Int, e: android.view.KeyEvent): Boolean = if (carsKey(e)) { if (e.repeatCount == 0) MapLink.keyStopped(); true } else super.onKeyDown(keyCode, e)
-    override fun onKeyUp(keyCode: Int, e: android.view.KeyEvent): Boolean = carsKey(e) || super.onKeyUp(keyCode, e)
-    private var bound = false
-
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
-        val maps = MapLink.inField && attribute?.packageName == MapField.MAPS
-        if (maps && !bound) AppLog.i("map", "Maps is connected to CarLink's keyboard: Tab/Enter from the car are stopped")
-        bound = maps
         super.onStartInput(attribute, restarting)
         val samePkg = attribute?.packageName == info?.packageName
         info = attribute
