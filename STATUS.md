@@ -18,14 +18,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
-Felles grunnlag: `bil-3120` 4cf59f7, bare lokalt i koordinatorens klone. Med: svart inn i R (2.51), Legg på-knappen (2.45), de fleste småfeilene (2.28), CI-rettingen. Lest; sammenslåingen er ikke bygget ennå. Bygg på PC-en ett om gangen, med låsmappa `bygg.laas`.
-Hvem har filene nå (ingen andre rører dem):
-- `smart-magnet`: magneten «lys, ikke dra» (1.17, `bil-lys-magnet`). JoyMouseService. Menyvalget til slutt, når SettingsPanel er ledig.
-- `raskere-oppstart`: fast liste ved tom kø og app-veksleren (2.1æ, 2.6, `bil-tomko`). SettingsPanel, MenuOrder, LocalResume, MediaListener.
-- `showroom-1-meny`: resten av småfeilene og lettere tegning i Showroom (2.28, 2.50, `bil-smaafeil`). HomeView og Showroom-filene.
-- `noe-er-feil`: oppsummering per tur (2.15, `bil-tur`). Nye filer, Perf, ConnTimeline.
-- Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først. Så: slå sammen, bygge, én full test på GitHub, sammendrag til eieren.
-- I bilen: brems slippes og tråkkes i P (opptak), Legg på holdes 2 s tre ganger, så svart inn i R og resten.
+**Alle delene er bygget, lest og slått sammen:** `bil-3120` fe79b63, bare lokalt i koordinatorens klone (2.51, 2.45, 2.28, 2.50, 2.1æ, 2.6, 2.15, 1.17 og CI-rettingen). Bygges på PC-en som `samlet1`.
+Igjen før bilen, i rekkefølge:
+1. `smart-magnet`: menyvalget «Light up the nearest button» og fjerning av restene av Glide/Nearest (eneste som har SettingsPanel og MenuOrder).
+2. Lab-kjøring av den nye jobben `bil-hjemplass` alene (`bil-hjemplass-lab` 0454a46, flettes aldri).
+3. Koordinatoren leser, slår sammen, bygger på PC, og pusher `bil-3120` til én full test på GitHub. Bildene ses.
+4. Kort sammendrag og testversjon til eieren.
+I bilen først: bremsen slippes og tråkkes i P (opptak), Legg på holdes 2 s tre ganger; så svart inn i R og resten. Måleskript `maal-ro.sh` (4 min, bare lesing).
+Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
 
 ## Venter på eieren
 - Oppdatere skjerm og telefon til 3.11.1, og sende en logg etter en vanlig tur.
