@@ -19,6 +19,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - **Stopper 3.14.0:** R igjen rett etter P kan gi Lexus-menyene i 1,6 s (én av åtte). Rettet i `bil-rask-revers` (4de63c0 lest og godtatt; samme kontroll for vanlige turer er under arbeid hos `etter-rygging`). Så `samlet6` og en kort bil-økt med bare rygging. Med i `samlet6` også: svingpila midt i boksen når avstanden mangler (2.67, `pilboks`, `bil-pil-midt`).
   - Utkast til telefon, meldinger og varsler i samme stil (2.62): **eieren valgte kombo 3 B**; ferdig tegnet og beskrevet (`BYGG-kombo-3-B.md`). Bygges etter 3.14.0.
   - Telefonappen i Showroom-stil med ryddigere menyer (2.63): **eieren valgte forslag 1, fire faner**; klar til bygging etter 3.14.0.
+  - Ny størrelsesstyring og navn på spillelista på kart/musikk-siden (2.68, 2.69): utkast tegnes av `nytt-utseende`; eieren velger.
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
