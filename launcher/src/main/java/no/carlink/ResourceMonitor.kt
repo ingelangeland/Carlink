@@ -21,11 +21,11 @@ import android.widget.TextView
 class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
     private val SPACES = Regex("\\s+")
 
-    /** Minnebruk per app (MB), oppdateres hvert 3. sekund mens den er åpen. */
+    /** Minnebruk per app (MB), når den åpnes og så omtrent hvert 10. sekund mens den er åpen. */
     var onAppMemory: ((Map<String, Int>) -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
-    @Volatile private var proc: Process? = null
+    private val running = OneRun()
     private val cpuTv = value(); private val memTv = value(); private val tempTv = value()
     private val diskTv = value(); private val voltTv = value()
     private val graph = Graph(ctx)
@@ -55,34 +55,33 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
     }
 
     fun start() {
-        if (proc != null) return
+        val me = running.begin() ?: return
         lastIdle = -1; graph.clear()
         updateLocal()
         Thread({
             runCatching {
                 val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
-                proc = p
+                if (!running.started(me) { runCatching { p.destroy() } }) return@runCatching      // lukket igjen før den kom i gang
                 p.outputStream.write(("i=0; while true; do " +
                     "echo CPU; head -1 /proc/stat; " +
                     "echo MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; " +
                     "echo TEMP; for z in /sys/class/thermal/thermal_zone*; do echo \"$(cat \$z/type 2>/dev/null) $(cat \$z/temp 2>/dev/null)\"; done; " +
-                    // Prosesslista er tung (~0,4 s prosessor hver gang, tidslinjen 20. desember): lavest prioritet, så skjermen går foran (3.3.2)
-                    "if [ \$((i % 3)) -eq 0 ]; then echo PS; nice -n 19 ps -A -o RSS,NAME 2>/dev/null; fi; " +
-                    "echo END; i=\$((i+1)); sleep 1; done\n").toByteArray())
+                    // Prosesslista er tung (~0,4 s prosessor hver gang, tidslinjen 20. desember): lavest prioritet, så skjermen går foran (3.3.2),
+                    // og bare hver 10. runde (PLAN 2.6)
+                    "if [ \$((i % 10)) -eq 0 ]; then echo PS; nice -n 19 ps -A -o RSS,NAME 2>/dev/null; fi; " +
+                    // Leser ingen lenger, slutter løkka selv
+                    "echo END || exit; i=\$((i+1)); sleep 1; done\n").toByteArray())
                 p.outputStream.flush()
                 val block = ArrayList<String>()
                 p.inputStream.bufferedReader().forEachLine { l ->
-                    if (l == "END") { val b = ArrayList(block); block.clear(); main.post { parse(b) } } else block.add(l)
+                    if (l == "END") { val b = ArrayList(block); block.clear(); main.post { if (running.current(me)) parse(b) } } else block.add(l)
                 }
             }
-            proc = null
+            running.ended(me)
         }, "carlink-resources").apply { isDaemon = true; start() }
     }
 
-    fun stop() {
-        runCatching { proc?.destroy() }
-        proc = null
-    }
+    fun stop() = running.stop()
 
     private fun updateLocal() {
         runCatching {
@@ -99,7 +98,6 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
     }
 
     private fun parse(lines: List<String>) {
-        if (proc == null) return
         var section = ""
         var memTotal = 0L; var memAvail = 0L
         val temps = ArrayList<Pair<String, Double>>()
