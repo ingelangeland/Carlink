@@ -31,4 +31,6 @@ Veien tilbake: 3.12.0 fra `siste` på begge (samme versionCode), Turnus 1.7 fra 
 Fra PC-en: `calendar opened (… ms)`, lesetiden på telefonen («read in … ms»), minne før kalenderen åpnes og etter at den er lukket, og at loggen ikke har avtaletekst.
 
 ## Resultat
-(fylles ut)
+**Del A, 27. des.:** CarLink `samlet2` og Turnus-testfilen lagt over på telefonen, eieren: «Ja, alt er bra» (installert, turnusen som før). At kalenderen er tillatt, sees først i loggen i bilen.
+
+(del B fylles ut)
