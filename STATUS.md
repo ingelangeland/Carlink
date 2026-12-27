@@ -14,7 +14,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **3.14.0 startet 27. des. (eier: «start»):**
   - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). **Prøvd i bilen 27. des. kl. 17: seks feil sendt tilbake (`tools/bilokt/OKT-3.14.0-2.md`).** Avventer rapport. Skjermen har 3.13.0 igjen.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
-  - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Godkjent i bilen.** Nå skal måneden gli sideveis; avventer ny commit.
+  - Rulleknappene i kalenderen (2.58): START sendt til `showroom-1-meny` (gren `bil-kalender-rull`). **Godkjent i bilen.** Måneden glir nå sideveis: da20087, lest og godkjent for bilen (499 tester). Samles med kartsiden når den er levert.
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
