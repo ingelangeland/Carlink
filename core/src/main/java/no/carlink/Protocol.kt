@@ -25,6 +25,7 @@ import kotlin.math.min
  *  cmd   mottaker -> sender       {a: play|pause|toggle|next|prev}
  *  audio sender -> mottaker       {port, rate, ch}  -> mottaker kobler til lydporten
  *  audio_stop sender -> mottaker
+ *  cal, shift sender -> mottaker  avtalene og turnusen til kalenderen (se CalendarMessages)
  *  ping  begge veier
  */
 object Protocol {

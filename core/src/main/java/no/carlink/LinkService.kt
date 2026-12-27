@@ -952,7 +952,7 @@ class LinkService : Service() {
             Hub.connected.value = false
             Hub.remoteMedia.value = null
             remoteNavConnectionEnded()
-            if (isSender) { audioJob?.cancel(); audioReminder(false); Hub.onNotif = null; PhoneShare.ended() } else { stopAudioPlayback(); stopMockGps(); CarPhone.disconnected(); Hub.onCall?.invoke(false) }
+            if (isSender) { audioJob?.cancel(); audioReminder(false); Hub.onNotif = null; PhoneShare.ended() } else { stopAudioPlayback(); stopMockGps(); CarPhone.disconnected(); CarCalendar.disconnected(); Hub.onCall?.invoke(false) }
             val auto = if (isSender) peerAutoPlay else AutoPlay.enabled(this@LinkService)
             if (auto) { main.removeCallbacks(pauseLater); main.postDelayed(pauseLater, 5000) }
             holdLocks(false)
@@ -1003,6 +1003,7 @@ class LinkService : Service() {
             "callcmd" -> if (isSender) main.post { PhoneShare.command(this, o) }
             "phone", "callinfo", "sms", "msgs", "book" -> if (!isSender) CarPhone.received(this, o)
             "notif", "notif_rm" -> if (!isSender) CarNotifs.received(this, o)
+            "cal", "shift" -> if (!isSender) CarCalendar.received(this, o)
             "appicon" -> if (!isSender) AppIcons.received(this, o)
             "call" -> if (!isSender) Hub.onCall?.invoke(o.optBoolean("on"))
             "joylog" -> if (isSender) JoyLog.received(this, o.optString("name", "CarLink-joystick.txt"), o.optString("text"))
