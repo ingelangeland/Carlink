@@ -167,10 +167,17 @@ object Hub {
     val queueChanged = MutableStateFlow(0)
     /** Bilskjermen: en spilleliste er delt fra telefonen (id, navn, video). Settes av CarLinkApp. */
     @Volatile var onPlaylist: ((String, String, Boolean) -> Unit)? = null
+    /** Sist eieren selv styrte musikken (elapsedRealtime). */
+    @Volatile var musicPressedAt = -1_000_000L
+    /** CarLink sender selv en play-knapp: den kan komme tilbake hit, og er ikke et trykk fra eieren. */
+    @Volatile var ownKeyUntil = -1_000_000L
+    /** Bilskjermen: id-en til lista eieren har valgt for tom kø, eller null. Settes av CarLinkApp. */
+    @Volatile var emptyQueueList: (() -> String?)? = null
     /** Skal «neste» starte musikken nå, i stedet for å hoppe? */
     fun nextStarts(): Boolean = MediaCommand.nextStarts(localMedia.value?.playing == true || remoteMedia.value?.playing == true, stoppedAt, SystemClock.elapsedRealtime())
 
     fun mediaCommand(action0: String) {
+        SystemClock.elapsedRealtime().let { if (action0 != "play" || it > ownKeyUntil) musicPressedAt = it }
         demoHandler?.let { it(action0); return }
         // «Neste» når ingenting spiller: start musikken i stedet for å hoppe over en sang
         val silent = localMedia.value?.playing != true && remoteMedia.value?.playing != true

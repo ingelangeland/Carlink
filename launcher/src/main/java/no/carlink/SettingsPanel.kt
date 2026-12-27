@@ -246,6 +246,11 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
         toggle("Resume music at start-up", "The app that was playing when you switched the car off (YouTube Music, NRK Radio, Tidal …) continues",
             LocalResume.enabled(context)) { context.prefs().edit().putBoolean("resumeLocal", it).apply(); post { refresh() } }
         if (LocalResume.enabled(context)) {
+            val lists = Playlists.list(context); val none = "Do nothing"
+            choice(PickWay.LINES, "If the queue is empty", "Only YouTube Music, when the car is switched on. Your lists are under Favorites in the music window",
+                listOf(none) + lists.map { l -> l.name.ifBlank { "Playlist without a name" }.let { if (it.length > 26) it.take(25).trim() + "…" else it } }, lists.indexOfFirst { it.id == Playlists.whenEmpty(context) } + 1, long = lists.size > 3) {
+                Playlists.setWhenEmpty(context, lists.getOrNull(it - 1)?.id)
+            }
             toggle("Learn each music app", LocalResume.learnedSummary(context), LocalResume.learnOn(context)) {
                 context.prefs().edit().putBoolean("resumeLearn", it).apply()
             }
@@ -703,8 +708,8 @@ class SettingsPanel(ctx: Context, blurTarget: View, private val host: Host) :
 
     /** [way]: hvordan det velges i Showroom. [curve]: valgfri liten kurve foran hvert valg – lysnivået (0 = mørkt, 1 = lyst) over tid (0–1). */
     private fun choice(way: PickWay, title: String, sub: String?, options: List<String>, selected: Int,
-                       curve: ((Int) -> ((Double) -> Double))? = null, pick: (Int) -> Unit) {
-        if (card(title, sub, ShowPage.Choice(way, options, selected, curve) { AppLog.i("ui", "$title: ${options[it]}"); pick(it); build() })) return
+                       curve: ((Int) -> ((Double) -> Double))? = null, long: Boolean = false, pick: (Int) -> Unit) {
+        if (card(title, sub, ShowPage.Choice(way, options, selected, curve, long) { AppLog.i("ui", "$title: ${options[it]}"); pick(it); build() })) return
         val r = rowBox(title)
         r.addView(texts(title, sub))
         val chips = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 10.dp, 0, 0) }

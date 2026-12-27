@@ -7,6 +7,9 @@ package no.carlink
  */
 object PlayerState {
     const val YTM = "com.google.android.apps.youtube.music"
+    /** Siste linje når systemloggen ble lest helt ferdig. Mangler den, vet vi ikke hva som sto der. */
+    const val DONE = "carlink-read-done"
+    fun complete(log: String) = log.trimEnd().endsWith(DONE)
     enum class Now { UNKNOWN, WORKING, EMPTY }
 
     /** Så lenge ventes det på appen før den åpnes. Andre apper enn YouTube Music: som før. */
@@ -27,15 +30,15 @@ object PlayerState {
         return Now.UNKNOWN
     }
 
-    /** Spør systemloggen (root). Kjøres utenfor skjermtråden; høyst 3 s. */
-    fun ask(pkg: String): Now = runCatching {
+    /** De siste linjene fra appen i systemloggen (root), til [read]. Kjøres utenfor skjermtråden; høyst 3 s. */
+    fun ask(pkg: String): String = runCatching {
         val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
         val kill = Thread { if (!runCatching { p.waitSeconds(3L) }.getOrDefault(true)) p.destroy() }.apply { isDaemon = true; start() }
         p.outputStream.bufferedWriter().use {
-            it.write("p=\$(pidof $pkg | cut -d' ' -f1)\n[ -n \"\$p\" ] && logcat -d -b main --pid=\$p -s QueueRestorationCtlr YT.mlplayer | tail -n 40\nexit\n")
+            it.write("p=\$(pidof $pkg | cut -d' ' -f1)\n[ -n \"\$p\" ] && logcat -d -b main --pid=\$p -s QueueRestorationCtlr YT.mlplayer | tail -n 40\necho $DONE\nexit\n")
         }
         val out = p.inputStream.bufferedReader().readText()
         kill.join(100)
-        read(out)
-    }.getOrDefault(Now.UNKNOWN)
+        out
+    }.getOrDefault("")
 }

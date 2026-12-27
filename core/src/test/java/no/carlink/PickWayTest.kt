@@ -9,7 +9,7 @@ import java.io.File
 class PickWayTest {
     /** Hvert flervalg i menyen og hvordan det velges. Et nytt valg må føres opp her, så typen er bestemt av noen og ikke gjettet. */
     private val all = mapOf(
-        "Wi-Fi audio buffer" to SLIDER, "Music wave style" to LINES,
+        "Wi-Fi audio buffer" to SLIDER, "Music wave style" to LINES, "If the queue is empty" to LINES,
         "Sign position" to LINES, "Sign size" to SLIDER, "Warning starts at" to SLIDER,
         "Smart magnet" to LINES, "Snap to buttons" to SLIDER, "Up/down direction" to SWAP, "Pointer size" to LINES,
         "Button sound" to LINES, "Button sound tone" to SWAP, "Button sound volume" to SLIDER, "Steps per joystick push" to SWAP,
