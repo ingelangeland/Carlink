@@ -3,7 +3,7 @@
 # SIM=21x9 (1920x824) eller SIM=16x9 (1920x1080). Emulatoren starter direkte i riktig størrelse.
 set -u
 # Avspillingstesten (ekte bilmeldinger) har sitt eget skript og sin egen jobb, så de andre simuleringene ikke tar lengre tid
-case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; bil-musevei*) exec bash tools/sim-musevei.sh;; esac
+case "${SIM:-}" in bil-avspilling*) exec bash tools/replay.sh;; bil-musevei*) exec bash tools/sim-musevei.sh;; bil-hjemplass*) exec bash tools/sim-hjemplass.sh;; esac
 ADB_BIN="$(command -v adb)"
 adb() { timeout 120 "$ADB_BIN" "$@"; }
 alive() { [ "$(timeout 10 "$ADB_BIN" get-state 2>/dev/null)" = "device" ]; }
