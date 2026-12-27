@@ -257,6 +257,29 @@ object DemoFeeder {
         CarPhone.call.value = if (what == "ring") CarPhone.Call("ring", "Kari Nordmann", "900 00 000", "Mobile", last = "Last call yesterday 18:40") else null
     }
 
+    /**
+     * Simuleringen: oppdiktede avtaler og en oppdiktet turnus, regnet fra i dag og gjennom de samme meldingene som fra telefonen. «home», «work», «out»
+     * (reisedag), «noshift», «long», «noaccess» eller «offline» (telefonen frakoblet). Bare fra simuleringen: turnusen lagres på skjermen.
+     */
+    fun calendarDemo(ctx: Context, what: String) {
+        AppLog.mirror = true
+        if (what == "offline") { Hub.connected.value = false; CarCalendar.disconnected(); return }
+        Hub.connected.value = true
+        val zone = java.util.TimeZone.getDefault(); val today = CalendarRules.dayOf(System.currentTimeMillis(), zone)
+        fun at(day: Int, hour: Int, min: Int) = java.util.Calendar.getInstance(zone).run { val d = CalendarRules.date(today + day); clear(); set(d.year, d.month - 1, d.day, hour, min); timeInMillis }
+        fun a(day: Int, hour: Int, min: Int, title: String, place: String = "") = Appointment(title, place, at(day, hour, min), at(day, hour, min) + 3_600_000, false)
+        fun whole(day: Int, title: String, days: Int = 1) = Appointment(title, "", (today + day).toLong(), (today + day + days - 1).toLong(), true)
+        val list = listOf(whole(-9, "Visit from the family", 3), a(-3, 14, 0, "Safety meeting", "Meeting room 2"), a(0, 9, 0, "Dentist", "Main street 12"),
+            a(0, 12, 30, "Car service, summer tyres", "The workshop"), a(0, 18, 0, "Football practice", "Sports hall"), a(1, 17, 0, "Parents' meeting", "School"),
+            a(3, 8, 15, "Annual inspection of the heat pump and the chimney, remember to clear the hallway first", "At home"), a(3, 19, 0, "Dinner with Kari and Ola", "Restaurant by the harbour"),
+            whole(6, "Per's birthday"), a(9, 11, 0, "Haircut", "Main street 4"), a(15, 6, 40, "Train to the airport", "Platform 3"))
+        val more = if (what == "long") (0..5).map { a(0, 19, it * 5, "Something more $it", "Somewhere") } else emptyList()
+        val span = Appointments(CalendarSpan.first(today), CalendarSpan.last(today), if (what == "noaccess") emptyList() else list + more, access = what != "noaccess")
+        CarCalendar.received(ctx, org.json.JSONObject(CalendarMessages.appointments(span).toString()))
+        val into = when (what) { "work" -> 12; "out" -> 0; else -> 20 }
+        CarCalendar.received(ctx, org.json.JSONObject(CalendarMessages.shift(if (what == "noshift") null else Rotation(15, 20, today - into)).toString()))
+    }
+
     private fun onCommand(a: String) {
         when (a) {
             "toggle" -> { posMs = currentPos(); posAt = SystemClock.elapsedRealtime(); playing = !playing; Hub.audioStreaming.value = playing }

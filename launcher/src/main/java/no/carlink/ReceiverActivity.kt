@@ -50,6 +50,21 @@ class ReceiverActivity : AppCompatActivity() {
     private lateinit var drawer: AppDrawer
     private lateinit var recents: RecentsPanel
     private lateinit var phonePanel: PhonePanel
+    /** Kalenderen finnes bare mens den vises. */
+    private var calendar: CalendarPanel? = null
+    private lateinit var content: CoverableFrame
+
+    private fun openCalendar() {
+        if (calendar?.isOpen == true) return
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        calendar?.let { pointerRoot.removeView(it) }
+        val c = CalendarPanel(this, content) { pointerRoot.removeView(it); if (calendar === it) calendar = null }
+        calendar = c
+        pointerRoot.addView(c, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        c.open()
+        AppLog.i("ui", "calendar opened (${android.os.SystemClock.elapsedRealtime() - t0} ms)")
+    }
+    private val calendarOpen get() = calendar?.isOpen == true
 
     /** «Skjerm av» uten musetjenesten: svart flate i CarLink, trykk eller tast vekker. */
     private fun blackoutHere() {
@@ -246,7 +261,7 @@ class ReceiverActivity : AppCompatActivity() {
         val frame = PointerRoot(this).apply { setBackgroundColor(C.BG); refresh() }
         pointerRoot = frame
         // «content» = alt som blir uskarpt bak app-oversikten
-        val content = CoverableFrame(this)
+        content = CoverableFrame(this)
         frame.addView(content, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         content.addView(Perf.part("background") { ArtBackground(this) }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         // Oppstartsmålingen: hva det koster å måle det som vises (til forskjell fra de skjulte menyene)
@@ -269,6 +284,7 @@ class ReceiverActivity : AppCompatActivity() {
                 if (panes.size < 2) setLayout(listOf(PaneType.MUSIC, PaneType.APPS)) else showSplit()
             }
             override fun openSettings() = showSettings()
+            override fun openCalendar() = this@ReceiverActivity.openCalendar()
             override fun openRecents() { recents.open(); AppLog.i("ui", "app switcher opened") }
             override fun openMessages() { phonePanel.show(PhoneCard.Mode.MESSAGES); AppLog.i("ui", "messages opened") }
             override fun openCalls() {
@@ -302,7 +318,7 @@ class ReceiverActivity : AppCompatActivity() {
         // Som hjemmeskjerm skal «tilbake» ikke lukke appen.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (settings.isOpen) { if (!settings.back()) settings.close() } else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
+                if (calendarOpen) calendar?.close() else if (settings.isOpen) { if (!settings.back()) settings.close() } else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
                 // En oversikt i musikkvinduet (Favorites, Songs) lukkes først, ett steg om gangen (eier 22. desember)
                 else if (split.visibility == View.VISIBLE && (0 until split.childCount).any { (split.getChildAt(it) as? PaneView)?.back() == true }) AppLog.i("ui", "back → one step in the music window")
                 // Ingenting oppå, og kartet/musikken vises: tilbake til hjemmeskjermen (Meny som Tilbake, eier 20. desember)
@@ -481,7 +497,8 @@ class ReceiverActivity : AppCompatActivity() {
             "settings".takeIf { ::settings.isInitialized && settings.isOpen },
             "app drawer".takeIf { ::drawer.isInitialized && drawer.isOpen },
             "phone window".takeIf { ::phonePanel.isInitialized && phonePanel.isOpen },
-            "app switcher".takeIf { ::recents.isInitialized && recents.isOpen })
+            "app switcher".takeIf { ::recents.isInitialized && recents.isOpen },
+            "calendar".takeIf { calendarOpen })
         base + open.joinToString("") { ", $it open" }
     }.getOrDefault("")
 
@@ -514,7 +531,7 @@ class ReceiverActivity : AppCompatActivity() {
     /** Legg på-knappen på rattet når du ikke er i en samtale: det samme som telefonikonet (og lukker igjen). */
     fun togglePhone() {
         if (!::phonePanel.isInitialized) return
-        drawer.close(); settings.close(); recents.close()
+        drawer.close(); settings.close(); recents.close(); calendar?.close()
         phonePanel.toggle(PhoneCard.Mode.CALLS)
     }
 
@@ -523,7 +540,7 @@ class ReceiverActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); showHome() }
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); calendar?.close(); showHome() }
         handleIntent(intent)
     }
 
@@ -611,6 +628,8 @@ class ReceiverActivity : AppCompatActivity() {
         DemoFeeder.longNav = i.getBooleanExtra("navlong", false)
         if (show != "drawer" && ::drawer.isInitialized) drawer.close(immediate = true)
         if (show != "recents" && ::recents.isInitialized) recents.close(immediate = true)
+        if (show != "calendar") calendar?.close(immediate = true)
+        if (DemoFeeder.active && i.hasExtra("calendardemo")) DemoFeeder.calendarDemo(this, i.getStringExtra("calendardemo").orEmpty())
         if (show != "messages" && show != "calls" && show != "contacts" && show != "notifs" && ::phonePanel.isInitialized) phonePanel.close(immediate = true)
         if (DemoFeeder.active && i.hasExtra("phonedemo")) DemoFeeder.phoneDemo(i.getStringExtra("phonedemo").orEmpty())
         if (show != "menu" && ::settings.isInitialized) settings.close(immediate = true)
@@ -621,6 +640,7 @@ class ReceiverActivity : AppCompatActivity() {
             "apps" -> setLayout(listOf(PaneType.APPS))
             "drawer" -> { showHome(); drawer.open() }
             "recents" -> { showHome(); recents.open() }
+            "calendar" -> { showHome(); openCalendar() }
             "messages" -> { showHome(); phonePanel.show(PhoneCard.Mode.MESSAGES, i.getStringExtra("conv")?.ifBlank { null }) }
             "calls" -> { showHome(); phonePanel.show(PhoneCard.Mode.CALLS) }
             "notifs" -> { showHome(); phonePanel.show(PhoneCard.Mode.NOTIFS) }
@@ -741,7 +761,7 @@ class ReceiverActivity : AppCompatActivity() {
     fun atHomeScreen(): Boolean =
         ::home.isInitialized && home.visibility == View.VISIBLE &&
             !(::settings.isInitialized && settings.isOpen) && !(::drawer.isInitialized && drawer.isOpen) &&
-            !(::recents.isInitialized && recents.isOpen) && !(::phonePanel.isInitialized && phonePanel.isOpen) && !OpenWindows.anyShowing()
+            !(::recents.isInitialized && recents.isOpen) && !(::phonePanel.isInitialized && phonePanel.isOpen) && !calendarOpen && !OpenWindows.anyShowing()
 
     /** Hjem-knappen: lukk alt som ligger oppå hjemmeskjermen. Gir navnene på det som ble lukket (til loggen). */
     fun closeAllWindows(): List<String> {
@@ -750,6 +770,7 @@ class ReceiverActivity : AppCompatActivity() {
         if (::drawer.isInitialized && drawer.isOpen) { drawer.close(); closed += "all apps" }
         if (::recents.isInitialized && recents.isOpen) { recents.close(); closed += "app switcher" }
         if (::phonePanel.isInitialized && phonePanel.isOpen) { phonePanel.close(); closed += "phone menu" }
+        if (calendarOpen) { calendar?.close(); closed += "calendar" }
         OpenWindows.closeAll().takeIf { it > 0 }?.let { closed += "$it menu(s)" }
         return closed
     }
