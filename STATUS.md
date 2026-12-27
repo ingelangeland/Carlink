@@ -22,6 +22,7 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
+- Ja eller nei til at hjemmeskjermen alltid kommer først ved bilstart, også når skjermen selv starter Maps (2.26 d).
 - Ja eller nei til skjermens lydfilter (2.22): «ja til filteret».
 - Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
