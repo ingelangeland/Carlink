@@ -23,7 +23,7 @@ Bestått: bremsen, svart inn i R, magneten («liker den»), to trykk, bilstart, 
 - ☑ `etter-rygging` (945d177): sikringen venter mens foten står på bremsen. Avspilling 20.–27. des.: unødvendig kamera 5 → 0. Lest og tatt inn. **Eieren godtok ulempen 27. des.:** faller R-meldingen bort med foten på bremsen, kommer kameraet etter ca. 2–4 s (før 1,8 s), i verste fall 8 s.
 Begge ligger i `bil-3120` 67c9a25. **Klar for bilen:** `bilokt-resultat/CarLink-beta-samlet4.apk` (sha ff39b5d0078d999d…), 455 tester, lint 0, **full test 52100377169: alle åtte jobber grønne**, minnet som før.
 Turnus-chatten (`local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`) har laget deling av rotasjonen til 3.13.0 (6c4132a, lest, lokalt); ingen utgivelse uten eierens ja.
-Neste: «Kort økt 2» i `tools/bilokt/OKT-3.12.0.md` når eieren er i bilen. Så eierens ja, VERSION 3.12.0, flett til `main`, gi ut.
+**Kort økt 2 kjørt 27. des. 12:56: alt bestått** (hold på Legg på, ti turer i R uten unødvendig kamera). `samlet4` ligger på skjermen. Neste: eierens ja til utgivelse, VERSION 3.12.0, flett til `main`, gi ut.
 Når 3.12.0 er ute: bytt CLAUDE.md med `bilokt-resultat/forslag/CLAUDE-kortere.md` (4.8, eierens ja 27. des.). Er CLAUDE.md endret imens, tas endringen med.
 
 ## Venter på eieren

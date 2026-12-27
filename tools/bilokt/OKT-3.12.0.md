@@ -37,7 +37,7 @@ Ikke prøvd uansett: hold i en ekte samtale (skal ikke gjøre noe), samtalevindu
 - **C6 bilstart: loggen ser riktig ut** (musa 1,2 s før hjemmeskjermen var klar til bruk, telefon 7,7 s, musikk 4 s etter play). `trip:` kom ved neste start med riktige tall. Eieren: «Ja, alt kom».
 - Ikke prøvd: C5 app-veksleren, C7 tom kø, Maps med magneten på (ikke nevnt av eieren).
 
-# Kort økt 2 for 3.12.0 (ikke kjørt)
+# Kort økt 2 for 3.12.0 (kjørt 27. des. 12:56–12:59)
 Testversjon: `bilokt-resultat/CarLink-beta-samlet4.apk` (`bil-3120` 67c9a25, sha256 ff39b5d0078d999d…). Full test 52100377169: alle åtte jobber grønne. 455 kjernetester, lint 0. Installeres som i økt 1 (A). Opptak av rå bilmeldinger og systemlogg hele veien.
 | Nr. | Eieren gjør | Godt nok |
 |---|---|---|
@@ -48,3 +48,10 @@ Testversjon: `bilokt-resultat/CarLink-beta-samlet4.apk` (`bil-3120` 67c9a25, sha
 | D5 | Maps med magneten på; app-veksleren åpen 15 s | musa i Maps som før; minnetallene kommer |
 Til senere punkter, bare opptak, ingen endring: Meny ett, to og hold i Lexus-systemet (2.54; dagens CarLink åpner seg fortsatt). AHD-kamera: droppet av eieren 27. des. («vi glemmer kamera greiene»). Aldri `dumpsys` mot spd.
 Kjent fra før: tom kø (C7) prøves bare hvis eieren vil.
+
+## Resultat, kort økt 2 (`samlet4`)
+- **D1 Legg på: bestått.** Eieren: «Ja, alt virket». Hold utført etter 650–651 ms tre av tre, også da den ble holdt i 6,2 s (én gang). Hold med telefonmenyen åpen, ett kort trykk og to raske: riktig.
+- **D2 rygging: bestått.** Eieren: «Ja, helt riktig». Ti turer i R, ingen `SAFETY`. 12:57:55 hang signalet 2,1 s etter P; den gamle regelen ville hentet kameraet etter 1,5 s, nå ble CarLink stående. Retur 295–343 ms.
+- **D3 raske skift: bestått.** Kameraet tilbake 350–357 ms etter at det ble bedt om. I R kom meldingen `24 2` minst hvert 2,02 s.
+- **D4 hold i R: bestått.** CarLink gjorde ingenting (12:59:02).
+- Ikke prøvd: D5, tom kø (C7), en R-melding som faller bort (kan ikke framkalles), ekte samtale, kjøring.
