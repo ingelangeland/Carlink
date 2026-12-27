@@ -5,14 +5,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt 27. des.: 3.13.0** (cd16741, versionCode 434, kjøring 52117725938). Filene er kontrollert. Hele kjøringen er grønn, også tunneltesten.
-- **På skjermen og telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
+- **På skjermen:** utgitte 3.13.0 (lagt inn 27. des. 15:46). **På telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
 - **Ikke prøvd i bilen:** kjøring, tilbake til Maps etter R, en ekte samtale, meldingskortet, tom kø, en avslått avtale. Se etter dette, «SAFETY», «never sent the press» (2.55) og «no buttons known» (2.46) i neste logg.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.12.0-publisert.apk`.
 
 ## Neste
 - **Turnus 1.8:** eieren sa ja 27. des. Gis ut av Turnus-chatten `local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`. Alt er klart, men chatten vil ha eierens ja direkte hos seg før den gir ut. Så kontrolleres filen.
-- **3.14.0 startet 27. des. (eier: «start»). Avventer rapport fra tre chatter:**
-  - Musikksiden med Maps (2.26): prøven er bygget og lest (`bil-kart-lab2` 812adf1), **klar for bilen: `tools/bilokt/OKT-3.14.0.md`**. Etterpå legges utgitte 3.13.0 på skjermen.
+- **3.14.0 startet 27. des. (eier: «start»):**
+  - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). Neste: START til `kartvindu` for å bygge siden når eieren har sagt ja.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
@@ -21,7 +21,8 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Oppdatere skjerm og telefon til 3.13.0. En logg etter en vanlig tur.
+- Ja til å bygge musikksiden (2.26), og ja eller nei til skjermens lydfilter (2.22).
+- Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
 ## Må ikke glemmes
 - Systemloggen i «Noe er feil» er ikke med; den lages sammen med 2.14.
