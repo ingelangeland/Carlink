@@ -4,7 +4,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 **Sist oppdatert:** 27. des. 2026.
 
 ## Ute hos eieren
-- **Utgitt 27. des.: 3.13.0** (cd16741, versionCode 434, kjøring 52117725938). Filene er kontrollert. Simuleringene i kjøringen gikk da dette ble skrevet; se spesielt tunneltesten.
+- **Utgitt 27. des.: 3.13.0** (cd16741, versionCode 434, kjøring 52117725938). Filene er kontrollert. Hele kjøringen er grønn, også tunneltesten.
 - **På skjermen og telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
 - **Ikke prøvd i bilen:** kjøring, tilbake til Maps etter R, en ekte samtale, meldingskortet, tom kø, en avslått avtale. Se etter dette, «SAFETY», «never sent the press» (2.55) og «no buttons known» (2.46) i neste logg.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.12.0-publisert.apk`.
