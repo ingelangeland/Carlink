@@ -484,7 +484,7 @@ open class JoyMouseService : AccessibilityService() {
                 if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
             }
             if (ownLayer && top != null && top != packageName) return
-            if (pkg == CAR_SYSTEM) cameraCover?.camera()
+            if (pkg == CAR_SYSTEM) { cameraCover?.camera(); cameraSeen.found() }
             if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
             if (black != null && pkg != null && pkg != blackPkg && (pkg.startsWith("com.spd.") || pkg.contains("camera")) &&
@@ -531,6 +531,7 @@ open class JoyMouseService : AccessibilityService() {
                 currentPkg = pkg
                 rememberShown()
                 coverNoise()
+                if (pkg != CAR_SYSTEM && flow.active && cameraSeen.other()) { main.removeCallbacks(cameraStill); main.post(cameraStill) }
             }
         }
     }
@@ -998,7 +999,7 @@ open class JoyMouseService : AccessibilityService() {
         }
         when (d) {
             ReverseFlow.Do.NOTHING -> Unit
-            ReverseFlow.Do.BEGIN -> reverseChanged(true)
+            ReverseFlow.Do.BEGIN -> { cameraSeen.forget(); reverseChanged(true) }
             ReverseFlow.Do.BACK_EARLY -> reverseChanged(false, by)
             ReverseFlow.Do.BACK -> reverseChanged(false, by)
             ReverseFlow.Do.REOPEN -> {
@@ -1031,7 +1032,29 @@ open class JoyMouseService : AccessibilityService() {
         cameraCover?.show(opening)
     }
     /** Støyen øverst i ryggebildet (PLAN 2.40): spørres når ryggingen eller appen som er framme, endrer seg. */
-    private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, currentPkg == CAR_SYSTEM) }
+    private fun coverNoise() { noiseCover?.update(flow.active && Reversing.known && !Hub.parked.value, cameraInFront()) }
+
+    private val cameraSeen = CameraSeen()
+    /** Står bilens vindu fremme? [currentPkg] alene kan ta feil når CarLink selv åpnet kameraet, se [CameraSeen]. */
+    private fun cameraInFront() = cameraSeen.inFront(currentPkg == CAR_SYSTEM)
+
+    /** Noe meldte et vindu mens kameraet CarLink åpnet, står der: er det over eller under? */
+    private val cameraStill = Runnable {
+        if (!flow.active || currentPkg == CAR_SYSTEM || !cameraSeen.other()) return@Runnable
+        if (topApp() == CAR_SYSTEM) { AppLog.i("app", "$currentPkg was reported, but the camera is still in front"); currentPkg = CAR_SYSTEM }
+        else { cameraSeen.covered(); coverNoise() }
+    }
+
+    /** Kontrollen fant kameraet, men hendelsen om vinduet kom aldri: gjør det samme som den ville gjort. */
+    private fun cameraWithoutEvent() {
+        val now = SystemClock.elapsedRealtime()
+        AppLog.i("app", "the camera's window was never reported (showing: ${currentPkg ?: "?"}) – taken as in front from now")
+        if (now >= allowCarUntil) { carCameAt = now; beforeCar = currentPkg }
+        currentPkg = CAR_SYSTEM
+        cameraCover?.camera()
+        LocalResume.carSystemShown()
+        coverNoise()
+    }
 
     /** Så lenge kameraet bare står på bilens eget ord: er bilen stille, bestemmer kameraprogrammet igjen. */
     private val heldCheck = object : Runnable {
@@ -1054,17 +1077,29 @@ open class JoyMouseService : AccessibilityService() {
     private fun openCamera(force: Boolean) {
         if (!force && (topApp() ?: currentPkg) == CAR_SYSTEM) return    // står alt: en ny åpning gir et blink
         val asked = SystemClock.elapsedRealtime(); cameraAskedAt = asked
+        cameraSeen.opened()
         val intent = packageManager.getLaunchIntentForPackage(CAR_SYSTEM)
         fun start() = runCatching { startActivity(intent!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
             .onFailure { AppLog.w("app", "could not open the camera: $it") }
         start()
         blackUntilCamera(opening = true)          // etter åpningen: kameraet skal aldri vente på den
         cameraCheck?.let { main.removeCallbacks(it) }
+        fun look(): String? {
+            val top = topApp()
+            if (top == CAR_SYSTEM) { val first = cameraSeen.found(); if (first && currentPkg != CAR_SYSTEM) cameraWithoutEvent() }
+            val front = top ?: currentPkg
+            if (front == CAR_SYSTEM) AppLog.i("app", "camera in front ${SystemClock.elapsedRealtime() - asked} ms after it was asked for (checked)")
+            return front
+        }
         val check = Runnable {
             cameraCheck = null
             if (!flow.active) return@Runnable
-            val front = topApp() ?: currentPkg
-            if (front == CAR_SYSTEM) { AppLog.i("app", "camera in front ${SystemClock.elapsedRealtime() - asked} ms after it was asked for (checked)"); return@Runnable }
+            val front = look()
+            if (front == CAR_SYSTEM) return@Runnable
+            val again = Runnable { cameraCheck = null; if (flow.active) look() }          // bare se etter: kameraet åpnes ikke en tredje gang
+            cameraCheck = again
+            main.postDelayed(again, 500)
+            cameraAskedAt = SystemClock.elapsedRealtime()
             AppLog.w("app", "the camera is not in front after ${SystemClock.elapsedRealtime() - asked} ms (showing: $front) – asking once more")
             start()
             intent?.component?.flattenToShortString()?.let { c ->
@@ -1113,10 +1148,13 @@ open class JoyMouseService : AccessibilityService() {
         else if (had) AppLog.i("app", "camera program out of reverse: ${reverseTrace.cameraOut(SystemClock.elapsedRealtime())}")
         val asked = homeAsked; homeAsked = false
         // Er kameraet nettopp bedt om, er det på vei fram selv om det ikke har meldt seg ennå
-        val carInFront = ReverseRules.cameraThere(currentPkg == CAR_SYSTEM, had, SystemClock.elapsedRealtime() - maxOf(cameraAskedAt, reverseBeganAt))
+        val reported = currentPkg == CAR_SYSTEM; val inFront = cameraInFront()
+        cameraSeen.forget()
+        if (had && inFront && !reported) AppLog.i("app", "the camera CarLink opened is still in front – ${currentPkg ?: "?"} was only reported under it")
+        val carInFront = ReverseRules.cameraThere(inFront, had, SystemClock.elapsedRealtime() - maxOf(cameraAskedAt, reverseBeganAt))
         val after = ReverseRules.after(carInFront, asked, carBeforeReverse, SystemClock.elapsedRealtime() < allowCarUntil, callOn && !CarPhone.stayOn(this))
         if (after == ReverseRules.After.STAY) {
-            if (had && currentPkg == CAR_SYSTEM) AppLog.i("app", "out of reverse – the car's own system stays (in front before reversing: $carBeforeReverse, call: $callOn)")
+            if (had && inFront) AppLog.i("app", "out of reverse – the car's own system stays (in front before reversing: $carBeforeReverse, call: $callOn)")
             return
         }
         if (!prefs().getBoolean("replaceFactoryHome", true) || SystemClock.elapsedRealtime() < Hub.introUntil) return
@@ -1125,7 +1163,7 @@ open class JoyMouseService : AccessibilityService() {
         reverseBackAt = now; backAskedAt = now; backPkg = packageName
         if (after == ReverseRules.After.HOME) { AppLog.i("app", "out of reverse → CarLink's home screen (Home was pressed)"); blackUntilCarLink(); showHome(); return }
         // Har kameraet ikke meldt seg ennå, er appen som sto der, fortsatt den nåværende
-        val before = if (currentPkg == CAR_SYSTEM) beforeCar else currentPkg
+        val before = if (inFront) beforeCar else currentPkg
         val app = before?.takeIf { it != packageName && it != PHONE_APP && it != CAR_SYSTEM && it != SCREEN_SAVER && it !in otherHomes && it != "com.android.systemui" }
             ?.let { packageManager.getLaunchIntentForPackage(it) }
         // Sto vanlig Google Maps der (kartsiden fikk det ikke til), prøves kartsiden igjen

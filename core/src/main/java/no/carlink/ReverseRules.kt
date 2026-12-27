@@ -202,6 +202,28 @@ class ReverseBeat {
     }
 }
 
+/**
+ * Er ryggekameraet framme når CarLink selv har åpnet det ([ReverseFlow.Do.REOPEN] og KEEP)? Vanligvis sier en vindushendelse det. Men Android samler
+ * hendelser som kommer tett (joymouse.xml, 200 ms) og gir bare den siste: 27. desember 2026 23:39:22 kom aldri den om kameraet fram, CarLink trodde
+ * at kartsiden sto der, og bilens bilde ble stående 1,6 s etter R. Kontrollen 0,5 s etter åpningen ([found]) gjelder derfor like mye. Bare på skjermtråden.
+ */
+class CameraSeen {
+    private var opened = false
+    private var up = false
+    /** Ny rygging der kameraprogrammet åpner kameraet, eller ferdig med å rygge: bare hendelsene teller. */
+    fun forget() { opened = false; up = false }
+    /** CarLink åpner kameraet nå. */
+    fun opened() { opened = true; up = false }
+    /** Noe annet meldte et vindu. true: det kan ligge under kameraet, så se etter hva som er øverst – til da regnes kameraet som framme. */
+    fun other(): Boolean = opened && up
+    /** Kameraet er sett øverst, ved en hendelse eller i kontrollen. true første gang i denne åpningen. */
+    fun found(): Boolean = (opened && !up).also { if (opened) up = true }
+    /** Noe annet er øverst. */
+    fun covered() { up = false }
+    /** [reported]: siste hendelse gjaldt bilens vindu. */
+    fun inFront(reported: Boolean): Boolean = reported || opened && up
+}
+
 /** Bilens girspak og reverssignal ved siden av kameraprogrammet, til loggen: viser hvem som var sen. Bare på skjermtråden. */
 class ReverseTrace {
     private var gear = 0
