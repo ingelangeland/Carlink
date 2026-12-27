@@ -148,12 +148,32 @@ class ReceiverActivity : AppCompatActivity() {
     private fun carIsOff() = Hub.parked.value || JoyMouseService.instance?.startPending() == true
     private fun placeCame(link: Boolean, text: String) {
         if (text.isBlank()) return
-        val now = place.came(link to text, carIsOff(), android.os.SystemClock.elapsedRealtime())
+        asked++
+        // En kort lenke følges med en gang den kommer, også når bilen er av: da er telefonen og nettet der
+        if (link && MapShareLink.short(text)) findRoute(text) else keepOrOpen(link to text)
+    }
+    private var asked = 0
+    /** Google Maps må få den egentlige adressen, ellers åpner Googles tjenester vanlig Maps over CarLink. */
+    private fun findRoute(text: String) {
+        val mine = asked
+        ShareLinkResolver.resolve(text) { url, fail ->
+            if (mine != asked || isDestroyed) return@resolve       // et nyere sted gjelder
+            when {
+                url != null -> keepOrOpen(true to url)
+                carIsOff() -> keepOrOpen(true to text)             // prøves igjen når bilen er på
+                else -> android.widget.Toast.makeText(this, if (fail == ShareLinkResolver.Fail.NO_INTERNET) "No internet – the place from the phone could not be opened"
+                    else "The place from the phone could not be opened", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    private fun keepOrOpen(p: Pair<Boolean, String>) {
+        val now = place.came(p, carIsOff(), android.os.SystemClock.elapsedRealtime())
         if (now == null) AppLog.i("map", "a place from the phone while the car is off – kept until the car is on") else openPlace(now)
     }
     /** Ryggekameraet dekkes aldri: stedet venter til bilen er ute av R. Kommer et nytt imens, gjelder det. */
     private fun openPlace(p: Pair<Boolean, String>?) {
         if (p == null || isFinishing) return
+        if (p.first && MapShareLink.short(p.second)) { findRoute(p.second); return }
         val open = { if (p.first) Launch.openMapsUrl(this, p.second) else Launch.navigate(this, p.second) }
         latest = p
         if (Reversing.known) Reversing.whenNot("the place from the phone", { !isFinishing && latest === p && !Hub.parked.value }, open) else open()

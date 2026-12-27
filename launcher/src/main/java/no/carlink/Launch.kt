@@ -135,7 +135,8 @@ object Launch {
         if (url.isBlank()) return
         val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         if (installed(ctx, MAPS)) i.setPackage(MAPS)
-        if (!start(ctx, i, Mode.FULL, quiet = true)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        // Uten pakke åpner Googles tjenester en kort lenke i vanlig Maps: den skal være fulgt før den kommer hit (ShareLinkResolver)
+        if (!start(ctx, i, Mode.FULL, quiet = true) && !MapShareLink.short(url)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 
     /** Starter sving-for-sving-navigasjon i Google Maps (faller tilbake til søk). */
