@@ -14,10 +14,12 @@ import android.widget.ScrollView
  */
 @SuppressLint("ViewConstructor")
 class LazyRows(ctx: Context, private val count: Int, /** Høyden på en rad (målt), til raden selv er laget. */ private val rowH: Int,
-               /** Høyden på det som synes av lista. */ private val window: Int, make: (Int) -> View) : ViewGroup(ctx) {
+               /** Høyden på det som synes av lista. */ private val window: Int,
+               /** Høyden på hver rad, når den er kjent. */ tall: ((Int) -> Int)? = null,
+               /** Så langt over og under radene lages i ro etterpå. 0 = bare det som synes. */ private val margin: Int = window, make: (Int) -> View) : ViewGroup(ctx) {
     private var make: ((Int) -> View)? = make
     private val rows = arrayOfNulls<View>(count)
-    private val heights = IntArray(count) { rowH }
+    private val heights = IntArray(count) { tall?.invoke(it) ?: rowH }
     private var scroller: ScrollView? = null
     private var from = 0
     private var waiting = false
@@ -25,7 +27,6 @@ class LazyRows(ctx: Context, private val count: Int, /** Høyden på en rad (må
     private var begin = 0
     /** Radene plasseres akkurat nå: en ny rad blir med. */
     private var placing = false
-    private val margin = window
 
     /** Lista er byttet ut: slipp radene, ellers henger alle de gamle listene sammen i minnet. */
     fun release() { make = null; scroller = null; removeAllViews(); rows.fill(null) }
