@@ -51,6 +51,8 @@ open class JoyMouseService : AccessibilityService() {
         const val CAR_SYSTEM = "com.spd.xhsntg"
         /** Bilskjermens egen telefonapp. Brukes ikke (samtaler går i bilens eget system), men rattknappene åpner den. */
         const val PHONE_APP = "com.spd.bt"
+        /** Bilen har vært av, og det er ikke avgjort hva som skal vises ved starten. */
+        const val START_PENDING = "startPending"
         @Volatile private var phoneUserAt = -1_000_000L
         fun phoneOpenedByUser() { phoneUserAt = SystemClock.elapsedRealtime() }
         fun phoneBlock(ctx: Context) = ctx.prefs().getBoolean("phoneBlock", true)
@@ -126,7 +128,8 @@ open class JoyMouseService : AccessibilityService() {
             val front = frontPkg()
             if (front != null) currentPkg = front
             AppLog.i("app", "in front when the mouse service started: $front")
-            if (prefs().getBoolean("carIsOff", false) || !lit()) atStart.carOff()   // før merket tas bort like under
+            // Før merket tas bort like under. Er bilstarten alt avgjort, er dette en omstart under kjøring
+            if (prefs().getBoolean("carIsOff", false) && startPending() || !lit()) atStart.carOff()
             if (front != SCREEN_SAVER) StartPicture.atServiceStart(this, wm)
             // Bilen ble slått på samtidig som skjermen startet CarLink på nytt (21:08-loggen 13. desember): sist vi visste var bilen av
             if (front != null && front != SCREEN_SAVER && prefs().getBoolean("carIsOff", false)) {
@@ -140,7 +143,7 @@ open class JoyMouseService : AccessibilityService() {
             if (front == SCREEN_SAVER) setParked(true)
             if (front == CAR_SYSTEM) startupCarSystem(delayMs0 = 500)
             else if (front != null && front in otherHomes) otherHomeShown(front)
-            if (front != null && front != SCREEN_SAVER) frontAtStart(front)
+            if (front != SCREEN_SAVER) frontAtStart(front)      // null = ikke kjent ennå: se en gang til (27. desember 15:44:59)
         }, 1200)
         runCatching {
             contentResolver.registerContentObserver(android.provider.Settings.System.getUriFor(android.provider.Settings.System.SCREEN_BRIGHTNESS), false,
@@ -313,14 +316,27 @@ open class JoyMouseService : AccessibilityService() {
         AppLog.i("app", "$why: ${pkg ?: "unknown app"} in front, lit $lit, resting $resting – car start: ${seen ?: "not yet, just switched off"}")
     }
 
+    /** Bilen har vært av, og starten er ikke avgjort. Lagres: prosessen startes ofte på nytt mens bilen er av, eller idet den slås på. */
+    private fun startPending() = prefs().getBoolean(START_PENDING, prefs().getBoolean("carIsOff", false))
+    private fun startPending(on: Boolean) { if (startPending() != on) prefs().edit().putBoolean(START_PENDING, on).apply() }
+
+    /** Det som står framme, lagres når det endres: ved neste bilstart kommer samme kartvisning, ellers hjemmeskjermen (PLAN 2.26 d). */
+    private var remembered: String? = null
+    fun rememberShown(front: String? = currentPkg) {
+        if (!AtStart.remember(front, startPending(), Reversing.known || reverseNow)) return
+        val v = AtStart.write(AtStart.shown(front, ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.pageShows, packageName))
+        if (v != remembered) { remembered = v; prefs().edit().putString(ReceiverActivity.AT_START, v).apply() }
+    }
+
     private fun frontAtStart(pkg: String?): HomeAtStart.Seen {
-        if (!atStart.carWasOff) return HomeAtStart.Seen.NOTHING   // nesten alltid: ingen spørsmål til Android for hvert vindu
-        val seen = atStart.seen(pkg, lit(), SystemClock.elapsedRealtime())
+        if (!atStart.carWasOff && !atStart.watching) return HomeAtStart.Seen.NOTHING   // nesten alltid: ingen spørsmål til Android for hvert vindu
+        val seen = atStart.seen(pkg, lit(), SystemClock.elapsedRealtime(), HomeAtStart.ordinary(pkg, packageName, otherHomes))
+        if (!atStart.carWasOff && !atStart.waiting) { startPending(false); ReceiverActivity.shown?.get()?.carOn() }
         when (seen) {
-            HomeAtStart.Seen.SETTINGS -> if (DemoFeeder.active) main.post { carSignalAtStart() }   // emulatoren har ingen bil som melder seg
+            HomeAtStart.Seen.SETTINGS, HomeAtStart.Seen.APP -> if (DemoFeeder.active) main.post { carSignalAtStart() }   // emulatoren har ingen bil som melder seg
             HomeAtStart.Seen.LOOK_AGAIN -> main.postDelayed({ if (started) lookInFront("second look") }, HomeAtStart.LOOK_MS)
             HomeAtStart.Seen.OTHER -> if (pkg!!.startsWith("com.spd.") && pkg != CAR_SYSTEM && pkg !in otherHomes)
-                AppLog.i("app", "in front when the car was switched on: $pkg – left alone (only the screen's settings are replaced)")
+                AppLog.i("app", "in front when the car was switched on: $pkg – left alone (the car's own picture)")
             HomeAtStart.Seen.NOTHING -> Unit
         }
         return seen
@@ -329,19 +345,20 @@ open class JoyMouseService : AccessibilityService() {
     /** Bilens første melding etter starten: bilen er på. */
     private fun carSignalAtStart() {
         if (!atStart.waiting) return
-        val what = "the screen's settings were in front when the car was switched on"
+        val what = if (atStart.over == HomeAtStart.SETTINGS || demoCarOff) "the screen's settings were in front when the car was switched on" else "${atStart.over} was in front when the car was switched on"
+        startPending(false); ReceiverActivity.shown?.get()?.carOn()
         if (!atStart.signal(SystemClock.elapsedRealtime())) { AppLog.i("app", "$what – left alone: no signal from the car in time"); return }
         val free = {
             val now = SystemClock.elapsedRealtime()
             val why = atStart.leave(topApp(), lit(), Hub.parked.value, callOn || carCall || CarPhone.call.value != null, now < Hub.introUntil,
-                now < allowCarUntil, prefs().getBoolean("replaceFactoryHome", true), Hub.userActiveAt)
+                now < allowCarUntil, prefs().getBoolean("replaceFactoryHome", true), Hub.userActiveAt, LocalResume.openedPlayer)
             if (why != null) AppLog.i("app", "$what – left alone: $why")
             why == null
         }
-        if (free()) Reversing.whenNot("CarLink over the screen's settings", free) {
+        if (free()) Reversing.whenNot("CarLink at the start", free) {
             if (Reversing.known) AppLog.i("app", "$what – left alone: reversing")
             else {
-                AppLog.i("app", "$what – showing CarLink, ${(SystemClock.elapsedRealtime() - atStart.startAt) / 100 / 10.0} s after the start was seen")
+                AppLog.i("app", "$what – showing CarLink (${ReceiverActivity.shown?.get()?.startShows ?: "not open yet"}), ${(SystemClock.elapsedRealtime() - atStart.startAt) / 100 / 10.0} s after the start was seen")
                 bringCarLink()
             }
         }
@@ -459,10 +476,11 @@ open class JoyMouseService : AccessibilityService() {
             if (pkg == SCREEN_SAVER) {
                 if (accOffAt == 0L || accOnAt != 0L) offStartedAt = SystemClock.uptimeMillis()   // første gang skjermspareren kom denne gangen
                 if (!prefs().getBoolean("carIsOff", false)) prefs().edit().putBoolean("carIsOff", true).apply()
+                startPending(true); remembered = null
                 StartPicture.atCarOff()   // bildet legges klart bak skjermspareren
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
                 atStart.carOff()
-                ReceiverActivity.shown?.get()?.carOff()
+                ReceiverActivity.shown?.get()?.carOff() ?: ReceiverActivity.prepareStart(this)
                 LocalResume.carOff(this)
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
             } else if (pkg != null && accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000) {
@@ -480,6 +498,7 @@ open class JoyMouseService : AccessibilityService() {
             if (pkg != null && pkg != "com.android.systemui" && pkg != packageName + ".none") {
                 if (pkg != CAR_SYSTEM && pkg != packageName && pkg !in otherHomes) { lastAppPkg = pkg; lastAppAt = SystemClock.elapsedRealtime() }
                 currentPkg = pkg
+                rememberShown()
                 coverNoise()
             }
         }

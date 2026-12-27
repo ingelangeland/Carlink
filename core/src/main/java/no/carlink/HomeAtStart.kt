@@ -1,7 +1,8 @@
 package no.carlink
 
 /**
- * Lå bilskjermens egne innstillinger foran da bilen ble slått på? Da skal CarLinks hjemmeskjerm hentes fram, én gang (PLAN 2.23).
+ * Lå bilskjermens egne innstillinger, Google Maps eller en annen vanlig app foran da bilen ble slått på? Da skal CarLink hentes fram, én gang
+ * (PLAN 2.23 og 2.26 d). Hva CarLink da viser, er bestemt da bilen ble slått av ([AtStart]).
  * Uten Android, testet i HomeAtStartTest på bilstarten 23. desember 2026.
  *
  * En bilstart er første vindu på tent skjerm etter at bilen var av ([carOff]). Vinduet må være der straks: åpnes innstillingene senere,
@@ -9,29 +10,38 @@ package no.carlink
  * den første ferske meldingen fra bilen etter starten. Alt kalles på skjermtråden, tidene er elapsedRealtime.
  */
 class HomeAtStart(private val screenSettings: String = SETTINGS) {
-    enum class Seen { /** Ingen bilstart, eller ikke avgjort ennå. */ NOTHING, /** Tent, men appen er ikke kjent ennå: se én gang til om [LOOK_MS]. */ LOOK_AGAIN, SETTINGS, /** En annen app lå foran. */ OTHER }
+    enum class Seen { /** Ingen bilstart, eller ikke avgjort ennå. */ NOTHING, /** Tent, men appen er ikke kjent ennå: se én gang til om [LOOK_MS]. */ LOOK_AGAIN, SETTINGS, /** En vanlig app lå foran, f.eks. Google Maps, som skjermen selv kan starte. */ APP, /** CarLink eller bilens egne bilder lå foran. */ OTHER }
 
     /** Bilen har vært av, og ingen start er sett siden. */
     var carWasOff = false; private set
-    /** Innstillingene lå foran: venter på bilens første melding. Leses også fra lesetråden. */
+    /** Noe annet lå først foran. Skjermen starter Google Maps selv 0,1 s etter CarLink (22. desember 2026 12:46:08): se etter det til [FRONT_MS]. */
+    var watching = false; private set
+    /** Appen CarLink skal hentes fram over. */
+    var over: String = screenSettings; private set
+    /** Innstillingene eller en app lå foran: venter på bilens første melding. Leses også fra lesetråden. */
     @Volatile var waiting = false; private set
     /** Når starten ble sett. */
     var startAt = 0L; private set
     private var litAt = NEVER
 
-    fun carOff() { carWasOff = true; waiting = false; litAt = NEVER }
+    fun carOff() { carWasOff = true; waiting = false; watching = false; litAt = NEVER }
 
     /**
      * Skjermen ble mørk. Det alene betyr ikke at bilen er av (skjermen kan slukkes under kjøring). Men ble den tent uten at bilen
      * meldte seg, var det ingen bilstart: da gjelder neste gang den tennes.
      */
-    fun dark() { litAt = NEVER; if (waiting) { waiting = false; carWasOff = true } }
+    fun dark() { litAt = NEVER; watching = false; if (waiting) { waiting = false; carWasOff = true } }
 
     /**
      * Appen [pkg] ligger foran (se [under]), null = ikke kjent.
-     * Gir SETTINGS eller OTHER høyst én gang per bilstart, LOOK_AGAIN høyst én gang hver gang skjermen tennes.
+     * [ordinary]: en vanlig app ([ordinary]). Gir SETTINGS eller APP høyst én gang per bilstart, LOOK_AGAIN høyst én gang hver gang skjermen tennes.
      */
-    fun seen(pkg: String?, lit: Boolean, now: Long): Seen {
+    fun seen(pkg: String?, lit: Boolean, now: Long, ordinary: Boolean = false): Seen {
+        if (watching) {
+            if (now - litAt > FRONT_MS) watching = false
+            else if (lit && pkg == MAPS) { watching = false; return replace(pkg, Seen.APP) }
+            return Seen.NOTHING
+        }
         if (!carWasOff) return Seen.NOTHING
         if (!lit) { litAt = NEVER; return Seen.NOTHING }
         val first = litAt == NEVER
@@ -40,10 +50,12 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         if (!known(pkg)) return if (first) Seen.LOOK_AGAIN else Seen.NOTHING
         carWasOff = false; startAt = litAt
         if (now - litAt > FRONT_MS) return Seen.NOTHING
-        if (pkg != screenSettings) return Seen.OTHER
-        waiting = true
-        return Seen.SETTINGS
+        if (pkg == screenSettings) return replace(pkg, Seen.SETTINGS)
+        if (ordinary) return replace(pkg!!, Seen.APP)
+        watching = true
+        return Seen.OTHER
     }
+    private fun replace(pkg: String, what: Seen): Seen { over = pkg; waiting = true; return what }
 
     /** Fersk melding fra bilen: den er på. true = hent hjemmeskjermen nå, hvis [leave] ikke sier noe annet. Bare én gang per start. */
     fun signal(now: Long): Boolean {
@@ -53,11 +65,12 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
     }
 
     /** Hvorfor skjermen skal være i fred, eller null. [front] er appen som ligger foran akkurat nå, null = ikke kjent. Rygging er ikke med: der ventes det (Reversing.whenNot). */
-    fun leave(front: String?, lit: Boolean, parked: Boolean, call: Boolean, carPicture: Boolean, askedForCar: Boolean, allowed: Boolean, usedAt: Long): String? = when {
+    fun leave(front: String?, lit: Boolean, parked: Boolean, call: Boolean, carPicture: Boolean, askedForCar: Boolean, allowed: Boolean, usedAt: Long, music: Boolean = false): String? = when {
         !allowed -> "turned off in the settings"
         parked || !lit -> "the car is off"
         front == null -> "not known which app is in front"
-        front != screenSettings -> "$front is in front now"
+        front != over -> "$front is in front now"
+        music -> "CarLink itself opened it to start the music"
         call -> "a call is going on"
         carPicture -> "the car's start picture is showing"
         askedForCar -> "the car's own system was asked for"
@@ -68,6 +81,11 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
     companion object {
         /** Bilskjermens egne innstillinger. */
         const val SETTINGS = "com.spd.spdsettings"
+        private val ANDROID = setOf("com.android.phone", "com.android.server.telecom", "com.android.packageinstaller", "com.google.android.packageinstaller")
+        private const val MAPS = "com.google.android.apps.maps"
+        /** En vanlig app: ikke bilskjermens egne (com.spd.*), ikke CarLink, ikke en annen hjemmeskjerm ([homes]) eller Android selv. */
+        fun ordinary(pkg: String?, carlink: String, homes: Set<String>): Boolean = known(pkg) && !pkg!!.startsWith("com.spd.") && !pkg.startsWith(carlink) &&
+            pkg !in homes && pkg != "android" && pkg !in ANDROID && "inputmethod" !in pkg
         /**
          * Et vindu fra [pkg] meldte seg: hvilken app ligger foran? CarLinks egne lag (pekeren, varsler) ligger oppå alt og sier det ikke
          * selv ([ownLayer]): da gjelder [top], appen under, eller null når Android ikke vet det ennå.

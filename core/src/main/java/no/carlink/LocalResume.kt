@@ -274,6 +274,10 @@ object LocalResume {
     private var newest: Attempt? = null
 
     private var openedForLoad = false
+    /** CarLink har selv åpnet musikkappen for å få i gang musikken: den skal få stå. */
+    val openedPlayer get() = openedForLoad
+    /** Da musikkstarten sist ba om å komme tilbake til CarLink (Androids Hjem). Ikke et trykk på Hjem. */
+    var cameBackAt = 0L; private set
 
     // ---- bakgrunnstilkobling til musikkappen (MediaBrowser, slik Android Auto gjør)
     private var browser: android.media.browse.MediaBrowser? = null
@@ -443,6 +447,7 @@ object LocalResume {
         main.postDelayed({
             val front = Hub.frontApp?.invoke()
             if (front != null && front != pkg) return@postDelayed
+            cameBackAt = SystemClock.elapsedRealtime()
             runCatching {
                 ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))

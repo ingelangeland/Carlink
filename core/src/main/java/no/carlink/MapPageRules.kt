@@ -38,6 +38,24 @@ object MapField {
     fun stops(key: Int, virtual: Boolean, to: String?, inField: Boolean): Boolean = inField && to == MAPS && virtual && (key == TAB || key == ENTER || key == DPAD_CENTER)
 }
 
+/**
+ * Hva CarLink skal vise når bilen slås på (eier, 27. desember 2026): kartvisningen som sto framme da bilen ble slått av, ellers hjemmeskjermen.
+ * null = hjemmeskjermen.
+ */
+object AtStart {
+    /** Dette står framme nå. [front]: appen, [page]: kartsidens visning når den er åpen i CarLink. Vanlig Google Maps blir «bare kart». */
+    fun shown(front: String?, page: MusicView?, carlink: String): MusicView? = when (front) {
+        carlink -> page?.takeIf { it.hasMap }
+        MapField.MAPS -> MusicView.MAP
+        else -> null
+    }
+    /** Skal det huskes? Ikke mens bilen er av eller starten ikke er avgjort ([pending]), og ikke mens det rygges: da er kameraet framme. */
+    fun remember(front: String?, pending: Boolean, reversing: Boolean): Boolean = HomeAtStart.known(front) && !pending && !reversing
+    const val HOME = "HOME"
+    fun write(v: MusicView?) = v?.name ?: HOME
+    fun read(s: String?): MusicView? = MusicView.entries.firstOrNull { it.name == s && it.hasMap }
+}
+
 /** Alt i CarLink som åpner Google Maps, åpner kartsiden (eier, 27. desember 2026: «slippe å se den originale maps»). */
 object MapDoor {
     /** Kartsiden, eller vanlig Google Maps? [supported]: skjermen kan vise Maps i et felt. [failedAgoMs]: siden kartet sist ikke kom i gang, null = aldri. */

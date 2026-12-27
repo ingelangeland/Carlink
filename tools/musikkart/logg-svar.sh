@@ -18,10 +18,16 @@ function mangler(s) { print "MANGLER: " s; feil = 1 }
 / app: out of reverse → / { if (kart) { if (/→ CarLink/) r++; else darlig($2 " etter R kom ikke siden: " substr($0, index($0, "→"))) } }
 / app: black before the camera: asked/ && kart { split($0, a, "gone "); ms = a[2] + 0; kam++; if (ms > kverst) kverst = ms }
 / map: car off – the map and the helper are closed/ { av++; vent = 1 }
-/ app: in front at start:/ && /android.apps.maps/ { darlig($2 " vanlig Maps lå foran ved bilstart (d)") }
+/ app: in front at start:/ { if (maps != "") darlig(maps " vanlig Maps lå foran ved bilstart og ble ikke byttet ut"); maps = /android.apps.maps/ ? $2 : "" }
+/ was in front when the car was switched on – showing CarLink/ { hentet++; maps = "" }
+/ was in front when the car was switched on – left alone/ { darlig($2 " appen foran ved bilstart ble stående: " substr($0, index($0, "left alone"))) ; maps = "" }
+/ map: link-opened/ { lenker++ }
 END {
   printf "Første bilde: %d ganger, senest %d ms · tilbake på siden etter R: %d · bil av med kart: %d, kartet tilbake ved start: %d\n", bilder, verst, r, av, tilbake
   printf "Kameraet framme: %d ganger, senest %d ms (i dag 494–561) · taster fra bilen stoppet: %d · Maps lagt bak: %d\n", kam, kverst, taster, bak
+  printf "Vanlig Maps byttet ut ved bilstart: %d · steder fra telefonen åpnet i feltet: %d\n", hentet, lenker
+  if (maps != "") darlig(maps " vanlig Maps lå foran ved bilstart og ble ikke byttet ut")
+  if (!lenker) mangler("et sted sendt fra telefonen")
   if (r < 3) mangler("tre ganger ut av R med kartet (" r+0 ")")
   if (tilbake < 3) mangler("tre bilstarter etter bil av med kartet (" tilbake+0 ")")
   if (!bundet || !taster) mangler("taster fra bilen på vei til Maps: ingen er sett stoppet")

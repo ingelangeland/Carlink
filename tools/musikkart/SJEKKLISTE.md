@@ -21,11 +21,15 @@ Prøveversjon `3.14.0-beta-musikkart`. Eieren bruker bare joystick-musa. Koordin
 | M2 | **Music** til den blir grå, så **Map** til den blir grå | Fire visninger, kartet starter ikke på nytt mellom de tre med kart | `view: …`, `resized` |
 | M3 | Songs og Favorites i alle tre størrelser, og ut igjen med Meny | Ett steg tilbake om gangen, siden blir stående | `back → one step in the music window` |
 | M4 | Trykker på et sted i kartet, så Meny | Stedskortet lukkes. Meny når ingenting er åpent: hjemskjermen | `Maps was left with Back` |
-| M5 | Trykker i Maps' søkefelt | Tastaturet kommer. Hvis ikke: Maps fra hjemskjermen i hele skjermen | – |
+| M5 | Sender et sted fra telefonappen, og ett med «Del» fra Google Maps: **a)** kartsiden framme **b)** hjemskjermen framme **c)** mens en rute går | Stedet kommer i kartet uten trykk på skjermen. a: samme visning, b: bare kart | `link-opened`, aldri `link-refused` |
+| M5b | Trykker i Maps' søkefelt i kartet | Bare for å vite det: kommer tastaturet? | `Maps is connected to CarLink's keyboard` |
+| M5c | Åpner Maps fra pilboksen, favorittene, All apps, app-veksleren og knappen på rattet/joysticken hvis den er satt | Alltid kartsiden, aldri vanlig Maps | `… : the map page` |
 | M6 | Starter en kort rute i feltet, bytter visning, trykker Hjem | Ruten og stemmen fortsetter | `Maps put behind` |
 | M7 | R i 5 s, så P. **Tre ganger**, den første **filmes** | Siden kommer rett tilbake, aldri vanlig Maps imellom | `out of reverse → CarLink` |
 | M8 | Drar kartet i 15 s i visningen «bare kart», og i vanlig Maps. **Tre ganger hver**, annenhver gang | Kjennes likt | Mål `felt1`–`3` og `vanlig1`–`3` **mens** det dras |
-| M9 | Åpner siden med kart, slår bilen av i 30 s og på. **Tre ganger** | Samme side med kartet kommer tilbake | `the map and the helper are closed`, `field opened` |
+| M9 | Slår bilen av i 30 s og på med **bare kart**, så **A**, så **B** framme | Samme visning kommer tilbake uten trykk. Noter hvor lenge vanlig Maps ses, om det ses | `the map and the helper are closed`, `field opened`, `showing CarLink (the map page …)` |
+| M9b | Det samme med **bare musikk**, og med **YouTube Music** framme | Hjemskjermen. Musikken starter som før | `next at the car start: the home screen` |
+| M9c | Bil av med en **rute i gang** | Bare for å vite det: er ruten der etterpå, og hva viser Maps? | `arrow shown` etter starten? |
 | M10 | Hjem. Vent 10 s | – | Mål `etter`: én skjerm, ingen hjelper |
 
 Prøv også, når det er tid: ruller og to raske trykk over kartet · nytt navn på en spilleliste mens kartet vises (tastaturet skal gå til navnet) · en samtale mens siden står.
@@ -35,7 +39,9 @@ Etter R 3 av 3 · bil av/på 3 av 3 · 0 Tab/Enter inn i Maps · kameraet ikke s
 
 ## Ventet, ikke feil
 - Magneten finner ikke knappene inne i kartet: Android 9 forteller den bare om hovedskjermen. Pekeren og trykkene skal likevel treffe.
-- Vanlig Maps kan ligge foran etter en bilstart (d): skjermen starter det selv. Rettes i en egen endring.
+- Vanlig Maps kan ses et øyeblikk ved bilstart: skjermen starter det selv, og CarLink venter på bilens første melding før den tar over.
+- Ruten er trolig borte etter bil av: 27. des. var rutevarselet fra Maps ikke der da CarLink startet igjen.
+- Vanlig Maps åpnes hvis kartsiden ikke får i gang kartet. Loggen sier `normal Google Maps instead`.
 
 ## Tilbake
 Installer APK-en fra før med `adb -s <skjerm> install -r -d <fil>`. Ingen lagrede data må ryddes: valget av visning ligger i en egen innstilling som eldre versjoner ikke leser.

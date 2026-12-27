@@ -41,6 +41,13 @@ class ReceiverActivity : AppCompatActivity() {
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
         /** Visningen kartsiden sto i. */
         const val MAP_SHOWN = "mapShown"
+        /** CarLinks skjerm finnes ikke da bilen slås av: gjør klart det som skal vises når den lages igjen. */
+        fun prepareStart(ctx: android.content.Context) {
+            val v = AtStart.read(ctx.prefs().getString(AT_START, null))
+            ctx.prefs().edit().putString("mode", if (v == null) "home" else "map").apply { if (v != null) putString(MAP_SHOWN, v.name) }.apply()
+        }
+        /** Det som sto framme ([AtStart]). */
+        const val AT_START = "atStart"
         @Volatile var shown: java.lang.ref.WeakReference<ReceiverActivity>? = null
         /** Utseendet ble byttet i Settings: åpne samme side når skjermen er bygget på nytt. */
         private var backToLook = false
@@ -70,6 +77,7 @@ class ReceiverActivity : AppCompatActivity() {
         val go = {
             drawer.close(immediate = true); recents.close(immediate = true); settings.close(immediate = true); phonePanel.close(immediate = true); calendar?.close(immediate = true)
             showMap(MapDoor.view(page?.view, link))
+            if (!Hub.parked.value) page?.carOn()
             if (link) page?.openLink()
         }
         if (Reversing.known) Reversing.whenNot("the map page", { !isFinishing }, go) else go()
@@ -102,8 +110,25 @@ class ReceiverActivity : AppCompatActivity() {
     }
     private fun closePage() { page?.let { page = null; stack.removeView(it) } }
 
-    /** Bilen slås av: kartet og hjelperen bort med en gang. Siden blir stående, og kartet kommer igjen når bilen er på. */
-    fun carOff() { page?.carOff() }
+    /** Visningen på kartsiden, null når den ikke er åpen. */
+    val pageShows get() = page?.view
+    /** Det som vises ved bilstart, til loggen. */
+    val startShows get() = page?.let { "the map page ${it.view}" } ?: "the home screen"
+
+    /** Bilen slås av: kartet og hjelperen bort med en gang, og det som skal vises ved neste start, gjøres klart bak skjermspareren. */
+    fun carOff() { page?.carOff(); if (::home.isInitialized) atStart("car off") }
+
+    /** Kartvisningen som sto framme da bilen ble slått av, ellers hjemmeskjermen ([AtStart]). Kartet starter først når bilen er på. */
+    private fun atStart(why: String) {
+        val v = AtStart.read(prefs().getString(AT_START, null))
+        if (v != null && page?.view == v && prefs().getString("mode", "") == "map") { page?.carOff(); return }
+        if (v == null) {
+            if (home.visibility == View.VISIBLE && page == null) return
+            drawer.close(immediate = true); recents.close(immediate = true); settings.close(immediate = true); phonePanel.close(immediate = true); calendar?.close(immediate = true)
+            showHome()
+        } else { showMap(v); page?.carOff() }
+        AppLog.i("app", "$why – next at the car start: $startShows")
+    }
     fun carOn() { page?.carOn() }
 
     /**
@@ -399,6 +424,8 @@ class ReceiverActivity : AppCompatActivity() {
         Perf.part("show") {
             loadState()
             when (prefs().getString("mode", "home")) { "home" -> showHome(); "map" -> showMap(MusicView.read(prefs().getString(MAP_SHOWN, null))); else -> showSplit() }
+            // Startet på nytt etter at bilen ble slått av, og starten er ikke avgjort
+            if (prefs().getBoolean("carIsOff", false) && prefs().getBoolean(JoyMouseService.START_PENDING, false)) atStart("started again with the car off")
         }
 
         // Steder fra telefonen: også når en annen app ligger foran CarLink (før ble de borte da)
@@ -579,7 +606,7 @@ class ReceiverActivity : AppCompatActivity() {
     private var lastUi = ""
     private fun logUi() {
         val s = uiState()
-        if (s != lastUi) { lastUi = s; AppLog.i("ui", s) }
+        if (s != lastUi) { lastUi = s; AppLog.i("ui", s); if (started) JoyMouseService.instance?.rememberShown() }
     }
 
     private fun showHome() {
@@ -636,7 +663,9 @@ class ReceiverActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); calendar?.close(); showHome() }
+        if (intent.hasCategory(Intent.CATEGORY_HOME) && pageShows?.hasMap == true && android.os.SystemClock.elapsedRealtime() - LocalResume.cameBackAt in 0..2000 && LocalResume.cameBackAt > 0)
+            AppLog.i("map", "the music start is done – the map page stays")
+        else if (intent.hasCategory(Intent.CATEGORY_HOME)) { drawer.close(); settings.close(); recents.close(); phonePanel.close(); calendar?.close(); showHome() }
         handleIntent(intent)
     }
 

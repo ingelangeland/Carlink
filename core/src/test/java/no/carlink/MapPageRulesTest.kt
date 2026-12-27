@@ -38,6 +38,21 @@ class MapPageRulesTest {
         for (k in listOf(4, 3, 85, 87, 88, 29, 67)) assertFalse("$k", MapField.stops(k, true, MapField.MAPS, true))   // Tilbake, Hjem, musikk, bokstaver
     }
 
+    // ---- bilstart (eier, 27. desember)
+    @Test fun theSameMapViewAtStartOtherwiseHome() {
+        for (v in listOf(MusicView.MAP, MusicView.BIG_MAP, MusicView.EQUAL)) assertEquals(v, AtStart.read(AtStart.write(AtStart.shown(me, v, me))))
+        assertNull("bare musikk", AtStart.shown(me, MusicView.MUSIC, me)); assertNull("hjemmeskjermen", AtStart.shown(me, null, me))
+        assertEquals("vanlig Maps", MusicView.MAP, AtStart.shown(MapField.MAPS, null, me))
+        assertNull(AtStart.shown("com.google.android.apps.youtube.music", MusicView.MAP, me))
+        assertNull(AtStart.read(null)); assertNull(AtStart.read(AtStart.HOME)); assertNull(AtStart.read("MUSIC")); assertNull(AtStart.read("noe annet"))
+    }
+    @Test fun whatIsRemembered() {
+        assertTrue(AtStart.remember(me, pending = false, reversing = false))
+        assertFalse("bilen er av, eller starten er ikke avgjort", AtStart.remember(MapField.MAPS, pending = true, reversing = false))
+        assertFalse("kameraet", AtStart.remember("com.spd.xhsntg", pending = false, reversing = true))
+        for (p in listOf("com.spd.screen.saver", "com.android.systemui", null)) assertFalse("$p", AtStart.remember(p, pending = false, reversing = false))
+    }
+
     // ---- innganger til Google Maps
     @Test fun ourMapAndNeverTheNormalOne() {
         assertTrue(MapDoor.page(true, null))

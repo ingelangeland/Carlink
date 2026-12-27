@@ -191,10 +191,59 @@ class HomeAtStartTest {
         assertTrue(h.signal(900_500))
     }
 
+    // ---- Google Maps og andre apper foran ved bilstart (PLAN 2.26 d)
+    private val maps = "com.google.android.apps.maps"
+    private val homes = setOf("com.spd.home", "com.android.launcher3")
+    private fun HomeAtStart.sees(p: String?, at: Long, lit: Boolean = true) = seen(p, lit, at, HomeAtStart.ordinary(p, home, homes))
+
+    /** 22. desember 2026: skjermspareren gikk 12:46:08,636, CarLink kom, og skjermens egen SpdService startet Maps 12:46:08,766. */
+    @Test fun mapsStartedByTheScreen22December() {
+        val h = HomeAtStart(); h.carOff()
+        assertEquals(Seen.OTHER, h.sees(home, 8_636)); assertTrue(h.watching)
+        assertEquals(Seen.APP, h.sees(maps, 9_300)); assertEquals(maps, h.over)
+        assertTrue(h.signal(9_900)); assertNull(h.why(front = maps))
+        assertEquals("bare én gang", Seen.NOTHING, h.sees(maps, 10_500)); assertFalse(h.signal(10_600))
+    }
+
+    /** 27. desember 2026: CarLink startet på nytt 15:44:55,6, Maps lå foran, og første blikk 15:44:59,990 ga ikke noe svar. */
+    @Test fun processRestart27December() {
+        val h = HomeAtStart(); h.carOff()                       // merket som ble lagret da bilen ble slått av 15:42:53
+        assertEquals(Seen.LOOK_AGAIN, h.sees(null, 4_400))
+        assertEquals(Seen.APP, h.sees(maps, 4_400 + HomeAtStart.LOOK_MS))
+        assertTrue(h.signal(8_900)); assertNull(h.why(front = maps))
+    }
+
+    @Test fun mapsWhileDrivingIsLeftAlone() {
+        val h = HomeAtStart()                                   // omstart under kjøring eller etter en oppdatering: bilen var aldri av
+        assertEquals(Seen.NOTHING, h.sees(null, 1_200)); assertEquals(Seen.NOTHING, h.sees(maps, 1_300)); assertFalse(h.waiting)
+        val g = HomeAtStart(); g.carOff(); g.sees(home, 5_000)  // eieren åpner Maps selv etter starten
+        assertEquals(Seen.NOTHING, g.sees(maps, 5_000 + HomeAtStart.FRONT_MS + 1)); assertFalse(g.watching)
+    }
+
+    @Test fun onlyMapsMayComeAfterCarLink() {
+        val h = HomeAtStart(); h.carOff(); h.sees(home, 5_000)
+        assertEquals("YouTube Music for å få i gang musikken", Seen.NOTHING, h.sees("com.google.android.apps.youtube.music", 6_000)); assertFalse(h.waiting)
+    }
+
+    @Test fun appsLeftAlone() {
+        fun h() = HomeAtStart().apply { carOff(); assertEquals(Seen.APP, sees(maps, 50_000)) }
+        assertNull(h().why(front = maps))
+        assertNotNull(h().why(front = maps, call = true)); assertNotNull(h().why(front = maps, picture = true)); assertNotNull(h().why(front = maps, asked = true))
+        assertNotNull(h().why(front = maps, usedAt = 50_500)); assertNotNull(h().why(front = maps, allowed = false)); assertNotNull(h().why(front = "com.spd.xhsntg"))
+        val m = "com.google.android.apps.youtube.music"
+        val y = HomeAtStart().apply { carOff(); assertEquals(Seen.APP, sees(m, 50_000)) }
+        assertNull(y.why(front = m)); assertNotNull(y.leave(m, true, false, false, false, false, true, 0L, music = true))
+    }
+
+    @Test fun whatIsAnOrdinaryApp() {
+        for (p in listOf(maps, "com.google.android.apps.youtube.music", "com.android.chrome", "com.android.settings")) assertTrue(p, HomeAtStart.ordinary(p, home, homes))
+        for (p in listOf(home, "com.spd.xhsntg", "com.spd.bt", "com.spd.home", "com.android.launcher3", ui, "com.google.android.inputmethod.latin", null)) assertFalse("$p", HomeAtStart.ordinary(p, home, homes))
+    }
+
     @Test fun onlyTheScreensSettings() {
-        for (p in listOf("com.spd.xhsntg", "com.spd.bt", "com.spd.radio", "com.android.settings", "com.google.android.apps.maps")) {
+        for (p in listOf("com.spd.xhsntg", "com.spd.bt", "com.spd.radio", home)) {
             val h = HomeAtStart(); h.carOff()
-            assertEquals(p, Seen.OTHER, h.seen(p, true, 5_000)); assertFalse(p, h.waiting)
+            assertEquals(p, Seen.OTHER, h.sees(p, 5_000)); assertFalse(p, h.waiting)
         }
     }
 
