@@ -37,12 +37,11 @@ class PhonePanel(ctx: Context, blurTarget: View) : GlassOverlay(ctx, blurTarget,
     /** [conv] = samtalen som skal stå åpen (fra meldingskortet). */
     fun show(m: PhoneCard.Mode, conv: String? = null) { mode = m; openAt = conv; if (isOpen) onOpening() else open() }
     private var openAt: String? = null
+    /** Det som vises, eller null når den er lukket. */
+    val showing: PhoneCard.Mode? get() = if (isOpen) card.mode else null
 
     /** Simuleringen: kontaktene med [t9] tastet. */
     fun contacts(t9: String) { show(PhoneCard.Mode.CALLS); card.demoContacts(t9) }
-
-    /** Rattknappen: åpne, eller lukk hvis den alt er åpen. */
-    fun toggle(m: PhoneCard.Mode) { if (isOpen && mode == m) close() else show(m) }
 
     override fun onOpening() { card.show(mode, openAt); behind.visibility = if (card.full) GONE else VISIBLE; size() }
     override fun onClosing() { card.disarm(); card.active = false }
