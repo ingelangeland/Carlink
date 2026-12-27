@@ -120,6 +120,7 @@ open class JoyMouseService : AccessibilityService() {
         }
         started = true
         instance = this
+        linkAtStart = startPending()
         Hub.onCall = { on -> main.post { callChanged(on) } }
         AppLog.init(this); AppLog.i("joystick", "mouse service connected${if (this is BackupMouse) " (backup)" else ""}"); MouseRescue.connected(this); Perf.startup("mouse service connected")
         learn = JoyLearn(this)
@@ -348,20 +349,42 @@ open class JoyMouseService : AccessibilityService() {
         return seen
     }
 
+    /** CarLink ble startet på nytt mens bilen var av eller idet den ble slått på: koblingen til telefonen er ikke i gang. */
+    @Volatile private var linkAtStart = false
+    /**
+     * Koblingen til telefonen (og musikken, som går i den) startes av CarLinks skjerm. Kom den ikke fram, sto begge stille til Hjem ble trykket
+     * (27. desember 18:18–18:22). Finnes skjermen fortsatt ikke 3 s etter bilens første melding, startes koblingen herfra. Bare ved bilstart.
+     */
+    private fun startLinkLater() {
+        main.postDelayed({
+            if (!started || ReceiverActivity.shown?.get() != null) return@postDelayed
+            if (!lit() || Hub.parked.value) { linkAtStart = true; return@postDelayed }         // bilen er ikke på ennå
+            if (prefs().getBoolean("demo", false) || Perms.missing(this, Perms.forRole(false)).isNotEmpty()) return@postDelayed
+            AppLog.i("app", "CarLink's screen is not open yet – starting the phone connection and the music without it")
+            runCatching { LinkService.startReceiver(this) }.onFailure { AppLog.w("app", "could not start the phone connection: ${it.javaClass.simpleName}") }
+        }, 3000)
+    }
+
     /** Bilens første melding etter starten: bilen er på. */
     private fun carSignalAtStart() {
         if (!atStart.waiting) return
         val what = if (atStart.over == HomeAtStart.SETTINGS || demoCarOff) "the screen's settings were in front when the car was switched on" else "${atStart.over} was in front when the car was switched on"
         startPending(false); ReceiverActivity.shown?.get()?.carOn()
         if (!atStart.signal(SystemClock.elapsedRealtime())) { AppLog.i("app", "$what – left alone: no signal from the car in time"); return }
-        val free = {
+        showAtStart(what, SystemClock.elapsedRealtime())
+    }
+
+    private fun showAtStart(what: String, since: Long) {
+        fun ask() = atStart.decide(topApp(), currentPkg, SystemClock.elapsedRealtime() - since) { front ->
             val now = SystemClock.elapsedRealtime()
-            val why = atStart.leave(topApp(), lit(), Hub.parked.value, callOn || carCall || CarPhone.call.value != null, now < Hub.introUntil,
+            atStart.leave(front, lit(), Hub.parked.value, callOn || carCall || CarPhone.call.value != null, now < Hub.introUntil,
                 now < allowCarUntil, prefs().getBoolean("replaceFactoryHome", true), Hub.userActiveAt, LocalResume.openedPlayer)
-            if (why != null) AppLog.i("app", "$what – left alone: $why")
-            why == null
         }
-        if (free()) Reversing.whenNot("CarLink at the start", free) {
+        val first = ask()
+        if (first.what == HomeAtStart.What.WAIT) { main.postDelayed({ if (started) showAtStart(what, since) }, HomeAtStart.AGAIN_MS); return }
+        if (first.what == HomeAtStart.What.LEAVE) { AppLog.i("app", "$what – left alone: ${first.why}"); return }
+        // Ukjent akkurat idet det spørres på nytt, stopper det ikke: appen var kjent nettopp
+        Reversing.whenNot("CarLink at the start", { ask().let { a -> a.what != HomeAtStart.What.LEAVE || run { AppLog.i("app", "$what – left alone: ${a.why}"); false } } }) {
             if (Reversing.known) AppLog.i("app", "$what – left alone: reversing")
             else {
                 AppLog.i("app", "$what – showing CarLink (${ReceiverActivity.shown?.get()?.startShows ?: "not open yet"}), ${(SystemClock.elapsedRealtime() - atStart.startAt) / 100 / 10.0} s after the start was seen")
@@ -1774,6 +1797,7 @@ open class JoyMouseService : AccessibilityService() {
         val late = bus.tooLate(line)
         carReverse(b, late, line)
         if (late && b[0] != 0x0a) return
+        if (linkAtStart && !late && SystemClock.elapsedRealtime() - bus.startedAt > 800) { linkAtStart = false; startLinkLater() }
         if (atStart.waiting && !late && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { carSignalAtStart() }
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
         // 21 04 = svar, 21 05 = legg på, 21 10/11 = forrige/neste): skriv i loggen, så de kan tas i bruk

@@ -303,4 +303,36 @@ class HomeAtStartTest {
         val m = MapsAtStart(); m.pending(false, 500)
         assertFalse(m.screen(501))
     }
+
+    // ---- 27. desember 2026 18:18: Maps startet 50 ms etter CarLinks prosess, og Android visste ikke hva som lå foran
+    private fun HomeAtStart.at(front: String?, last: String?, waited: Long, call: Boolean = false, usedAt: Long = 0, lit: Boolean = true) =
+        decide(front, last, waited) { why(it, lit = lit, call = call, usedAt = usedAt) }
+
+    @Test fun carStart27DecemberUnknownThenMaps() {
+        val h = HomeAtStart().apply { carOff() }
+        assertEquals(Seen.LOOK_AGAIN, h.seen(null, true, 13_379))
+        assertEquals(Seen.APP, h.seen(maps, true, 14_460, ordinary = true))
+        assertTrue(h.signal(14_466))
+        assertEquals("ukjent er ikke et nei", HomeAtStart.What.WAIT, h.at(null, maps, 0).what)
+        assertEquals(HomeAtStart.What.SHOW, h.at(maps, maps, 300).what)
+        assertEquals("Android vet det fortsatt ikke: det siste vinduet gjelder", HomeAtStart.What.SHOW, h.at(null, maps, HomeAtStart.LAST_MS).what)
+    }
+    @Test fun unknownWaitsButTheOtherReasonsHold() {
+        val h = HomeAtStart().apply { carOff(); seen(maps, true, 100_000, ordinary = true); signal(100_100) }
+        assertEquals("a call is going on", h.at(null, maps, 0, call = true).why)
+        assertEquals("the joystick or a button was used", h.at(null, maps, 0, usedAt = 100_050).why)
+        assertEquals("the car is off", h.at(null, maps, 0, lit = false).why)
+        assertEquals("com.spd.xhsntg is in front now", h.at("com.spd.xhsntg", maps, 0).why)
+        assertEquals("en annen app meldte seg sist", HomeAtStart.What.LEAVE, h.at(null, "com.spd.xhsntg", 1_500).what)
+        assertEquals("skjermspareren er på vei bort", HomeAtStart.What.WAIT, h.at("com.spd.screen.saver", maps, 5_000).what)
+        assertEquals(HomeAtStart.What.WAIT, h.at(null, ui, 9_999).what)
+        assertEquals("not known which app is in front", h.at(null, ui, HomeAtStart.UNKNOWN_MS).why)
+    }
+    @Test fun carLinkAsksForTheScreenItselfOnlyAtACarStart() {
+        assertTrue(HomeAtStart.showAtProcessStart(pending = true, lit = true, asked = true, allowed = true))
+        assertFalse("startet på nytt under kjøring", HomeAtStart.showAtProcessStart(false, true, true, true))
+        assertFalse("bilen er av, skjermen mørk", HomeAtStart.showAtProcessStart(true, false, true, true))
+        assertFalse("startet av lytteren", HomeAtStart.showAtProcessStart(true, true, false, true))
+        assertFalse("slått av i innstillingene", HomeAtStart.showAtProcessStart(true, true, true, false))
+    }
 }
