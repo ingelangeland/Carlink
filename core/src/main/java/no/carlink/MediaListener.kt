@@ -44,7 +44,7 @@ class MediaListener : NotificationListenerService() {
             }.getOrNull()
         }.orEmpty()
         /** Hopp rett til en sang i køen. */
-        fun playSong(id: Long) { runCatching { instance?.current?.transportControls?.skipToQueueItem(id) }; AppLog.i("music", "song chosen from the list") }
+        fun playSong(id: Long) { Hub.musicPressedAt = SystemClock.elapsedRealtime(); runCatching { instance?.current?.transportControls?.skipToQueueItem(id) }; AppLog.i("music", "song chosen from the list") }
         /** Be appen spille det som ligger på adressen, uten å åpne den. false = appen har ingen økt, eller sier at den ikke kan det. */
         fun playUri(pkg: String, uri: String): Boolean = instance?.let { l ->
             runCatching {

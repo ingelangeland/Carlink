@@ -97,7 +97,7 @@ object LocalResume {
 
     /** Kjører så lenge tjenesten går: noterer når musikken spilte og når skjermen var i bruk. */
     suspend fun track(ctx: Context) {
-        if (!startedOnce) { startedOnce = true; restorePause(ctx); val snap = snapshot(ctx); main.postDelayed({ wake(ctx, "start", snap) }, 2500) }
+        if (!startedOnce) { startedOnce = true; restorePause(ctx); val snap = snapshot(ctx); forgetList(ctx, System.currentTimeMillis() - snap.third); main.postDelayed({ wake(ctx, "start", snap) }, 2500) }
         // Skjermen kan sove uten å si fra (bilen av en kort stund): da står «oppetiden» stille
         // mens klokka går. Et hopp i forskjellen betyr at den nettopp våknet.
         var slept = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
@@ -115,6 +115,7 @@ object LocalResume {
                 else if (pausedAt - mutedAt < 8_000) carPaused = true
                 else if (inCall || pausedAt - callEndAt < 8_000) { carPaused = true; AppLog.i("music", "paused by the call, not by you") }
             }
+            if (Hub.parked.value) forgetList(ctx, 0)
             // Ser CarLink fortsatt musikken? (og er tjenesten som ser den, i gang?)
             MediaListener.check()
             if (MediaListener.connected() || !MediaListener.isEnabled(ctx)) lost = 0
@@ -144,6 +145,23 @@ object LocalResume {
             }
             delay(5_000)
         }
+    }
+
+    /** Bilen har vært av siden den faste lista ble startet: da kan den startes igjen ([EmptyQueue.Once]). */
+    private fun forgetList(ctx: Context, awayMs: Long) {
+        val p = ctx.prefs()
+        val mark = p.getInt(EmptyQueue.Once.KEY, Int.MIN_VALUE)
+        if (mark == Int.MIN_VALUE) return
+        if (EmptyQueue.Once.forget(mark, bootCount(ctx), Hub.parked.value || p.getBoolean("carIsOff", false), awayMs)) p.edit().remove(EmptyQueue.Once.KEY).apply()
+    }
+
+    /** Lista som skal startes hvis køen viser seg å være tom. Null = alt som før. */
+    private fun listFor(ctx: Context, pkg: String, byCarLink: Boolean): String? {
+        if (pkg != PlayerState.YTM || !byCarLink) return null
+        val id = Hub.emptyQueueList?.invoke() ?: return null
+        if (ctx.prefs().getInt(EmptyQueue.Once.KEY, Int.MIN_VALUE) == Int.MIN_VALUE) return id
+        AppLog.i("music", "empty queue: your list has been started once since the car was switched on – not again")
+        return null
     }
 
     fun screen(ctx: Context, on: Boolean) {
@@ -193,19 +211,24 @@ object LocalResume {
         if (pkg == null) { MediaListener.control("play"); return true }
         if (SystemClock.elapsedRealtime() - lastResume < 25_000) { play(ctx, pkg); return true }   // er allerede i gang
         lastResume = -1_000_000L
-        resumeNow(ctx, pkg, "you pressed play")
+        resumeNow(ctx, pkg, "you pressed play", byCarLink = false)
         return true
     }
 
-    fun resumeNow(ctx: Context, pkg: String, why: String) {
+    fun resumeNow(ctx: Context, pkg: String, why: String, byCarLink: Boolean = true) {
         val t = SystemClock.elapsedRealtime()
         // Bilens startbilde vises: start musikken når det er ferdig
-        if (Hub.introUntil > t) { main.postDelayed({ resumeNow(ctx, pkg, why) }, Hub.introUntil - t + 300); return }
+        if (Hub.introUntil > t) { main.postDelayed({ resumeNow(ctx, pkg, why, byCarLink) }, Hub.introUntil - t + 300); return }
         if (t - lastResume < 60_000) return            // allerede i gang (oppstart og telefon samtidig)
         lastResume = t
         AppLog.i("music", "resuming $pkg ($why)")
         if (Hub.localMedia.value?.playing == true) return
         Hub.backgroundNet?.invoke(pkg, false)
+        // Er køen tom, kan en fast liste startes. Det som alt står i systemloggen, leses før den første play og teller aldri
+        val list = listFor(ctx, pkg, byCarLink)
+        val empty = if (list == null) null else EmptyQueue { AppLog.i("music", it) }.also { q ->
+            stateCheck.execute { val log = PlayerState.ask(pkg); if (PlayerState.complete(log)) main.post { q.before(log) } }
+        }
         // 1) Lever appen ikke (bilskjermen lukker alle apper når bilen slås av): vekk den i bakgrunnen
         //    slik Android Auto gjør (kobler til appens musikktjeneste) – uten å vise den på skjermen.
         //    Å åpne appen teller som «du brukte den», og da gidder ikke YouTube Music å hente køen din.
@@ -222,7 +245,7 @@ object LocalResume {
         waitForInternet(ctx, SystemClock.elapsedRealtime(), minWaitMs = if (alive) 0 else 3500) { waited ->
             AppLog.i("music", "internet ready after ${waited / 1000} s – pressing play")
             val t0 = SystemClock.elapsedRealtime()
-            val a = Attempt(t0)
+            val a = Attempt(t0, t, list, empty)
             newest = a
             playLoop(ctx, pkg, a)
         }
@@ -239,7 +262,7 @@ object LocalResume {
      *     (Å starte den på nytt i bakgrunnen hjalp ikke: den nektes nett der, loggen 11. desember 14:28.)
      * Etter en vanlig standby er appen klar med en gang og spiller på første play.
      */
-    private class Attempt(val start: Long) {
+    private class Attempt(val start: Long, val asked: Long, /** Tom kø: lista, og reglene for den. Null = ikke valgt. */ val list: String?, val empty: EmptyQueue?) {
         var readyAt = 0L; var opened = 0L; var lastSend = 0L; var step = 0
         /** Du bruker skjermen: venter med å åpne appen. */
         var waiting = false
@@ -295,7 +318,9 @@ object LocalResume {
         val sound = a.step >= 1 && runCatching { ctx.getSystemService(android.media.AudioManager::class.java).isMusicActive }.getOrDefault(false)
         if (Hub.localMedia.value?.playing == true || Hub.remoteMedia.value?.playing == true) {
             AppLog.i("music", "$pkg is playing (after ${(now - a.start) / 1000} s${if (a.opened > 0) ", app was opened" else ""})")
-            if (Hub.localMedia.value?.playing == true) learn(ctx, pkg, when {
+            val byList = a.empty?.started == true && Hub.localMedia.value?.playing == true
+            if (byList) AppLog.i("music", "empty queue: your list is playing, ${(now - a.start) / 100 / 10.0} s after the first play")
+            if (Hub.localMedia.value?.playing == true && !byList) learn(ctx, pkg, when {
                 a.opened > 0 -> "opened"; a.step <= 3 -> "play"; a.step == 4 -> "next"; else -> "search"
             }, now - a.start)
             newest = null; backHome(ctx, pkg); disconnectBrowser(); return
@@ -304,10 +329,11 @@ object LocalResume {
             a.readyAt = now
             if (now - a.start > 500) AppLog.i("music", "$pkg is ready after ${(now - a.start) / 1000} s")
         }
+        if (a.empty != null && emptyStep(ctx, pkg, a, a.empty, now, sound)) return
         if (if (a.opened > 0) now - a.opened > 15_000 else now - a.start > 45_000) { AppLog.i("music", "$pkg still not playing – giving up${if (sound) " (but there is sound)" else ""}"); if (!sound) learn(ctx, pkg, "failed", now - a.start); newest = null; backHome(ctx, pkg); disconnectBrowser(); return }
-        watch(pkg, a, now)
+        watch(ctx, pkg, a, now)
         when {
-            a.opened > 0 -> if (!sound && now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg) }
+            a.opened > 0 -> if (!sound && now - a.lastSend >= 2000) { a.lastSend = now; play(ctx, pkg, a) }
             a.readyAt == 0L -> {
                 if (now - a.start > 15_000) openApp(ctx, pkg, a, "never got ready")
                 else if (now - a.lastSend >= 3000) { a.lastSend = now; playButton(ctx, pkg) }
@@ -316,10 +342,10 @@ object LocalResume {
                 val since = now - a.readyAt
                 val openAfter = PlayerState.openAfterMs(pkg, a.state)
                 when {
-                    a.step == 0 -> { a.step = 1; play(ctx, pkg) }
+                    a.step == 0 -> { a.step = 1; play(ctx, pkg, a) }
                     sound -> Unit
-                    a.step == 1 && since >= 2000 -> { a.step = 2; play(ctx, pkg) }
-                    a.step == 2 && since >= 4000 -> { a.step = 3; play(ctx, pkg) }
+                    a.step == 1 && since >= 2000 -> { a.step = 2; play(ctx, pkg, a) }
+                    a.step == 2 && since >= 4000 -> { a.step = 3; play(ctx, pkg, a) }
                     a.step >= 3 && since >= openAfter && canOpen(ctx) -> openApp(ctx, pkg, a, "ignores play")
                     a.step == 3 && since >= openAfter + 1000 -> {
                         a.step = 4
@@ -334,7 +360,7 @@ object LocalResume {
                     }
                     a.step == 5 && now - a.lastSend >= 2000 -> {
                         if (!a.waiting) { a.waiting = true; AppLog.i("music", "$pkg ignores play and next – not opening it yet (you are using the screen: ${Hub.frontApp?.invoke()})") }
-                        a.lastSend = now; play(ctx, pkg)
+                        a.lastSend = now; play(ctx, pkg, a)
                     }
                 }
             }
@@ -342,14 +368,46 @@ object LocalResume {
         main.postDelayed({ playLoop(ctx, pkg, a) }, 500)
     }
 
+    /** Tom kø (bare når eieren har valgt en liste): gjør det [EmptyQueue] sier. True = den styrer nå, og resten av [playLoop] skal stå over. */
+    private fun emptyStep(ctx: Context, pkg: String, a: Attempt, q: EmptyQueue, now: Long, sound: Boolean): Boolean {
+        val inApp = a.opened == 0L && !openedForLoad && Hub.frontApp?.invoke() == pkg
+        when (q.step(now, Hub.musicPressedAt > a.asked || inApp, sound || inCall, MediaListener.hasSession(pkg), canOpen(ctx), a.step >= 3 && a.opened == 0L)) {
+            EmptyQueue.Do.AS_BEFORE -> return false
+            EmptyQueue.Do.PLAY_AGAIN -> { play(ctx, pkg, a); return false }
+            EmptyQueue.Do.SEND -> {
+                val ok = MediaListener.playUri(pkg, PlaylistLink.playUrl(a.list!!))
+                if (ok) useList(ctx)
+                q.sent(ok, now)
+            }
+            EmptyQueue.Do.WAKE -> playButton(ctx, pkg)
+            EmptyQueue.Do.OPEN -> {
+                useList(ctx); a.opened = now
+                showHidden(ctx, pkg, Intent(Intent.ACTION_VIEW, android.net.Uri.parse(PlaylistLink.playUrl(a.list!!))).setPackage(pkg))
+            }
+            EmptyQueue.Do.WAIT -> {}
+            EmptyQueue.Do.STOP -> { newest = null; backHome(ctx, pkg); disconnectBrowser(); return true }
+        }
+        watch(ctx, pkg, a, now)
+        main.postDelayed({ playLoop(ctx, pkg, a) }, 500)
+        return true
+    }
+
+    private fun useList(ctx: Context) = ctx.prefs().edit().putInt(EmptyQueue.Once.KEY, bootCount(ctx)).apply()
+
     private val stateCheck = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "carlink-playerstate").apply { isDaemon = true } }
 
     /** Hvert andre sekund mens et forsøk pågår: hva sier YouTube Music selv? Svaret kommer i en egen tråd. */
-    private fun watch(pkg: String, a: Attempt, now: Long) {
+    private fun watch(ctx: Context, pkg: String, a: Attempt, now: Long) {
         if (pkg != PlayerState.YTM || a.step == 0 || now - a.start < 1_500 || now - a.stateAt < 2_000) return
         a.stateAt = now
+        val doubting = a.empty?.doubting == true
         stateCheck.execute {
-            val s = PlayerState.ask(pkg)
+            val log = PlayerState.ask(pkg)
+            val s = PlayerState.read(log)
+            if (a.empty != null && PlayerState.complete(log)) {
+                val online = doubting && hasInternet(ctx)
+                main.post { if (newest === a) a.empty.read(log, online, SystemClock.elapsedRealtime()) }
+            }
             main.post { if (newest === a && s != a.state) { AppLog.i("music", "$pkg is ${when (s) { PlayerState.Now.WORKING -> "loading – leaving it alone"; PlayerState.Now.EMPTY -> "out of songs (empty queue)"; else -> "not telling what it does" }}"); a.state = s } }
         }
     }
@@ -392,13 +450,14 @@ object LocalResume {
         }, 500)
     }
 
-    private fun play(ctx: Context, pkg: String) {
+    private fun play(ctx: Context, pkg: String, a: Attempt? = null) {
         if (Hub.localMedia.value?.playing == true) return
+        a?.empty?.played(SystemClock.elapsedRealtime())
         // Styr akkurat denne appen direkte; har den ingen økt ennå, send «play»-knappen til den
         val c = ctl(pkg)
         if (c != null) { c.transportControls.play(); AppLog.i("music", "play sent to $pkg") }
         else if (MediaListener.controlPkg(pkg, "play")) AppLog.i("music", "play sent to $pkg")
-        else { AppLog.i("music", "play button sent to $pkg"); playButton(ctx, pkg); AutoPlay.resume(ctx) }
+        else { AppLog.i("music", "play button sent to $pkg"); Hub.ownKeyUntil = SystemClock.elapsedRealtime() + 1_000; playButton(ctx, pkg); AutoPlay.resume(ctx) }
     }
 
     // ---------------------------------------------------------------- læring per app

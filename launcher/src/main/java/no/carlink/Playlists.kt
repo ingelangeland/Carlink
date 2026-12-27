@@ -39,6 +39,10 @@ object Playlists {
         changed.value++
     }
 
+    /** Lista som startes når køen er tom ved bilstart. Null = «Do nothing», også når den valgte er tatt bort fra Favorites. */
+    fun whenEmpty(ctx: Context): String? = EmptyQueue.chosen(ctx.prefs().getString("emptyQueueList", null), list(ctx).map { it.id })
+    fun setWhenEmpty(ctx: Context, id: String?) = ctx.prefs().edit().apply { if (id == null) remove("emptyQueueList") else putString("emptyQueueList", id) }.apply()
+
     fun add(ctx: Context, id: String, name: String, video: Boolean) {
         val l = list(ctx)
         if (l.none { it.id == id }) { save(ctx, l + P(id, name, video)); AppLog.i("music", "playlist added to Favorites") }
@@ -106,6 +110,7 @@ object Playlists {
     fun play(ctx0: Context, p: P, done: (Boolean) -> Unit) {
         val ctx = ctx0.applicationContext
         val my = ++turn
+        Hub.musicPressedAt = SystemClock.elapsedRealtime()
         val before = Hub.localMedia.value?.let { it.title + "|" + it.artist }
         val url = PlaylistLink.playUrl(p.id)
         val t0 = SystemClock.elapsedRealtime()

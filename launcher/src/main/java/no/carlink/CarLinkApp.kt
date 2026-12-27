@@ -24,6 +24,7 @@ class CarLinkApp : Application() {
         Hub.frontApp = { JoyMouseService.instance?.frontPackage() }
         Hub.backgroundNet = { pkg, silent -> if (silent) BackgroundNet.reportLater(this, pkg) else BackgroundNet.allow(this, pkg) }
         Hub.onPlaylist = { id, name, video -> Playlists.add(this, id, name, video) }
+        Hub.emptyQueueList = { Playlists.whenEmpty(this) }
         Hub.openHidden = { pkg, open -> JoyMouseService.instance?.openHidden(pkg, open) ?: open() }
         AppCatalog.start(this)
         // Oppstartsanimasjonen kan ikke byttes (dm-verity, 13. desember): rydd bort sikkerhetskopien fra forsøket
