@@ -18,12 +18,11 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
-**Alle delene er bygget, lest og slått sammen:** `bil-3120` 78f0f8c, bare lokalt i koordinatorens klone (2.51, 2.45, 2.28, 2.50, 2.1æ, 2.6, 2.15, 1.17 med menyvalg, CI-rettingen). 452 tester, lint 0. Testversjon: `bilokt-resultat/CarLink-beta-samlet2.apk` (sha 5c59098b…; appen er lik 78f0f8c).
-Lab 52084749227 av `bil-hjemplass`: 34 bilder sett, ingenting dekker noe annet, 1 bilde tegnet på 10 s i ro. Rød bare fordi sjekken regnet manglende root på emulatoren som feil; rettet og prøvd mot god og dårlig logg.
+**Alle delene er bygget, lest og slått sammen:** `bil-3120` d75b31a (2.51, 2.45, 2.28, 2.50, 2.1æ, 2.6, 2.15, 1.17 med menyvalg, CI-rettingen). Testversjon: `bilokt-resultat/CarLink-beta-samlet3.apk`.
+Full test 52088032370 (78f0f8c): rød bare i menysjekkene på bil-android9 og bil-240dpi. Årsak bevist: magnetvalget øverst på Pointer flyttet radene, og skriptet trykket på Pointer size i stedet for Snap to buttons (koordinatorens miss ved lesing). Rettet: valget står på den tomme plassen ved siden av Snap, resten står som i 3.11.1. 181 bilder sett, ingen andre feil.
 Igjen før bilen:
-1. Lab 52086182024 (`bil-312-lab`, flettes aldri): de to endrede testjobbene alene.
-2. Er den grønn: push `bil-3120`, én full test, bildene ses (også `12l-meny-peker` med magnetvalget).
-3. Kort sammendrag og testversjon til eieren.
+1. Ny full test av d75b31a. Les også minnet i All apps med frittstående ikoner: 105 MB sist, mot 56 før. Samme kode ga 59 i bil-240dpi, så det er trolig opprydding som ikke hadde skjedd ennå; ikke bevist.
+2. Kort sammendrag og testversjon til eieren.
 I bilen først: bremsen slippes og tråkkes i P (opptak), Legg på holdes 2 s tre ganger; så svart inn i R og resten. Måleskript `maal-ro.sh` (4 min, bare lesing).
 Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
 
