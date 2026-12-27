@@ -5,6 +5,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt 27. des.:** 3.11.0 (58d37a6, bygg 422) og 3.11.1 (f5dc248, kjøring 52025525597). 3.11.1 = 3.11.0 pluss tidsgrensen på det svarte dekket.
+- Kjøring 52025525597 (utgitt 3.11.1) står som rød: bare opplastingen av bildene fra bil-android9 og bil-240dpi ble avvist av GitHub (for mange filer på kort tid). Ingen feilfiler fantes, og samme app var grønn i 52021607493. Rettet i `bil-3120` (kontrollen kjører uansett), blir med i neste push.
 - **På bilskjermen:** testversjonen `samlet7` (samme app som 3.11.0). Telefonen: 3.10.0. Eieren er bedt om å vente og ta 3.11.1 på begge.
 - **Ikke prøvd i bilen:** kjøring (eieren: «vi skipper kjøretur»), tilbake til Maps etter R, bilstart med akkurat denne, samtalevinduet, meldingskortet, Hang up i en ekte samtale. Se etter dette, «SAFETY» og «no buttons known» (2.46) i neste logg.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.10.0-publisert.apk`.
