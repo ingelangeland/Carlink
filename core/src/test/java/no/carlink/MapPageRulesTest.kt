@@ -28,14 +28,13 @@ class MapPageRulesTest {
     }
 
     // ---- taster fra bilen
-    @Test fun carsKeysStopInTheField() {
-        for (k in listOf(61, 66, 23)) {
-            assertTrue(MapField.stops(k, true, MapField.MAPS, true))
-            assertFalse("ekte tastatur", MapField.stops(k, false, MapField.MAPS, true))
-            assertFalse("vanlig Maps", MapField.stops(k, true, MapField.MAPS, false))
-            assertFalse("en annen app", MapField.stops(k, true, "com.android.chrome", true))
-        }
-        for (k in listOf(4, 3, 85, 87, 88, 29, 67)) assertFalse("$k", MapField.stops(k, true, MapField.MAPS, true))   // Tilbake, Hjem, musikk, bokstaver
+    @Test fun carlinkHoldsTheKeysWhileTheMapShows() {
+        assertTrue(MapField.holdsKeys(inField = true, own = false, sinceBack = 1_000_000))
+        assertFalse("kartet vises ikke", MapField.holdsKeys(false, false, 1_000_000))
+        assertFalse("CarLink skriver i et tekstfelt", MapField.holdsKeys(true, true, 1_000_000))
+        assertFalse("Tilbake er på vei til Maps", MapField.holdsKeys(true, false, 0))
+        assertFalse(MapField.holdsKeys(true, false, MapField.BACK_MS - 1))
+        assertTrue(MapField.holdsKeys(true, false, MapField.BACK_MS))
     }
 
     // ---- bilstart (eier, 27. desember)
@@ -83,6 +82,15 @@ class MapPageRulesTest {
         assertFalse("musikken fra coveret", MapDoor.normalInstead(asked = false, showing = true)); assertFalse("bak kameraet", MapDoor.normalInstead(asked = true, showing = false))
     }
 
+    // ---- to kopier av siden (27. desember 17:07:03)
+    @Test fun onlyTheNewestFieldControlsTheHelper() {
+        val o = FieldOwner<String>()
+        assertNull(o.claim("gammel")); assertTrue(o.may("gammel"))
+        assertEquals("gammel", o.claim("ny")); assertFalse(o.may("gammel")); assertTrue(o.may("ny"))
+        o.release("gammel"); assertTrue("den gamle fjerner ikke den nye", o.may("ny")); assertNull(o.claim("ny"))
+        o.release("ny"); assertNull(o.now)
+    }
+
     // ---- hjelperen
     private fun open(l: MapLife = MapLife()) = l.apply { assertEquals(Do.NOTHING, visible(true, 0)); assertEquals(Do.OPEN, page(true, 10)) }
 
@@ -120,5 +128,21 @@ class MapPageRulesTest {
         l.failed(20_000); assertTrue(l.failed)
         assertEquals("prøver ikke om og om igjen", Do.NOTHING, l.page(true, 20_001))
         l.retry(); assertEquals(Do.OPEN, l.page(true, 20_002))
+    }
+
+    // ---- fokus rett før ryggekameraet (27. desember 17:17)
+    @Test fun theFocusIsOnlyMovedRightAfterTheCarsMessage() {
+        assertTrue(CameraFocus.mayMove(0)); assertTrue(CameraFocus.mayMove(CameraFocus.MAX_AGE_MS))
+        assertFalse(CameraFocus.mayMove(CameraFocus.MAX_AGE_MS + 1))
+        assertFalse("klokka er stilt", CameraFocus.mayMove(-5))
+        assertTrue("god klaring til kameraet, som tidligst kommer etter 119 ms", CameraFocus.MAX_AGE_MS * 2 < 119)
+    }
+    @Test fun theCameraIsBroughtBackIfItCameInBetween() {
+        assertNull(CameraFocus.covered(listOf(0, 213), listOf(0, 213)))
+        assertNull("bare CarLink", CameraFocus.covered(listOf(0), listOf(0)))
+        assertEquals("nytt vindu", 226, CameraFocus.covered(listOf(0, 213), listOf(0, 226, 213)))
+        assertEquals("nytt vindu, ingenting under før", 226, CameraFocus.covered(listOf(0), listOf(0, 226)))
+        assertEquals("lå bakerst før", 226, CameraFocus.covered(listOf(0, 213, 226), listOf(0, 226, 213)))
+        assertNull("kameraet ligger alt øverst", CameraFocus.covered(listOf(0, 213), listOf(226, 0, 213)))
     }
 }

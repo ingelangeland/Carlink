@@ -41,6 +41,13 @@ class ReceiverActivity : AppCompatActivity() {
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
         /** Visningen kartsiden sto i. */
         const val MAP_SHOWN = "mapShown"
+        /**
+         * Åpner CarLink. Finnes skjermen, hentes den samme fram. Finnes den ikke, må den startes som Hjem: startes den ved navn, regner Android den ikke
+         * som hjemskjermen og lager en kopi til ved neste trykk på Hjem (oppgave 242 og 243, 27. desember 2026).
+         */
+        fun intent(ctx: android.content.Context): Intent =
+            if (shown?.get()?.let { !it.isFinishing && !it.isDestroyed } == true) Intent(ctx, ReceiverActivity::class.java)
+            else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(ctx.packageName)
         /** CarLinks skjerm finnes ikke da bilen slås av: gjør klart det som skal vises når den lages igjen. */
         fun prepareStart(ctx: android.content.Context) {
             val v = AtStart.read(ctx.prefs().getString(AT_START, null))
@@ -100,15 +107,15 @@ class ReceiverActivity : AppCompatActivity() {
                 AppLog.w("map", "the map page did not start the map – normal Google Maps instead")
                 Launch.normal(this, l)
             }
-        }, { v -> if (prefs().getString("mode", "") == "map") prefs().edit().putString(MAP_SHOWN, v.name).apply(); logUi() })
-        page = p
+        }, { v -> if (prefs().getString("mode", "") == "map") prefs().edit().putString(MAP_SHOWN, v.name).apply(); mapBars(); logUi() })
+        page = p; mapBars()
         if (Hub.parked.value) p.carOff()
         stack.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         // Rett etter en ny start av CarLink: hjemmeskjermen, musa og telefonen først, så kartet
         if (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > 10_000) p.visible(started)
         else p.postDelayed({ if (page === p) p.visible(started) }, 4000)
     }
-    private fun closePage() { page?.let { page = null; stack.removeView(it) } }
+    private fun closePage() { page?.let { page = null; stack.removeView(it); mapBars() } }
 
     /** Visningen på kartsiden, null når den ikke er åpen. */
     val pageShows get() = page?.view
@@ -141,12 +148,32 @@ class ReceiverActivity : AppCompatActivity() {
     private fun carIsOff() = Hub.parked.value || JoyMouseService.instance?.startPending() == true
     private fun placeCame(link: Boolean, text: String) {
         if (text.isBlank()) return
-        val now = place.came(link to text, carIsOff(), android.os.SystemClock.elapsedRealtime())
+        asked++
+        // En kort lenke følges med en gang den kommer, også når bilen er av: da er telefonen og nettet der
+        if (link && MapShareLink.short(text)) findRoute(text) else keepOrOpen(link to text)
+    }
+    private var asked = 0
+    /** Google Maps må få den egentlige adressen, ellers åpner Googles tjenester vanlig Maps over CarLink. */
+    private fun findRoute(text: String) {
+        val mine = asked
+        ShareLinkResolver.resolve(text) { url, fail ->
+            if (mine != asked || isDestroyed) return@resolve       // et nyere sted gjelder
+            when {
+                url != null -> keepOrOpen(true to url)
+                carIsOff() -> keepOrOpen(true to text)             // prøves igjen når bilen er på
+                else -> android.widget.Toast.makeText(this, if (fail == ShareLinkResolver.Fail.NO_INTERNET) "No internet – the place from the phone could not be opened"
+                    else "The place from the phone could not be opened", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+    private fun keepOrOpen(p: Pair<Boolean, String>) {
+        val now = place.came(p, carIsOff(), android.os.SystemClock.elapsedRealtime())
         if (now == null) AppLog.i("map", "a place from the phone while the car is off – kept until the car is on") else openPlace(now)
     }
     /** Ryggekameraet dekkes aldri: stedet venter til bilen er ute av R. Kommer et nytt imens, gjelder det. */
     private fun openPlace(p: Pair<Boolean, String>?) {
         if (p == null || isFinishing) return
+        if (p.first && MapShareLink.short(p.second)) { findRoute(p.second); return }
         val open = { if (p.first) Launch.openMapsUrl(this, p.second) else Launch.navigate(this, p.second) }
         latest = p
         if (Reversing.known) Reversing.whenNot("the place from the phone", { !isFinishing && latest === p && !Hub.parked.value }, open) else open()
@@ -225,9 +252,18 @@ class ReceiverActivity : AppCompatActivity() {
 
     private val rehideBars = Runnable { applySystemBars() }
 
+    /** Med kart på siden kan Maps ha fokus, og da gjelder ikke CarLinks andre ønske om å skjule linja (27. desember). Dette flagget gjelder uansett. */
+    private fun mapBars() {
+        val f = android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+        val want = page?.view?.hasMap == true && !prefs().getBoolean("showBars", false)
+        if (want == (window.attributes.flags and f != 0)) return          // hvert bytte legger ut vinduet på nytt
+        if (want) window.addFlags(f) else window.clearFlags(f)
+    }
+
     /** Skjuler status- og navigasjonslinja (valg under Settings → Screen). */
     @Suppress("DEPRECATION")
     private fun applySystemBars() {
+        mapBars()
         val show = prefs().getBoolean("showBars", false)
         val c = WindowInsetsControllerCompat(window, window.decorView)
         if (show) {
@@ -315,6 +351,9 @@ class ReceiverActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         Perf.step("base window")
         AppLog.init(this)
+        shown?.get()?.takeIf { it !== this && !it.isDestroyed && !it.isFinishing }?.let { old ->
+            AppLog.w("ui", "CarLink was already open in another copy – the old one is closed"); old.closePage(); old.finish()
+        }
         shown = java.lang.ref.WeakReference(this)
         OwnPage.root = window.decorView
         Perf.startup("home screen opening")

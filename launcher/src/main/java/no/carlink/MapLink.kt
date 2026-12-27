@@ -22,7 +22,9 @@ object MapLink {
     /** Teller hjelperne: den som slutter, må være den feltet har nå. */
     private var number = 0
     /** Feltet som gjelder nå (skjermtråden). */
-    var owner: MapFieldView? = null
+    private val fields = FieldOwner<MapFieldView>()
+    val owner get() = fields.now
+    fun release(f: MapFieldView) = fields.release(f)
     private val main = Handler(Looper.getMainLooper())
 
     /** Google Maps står i feltet, og siden vises. Leses også fra musa og tastaturet. */
@@ -32,7 +34,11 @@ object MapLink {
     /** Er dette stedet i Google Maps på siden? */
     fun covers(x: Float, y: Float) = inField && place?.contains(x.toInt(), y.toInt()) == true
 
-    fun send(cmd: String, fill: Bundle.() -> Unit = {}) {
+    /** Bare feltet som gjelder ([FieldOwner]), får sende. */
+    fun send(from: MapFieldView, cmd: String, fill: Bundle.() -> Unit = {}) { if (fields.may(from)) send(cmd, fill) }
+    /** Bilen melder R, og kameraet er på vei (lesetråden). [at]: da bilen sendte det (elapsedRealtime). Se [CameraFocus]. */
+    fun cameraComes(at: Long) { if (inField && CameraFocus.mayMove(SystemClock.elapsedRealtime() - at)) send("camera") { putLong("at", at) } }
+    private fun send(cmd: String, fill: Bundle.() -> Unit = {}) {
         val b = Bundle().apply { putString("cmd", cmd); fill() }
         synchronized(lock) { queue.add(b); lock.notifyAll() }
     }
@@ -55,12 +61,12 @@ object MapLink {
     fun event(pid: Int, what: String, text: String) {
         if (synchronized(lock) { pid != helperPid }) { AppLog.i("map", "earlier helper: $what $text"); return }
         AppLog.i("map", "$what $text".trim())
-        main.post { owner?.helperSaid(what) }
+        main.post { owner?.helperSaid(what, text) }
     }
 
     /** Hjelperen startes med root, som lysholderen. [field] får vite når den er borte. */
     fun start(ctx: Context, field: MapFieldView) {
-        owner = field
+        fields.claim(field)?.let { AppLog.w("map", "an earlier copy of the map page let go"); it.replaced() }
         val mine = ++number
         synchronized(lock) { queue.clear(); helperPid = -1; lock.notifyAll() }
         val apk = ctx.applicationInfo.sourceDir
@@ -76,7 +82,14 @@ object MapLink {
         }, "carlink-map-helper").apply { isDaemon = true; start() }
     }
 
-    // ---- Bilens Tab og Enter som er stoppet på vei til Maps (CarLinkKeyboard). Samles til én linje i loggen
+    // ---- Tastevinduet på kartets skjerm (JoyMouseService.mapKeys)
+    /** Kartets skjerm mens Maps kjører der. */
+    @Volatile var keyDisplay: Int? = null; private set
+    /** CarLink skriver i sitt eget tekstfelt. */
+    @Volatile var ownKeys = false; private set
+    fun keys(display: Int?, own: Boolean) { keyDisplay = display; ownKeys = own; JoyMouseService.instance?.mapKeys() }
+
+    // ---- Bilens Tab og Enter som er stoppet på vei til Maps (tastevinduet). Samles til én linje i loggen
     private var stopped = 0
     private val stoppedLog = Runnable { AppLog.i("map", "$stopped Tab/Enter from the car stopped before Maps"); stopped = 0 }
     fun keyStopped() { stopped++; main.removeCallbacks(stoppedLog); main.postDelayed(stoppedLog, 3000) }

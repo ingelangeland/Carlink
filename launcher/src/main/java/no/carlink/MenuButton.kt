@@ -77,7 +77,7 @@ object MenuButton {
             v == "car" -> svc?.toggleCarSystem()
             v == "map" -> Launch.maps(ctx, "button")
             else -> runCatching {
-                ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
+                ctx.startActivity(ReceiverActivity.intent(ctx)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     .putExtra("show", when (v) { "apps" -> "drawer"; "settings" -> "menu"; else -> v }))
             }

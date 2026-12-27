@@ -40,6 +40,8 @@ open class JoyMouseService : AccessibilityService() {
     companion object {
         /** Merke på CarLinks vinduer som ikke tar trykk (prikken, dempingen): magneten ser forbi dem. */
         const val PASSIVE = "carlink-passive"
+        /** Skjult i Androids egne filer (WindowManager.LayoutParams, Android 9). Krever ingen rettighet på en åpen skjerm. */
+        private const val TYPE_PRESENTATION = 2037
         /** «Fast response» – av som standard (eieren slår det på og sammenligner). */
         const val FAST = "joyFast"
         /** Holde-rulling på rulleknappen – på som standard (eier ba om det). */
@@ -263,7 +265,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun bringCarLink() {
         runCatching {
-            startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+            startActivity(ReceiverActivity.intent(this)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }
@@ -318,7 +320,7 @@ open class JoyMouseService : AccessibilityService() {
 
     /** Bilen har vært av, og starten er ikke avgjort. Lagres: prosessen startes ofte på nytt mens bilen er av, eller idet den slås på. */
     fun startPending() = prefs().getBoolean(START_PENDING, prefs().getBoolean("carIsOff", false))
-    private fun startPending(on: Boolean) { if (startPending() != on) prefs().edit().putBoolean(START_PENDING, on).apply() }
+    private fun startPending(on: Boolean) { if (startPending() != on) { prefs().edit().putBoolean(START_PENDING, on).apply(); tellGuard(mapsFlag(on)) } }
 
     /** Det som står framme, lagres når det endres: ved neste bilstart kommer samme kartvisning, ellers hjemmeskjermen (PLAN 2.26 d). */
     private var remembered: String? = null
@@ -334,7 +336,11 @@ open class JoyMouseService : AccessibilityService() {
         if (!atStart.carWasOff && !atStart.waiting) { startPending(false); ReceiverActivity.shown?.get()?.carOn() }
         when (seen) {
             HomeAtStart.Seen.SETTINGS, HomeAtStart.Seen.APP -> if (DemoFeeder.active) main.post { carSignalAtStart() }   // emulatoren har ingen bil som melder seg
-            HomeAtStart.Seen.LOOK_AGAIN -> main.postDelayed({ if (started) lookInFront("second look") }, HomeAtStart.LOOK_MS)
+            HomeAtStart.Seen.LOOK_AGAIN -> {
+                // Bare Google Maps avgjøres tidlig. Alt annet venter til det andre blikket, som før
+                for (ms in MapsAtStart.EARLY_LOOKS_MS) main.postDelayed({ if (started && atStart.carWasOff && lit() && topApp() == Launch.MAPS) lookInFront("early look") }, ms)
+                main.postDelayed({ if (started) lookInFront("second look") }, HomeAtStart.LOOK_MS)
+            }
             HomeAtStart.Seen.OTHER -> if (pkg!!.startsWith("com.spd.") && pkg != CAR_SYSTEM && pkg !in otherHomes)
                 AppLog.i("app", "in front when the car was switched on: $pkg – left alone (the car's own picture)")
             HomeAtStart.Seen.NOTHING -> Unit
@@ -385,7 +391,7 @@ open class JoyMouseService : AccessibilityService() {
         AppLog.i("app", "factory home ($pkg) came up – showing CarLink")
         val show = {
             runCatching {
-                startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                startActivity(ReceiverActivity.intent(this)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
             Unit
@@ -408,8 +414,10 @@ open class JoyMouseService : AccessibilityService() {
         if (on) {
             atStart.carOff()
             ReceiverActivity.shown?.get()?.carOff()
-            AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
-            stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
+            AppLog.i("app", "car off – CarLink is resting (joystick, light and phone search paused)")
+            // Bilens siste melding, ikke «nå»: dette kan kjøre idet skjermen våkner igjen
+            if (guardOk) tellGuard("REST ${bus.lastLineAt.takeIf { it > 0 } ?: SystemClock.elapsedRealtime()}\n")
+            stop(); restGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget(); hangUpOpen.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
@@ -551,7 +559,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun backFromHidden() {
-        runCatching { startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+        runCatching { startActivity(ReceiverActivity.intent(this)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
         main.postDelayed({ uncover() }, 600)
     }
@@ -588,18 +596,20 @@ open class JoyMouseService : AccessibilityService() {
                 p.outputStream.flush()   // holdes åpen: når CarLink stopper, stopper vakten også
                 p.inputStream.bufferedReader().useLines { lines ->
                     for (l in lines) {
-                        if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); sendGuardFlags() }
+                        if (l.contains("GUARD-OK")) { guardOk = true; AppLog.i("joystick", "start guard active"); if (Hub.parked.value) restGuard() else sendGuardFlags() }
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
                         if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); if (on) backCover?.reverse() else backCover?.out(); Reversing.known = on; main.post { cameraSays(on) } }
+                        if (l.startsWith("RESTED")) { Reversing.known = false; AppLog.i("app", "the car was switched off in reverse – forgotten until the next message") }
                         if (l.startsWith("OTHER-HOME")) {
                             AppLog.i("app", "the car screen's own home screen was stopped before it opened (${l.substringAfter("OTHER-HOME").trim()})")
                             main.post {
-                                if (!Reversing.known) runCatching { startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                                if (!Reversing.known) runCatching { startActivity(ReceiverActivity.intent(this)
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
                             }
                         }
                         if (l.contains("CALL-BLOCKED")) AppLog.i("joystick", "the car's own system was stopped during the call")
+                        if (l.startsWith("MAPS-BLOCKED")) AppLog.i("app", "the screen's own start of Google Maps was stopped before it opened")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
                         // 3.3.3 (til bil-økten): bilens eget system startet uten at et pilknapp-trykk var sett like før – slik oppstår hoppene
@@ -619,22 +629,35 @@ open class JoyMouseService : AccessibilityService() {
         guard = null; guardOk = false
     }
 
+    /**
+     * Bilen er av: vakten står, men stopper bare bilskjermens egen start av Google Maps. Startes den først når bilen slås på, kommer den 3 s for sent.
+     * Den venter bare på linjer og på Android, holder ingenting våkent, og slutter når CarLink slutter.
+     */
+    private fun restGuard() { if (guardOk) tellGuard("CARBLOCK 0\nHOMEBLOCK 0\nPHONEBLOCK 0\nCALLBLOCK 0\nOTHERHOME 0\n" + mapsFlag(startPending())) }     // er den på vei i gang, sendes dette når den er klar
+
+    private fun mapsFlag(on: Boolean) = "MAPSBLOCK ${if (on && prefs().getBoolean("replaceFactoryHome", true)) 1 else 0}\n"
+    /** Én tråd, så linjene kommer i rekkefølge. */
+    private val guardTalk = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "carlink-guard-talk").apply { isDaemon = true } }
+    private fun tellGuard(lines: String) {
+        val g = guard ?: return
+        runCatching { guardTalk.execute { runCatching { g.outputStream.write(lines.toByteArray()); g.outputStream.flush() } } }
+    }
+
     /** Fortell vakten hva den skal stoppe: bilens system etter rulleknappene, og/eller bilens eget «Hjem». */
     private fun sendGuardFlags() {
-        val g = guard ?: return
+        if (guard == null) return
         val car = homeOnly(this); val home = MenuButton.homeBlockWanted(this)
-        Thread {
-            runCatching { g.outputStream.write("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\nCALLBLOCK ${if (callOn && CarPhone.stayOn(this)) 1 else 0}\nOTHERHOME ${if (SystemFix.homesAway(this)) 1 else 0}\n".toByteArray()); g.outputStream.flush() }
-        }.start()
+        tellGuard("CARBLOCK ${if (car) 1 else 0}\nHOMEBLOCK ${if (home) 1 else 0}\nPHONEBLOCK ${if (phoneBlock(this)) 1 else 0}\nCALLBLOCK ${if (callOn && CarPhone.stayOn(this)) 1 else 0}\nOTHERHOME ${if (SystemFix.homesAway(this)) 1 else 0}\n" + mapsFlag(startPending()))
         AppLog.i("joystick", "start guard: car system after arrows ${if (car) "stopped" else "allowed"}, car's own Home after the Home button ${if (home) "stopped" else "allowed"}")
     }
 
     private fun apply() {
-        if (Hub.parked.value) { stop(); stopGuard(); return }
+        if (Hub.parked.value) { stop(); restGuard(); return }
         val homeBlock = MenuButton.homeBlockWanted(this)
         if (homeOnly(this) || homeBlock || phoneBlock(this) || CarPhone.stayOn(this) || SystemFix.homesAway(this)) { startGuard(); if (guardOk) sendGuardFlags() } else stopGuard()
         if (wanted(this) || homeOnly(this) || homeBlock || buttonsChanged() || Doors.on(this)) start() else stop()
         if (wanted(this)) addOverlay() else removeOverlay()
+        mapKeys()
         dot?.refresh()
     }
 
@@ -726,8 +749,11 @@ open class JoyMouseService : AccessibilityService() {
         lightEnd("went back")
         if (ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.backOnMapPage() == true) return
         main.removeCallbacks(dropFocus)
-        if (!keyFocus) { performGlobalAction(GLOBAL_ACTION_BACK); return }
-        setKeyFocus(false)
+        val map = mapHeld
+        if (!keyFocus && !map) { performGlobalAction(GLOBAL_ACTION_BACK); return }
+        // Maps på musikksiden: tastevinduet slipper, Tilbake når Maps, og så tar det tastene igjen
+        if (map) { mapBackAt = now; mapKeys(); main.postDelayed({ mapKeys() }, MapField.BACK_MS + 20) }
+        if (keyFocus) setKeyFocus(false)
         main.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 120)
     }
 
@@ -737,7 +763,7 @@ open class JoyMouseService : AccessibilityService() {
         if (buttonFromPkg == CAR_SYSTEM) {
             AppLog.i("joystick", "from the car system → CarLink")
             runCatching {
-                startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                startActivity(ReceiverActivity.intent(this)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     .putExtra("show", "home"))
             }
@@ -882,7 +908,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun showHome() = runCatching {
-        startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+        startActivity(ReceiverActivity.intent(this)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
             .putExtra("show", "home"))
     }
@@ -1085,7 +1111,7 @@ open class JoyMouseService : AccessibilityService() {
         AppLog.i("app", "out of reverse → ${if (app != null) before else "CarLink"}")
         if (app == null) blackUntilCarLink()
         runCatching {
-            startActivity((app ?: android.content.Intent(this, ReceiverActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            startActivity((app ?: ReceiverActivity.intent(this).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
     }
@@ -1466,7 +1492,7 @@ open class JoyMouseService : AccessibilityService() {
         runCatching {
             if (app != null) startActivity(app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             // CarLink står der du forlot den (hjemmeskjerm, kart, delt skjerm …)
-            else startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+            else startActivity(ReceiverActivity.intent(this)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }
@@ -1597,7 +1623,7 @@ open class JoyMouseService : AccessibilityService() {
         bus.stop()
         runCatching { voltProc?.destroy() }
         voltProc = null
-        removeOverlay()
+        removeOverlay(); mapKeys()
     }
 
     // ---- Batterispenningen: egen lesing med lav prioritet, så den aldri forsinker joysticken
@@ -1718,7 +1744,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private val carState = Any()
     /** Girspaken og bilens reverssignal (lesetråden): bare endringer til skjermtråden. En sen «ute av R» regnes som ukjent til neste melding. */
-    private fun carReverse(b: IntArray, late: Boolean) {
+    private fun carReverse(b: IntArray, late: Boolean, line: String) {
         val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val foot = CarFrames.brake(b)
         if (foot != null) brake = if (late) null else foot
         if (g != 0 || r != null || foot != null) cameraCover?.car(g, r, foot, late)       // rett herfra, som [backCover] under
@@ -1726,6 +1752,9 @@ open class JoyMouseService : AccessibilityService() {
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
+            // Før kameraprogrammet rekker å åpne kameraet, og bare på en fersk melding
+            if (!late && !Reversing.known && MapLink.inField && (g == CarFrames.GEAR_R && lastGear != g || r == true && lastSignal != true))
+                CarFrames.lineTime(line)?.let { MapLink.cameraComes(at - (System.currentTimeMillis() - it)) }
             // Rett herfra, ikke via skjermtråden: den kan være opptatt med å tegne CarLink
             if (g == CarFrames.GEAR_R || r == true && lastSignal != true) backCover?.reverse() else if (!late && (g != 0 || r == false)) backCover?.out()
             if (g != 0 && (g != lastGear || gearRepeats)) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
@@ -1743,7 +1772,7 @@ open class JoyMouseService : AccessibilityService() {
         bus.lastLineAt = SystemClock.elapsedRealtime()
         // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
         val late = bus.tooLate(line)
-        carReverse(b, late)
+        carReverse(b, late, line)
         if (late && b[0] != 0x0a) return
         if (atStart.waiting && !late && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { carSignalAtStart() }
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),
@@ -2404,6 +2433,45 @@ open class JoyMouseService : AccessibilityService() {
         lightSetup()
     }
 
+    // ---- Tastene mens Google Maps står på musikksiden. Kartets skjerm ligger øverst for Android 9, og fokus letes ovenfra: prikk-laget på hovedskjermen får aldri
+    // tastene da. Et lite gjennomsiktig vindu på SELVE kartskjermen tar dem i stedet. Det tar ikke imot berøring, og Maps settes ikke på pause.
+    private var mapEater: View? = null
+    private var mapLp: WindowManager.LayoutParams? = null
+    private var mapWm: WindowManager? = null
+    private var mapDisplay: Int? = null
+    private var mapBackAt = -1_000_000L
+    private val mapHeld get() = mapLp?.let { it.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } == true
+
+    /** Vinduet følger [MapLink.keyDisplay], fokuset [MapField.holdsKeys]. */
+    fun mapKeys() {
+        val want = MapLink.keyDisplay?.takeIf { overlay != null }
+        if (want != mapDisplay) {
+            mapEater?.let { v -> runCatching { mapWm?.removeViewImmediate(v) } }
+            mapEater = null; mapLp = null; mapWm = null; mapDisplay = want
+            if (want != null) addMapEater(want)
+        }
+        val v = mapEater ?: return; val lp = mapLp ?: return
+        val hold = MapField.holdsKeys(MapLink.inField, MapLink.ownKeys, SystemClock.uptimeMillis() - mapBackAt)
+        if (hold == mapHeld) return
+        lp.flags = lp.flags xor WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        runCatching { mapWm?.updateViewLayout(v, lp) }.onFailure { AppLog.w("map", "key window: could not be changed: ${it.javaClass.simpleName}") }
+        if (hold) v.requestFocus()
+    }
+
+    private fun addMapEater(id: Int) = runCatching {
+        val d = getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(id) ?: error("display $id not found")
+        val ctx = createDisplayContext(d)
+        val w = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val v = KeyEater(ctx, inMap = true).apply { contentDescription = PASSIVE }
+        @Suppress("DEPRECATION") run { v.systemUiVisibility = barsFlags() }     // har vinduet fokus, bestemmer det om statuslinja vises
+        val lp = WindowManager.LayoutParams(1, 1, TYPE_PRESENTATION,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.START; windowAnimations = 0; title = "CarLink map keys" }
+        w.addView(v, lp)
+        mapEater = v; mapLp = lp; mapWm = w
+        AppLog.i("map", "key window placed on the map's display $id")
+    }.onFailure { AppLog.w("map", "key window could not be placed – Tab/Enter from the car reach Maps: $it") }
+
     // ---- Bilens Tab/Enter går forbi tilgjengelighetsfilteret, rett til vinduet som har fokus.
     // Mens joysticken brukes, tar prikk-laget fokus og spiser dem, så appen under ikke hopper.
     private var overlayLp: WindowManager.LayoutParams? = null
@@ -2445,8 +2513,12 @@ open class JoyMouseService : AccessibilityService() {
         KeyEvent.KEYCODE_MUTE, KeyEvent.KEYCODE_HEADSETHOOK, KeyEvent.KEYCODE_MEDIA_STOP, KeyEvent.KEYCODE_MEDIA_NEXT,
         KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_REWIND, KeyEvent.KEYCODE_MEDIA_RECORD, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
 
-    private inner class KeyEater(ctx: Context) : FrameLayout(ctx) {
+    private inner class KeyEater(ctx: Context, private val inMap: Boolean = false) : FrameLayout(ctx) {
         init { isFocusable = true; isFocusableInTouchMode = true }
+        override fun onWindowFocusChanged(has: Boolean) {
+            super.onWindowFocusChanged(has)
+            if (inMap) AppLog.i("map", if (has) "key window has the keys" else "key window let go of the keys")
+        }
         override fun dispatchKeyEvent(e: KeyEvent): Boolean = runCatching { eat(e) }.getOrDefault(true)
 
         private var nextStarts = false
@@ -2454,7 +2526,10 @@ open class JoyMouseService : AccessibilityService() {
             log("KEY ${KeyEvent.keyCodeToString(e.keyCode)} ${if (e.action == KeyEvent.ACTION_DOWN) "down" else "up"} meta=${e.metaState}")
             when (e.keyCode) {
                 KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER,
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> return true
+                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    if (inMap && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) MapLink.keyStopped()
+                    return true
+                }
                 KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) { backAfterTap(); sendBack() }; return true }
             }
             // Avgjøres når knappen trykkes ned, så ned og opp alltid behandles likt

@@ -69,6 +69,7 @@ object Launch {
         if ((i.component?.packageName ?: i.`package`) == MAPS) {
             if (i.resolveActivity(ctx.packageManager) == null) throw ActivityNotFoundException()
             if (!normal && mapPage(ctx, "opened", i.data?.toString())) return true
+            if (i.component != null) i.addCategory(BY_USER)       // vakten stopper bare bilskjermens egen start (MapsAtStart)
             MapLink.openingMaps()     // står Maps i feltet på kartsiden, gir det slipp først
         }
         val opts = prepare(ctx, i, mode)
@@ -95,7 +96,7 @@ object Launch {
         AppLog.i("map", "$from: the map page${if (link != null) ", with a place from the phone" else ""}")
         MapLink.linkForField = link
         if (ReceiverActivity.front?.openMap(link != null) == true) return true
-        ctx.startActivity(Intent(ctx, ReceiverActivity::class.java).putExtra("show", if (link != null) "maplink" else "map")
+        ctx.startActivity(ReceiverActivity.intent(ctx).putExtra("show", if (link != null) "maplink" else "map")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         return true
     }
@@ -135,7 +136,8 @@ object Launch {
         if (url.isBlank()) return
         val i = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         if (installed(ctx, MAPS)) i.setPackage(MAPS)
-        if (!start(ctx, i, Mode.FULL, quiet = true)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        // Uten pakke åpner Googles tjenester en kort lenke i vanlig Maps: den skal være fulgt før den kommer hit (ShareLinkResolver)
+        if (!start(ctx, i, Mode.FULL, quiet = true) && !MapShareLink.short(url)) start(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 
     /** Starter sving-for-sving-navigasjon i Google Maps (faller tilbake til søk). */

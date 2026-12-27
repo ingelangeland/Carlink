@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.os.IBinder
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.view.InputEvent
 import android.view.Surface
 import java.lang.reflect.InvocationTargetException
@@ -31,6 +32,8 @@ object MapHelper {
     /** CarLink trenger tastaturet selv: da skal Maps ikke hente fokus tilbake. */
     private var own = false
     private var hadMaps = false
+    /** CarLink har fått fokuset fordi ryggekameraet kommer ([CameraFocus]). 0 = nei. */
+    private var cameraAt = 0L
     private var lastState = ""
     private val displayId get() = display?.display?.displayId ?: -1
 
@@ -99,6 +102,7 @@ object MapHelper {
             "launch" -> { c.getString("component")?.let { component = it }; c.getString("link")?.let { open(it) } ?: launch() }
             "focus" -> carlinkFocused = true
             "nofocus" -> carlinkFocused = false
+            "camera" -> beforeCamera(c.getLong("at"))
             "own" -> { own = true; frontTask()?.let { focus(it) } }
             "disown" -> { own = false; if (shown && mapsHere() && !focusedHere()) launch() }
             "look" -> if (shown) watch()
@@ -123,7 +127,7 @@ object MapHelper {
                 forwarder = im.getMethod("createInputForwarder", int).invoke(im.getMethod("getInstance").invoke(null), displayId)
             }.onFailure { event("error", "touch cannot be forwarded: ${cause(it)}") }
         } else { d.resize(w, h, dpi); d.surface = s }
-        shown = true
+        shown = true; cameraAt = 0L
         window = c.getBinder("window")
         excludeTaps(c.getInt("screenW"), c.getInt("screenH"))
         if (d == null) event("display-created", "id $displayId ${w}x$h dpi $dpi")
@@ -175,6 +179,24 @@ object MapHelper {
     private fun frontTask() = stacks().firstOrNull { it.display == 0 && it.tasks.isNotEmpty() }?.tasks?.last()
     private fun focus(task: Int) = am.javaClass.getMethod("setFocusedTask", int).invoke(am, task)
 
+    /**
+     * CarLink får fokuset før kameraet åpnes. Bare når CarLink selv ligger øverst på hovedskjermen og meldingen er fersk: kameraet skal aldri dekkes. Kom noe
+     * likevel imens, hentes det fram igjen.
+     */
+    private fun beforeCamera(at: Long) {
+        if (!shown || cameraAt != 0L || !focusedHere()) return
+        fun main() = stacks().filter { it.display == 0 && it.tasks.isNotEmpty() }
+        val before = main(); val top = before.firstOrNull() ?: return
+        if (!top.top.contains("{no.carlink.launcher/")) return
+        if (!CameraFocus.mayMove(SystemClock.elapsedRealtime() - at)) { event("before-camera", "too late, not moved"); return }
+        cameraAt = SystemClock.elapsedRealtime()
+        focus(top.tasks.last())
+        val after = main()
+        val over = CameraFocus.covered(before.map { it.id }, after.map { it.id })
+        if (over != null) focus(after.first { it.id == over }.tasks.last())
+        event("before-camera", "CarLink has the focus ${SystemClock.elapsedRealtime() - at} ms after the car's message" + if (over != null) " – something came in between and was put in front again" else "")
+    }
+
     private fun watch() {
         val here = stacks().filter { it.display == displayId && it.tasks.isNotEmpty() }
         val now = if (here.isEmpty()) "nothing" else "Maps, ${if (focusedHere()) "in focus" else "not in focus"}"
@@ -182,6 +204,7 @@ object MapHelper {
         if (here.isNotEmpty()) hadMaps = true
         else if (hadMaps) { hadMaps = false; event("left"); return }      // Tilbake helt ut av Maps
         // Uten fokus står Maps på pause. Hentes bare tilbake når CarLink selv har fokus – aldri når noe annet (anrop, kamera) ligger foran.
+        if (cameraAt != 0L) { if (SystemClock.elapsedRealtime() - cameraAt < CameraFocus.HOLD_MS) return; cameraAt = 0L }      // kameraet kom ikke
         if (here.isNotEmpty() && carlinkFocused && !own && !focusedHere()) launch()
     }
 

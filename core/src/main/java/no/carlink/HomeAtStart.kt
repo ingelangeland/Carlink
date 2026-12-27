@@ -108,3 +108,26 @@ class HomeAtStart(private val screenSettings: String = SETTINGS) {
         const val USED_BEFORE_MS = 3_000L
     }
 }
+
+/**
+ * Bilskjermen starter Google Maps selv idet bilen slås på (27. desember 2026 17:19:00.219), og eieren så vanlig Maps i 5,6 s. Vakten (StartGuard) stopper den
+ * starten før den vises, fra bilen er slått av til [AFTER_MS] etter at bilstarten er avgjort. Ellers slipper alt igjennom.
+ */
+class MapsAtStart {
+    @Volatile private var on = false
+    @Volatile private var until = Long.MIN_VALUE
+    fun pending(value: Boolean, now: Long) { if (on && !value) until = now + AFTER_MS; on = value }
+
+    /**
+     * [app]: appen som startes. [plain]: vanlig oppstart av appen (MAIN + LAUNCHER). [named]: appen er også satt som pakke, slik bilskjermen gjør det.
+     * Hjelperen for kartfeltet gjør ikke det. [byUser]: CarLink starter den selv. Steder, ruter og varsler er aldri [plain].
+     */
+    fun stops(app: String?, plain: Boolean, named: Boolean, byUser: Boolean, now: Long): Boolean =
+        (on || now < until) && app == "com.google.android.apps.maps" && plain && named && !byUser
+
+    companion object {
+        const val AFTER_MS = 10_000L
+        /** Slapp Maps likevel fram: se etter den tidlig, ikke først etter [HomeAtStart.LOOK_MS]. */
+        val EARLY_LOOKS_MS = longArrayOf(300, 600, 1000, 1500, 2200, 3000)
+    }
+}

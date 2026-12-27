@@ -30,12 +30,14 @@ object MapField {
      */
     fun front(pkg: String?, inField: Boolean, carlink: String): String? = if (inField && pkg == MAPS) carlink else pkg
 
-    private const val TAB = 61; private const val ENTER = 66; private const val DPAD_CENTER = 23
+    /** Så lenge har Maps tastene etter at Tilbake er sendt. */
+    const val BACK_MS = 600L
     /**
-     * Bilen sender Tab og Enter ved siden av musa ([virtual]: tasten kommer ikke fra et ekte tastatur). I feltet flyttet de markeringen i Maps og trykket på knapper
-     * der (25. desember 17:33:19 og 17:37:51). Bare når tastene er på vei til Maps i feltet: bokstavene fra CarLinks tastatur går en annen vei og stoppes ikke.
+     * Skal CarLinks tastevindu på kartets skjerm ha tastene nå? Bilen sender Tab og Enter ved siden av musa, og i feltet trykket de på knapper i Maps (27. desember 17:13:39).
+     * Hele tiden mens kartet vises, ikke bare mens stikka rører seg: ellers kan Enter komme fram før vinduet har rukket å ta fokus.
+     * [own]: CarLink skriver selv i et tekstfelt. [sinceBack]: ms siden Tilbake ble sendt til Maps.
      */
-    fun stops(key: Int, virtual: Boolean, to: String?, inField: Boolean): Boolean = inField && to == MAPS && virtual && (key == TAB || key == ENTER || key == DPAD_CENTER)
+    fun holdsKeys(inField: Boolean, own: Boolean, sinceBack: Long): Boolean = inField && !own && sinceBack !in 0 until BACK_MS
 }
 
 /**
@@ -83,6 +85,15 @@ object MapDoor {
     /** Kom ikke kartet i gang: skal vanlig Maps åpnes? Bare når det var kartet du ba om ([asked], ikke coveret), og CarLink fortsatt vises. */
     fun normalInstead(asked: Boolean, showing: Boolean): Boolean = asked && showing
     const val RETRY_MS = 60_000L
+}
+
+/** Bare ett felt om gangen styrer hjelperen. Et felt som er byttet ut, får ikke sende noe: 27. desember 17:07:03 stengte den gamle siden kartet til den nye. */
+class FieldOwner<T : Any> {
+    var now: T? = null; private set
+    /** [field] tar over. Gir det forrige, som må slutte. */
+    fun claim(field: T): T? { val before = now; now = field; return before?.takeIf { it !== field } }
+    fun may(field: T) = now === field
+    fun release(field: T) { if (now === field) now = null }
 }
 
 /**
@@ -133,4 +144,23 @@ class MapLife {
         /** I bilen var kartet framme etter 1,1–1,4 s (25. og 27. desember 2026). */
         const val START_MS = 12_000L
     }
+}
+
+/**
+ * Rett før ryggekameraet åpnes, må CarLink ha fokus igjen. Har Maps i feltet det, står CarLink på pause, og Android 9 stopper CarLink 98–137 ms etter at
+ * kameraet er bedt om i stedet for når kameraet er framme (27. desember 2026 17:17:18 og 17:17:30). Da vises bakgrunnsbildet, og kameraet lages 130–170 ms senere.
+ *
+ * Kameraet skal aldri dekkes: fokuset flyttes bare rett etter bilens melding. Kameraprogrammet åpner kameraet tidligst 119 ms etter reverssignalet (3 målinger).
+ */
+object CameraFocus {
+    const val MAX_AGE_MS = 50L
+    /** Så lenge lar hjelperen CarLink beholde fokuset hvis kameraet ikke kommer. */
+    const val HOLD_MS = 3_000L
+    /** [age]: ms siden bilen sendte meldingen. Negativ = klokka er stilt imens, og alderen er ikke til å stole på. */
+    fun mayMove(age: Long): Boolean = age in 0..MAX_AGE_MS
+
+    /**
+     * Kom noe over CarLink idet fokuset ble flyttet? [before] og [after]: det som ligger på hovedskjermen, øverst først. Gir det som må fram igjen, ellers null.
+     */
+    fun covered(before: List<Int>, after: List<Int>): Int? = after.getOrNull(1)?.takeIf { after[0] == before.firstOrNull() && it != before.getOrNull(1) }
 }
