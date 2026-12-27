@@ -1,6 +1,6 @@
 # Bil-økt 2 for 3.14.0: musikksiden med kartet, bilstart, kalenderen (ikke kjørt)
 
-Bygg: `3.14.0-beta-samlet` = `bil-musikk-kart` (25b4b82) + `bil-kalender-rull`. Eieren bruker bare musa; én eller to ting om gangen.
+Bygg: `3.14.0-beta-samlet` = `bil-3140` 1c24efa (`bil-musikk-kart` 25b4b82 + `bil-kalender-rull` 6e74165), 518 tester, lint 0. APK `bilokt-resultat/CarLink-beta-samlet.apk` (20c5db71…, 434). Eieren bruker bare musa; én eller to ting om gangen.
 Opplegg, krav og loggsvar: `bilokt-resultat/musikkart/` (`SJEKKLISTE.md` F1–M10, `bil-maal.sh`, `kart-tall.sh`, `logg-svar.sh`).
 
 1. Fra PC-en: innstillinger og logg tas vare på, F1 (minne), **F2: film R fra hjemskjermen med 3.13.0** (lilla glimt uten kartet?).
