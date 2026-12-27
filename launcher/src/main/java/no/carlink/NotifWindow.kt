@@ -138,7 +138,7 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
         box.addView(button("Open", 0x46FFFFFF) {
             remove()
             runCatching {
-                ctx.startActivity(android.content.Intent(ctx, ReceiverActivity::class.java).putExtra("show", if (n.conv.isBlank()) "notifs" else "messages").putExtra("conv", n.conv)
+                ctx.startActivity(ReceiverActivity.intent(ctx).putExtra("show", if (n.conv.isBlank()) "notifs" else "messages").putExtra("conv", n.conv)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
         })

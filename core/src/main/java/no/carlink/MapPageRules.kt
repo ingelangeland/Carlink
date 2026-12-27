@@ -85,6 +85,15 @@ object MapDoor {
     const val RETRY_MS = 60_000L
 }
 
+/** Bare ett felt om gangen styrer hjelperen. Et felt som er byttet ut, får ikke sende noe: 27. desember 17:07:03 stengte den gamle siden kartet til den nye. */
+class FieldOwner<T : Any> {
+    var now: T? = null; private set
+    /** [field] tar over. Gir det forrige, som må slutte. */
+    fun claim(field: T): T? { val before = now; now = field; return before?.takeIf { it !== field } }
+    fun may(field: T) = now === field
+    fun release(field: T) { if (now === field) now = null }
+}
+
 /**
  * Hvor lenge hjelperen (eget program med Maps' skjerm) skal leve, og hvilken side som gjelder etterpå. Alt på skjermtråden, tidene er elapsedRealtime.
  */

@@ -263,7 +263,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun bringCarLink() {
         runCatching {
-            startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+            startActivity(ReceiverActivity.intent(this)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }
@@ -385,7 +385,7 @@ open class JoyMouseService : AccessibilityService() {
         AppLog.i("app", "factory home ($pkg) came up – showing CarLink")
         val show = {
             runCatching {
-                startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                startActivity(ReceiverActivity.intent(this)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
             Unit
@@ -551,7 +551,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun backFromHidden() {
-        runCatching { startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+        runCatching { startActivity(ReceiverActivity.intent(this)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
         main.postDelayed({ uncover() }, 600)
     }
@@ -595,7 +595,7 @@ open class JoyMouseService : AccessibilityService() {
                         if (l.startsWith("OTHER-HOME")) {
                             AppLog.i("app", "the car screen's own home screen was stopped before it opened (${l.substringAfter("OTHER-HOME").trim()})")
                             main.post {
-                                if (!Reversing.known) runCatching { startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                                if (!Reversing.known) runCatching { startActivity(ReceiverActivity.intent(this)
                                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
                             }
                         }
@@ -737,7 +737,7 @@ open class JoyMouseService : AccessibilityService() {
         if (buttonFromPkg == CAR_SYSTEM) {
             AppLog.i("joystick", "from the car system → CarLink")
             runCatching {
-                startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+                startActivity(ReceiverActivity.intent(this)
                     .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     .putExtra("show", "home"))
             }
@@ -882,7 +882,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun showHome() = runCatching {
-        startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+        startActivity(ReceiverActivity.intent(this)
             .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION)
             .putExtra("show", "home"))
     }
@@ -1085,7 +1085,7 @@ open class JoyMouseService : AccessibilityService() {
         AppLog.i("app", "out of reverse → ${if (app != null) before else "CarLink"}")
         if (app == null) blackUntilCarLink()
         runCatching {
-            startActivity((app ?: android.content.Intent(this, ReceiverActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+            startActivity((app ?: ReceiverActivity.intent(this).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
     }
@@ -1466,7 +1466,7 @@ open class JoyMouseService : AccessibilityService() {
         runCatching {
             if (app != null) startActivity(app.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
             // CarLink står der du forlot den (hjemmeskjerm, kart, delt skjerm …)
-            else startActivity(android.content.Intent(this, ReceiverActivity::class.java)
+            else startActivity(ReceiverActivity.intent(this)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         }
     }

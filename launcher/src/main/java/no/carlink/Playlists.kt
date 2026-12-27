@@ -140,7 +140,7 @@ object Playlists {
     /** Fram med CarLink igjen – bare hvis det er YouTube Music som står fremme, ikke noe du har åpnet selv. */
     private fun back(ctx: Context) {
         if (Hub.frontApp?.invoke() != PKG) return
-        runCatching { ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
+        runCatching { ctx.startActivity(ReceiverActivity.intent(ctx)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
     }
 }

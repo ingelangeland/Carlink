@@ -83,6 +83,15 @@ class MapPageRulesTest {
         assertFalse("musikken fra coveret", MapDoor.normalInstead(asked = false, showing = true)); assertFalse("bak kameraet", MapDoor.normalInstead(asked = true, showing = false))
     }
 
+    // ---- to kopier av siden (27. desember 17:07:03)
+    @Test fun onlyTheNewestFieldControlsTheHelper() {
+        val o = FieldOwner<String>()
+        assertNull(o.claim("gammel")); assertTrue(o.may("gammel"))
+        assertEquals("gammel", o.claim("ny")); assertFalse(o.may("gammel")); assertTrue(o.may("ny"))
+        o.release("gammel"); assertTrue("den gamle fjerner ikke den nye", o.may("ny")); assertNull(o.claim("ny"))
+        o.release("ny"); assertNull(o.now)
+    }
+
     // ---- hjelperen
     private fun open(l: MapLife = MapLife()) = l.apply { assertEquals(Do.NOTHING, visible(true, 0)); assertEquals(Do.OPEN, page(true, 10)) }
 

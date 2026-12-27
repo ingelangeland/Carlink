@@ -41,6 +41,13 @@ class ReceiverActivity : AppCompatActivity() {
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
         /** Visningen kartsiden sto i. */
         const val MAP_SHOWN = "mapShown"
+        /**
+         * Åpner CarLink. Finnes skjermen, hentes den samme fram. Finnes den ikke, må den startes som Hjem: startes den ved navn, regner Android den ikke
+         * som hjemskjermen og lager en kopi til ved neste trykk på Hjem (oppgave 242 og 243, 27. desember 2026).
+         */
+        fun intent(ctx: android.content.Context): Intent =
+            if (shown?.get()?.let { !it.isFinishing && !it.isDestroyed } == true) Intent(ctx, ReceiverActivity::class.java)
+            else Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(ctx.packageName)
         /** CarLinks skjerm finnes ikke da bilen slås av: gjør klart det som skal vises når den lages igjen. */
         fun prepareStart(ctx: android.content.Context) {
             val v = AtStart.read(ctx.prefs().getString(AT_START, null))
@@ -315,6 +322,9 @@ class ReceiverActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         Perf.step("base window")
         AppLog.init(this)
+        shown?.get()?.takeIf { it !== this && !it.isDestroyed && !it.isFinishing }?.let { old ->
+            AppLog.w("ui", "CarLink was already open in another copy – the old one is closed"); old.closePage(); old.finish()
+        }
         shown = java.lang.ref.WeakReference(this)
         OwnPage.root = window.decorView
         Perf.startup("home screen opening")

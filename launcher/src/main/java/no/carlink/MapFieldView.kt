@@ -48,11 +48,11 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
         surface.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) {}
             override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hgt: Int) { if (life.running) sendSurface() }
-            override fun surfaceDestroyed(h: SurfaceHolder) { MapLink.send("nosurface") }
+            override fun surfaceDestroyed(h: SurfaceHolder) { MapLink.send(this@MapFieldView, "nosurface") }
         })
         surface.setOnTouchListener { _, e -> touch(e) }
         surface.setOnGenericMotionListener { _, e ->
-            if (e.actionMasked != MotionEvent.ACTION_SCROLL || !life.running) false else { val copy = MotionEvent.obtain(e); MapLink.send("touch") { putParcelable("event", copy) }; true }
+            if (e.actionMasked != MotionEvent.ACTION_SCROLL || !life.running) false else { val copy = MotionEvent.obtain(e); MapLink.send(this, "touch") { putParcelable("event", copy) }; true }
         }
         addView(surface, LayoutParams(-1, -1)); addView(veil, LayoutParams(-1, -1)); addView(Corners(act, radius), LayoutParams(-1, -1))
     }
@@ -67,7 +67,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
             MotionEvent.ACTION_UP -> if (moves > 0) AppLog.i("map", "drag sent: $moves moves in ${e.eventTime - e.downTime} ms")
         }
         val copy = MotionEvent.obtain(e)
-        MapLink.send("touch") { putParcelable("event", copy) }
+        MapLink.send(this, "touch") { putParcelable("event", copy) }
         return true
     }
 
@@ -78,7 +78,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
         MapLink.place = android.graphics.Rect(at[0], at[1], at[0] + surface.width, at[1] + surface.height)
         val size = android.graphics.Point()
         @Suppress("DEPRECATION") act.windowManager.defaultDisplay.getRealSize(size)
-        MapLink.send("surface") {
+        MapLink.send(this, "surface") {
             putParcelable("surface", s); putInt("w", surface.width); putInt("h", surface.height); putInt("dpi", resources.configuration.densityDpi)
             putInt("screenW", size.x); putInt("screenH", size.y); putBinder("window", surface.windowToken)
         }
@@ -120,11 +120,11 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
     }
 
     /** CarLinks eget tekstfelt trenger tastaturet (navn på en spilleliste). */
-    fun keyboardForCarLink(on: Boolean) { if (life.running) MapLink.send(if (on) "own" else "disown") }
+    fun keyboardForCarLink(on: Boolean) { if (life.running) MapLink.send(this, if (on) "own" else "disown") }
 
     /** Tilbake er sendt til Maps: se etter med en gang om Maps ble forlatt. */
-    fun backSent() { for (ms in longArrayOf(250, 700)) main.postDelayed({ if (life.running) MapLink.send("look") }, ms) }
-    fun carlinkFocus(on: Boolean) { if (life.running) MapLink.send(if (on) "focus" else "nofocus") }
+    fun backSent() { for (ms in longArrayOf(250, 700)) main.postDelayed({ if (life.running) MapLink.send(this, "look") }, ms) }
+    fun carlinkFocus(on: Boolean) { if (life.running) MapLink.send(this, if (on) "focus" else "nofocus") }
 
     private fun run(d: MapLife.Do) {
         when (d) {
@@ -136,17 +136,17 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
                 sendSurface()          // finnes flaten ikke ennå, sendes den når den er laget
                 main.removeCallbacks(startCheck); main.postDelayed(startCheck, MapLife.START_MS + 100)
             }
-            MapLife.Do.CLOSE -> { AppLog.i("map", "field closed after ${(now() - openedAt) / 1000} s"); MapLink.send("close"); gone() }
+            MapLife.Do.CLOSE -> { AppLog.i("map", "field closed after ${(now() - openedAt) / 1000} s"); MapLink.send(this, "close"); gone() }
         }
         update()
     }
-    private val startCheck = Runnable { if (life.giveUp(shows, now())) { AppLog.w("map", "Maps did not come up – showing the music only"); MapLink.send("close"); fail() } }
+    private val startCheck = Runnable { if (life.giveUp(shows, now())) { AppLog.w("map", "Maps did not come up – showing the music only"); MapLink.send(this, "close"); fail() } }
 
     private var component: String? = null
     private fun launch() {
         val c = component ?: return
         val l = MapLink.linkForField; MapLink.linkForField = null
-        MapLink.send("launch") { putString("component", c); l?.let { putString("link", it) } }
+        MapLink.send(this, "launch") { putString("component", c); l?.let { putString("link", it) } }
         lastLink = l
     }
     private var lastLink: String? = null
@@ -156,7 +156,10 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
 
     private fun gone() { component = null; lastLink = null; shows = false; main.removeCallbacks(startCheck); main.removeCallbacks(tooLong); main.removeCallbacks(look); veil.visibility = VISIBLE }
     private fun fail() { if (!shows && MapLink.linkForField == null) MapLink.linkForField = lastLink; life.failed(now()); MapLink.failedAt = now(); gone(); update(); broken() }
-    private fun update() { if (MapLink.owner === this || life.running) MapLink.inField = life.running && visible && !away }
+    private fun update() { if (MapLink.owner === this) MapLink.inField = life.running && visible && !away }
+
+    /** En nyere side har tatt over kartet. */
+    fun replaced() { life.ended(); gone() }
 
     fun helperGone() {
         if (MapLink.owner !== this || !life.running) return
@@ -168,7 +171,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
         when (what) {
             "display-created" -> {
                 val c = act.packageManager.getLaunchIntentForPackage(target)?.component
-                if (c == null) { AppLog.w("map", "Google Maps is not installed"); MapLink.send("close"); fail() }
+                if (c == null) { AppLog.w("map", "Google Maps is not installed"); MapLink.send(this, "close"); fail() }
                 else { component = c.flattenToShortString(); launch(); if (!picture) { main.removeCallbacks(look); main.postDelayed(look, 200) } }
             }
             "resized" -> { main.postDelayed(refreshFocus, 700); main.postDelayed(refreshFocus, 2500) }
@@ -215,7 +218,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
         run(life.page(false, now()))
         main.removeCallbacksAndMessages(null)
         act.window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-        if (MapLink.owner === this) { MapLink.owner = null; MapLink.inField = false }
+        if (MapLink.owner === this) { MapLink.release(this); MapLink.inField = false }
     }
 
     /** Hjørner i sidens farge over kartet: billigere enn å klippe selve bildet for hver tegning. */

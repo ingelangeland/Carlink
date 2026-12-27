@@ -95,7 +95,7 @@ object Launch {
         AppLog.i("map", "$from: the map page${if (link != null) ", with a place from the phone" else ""}")
         MapLink.linkForField = link
         if (ReceiverActivity.front?.openMap(link != null) == true) return true
-        ctx.startActivity(Intent(ctx, ReceiverActivity::class.java).putExtra("show", if (link != null) "maplink" else "map")
+        ctx.startActivity(ReceiverActivity.intent(ctx).putExtra("show", if (link != null) "maplink" else "map")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         return true
     }
