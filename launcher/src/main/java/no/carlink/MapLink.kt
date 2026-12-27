@@ -36,6 +36,8 @@ object MapLink {
 
     /** Bare feltet som gjelder ([FieldOwner]), får sende. */
     fun send(from: MapFieldView, cmd: String, fill: Bundle.() -> Unit = {}) { if (fields.may(from)) send(cmd, fill) }
+    /** Bilen melder R, og kameraet er på vei (lesetråden). [at]: da bilen sendte det (elapsedRealtime). Se [CameraFocus]. */
+    fun cameraComes(at: Long) { if (inField && CameraFocus.mayMove(SystemClock.elapsedRealtime() - at)) send("camera") { putLong("at", at) } }
     private fun send(cmd: String, fill: Bundle.() -> Unit = {}) {
         val b = Bundle().apply { putString("cmd", cmd); fill() }
         synchronized(lock) { queue.add(b); lock.notifyAll() }

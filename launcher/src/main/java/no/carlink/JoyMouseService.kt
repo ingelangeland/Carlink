@@ -1741,7 +1741,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private val carState = Any()
     /** Girspaken og bilens reverssignal (lesetråden): bare endringer til skjermtråden. En sen «ute av R» regnes som ukjent til neste melding. */
-    private fun carReverse(b: IntArray, late: Boolean) {
+    private fun carReverse(b: IntArray, late: Boolean, line: String) {
         val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val foot = CarFrames.brake(b)
         if (foot != null) brake = if (late) null else foot
         if (g != 0 || r != null || foot != null) cameraCover?.car(g, r, foot, late)       // rett herfra, som [backCover] under
@@ -1749,6 +1749,9 @@ open class JoyMouseService : AccessibilityService() {
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
+            // Før kameraprogrammet rekker å åpne kameraet, og bare på en fersk melding
+            if (!late && !Reversing.known && MapLink.inField && (g == CarFrames.GEAR_R && lastGear != g || r == true && lastSignal != true))
+                CarFrames.lineTime(line)?.let { MapLink.cameraComes(at - (System.currentTimeMillis() - it)) }
             // Rett herfra, ikke via skjermtråden: den kan være opptatt med å tegne CarLink
             if (g == CarFrames.GEAR_R || r == true && lastSignal != true) backCover?.reverse() else if (!late && (g != 0 || r == false)) backCover?.out()
             if (g != 0 && (g != lastGear || gearRepeats)) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
@@ -1766,7 +1769,7 @@ open class JoyMouseService : AccessibilityService() {
         bus.lastLineAt = SystemClock.elapsedRealtime()
         // Dører er like riktige om de er litt gamle. Joystick og knapper er det ikke.
         val late = bus.tooLate(line)
-        carReverse(b, late)
+        carReverse(b, late, line)
         if (late && b[0] != 0x0a) return
         if (atStart.waiting && !late && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { carSignalAtStart() }
         // Ukjente knapper på rattet og ved joysticken (21 01/02 = volum opp/ned – bilen tar seg av det (eier, 14. desember),

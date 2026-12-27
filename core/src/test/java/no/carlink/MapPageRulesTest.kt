@@ -129,4 +129,20 @@ class MapPageRulesTest {
         assertEquals("prøver ikke om og om igjen", Do.NOTHING, l.page(true, 20_001))
         l.retry(); assertEquals(Do.OPEN, l.page(true, 20_002))
     }
+
+    // ---- fokus rett før ryggekameraet (27. desember 17:17)
+    @Test fun theFocusIsOnlyMovedRightAfterTheCarsMessage() {
+        assertTrue(CameraFocus.mayMove(0)); assertTrue(CameraFocus.mayMove(CameraFocus.MAX_AGE_MS))
+        assertFalse(CameraFocus.mayMove(CameraFocus.MAX_AGE_MS + 1))
+        assertFalse("klokka er stilt", CameraFocus.mayMove(-5))
+        assertTrue("god klaring til kameraet, som tidligst kommer etter 119 ms", CameraFocus.MAX_AGE_MS * 2 < 119)
+    }
+    @Test fun theCameraIsBroughtBackIfItCameInBetween() {
+        assertNull(CameraFocus.covered(listOf(0, 213), listOf(0, 213)))
+        assertNull("bare CarLink", CameraFocus.covered(listOf(0), listOf(0)))
+        assertEquals("nytt vindu", 226, CameraFocus.covered(listOf(0, 213), listOf(0, 226, 213)))
+        assertEquals("nytt vindu, ingenting under før", 226, CameraFocus.covered(listOf(0), listOf(0, 226)))
+        assertEquals("lå bakerst før", 226, CameraFocus.covered(listOf(0, 213, 226), listOf(0, 226, 213)))
+        assertNull("kameraet ligger alt øverst", CameraFocus.covered(listOf(0, 213), listOf(226, 0, 213)))
+    }
 }

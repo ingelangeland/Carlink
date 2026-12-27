@@ -145,3 +145,22 @@ class MapLife {
         const val START_MS = 12_000L
     }
 }
+
+/**
+ * Rett før ryggekameraet åpnes, må CarLink ha fokus igjen. Har Maps i feltet det, står CarLink på pause, og Android 9 stopper CarLink 98–137 ms etter at
+ * kameraet er bedt om i stedet for når kameraet er framme (27. desember 2026 17:17:18 og 17:17:30). Da vises bakgrunnsbildet, og kameraet lages 130–170 ms senere.
+ *
+ * Kameraet skal aldri dekkes: fokuset flyttes bare rett etter bilens melding. Kameraprogrammet åpner kameraet tidligst 119 ms etter reverssignalet (3 målinger).
+ */
+object CameraFocus {
+    const val MAX_AGE_MS = 50L
+    /** Så lenge lar hjelperen CarLink beholde fokuset hvis kameraet ikke kommer. */
+    const val HOLD_MS = 3_000L
+    /** [age]: ms siden bilen sendte meldingen. Negativ = klokka er stilt imens, og alderen er ikke til å stole på. */
+    fun mayMove(age: Long): Boolean = age in 0..MAX_AGE_MS
+
+    /**
+     * Kom noe over CarLink idet fokuset ble flyttet? [before] og [after]: det som ligger på hovedskjermen, øverst først. Gir det som må fram igjen, ellers null.
+     */
+    fun covered(before: List<Int>, after: List<Int>): Int? = after.getOrNull(1)?.takeIf { after[0] == before.firstOrNull() && it != before.getOrNull(1) }
+}
