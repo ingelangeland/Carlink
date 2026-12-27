@@ -1,0 +1,89 @@
+package no.carlink
+
+/**
+ * Musikksiden med Google Maps ved siden av (eier, 23. desember 2026, PLAN 2.26; tegningen er musikk-knapper-6). «Map» gir mer kart, «Music» mer musikk,
+ * ett steg per trykk. Uten Android, testet i MapPageRulesTest.
+ */
+enum class MusicView(/** Kartets bredde på en 1920 bred skjerm, 0 = ikke noe kart. */ val map: Int) {
+    MAP(1888), BIG_MAP(1240), EQUAL(936), MUSIC(0);
+
+    val hasMap get() = map > 0
+    fun moreMap(): MusicView = if (this == MAP) MAP else entries[ordinal - 1]
+    fun moreMusic(): MusicView = if (this == MUSIC) MUSIC else entries[ordinal + 1]
+
+    companion object {
+        const val KEY = "musicView"
+        /** Uten et lagret valg: kartet stort og musikken ved siden av. */
+        fun read(saved: String?): MusicView = entries.firstOrNull { it.name == saved } ?: BIG_MAP
+        /** Det som vises. Kan ikke kartet vises, er det bare musikk, som før. Valget til eieren endres ikke av det. */
+        fun shown(chosen: MusicView, mapWorks: Boolean): MusicView = if (mapWorks) chosen else MUSIC
+    }
+}
+
+/** Hva som hører til CarLink mens Google Maps står i feltet på musikksiden. */
+object MapField {
+    const val MAPS = "com.google.android.apps.maps"
+
+    /**
+     * Hvilken app er framme når [pkg] melder et vindu? Maps i feltet ([inField]: feltet har Maps og siden vises) er en del av CarLinks side.
+     * Før ble Maps husket som appen som sto der, og etter rygging kom vanlig Maps i hele skjermen (27. desember 2026 15:41:38).
+     */
+    fun front(pkg: String?, inField: Boolean, carlink: String): String? = if (inField && pkg == MAPS) carlink else pkg
+
+    private const val TAB = 61; private const val ENTER = 66; private const val DPAD_CENTER = 23
+    /**
+     * Bilen sender Tab og Enter ved siden av musa ([virtual]: tasten kommer ikke fra et ekte tastatur). I feltet flyttet de markeringen i Maps og trykket på knapper
+     * der (25. desember 17:33:19 og 17:37:51). Bare når tastene er på vei til Maps i feltet: bokstavene fra CarLinks tastatur går en annen vei og stoppes ikke.
+     */
+    fun stops(key: Int, virtual: Boolean, to: String?, inField: Boolean): Boolean = inField && to == MAPS && virtual && (key == TAB || key == ENTER || key == DPAD_CENTER)
+}
+
+/**
+ * Hvor lenge hjelperen (eget program med Maps' skjerm) skal leve, og hvilken side som gjelder etterpå. Alt på skjermtråden, tidene er elapsedRealtime.
+ */
+class MapLife {
+    enum class Do { NOTHING, /** Start hjelperen, eller vis Maps igjen hvis den alt går. */ OPEN, /** Slutt: Maps legges bak, og hjelperen avsluttes. */ CLOSE }
+
+    private var wanted = false          // siden er åpen med et kart
+    private var visible = false         // CarLink vises (ikke bak kameraet eller en annen app)
+    private var hiddenAt = 0L
+    var running = false; private set
+    private var failedAt = NEVER
+    private var carOff = false
+
+    /** Kartet kan ikke vises nå. Et nytt trykk på Map prøver igjen ([retry]). */
+    val failed get() = failedAt != NEVER
+
+    fun page(map: Boolean, now: Long): Do { wanted = map; return next(now) }
+    fun visible(on: Boolean, now: Long): Do { if (visible && !on) hiddenAt = now; visible = on; return next(now) }
+    fun retry() { failedAt = NEVER }
+    fun failed(now: Long) { failedAt = now; running = false }
+    /** Hjelperen er borte av seg selv. */
+    fun ended() { running = false }
+
+    /** Bilen slås av: slutt med en gang, og ikke start igjen før bilen er på ([carOn]). Visningen er den samme etterpå. */
+    fun carOff(now: Long): Do { carOff = true; return next(now) }
+    fun carOn(now: Long): Do { carOff = false; return next(now) }
+
+    /** Skjult lenge ([HIDDEN_MS]): slutt, men ikke mens det rygges ([reversing]) – da skal ingenting flyttes bak kameraet. */
+    fun tooLong(reversing: Boolean, now: Long): Do =
+        if (running && !visible && !reversing && now - hiddenAt >= HIDDEN_MS) stop() else Do.NOTHING
+
+    fun next(now: Long): Do = when {
+        !wanted || carOff -> if (running) stop() else Do.NOTHING
+        !visible || failed || running -> Do.NOTHING
+        else -> { running = true; startedAt = now; Do.OPEN }
+    }
+    private fun stop(): Do { running = false; return Do.CLOSE }
+
+    private var startedAt = 0L
+    /** Hjelperen har ikke fått Maps fram i tide ([shows] = Maps står i feltet): vis musikken som før. */
+    fun giveUp(shows: Boolean, now: Long): Boolean = running && visible && !shows && now - startedAt >= START_MS
+
+    companion object {
+        private const val NEVER = -1L
+        const val HIDDEN_MS = 120_000L
+        /** I bilen var kartet framme etter 1,1–1,4 s (25. og 27. desember 2026). */
+        const val START_MS = 12_000L
+    }
+}

@@ -15,6 +15,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import androidx.palette.graphics.Palette
+import no.carlink.launcher.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
@@ -22,25 +23,28 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.min
 
-/** «Spilles nå» med coverbilde, fremdrift og knapper. Tilpasser seg panelets størrelse. */
+/**
+ * «Spilles nå» med coverbilde, fremdrift og knapper. Tilpasser seg panelets størrelse.
+ * [page]: musikksiden ([MusicCard]) legger ut de samme delene selv, etter tegningen; alt om musikken er felles.
+ */
 @SuppressLint("ViewConstructor")
-class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
+open class NowPlayingPanel(ctx: Context, private val page: Boolean = false) : ScopedFrame(ctx) {
 
     private val box = LinearLayout(ctx).apply { gravity = Gravity.CENTER; setPadding(20.dp, 12.dp, 20.dp, 16.dp) }
-    private val cover = ImageView(ctx).apply {
+    protected val cover = ImageView(ctx).apply {
         scaleType = ImageView.ScaleType.CENTER_CROP
         background = rounded(C.PANEL2, 18)
         outlineProvider = ViewOutlineProvider.BACKGROUND
         clipToOutline = true
-        elevation = 8.dp.toFloat()
+        if (!page) elevation = 8.dp.toFloat()
     }
     private val info = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-    private val title = ctx.label("", 22f, C.TEXT, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
-    private val artist = ctx.label("", 16f, C.SUB).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
-    private val source = ctx.label("", 12f, C.ACCENT, true).apply { gravity = Gravity.CENTER }
+    protected val title = ctx.label("", 22f, C.TEXT, true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
+    protected val artist = ctx.label("", 16f, C.SUB).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER }
+    protected val source = ctx.label("", 12f, C.ACCENT, true).apply { gravity = Gravity.CENTER }
     private val knob = GradientDrawable().apply { shape = GradientDrawable.OVAL; setSize(22.dp, 22.dp); setColor(C.ACCENT) }
     /** Dra eller trykk for å spole. Sangen hopper først når du slipper. */
-    private val progress = SeekBar(ctx).apply {
+    protected val progress = SeekBar(ctx).apply {
         max = 1000
         progressDrawable = LayerDrawable(arrayOf(rounded(0xFFFFFFFF.toInt(), 4), ClipDrawable(rounded(0xFFFFFFFF.toInt(), 4), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
             setId(0, android.R.id.background); setId(1, android.R.id.progress)
@@ -53,8 +57,15 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
         progressTintList = ColorStateList.valueOf(C.ACCENT)
         progressBackgroundTintList = ColorStateList.valueOf(C.DIV)
     }
-    private val time = ctx.label("", 12f, C.SUB).apply { gravity = Gravity.CENTER }
-    private val playBtn: ImageButton
+    protected val time = ctx.label("", 12f, C.SUB).apply { gravity = Gravity.CENTER }
+    /** Bare på musikksiden: lengden står for seg selv til høyre. */
+    protected val length = ctx.label("", 12f, C.SUB)
+    protected val prevBtn: ImageButton
+    protected val playBtn: ImageButton
+    protected val nextBtn: ImageButton
+    /** Det en oversikt (Songs, Favorites) skjuler, og hvor langt ned den begynner. */
+    protected var under: android.view.View = box
+    protected var overTop = 0
     private var dragging: Hub.Media? = null      // sangen du spoler i
     private var seekMs = 0L
     private var seekAt = -1_000_000L             // sist spolt: vis stedet du valgte til musikkappen har svart
@@ -95,18 +106,18 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
     private fun cover(v: ScopedFrame?) {
         over?.let { removeView(it) }
         over = v
-        box.visibility = if (v == null) VISIBLE else INVISIBLE
-        if (v != null) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        under.visibility = if (v == null) VISIBLE else INVISIBLE
+        if (v != null) addView(v, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT).apply { topMargin = overTop })
         onLists?.invoke()
     }
 
     private fun start(p: Playlists.P) {
         val text = "STARTING ${p.name.ifBlank { "PLAYLIST" }.uppercase()} …"
-        starting = text; source.text = text
+        starting = text; note(text)
         Playlists.play(context, p) { ok ->
             if (starting != text) return@play
             starting = null
-            render(media, if (ok) media?.app?.uppercase().orEmpty() else "COULD NOT START THE PLAYLIST")
+            render(media, if (ok) media?.app?.uppercase().orEmpty() else NO_START)
         }
     }
 
@@ -114,7 +125,7 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
         override fun onStartTrackingTouch(s: SeekBar) { dragging = media }
         override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
             val m = dragging ?: return
-            if (fromUser) time.text = "${fmt(p * m.durationMs / 1000)} / ${fmt(m.durationMs)}"
+            if (fromUser) showTime(p * m.durationMs / 1000, m.durationMs)
         }
         override fun onStopTrackingTouch(s: SeekBar) {
             val m = dragging; dragging = null
@@ -128,24 +139,39 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
     }
 
     init {
+        progress.setOnSeekBarChangeListener(seeker)
+        prevBtn = ctrl(if (page) R.drawable.ic_page_prev else android.R.drawable.ic_media_previous, 52, "prev")
+        playBtn = ctrl(play(false), 68, "toggle").apply { background = rounded(C.ACCENT, if (page) 200 else 34) }
+        nextBtn = ctrl(if (page) R.drawable.ic_page_next else android.R.drawable.ic_media_next, 52, "next")
+        if (!page) ownLayout()
+        render(null, "")
+    }
+
+    private fun ownLayout() {
         info.addView(source)
         info.addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 4.dp })
         info.addView(artist, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 2.dp })
         info.addView(progress, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 40.dp).apply { topMargin = 4.dp })
-        progress.setOnSeekBarChangeListener(seeker)
         info.addView(time, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        val controls = LinearLayout(ctx).apply { gravity = Gravity.CENTER }
-        controls.addView(ctrl(android.R.drawable.ic_media_previous, 52, "prev"))
-        playBtn = ctrl(android.R.drawable.ic_media_play, 68, "toggle").apply { background = rounded(C.ACCENT, 34) }
+        val controls = LinearLayout(context).apply { gravity = Gravity.CENTER }
+        controls.addView(prevBtn)
         controls.addView(playBtn, LinearLayout.LayoutParams(68.dp, 68.dp).apply { setMargins(18.dp, 0, 18.dp, 0) })
-        controls.addView(ctrl(android.R.drawable.ic_media_next, 52, "next"))
+        controls.addView(nextBtn)
         info.addView(controls, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = 12.dp })
 
         box.addView(cover); box.addView(info)
         addView(box, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        render(null, "")
     }
+
+    private fun play(playing: Boolean) = when {
+        page -> if (playing) R.drawable.ic_page_pause else R.drawable.ic_play
+        playing -> android.R.drawable.ic_media_pause
+        else -> android.R.drawable.ic_media_play
+    }
+    /** Hvor musikken kommer fra, eller en beskjed. Musikksiden viser bare beskjedene. */
+    private fun note(text: String, message: Boolean = true) { source.text = if (!page || message) text else ""; if (page) source.visibility = if (source.text.isEmpty()) GONE else VISIBLE }
+    private fun showTime(pos: Long, all: Long) { if (page) { time.text = fmt(pos); length.text = fmt(all) } else time.text = "${fmt(pos)} / ${fmt(all)}" }
 
     private fun ctrl(icon: Int, sizeDp: Int, action: String) = ImageButton(context).apply {
         setImageResource(icon)
@@ -159,7 +185,7 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        post { relayout(w, h) }
+        if (!page) post { relayout(w, h) }
     }
 
     private fun relayout(w: Int, h: Int) {
@@ -185,7 +211,7 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
                 progress.progressTintList = ColorStateList.valueOf(a)
                 knob.setColor(a)
                 source.setTextColor(a)
-                playBtn.background = rounded(a, 34)
+                playBtn.background = rounded(a, if (page) 200 else 34)
                 playBtn.setColorFilter(if (androidx.core.graphics.ColorUtils.calculateLuminance(a) > 0.5) 0xFF101418.toInt() else C.TEXT)
             }
         }
@@ -195,17 +221,17 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
         if (m?.title != media?.title || m?.artist != media?.artist) seekAt = -1_000_000L
         media = m
         if (m == null) {
-            source.text = ""
+            note("", false)
             title.text = "No music playing"
             artist.text = if (Hub.connected.value) "Start music on the phone" else "Connect the phone, or allow notification access for local music"
-            playBtn.setImageResource(android.R.drawable.ic_media_play)
+            playBtn.setImageResource(play(false))
             setArt(null, Int.MIN_VALUE + 1)
             tick(); return
         }
-        source.text = starting ?: src
+        note(starting ?: src, starting != null || src == NO_START)
         title.text = m.title.ifBlank { "Unknown title" }
-        artist.text = listOf(m.artist, m.album).filter { it.isNotBlank() }.joinToString(" · ")
-        playBtn.setImageResource(if (m.playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
+        artist.text = (if (page) listOf(m.artist) else listOf(m.artist, m.album)).filter { it.isNotBlank() }.joinToString(" · ")
+        playBtn.setImageResource(play(m.playing))
         setArt(m.art, m.artId)
         tick()
     }
@@ -229,16 +255,16 @@ class NowPlayingPanel(ctx: Context) : ScopedFrame(ctx) {
         val m = media
         val can = m != null && m.durationMs > 0
         progress.isEnabled = can
-        knob.alpha = if (can) 255 else 0
+        knob.alpha = if (can && !page) 255 else 0
         if (dragging != null) return
-        if (m == null || !can) { progress.progress = 0; time.text = ""; return }
+        if (m == null || !can) { progress.progress = 0; time.text = ""; length.text = ""; return }
         val since = SystemClock.elapsedRealtime() - seekAt
         val pos = if (since < SEEK_SHOW_MS) seekMs else m.currentPosition()
         progress.progress = (pos * 1000 / m.durationMs).toInt()
-        time.text = "${fmt(pos)} / ${fmt(m.durationMs)}"
+        showTime(pos, m.durationMs)
     }
 
-    private companion object { const val SEEK_SHOW_MS = 1500L }
+    private companion object { const val SEEK_SHOW_MS = 1500L; const val NO_START = "COULD NOT START THE PLAYLIST" }
 
     private fun fmt(ms: Long): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
 }

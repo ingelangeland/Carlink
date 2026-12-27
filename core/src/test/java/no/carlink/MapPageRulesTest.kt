@@ -1,0 +1,79 @@
+package no.carlink
+
+import no.carlink.MapLife.Do
+import org.junit.Assert.*
+import org.junit.Test
+
+class MapPageRulesTest {
+    private val me = "no.carlink.launcher"
+
+    // ---- visningene
+    @Test fun oneStepPerPress() {
+        assertEquals(listOf(MusicView.BIG_MAP, MusicView.EQUAL, MusicView.MUSIC, MusicView.MUSIC), generateSequence(MusicView.MAP.moreMusic()) { it.moreMusic() }.take(4).toList())
+        assertEquals(listOf(MusicView.EQUAL, MusicView.BIG_MAP, MusicView.MAP, MusicView.MAP), generateSequence(MusicView.MUSIC.moreMap()) { it.moreMap() }.take(4).toList())
+    }
+    @Test fun choiceIsKept() {
+        for (v in MusicView.entries) assertEquals(v, MusicView.read(v.name))
+        assertEquals(MusicView.BIG_MAP, MusicView.read(null)); assertEquals(MusicView.BIG_MAP, MusicView.read("noe fra en annen versjon"))
+    }
+    @Test fun musicAsBeforeWithoutAMap() {
+        for (v in MusicView.entries) { assertEquals(MusicView.MUSIC, MusicView.shown(v, false)); assertEquals(v, MusicView.shown(v, true)) }
+    }
+
+    // ---- etter R (27. desember 15:41:38: vanlig Maps kom i stedet for siden)
+    @Test fun mapsInTheFieldIsCarLink() {
+        assertEquals(me, MapField.front(MapField.MAPS, true, me))
+        assertEquals(MapField.MAPS, MapField.front(MapField.MAPS, false, me))     // vanlig Maps: som før
+        for (p in listOf("com.spd.xhsntg", "com.spd.screen.saver", me, null)) assertEquals(p, MapField.front(p, true, me))
+    }
+
+    // ---- taster fra bilen
+    @Test fun carsKeysStopInTheField() {
+        for (k in listOf(61, 66, 23)) {
+            assertTrue(MapField.stops(k, true, MapField.MAPS, true))
+            assertFalse("ekte tastatur", MapField.stops(k, false, MapField.MAPS, true))
+            assertFalse("vanlig Maps", MapField.stops(k, true, MapField.MAPS, false))
+            assertFalse("en annen app", MapField.stops(k, true, "com.android.chrome", true))
+        }
+        for (k in listOf(4, 3, 85, 87, 88, 29, 67)) assertFalse("$k", MapField.stops(k, true, MapField.MAPS, true))   // Tilbake, Hjem, musikk, bokstaver
+    }
+
+    // ---- hjelperen
+    private fun open(l: MapLife = MapLife()) = l.apply { assertEquals(Do.NOTHING, visible(true, 0)); assertEquals(Do.OPEN, page(true, 10)) }
+
+    @Test fun startsOnceAndOnlyWhenShown() {
+        val l = MapLife()
+        assertEquals(Do.NOTHING, l.page(true, 0)); assertEquals(Do.OPEN, l.visible(true, 5)); assertEquals(Do.NOTHING, l.page(true, 6))
+        assertEquals(Do.NOTHING, MapLife().apply { visible(true, 0) }.page(false, 1))
+    }
+    @Test fun closesWhenThePageIsLeft() { val l = open(); assertEquals(Do.CLOSE, l.page(false, 20)); assertFalse(l.running); assertEquals(Do.OPEN, l.page(true, 30)) }
+    @Test fun livesThroughReversingAndACall() {
+        val l = open()
+        assertEquals(Do.NOTHING, l.visible(false, 100)); assertTrue(l.running)
+        assertEquals(Do.NOTHING, l.tooLong(false, 100 + MapLife.HIDDEN_MS - 1))
+        assertEquals("rygger fortsatt", Do.NOTHING, l.tooLong(true, 100 + MapLife.HIDDEN_MS))
+        assertEquals(Do.NOTHING, l.visible(true, 400_000)); assertTrue(l.running)
+        assertEquals("vises igjen", Do.NOTHING, l.tooLong(false, 900_000))
+    }
+    @Test fun closesWhenHiddenLong() {
+        val l = open(); l.visible(false, 100)
+        assertEquals(Do.CLOSE, l.tooLong(false, 100 + MapLife.HIDDEN_MS))
+        assertEquals("tilbake på siden", Do.OPEN, l.visible(true, 500_000))
+    }
+    @Test fun carOffEndsItAtOnceAndCarOnBringsItBack() {
+        val l = open()
+        assertEquals(Do.CLOSE, l.carOff(100)); assertFalse(l.running)
+        assertEquals("meldt to ganger", Do.NOTHING, l.carOff(101))
+        l.visible(false, 102)
+        assertEquals("aldri mens bilen er av", Do.NOTHING, l.visible(true, 200)); assertEquals(Do.NOTHING, l.page(true, 201))
+        assertEquals("samme side igjen", Do.OPEN, l.carOn(300))
+        assertEquals("bare musikk: ingenting", Do.NOTHING, MapLife().apply { visible(true, 0); page(false, 1); carOff(2) }.carOn(3))
+    }
+    @Test fun musicWhenTheMapDoesNotStart() {
+        val l = open()
+        assertFalse(l.giveUp(false, 10 + MapLife.START_MS - 1)); assertFalse(l.giveUp(true, 10 + MapLife.START_MS)); assertTrue(l.giveUp(false, 10 + MapLife.START_MS))
+        l.failed(20_000); assertTrue(l.failed)
+        assertEquals("prøver ikke om og om igjen", Do.NOTHING, l.page(true, 20_001))
+        l.retry(); assertEquals(Do.OPEN, l.page(true, 20_002))
+    }
+}

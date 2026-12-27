@@ -131,8 +131,9 @@ class PlaylistsView(ctx: Context, private val picked: (Playlists.P) -> Unit) : S
 
     private fun rename(p: Playlists.P) {
         val field = EditText(context).apply { setText(p.name); setSingleLine(); setSelection(text.length) }
+        MapLink.owner?.keyboardForCarLink(true)     // med kartet på siden har Maps ellers tastaturet
         OpenWindows.track(android.app.AlertDialog.Builder(context).setTitle("Name").setView(field)
             .setPositiveButton("OK") { _, _ -> field.text.toString().trim().take(60).takeIf { it.isNotEmpty() }?.let { Playlists.rename(context, p.id, it) } }
-            .setNegativeButton("Cancel", null).show())
+            .setNegativeButton("Cancel", null).setOnDismissListener { MapLink.owner?.keyboardForCarLink(false) }.show())
     }
 }

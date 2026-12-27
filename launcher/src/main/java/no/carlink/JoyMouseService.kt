@@ -390,12 +390,15 @@ open class JoyMouseService : AccessibilityService() {
         Perf.paused = on
         if (on) {
             atStart.carOff()
+            ReceiverActivity.shown?.get()?.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
             stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget(); hangUpOpen.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
+            // Et løst vindu rett etter at bilen ble slått av er ikke en bilstart: da starter ikke kartet
+            if (accOffAt == 0L || accOnAt != 0L) ReceiverActivity.shown?.get()?.carOn()
         }
     }
 
@@ -421,7 +424,8 @@ open class JoyMouseService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (!started) return
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
-            val pkg = event.packageName?.toString()
+            // Google Maps i feltet på musikksiden er en del av CarLink: ellers kom vanlig Maps i hele skjermen etter rygging (27. desember 15:41:38)
+            val pkg = MapField.front(event.packageName?.toString(), MapLink.inField, packageName)
             // CarLinks egne lag (museprikken, dørvarselet) melder seg som «CarLink er fremme». Da husket CarLink feil app,
             // og to trykk på Hjem førte ikke tilbake fra bilens system (loggen 10. desember 16:05).
             val ownLayer = pkg == packageName && event.className?.endsWith("Activity") != true
@@ -458,12 +462,13 @@ open class JoyMouseService : AccessibilityService() {
                 StartPicture.atCarOff()   // bildet legges klart bak skjermspareren
                 accOffAt = SystemClock.uptimeMillis(); accOnAt = 0L
                 atStart.carOff()
+                ReceiverActivity.shown?.get()?.carOff()
                 LocalResume.carOff(this)
                 if (SystemClock.uptimeMillis() - serviceStartedAt < 30_000) setParked(true)
             } else if (pkg != null && accOffAt > 0 && accOnAt == 0L && SystemClock.uptimeMillis() - offStartedAt < 8_000) {
                 // Rett etter at skjermspareren kom (bilen slås av): statuslinja o.l. som dukker opp da, er ikke en bilstart (17:49:37-loggen 13. desember)
                 AppLog.i("app", "$pkg came up ${(SystemClock.uptimeMillis() - offStartedAt) / 1000} s after the car was switched off – not a start")
-            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); prefs().edit().putBoolean("carIsOff", false).apply(); StartPicture.atCarOn(this, wm) }
+            } else if (pkg != null && accOffAt > 0 && accOnAt == 0L) { accOnAt = SystemClock.uptimeMillis(); AppLog.i("app", "car switched on (first: $pkg)"); ReceiverActivity.shown?.get()?.carOn(); prefs().edit().putBoolean("carIsOff", false).apply(); StartPicture.atCarOn(this, wm) }
             if (pkg != null && pkg != SCREEN_SAVER && pkg != "com.android.systemui" && Hub.parked.value) setParked(false)
             // Androids egen app-veksler ligger i samme app som fabrikkens hjemmeskjerm: den skal få stå
             val cls = event.className?.toString().orEmpty()
@@ -700,6 +705,7 @@ open class JoyMouseService : AccessibilityService() {
         if (now - backAt < 250) return
         backAt = now; noFocusUntil = now + 350
         lightEnd("went back")
+        if (ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.backOnMapPage() == true) return
         main.removeCallbacks(dropFocus)
         if (!keyFocus) { performGlobalAction(GLOBAL_ACTION_BACK); return }
         setKeyFocus(false)
@@ -2118,7 +2124,9 @@ open class JoyMouseService : AccessibilityService() {
     private fun tap(x: Float, y: Float, duration: Long) {
         if (duration < 300) { topTapX = x; topTapY = y; topTapAt = SystemClock.uptimeMillis() }
         // Trykk på CarLink-tastaturet er skriving, ikke bom (kodegjennomgang 13. desember: ble lært som bom i appen bak)
-        if (duration < 300 && !CarLinkKeyboard.showing) judgeTap(x, y)
+        // Knappene i Google Maps på musikksiden kjenner musa ikke (Android 9 forteller bare om hovedskjermen): trykk der er verken treff eller bom
+        val inMaps = !CarLinkKeyboard.showing && MapLink.covers(x, y)
+        if (duration < 300 && !CarLinkKeyboard.showing && !inMaps) judgeTap(x, y)
         log("TAP at %.0f,%.0f duration=%d".format(x, y, duration))
         val p = Path().apply { moveTo(x, y) }
         val send = {
@@ -2145,7 +2153,7 @@ open class JoyMouseService : AccessibilityService() {
             }
         } else send()
         // Etter at klikket er sendt, så det aldri venter på dette
-        val hit = when { duration >= 300 || CarLinkKeyboard.showing -> ""; lastTapNearest < 0f -> ", no buttons known"; lastTapNearest == 0f -> ", on a button"
+        val hit = when { duration >= 300 || CarLinkKeyboard.showing -> ""; inMaps -> ", in Google Maps"; lastTapNearest < 0f -> ", no buttons known"; lastTapNearest == 0f -> ", on a button"
             else -> ", ${lastTapNearest.toInt()} px from a button" } + if (lastTapSnapped && duration < 300) " (${if (lastTapLight) "light magnet" else "magnet"})" else ""
         main.post { noteTouch(if (duration < 300) "tap" else "long press", x, y, hit) }
     }

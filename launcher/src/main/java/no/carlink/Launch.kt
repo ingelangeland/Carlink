@@ -65,6 +65,7 @@ object Launch {
     }
 
     fun start(ctx: Context, i: Intent, mode: Mode = Mode.FULL, quiet: Boolean = false): Boolean = try {
+        if ((i.component?.packageName ?: i.`package`) == MAPS) MapLink.openingMaps()     // står Maps i feltet på musikksiden, gir det slipp først
         val opts = prepare(ctx, i, mode)
         ctx.startActivity(i, opts)
         true

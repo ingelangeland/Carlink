@@ -100,6 +100,13 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" />
 
+        <!-- Google Maps i feltet på musikksiden: bare hjelperen (MapHelper, brukeren «shell») har denne tillatelsen -->
+        <provider
+            android:name="no.carlink.MapLinkProvider"
+            android:authorities="no.carlink.launcher.map"
+            android:exported="true"
+            android:permission="android.permission.INJECT_EVENTS" />
+
         <receiver android:name="no.carlink.UpdateReceiver" android:exported="false" />
         <receiver android:name="no.carlink.DiagnoseReceiver" android:exported="true"
             android:permission="no.carlink.permission.DIAGNOSE">

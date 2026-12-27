@@ -53,6 +53,41 @@ class ReceiverActivity : AppCompatActivity() {
     /** Kalenderen finnes bare mens den vises. */
     private var calendar: CalendarPanel? = null
     private lateinit var content: CoverableFrame
+    private lateinit var stack: FrameLayout
+    /** Musikksiden (med Google Maps ved siden av). Finnes bare mens den vises. */
+    private var page: MusicPage? = null
+    private var started = false
+    private val onlyMusic get() = panes.size == 1 && panes[0] == PaneType.MUSIC
+
+    private fun openPage() {
+        if (page != null) return
+        val p = MusicPage(this) { showHome(); AppLog.i("ui", "Google Maps was left → home screen") }
+        page = p
+        if (Hub.parked.value) p.carOff()
+        stack.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        // Rett etter en ny start av CarLink: hjemmeskjermen, musa og telefonen først, så kartet
+        if (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > 10_000) p.visible(started)
+        else p.postDelayed({ if (page === p) p.visible(started) }, 4000)
+    }
+    private fun closePage() { page?.let { page = null; stack.removeView(it) } }
+
+    /** Bilen slås av: kartet og hjelperen bort med en gang. Siden blir stående, og kartet kommer igjen når bilen er på. */
+    fun carOff() { page?.carOff() }
+    fun carOn() { page?.carOn() }
+
+    /**
+     * Tilbake mens Google Maps står på musikksiden. Maps har tastene da, så det som ligger oppå siden, lukkes herfra. true = gjort.
+     * Ellers går Tilbake til Maps selv (og til hjemmeskjermen når Maps er forlatt).
+     */
+    fun backOnMapPage(): Boolean {
+        val p = page ?: return false
+        if (!p.mapRunning || !started) return false
+        if (CarLinkKeyboard.showing) return false
+        if (p.listOpen || settings.isOpen || drawer.isOpen || recents.isOpen || phonePanel.isOpen || calendarOpen) { onBackPressedDispatcher.onBackPressed(); return true }
+        if (OpenWindows.closeAll() > 0) return true
+        p.backSent()
+        return false
+    }
 
     private fun openCalendar() {
         if (calendar?.isOpen == true) return
@@ -169,11 +204,14 @@ class ReceiverActivity : AppCompatActivity() {
         return super.dispatchKeyEvent(event)
     }
 
-    override fun onPause() { if (front === this) front = null; super.onPause() }
+    // Med Google Maps på musikksiden har Maps fokus, og CarLink står «på pause» selv om den vises
+    override fun onPause() { page?.carlinkFocus(false); if (front === this && page?.mapRunning != true) front = null; super.onPause() }
+    override fun onStop() { started = false; page?.visible(false); if (front === this) front = null; super.onStop() }
 
     override fun onResume() {
         super.onResume()
         front = this
+        page?.carlinkFocus(true)
         window.decorView.postDelayed({ SystemFix.healJoystick(this) }, 2500)
         applySystemBars()
         // Neste manglende tillatelse (etter at Androids egne spørsmål er besvart)
@@ -270,7 +308,7 @@ class ReceiverActivity : AppCompatActivity() {
         }.apply { orientation = LinearLayout.HORIZONTAL }
         rail = Perf.part("rail") { buildRail() }
         root.addView(rail, LinearLayout.LayoutParams(88.dp, LinearLayout.LayoutParams.MATCH_PARENT))
-        val stack = FrameLayout(this)
+        stack = FrameLayout(this)
         split = Perf.part("split") { SplitLayout(this) }
         split.onWeightsChanged = { saveState() }
         stack.addView(split, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT).apply {
@@ -319,6 +357,7 @@ class ReceiverActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (calendarOpen) calendar?.close() else if (settings.isOpen) { if (!settings.back()) settings.close() } else if (drawer.isOpen) drawer.close() else if (recents.isOpen) recents.close() else if (phonePanel.isOpen) phonePanel.close()
+                else if (page?.back() == true) AppLog.i("ui", "back → one step in the music window")
                 // En oversikt i musikkvinduet (Favorites, Songs) lukkes først, ett steg om gangen (eier 22. desember)
                 else if (split.visibility == View.VISIBLE && (0 until split.childCount).any { (split.getChildAt(it) as? PaneView)?.back() == true }) AppLog.i("ui", "back → one step in the music window")
                 // Ingenting oppå, og kartet/musikken vises: tilbake til hjemmeskjermen (Meny som Tilbake, eier 20. desember)
@@ -368,6 +407,8 @@ class ReceiverActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        started = true
+        if (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > 10_000) page?.visible(true)
         Perf.step("start (light, sound waves, listeners)")
     }
 
@@ -457,7 +498,7 @@ class ReceiverActivity : AppCompatActivity() {
         panes.forEach { t ->
             split.addView(PaneView(this, t) { pane, newType ->
                 val idx = split.indexOfChild(pane)
-                if (idx >= 0) { panes[idx] = newType; pane.show(newType); saveState() }
+                if (idx >= 0) { panes[idx] = newType; if (onlyMusic) { saveState(); showSplit() } else { pane.show(newType); saveState() } }
             })
         }
         split.setWeights(weights ?: defaultWeights(panes.size))
@@ -466,7 +507,7 @@ class ReceiverActivity : AppCompatActivity() {
     }
 
     private fun setLayout(list: List<PaneType>) {
-        panes.clear(); panes.addAll(list); rebuild(); showSplit()
+        panes.clear(); panes.addAll(list); if (onlyMusic) saveState() else rebuild(); showSplit()
     }
 
     /** Meny og paneler i delt visning får coverets farger, og coveret synes gjennom. */
@@ -492,6 +533,7 @@ class ReceiverActivity : AppCompatActivity() {
     /** Hva som vises nå, med vanlige ord (til loggen når noe hakker). Kan leses fra andre tråder. */
     private fun uiState(): String = runCatching {
         val base = if (::home.isInitialized && home.visibility == View.VISIBLE) "home"
+            else if (page != null) "music page ${page?.view}"
             else "split view " + panes.toList().joinToString("+") { it.name.lowercase() }
         val open = listOfNotNull(
             "settings".takeIf { ::settings.isInitialized && settings.isOpen },
@@ -509,6 +551,7 @@ class ReceiverActivity : AppCompatActivity() {
     }
 
     private fun showHome() {
+        closePage()
         home.visibility = View.VISIBLE
         // Panelene fjernes helt mens hjemmeskjermen vises
         if (split.childCount > 0) { lastWeights = split.weights.copyOf(); split.removeAllViews() }
@@ -518,7 +561,17 @@ class ReceiverActivity : AppCompatActivity() {
         logUi()
     }
 
+    /** Det som er åpnet fra hjemmeskjermen: musikksiden når det bare er musikk, ellers delt visning med menylinja. */
     private fun showSplit() {
+        if (onlyMusic) {
+            if (split.childCount > 0) { lastWeights = null; split.removeAllViews() }
+            split.visibility = View.GONE; rail.visibility = View.GONE; home.visibility = View.GONE
+            openPage()
+            prefs().edit().putString("mode", "split").apply()
+            logUi()
+            return
+        }
+        closePage()
         if (split.childCount == 0) rebuild(lastWeights?.takeIf { it.size == panes.size })
         home.visibility = View.GONE
         split.visibility = View.VISIBLE
@@ -670,7 +723,7 @@ class ReceiverActivity : AppCompatActivity() {
     private fun setCount(n: Int) {
         while (panes.size < n) panes += PaneType.entries.firstOrNull { it !in panes } ?: PaneType.APPS
         while (panes.size > n) panes.removeAt(panes.lastIndex)
-        rebuild(); showSplit()
+        if (onlyMusic) saveState() else rebuild(); showSplit()
     }
 
     // ------------------------------------------------------------- innstillinger
