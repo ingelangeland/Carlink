@@ -22,8 +22,8 @@ På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-ma
 Bestått: bremsen, svart inn i R, magneten («liker den»), to trykk, bilstart, turoppsummeringen. To ting rettes før utgivelse:
 - ☑ `noe-er-feil` (b8b5899): hold på Legg på skjer av seg selv etter 650 ms. Lest og tatt inn i `bil-3120` lokalt, ikke prøvd i bilen.
 - ☑ `etter-rygging` (945d177): sikringen venter mens foten står på bremsen. Avspilling 20.–27. des.: unødvendig kamera 5 → 0. Lest og tatt inn. **Eieren godtok ulempen 27. des.:** faller R-meldingen bort med foten på bremsen, kommer kameraet etter ca. 2–4 s (før 1,8 s), i verste fall 8 s.
-Begge ligger i `bil-3120` 67c9a25. Bygges som `samlet4`, så full test (startes bare hvis PC-en er grønn).
-Turnus-chatten (`local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`) lager deling av rotasjonen til 3.13.0; ingen utgivelse uten eierens ja.
+Begge ligger i `bil-3120` 67c9a25. `bilokt-resultat/CarLink-beta-samlet4.apk`: 455 tester, lint 0. Full test 52100377169 går.
+Turnus-chatten (`local_584d96a8-da6d-4c4c-839c-b42f0b1fe67d`) har laget deling av rotasjonen til 3.13.0 (6c4132a, lest, lokalt); ingen utgivelse uten eierens ja.
 Så: les, slå sammen, bygg, én full test, kort bil-prøve av de to, eierens ja, VERSION 3.12.0, gi ut.
 Når 3.12.0 er ute: bytt CLAUDE.md med `bilokt-resultat/forslag/CLAUDE-kortere.md` (4.8, eierens ja 27. des.). Er CLAUDE.md endret imens, tas endringen med.
 
