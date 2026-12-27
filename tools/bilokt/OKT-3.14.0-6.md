@@ -1,6 +1,6 @@
 # Bil-økt 6 for 3.14.0: `3.14.0-beta-samlet7`
 
-Bygg: `bil-3140` daebb96, `bilokt-resultat/CarLink-beta-samlet7.apk`. På skjermen fra før: `samlet5`. Veien tilbake: `CarLink-3.13.0-publisert.apk` med `install -r -d`.
+Bygg: `bil-3140` daebb96, `bilokt-resultat/CarLink-beta-samlet7.apk` (f4b7f04c…, 576 tester 0 feil, lint 0 feil, versionCode 434). På skjermen fra før: `samlet5`. Veien tilbake: `CarLink-3.13.0-publisert.apk` med `install -r -d`.
 Bare det som er endret siden `samlet5`, prøves: rygging (2.65), svingpila (2.67) og størrelsesknappene (2.68).
 
 ## Før (fra PC-en)
