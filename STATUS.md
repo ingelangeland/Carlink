@@ -23,7 +23,7 @@ Bestått: bremsen, svart inn i R, magneten («liker den»), to trykk, bilstart, 
 - `noe-er-feil` (`bil-leggpaa-2`): hold på Legg på skjer av seg selv etter 650 ms. Bare HangUpWheel.
 - `etter-rygging` (`bil-sikring`): sikringen hentet kameraet uten grunn da signalet hang 4,8 s. Har JoyMouseService nå.
 Så: les, slå sammen, bygg, én full test, kort bil-prøve av de to, eierens ja, VERSION 3.12.0, gi ut.
-Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
+Når 3.12.0 er ute: bytt CLAUDE.md med `bilokt-resultat/forslag/CLAUDE-kortere.md` (4.8, eierens ja 27. des.). Er CLAUDE.md endret imens, tas endringen med.
 
 ## Venter på eieren
 - Oppdatere skjerm og telefon til 3.11.1, og sende en logg etter en vanlig tur.
