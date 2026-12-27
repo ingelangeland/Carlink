@@ -27,8 +27,9 @@ import no.carlink.label as plainLabel
  * toner ut mot skjermen (samme stil som dørvarselet). Mens det ringer blir resten av skjermen mørkere. Ikke demping under rygging.
  */
 @Suppress("UNUSED_PARAMETER")
-class CallWindow(service: Context, private val wm: WindowManager, layer: () -> FrameLayout? = { null }) {
-    private val ctx = UiScale.wrap(service)
+class CallWindow(private val service: Context, private val wm: WindowManager, layer: () -> FrameLayout? = { null }) {
+    /** Tekststørrelsen leses på nytt hver gang vinduet bygges. */
+    private var ctx = UiScale.wrap(service)
     /** Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.) */
     private var sr = CarLook.showroom(ctx)
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
@@ -54,6 +55,7 @@ class CallWindow(service: Context, private val wm: WindowManager, layer: () -> F
         if (hiddenFor == call.state) return false
         // Alt framme: bytt bare innholdet, så vinduet ikke blinker når mer info kommer eller du svarer
         view?.let { box -> fill(box, call); resize(box); updateShade(); return false }
+        ctx = UiScale.fresh(service, ctx)
         sr = CarLook.showroom(ctx)
         val box = LinearLayout(ctx).apply {
             if (sr) ShowroomWindow.open(this)

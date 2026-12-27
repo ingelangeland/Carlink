@@ -20,8 +20,9 @@ import no.carlink.label as plainLabel
  * at resten av skjermen dempes – den er ikke like viktig som en samtale. Bort av seg selv etter noen sekunder.
  * «Open» åpner lista over notifikasjoner (en melding: selve samtalen), «Dismiss» fjerner den. Innholdet skrives aldri i loggen.
  */
-class NotifWindow(service: Context, private val wm: WindowManager) {
-    private val ctx = UiScale.wrap(service)
+class NotifWindow(private val service: Context, private val wm: WindowManager) {
+    /** Tekststørrelsen leses på nytt hver gang vinduet bygges. */
+    private var ctx = UiScale.wrap(service)
     /** Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.) */
     private var sr = CarLook.showroom(ctx)
     private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
@@ -42,6 +43,7 @@ class NotifWindow(service: Context, private val wm: WindowManager) {
         shown = n
         main.removeCallbacks(hideLater); main.postDelayed(hideLater, STAY)
         view?.let { box -> fill(box, n); lp?.let { p -> p.width = measure(box); runCatching { wm.updateViewLayout(box, p) } }; return false }
+        ctx = UiScale.fresh(service, ctx)
         sr = CarLook.showroom(ctx)
         val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp); if (sr) ShowroomWindow.open(this) }
         fill(box, n)
