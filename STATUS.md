@@ -15,7 +15,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - Musikksiden med Maps (2.26): **prøvd i bilen 27. des.**: grunnlaget virker, fem ting må løses (`tools/bilokt/OKT-3.14.0.md`). **Eieren sa ja til å bygge siden;** `kartvindu` har fått START (gren `bil-musikk-kart` fra defbaea). Avventer rapport. Med i bygget (eier 27. des.): ved bilstart kommer kartvisningen tilbake hvis den sto framme ved bil av, ellers hjemmeskjermen; vanlig Maps skal ikke vises, bare CarLinks kartside.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
   - Rulleknappene i kalenderen (2.58): ønsket av eieren 27. des., ikke startet. START til `showroom-1-meny` når `kartvindu` har levert.
-  - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren må si hva som ikke virker.
+  - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
 ## Deretter
