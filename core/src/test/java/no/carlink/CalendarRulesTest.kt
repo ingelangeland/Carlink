@@ -104,6 +104,11 @@ class CalendarRulesTest {
         assertEquals("00:00", on(moment, d(2027, 5, 3))!!.time)
     }
 
+    /** Svaret slik Android gir det: null, 0 = ikke noe, 1 = ja, 2 = nei, 3 = ikke svart, 4 = kanskje. */
+    @Test fun onlyDeclinedIsLeftOut() {
+        assertEquals(listOf(null, 0, 1, 3, 4), listOf(null, 0, 1, 2, 3, 4).filter { CalendarRead.shown(it) })
+    }
+
     @Test fun orderOnADayAndOnlyWhatIsAskedFor() {
         val l = listOf(CalendarRead.appointment("b", "", ms("2027-05-03T14:00"), ms("2027-05-03T15:00"), false), CalendarRead.appointment("a", "", ms("2027-05-03T09:00"), ms("2027-05-03T10:00"), false),
             CalendarRead.appointment("c", "", ms("2027-05-02T00:00", "UTC"), ms("2027-05-05T00:00", "UTC"), true))

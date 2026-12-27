@@ -36,6 +36,8 @@ object PhoneCalendar {
         @Volatile private var ended = false
         private var sentCal = ""
         private var sentShift = ""
+        /** Avslåtte avtaler som ble utelatt i siste lesing (bare til loggen). */
+        private var declined = 0
         private val pace = CalendarPace()
         private val calLater = Runnable { pace.done(); calendar() }
         private val shiftLater = Runnable { shift() }
@@ -76,10 +78,10 @@ object PhoneCalendar {
             val o = CalendarMessages.appointments(a); val text = o.toString()
             if (text == sentCal || !send(o)) return
             sentCal = text
-            AppLog.i("calendar", if (a.access) "${a.list.size} appointments sent, read in $ms ms" else "no access to the calendar – nothing to send")
+            AppLog.i("calendar", if (a.access) "${a.list.size} appointments sent, $declined declined left out, read in $ms ms" else "no access to the calendar – nothing to send")
         }
 
-        /** Bare kalenderne som er slått på i telefonens kalender. */
+        /** Bare kalenderne som er slått på i telefonens kalender, uten det eieren har takket nei til. */
         private fun read(): Appointments {
             val today = CalendarRules.dayOf(System.currentTimeMillis(), TimeZone.getDefault())
             val first = CalendarSpan.first(today); var last = CalendarSpan.last(today)
@@ -88,10 +90,11 @@ object PhoneCalendar {
                 ContentUris.appendId(it, (first - 1) * CalendarRules.DAY_MS); ContentUris.appendId(it, (last + 2) * CalendarRules.DAY_MS)
             }.build()
             val cols = arrayOf(CalendarContract.Instances.TITLE, CalendarContract.Instances.EVENT_LOCATION, CalendarContract.Instances.BEGIN,
-                CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY)
-            val list = ArrayList<Appointment>()
+                CalendarContract.Instances.END, CalendarContract.Instances.ALL_DAY, CalendarContract.Instances.SELF_ATTENDEE_STATUS)
+            val list = ArrayList<Appointment>(); declined = 0
             ctx.contentResolver.query(uri, cols, "${CalendarContract.Instances.VISIBLE} = 1", null, "${CalendarContract.Instances.BEGIN} ASC")?.use { c ->
                 while (c.moveToNext()) {
+                    if (!CalendarRead.shown(if (c.isNull(5)) null else c.getInt(5))) { declined++; continue }
                     val a = CalendarRead.appointment(c.getString(0), c.getString(1), c.getLong(2), c.getLong(3), c.getInt(4) == 1)
                     if (list.size == CalendarSpan.MOST) {
                         last = minOf(last, CalendarRead.firstDay(a, TimeZone.getDefault()) - 1); break

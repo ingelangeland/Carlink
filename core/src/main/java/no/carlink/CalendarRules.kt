@@ -170,6 +170,11 @@ class CalendarPace {
 
 /** Det telefonens kalender svarer, som en avtale. */
 object CalendarRead {
+    /** CalendarContract.Attendees.ATTENDEE_STATUS_DECLINED */
+    private const val DECLINED = 2
+    /** Eierens eget svar på innbydelsen: bare det som er avslått, utelates. Ikke svart, kanskje, ja og ukjent (null) vises. */
+    fun shown(answer: Int?) = answer != DECLINED
+
     /** Android oppgir heldagsavtaler fra midnatt til midnatt i UTC, med slutten på dagen etter. */
     fun appointment(title: String?, place: String?, begin: Long, end: Long, allDay: Boolean): Appointment {
         val from = if (allDay) Math.floorDiv(begin, CalendarRules.DAY_MS) else begin
