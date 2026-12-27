@@ -10,7 +10,8 @@ import kotlin.math.hypot
 class MonthSwipe {
     private var x0 = 0f; private var y0 = 0f
     private var spent = true
-    private var last = 0; private var lastAt = 0L
+    /** Forrige skift, når forrige sveip kom, og hvor mange skift samme vei på rad. */
+    private var last = 0; private var lastAt = 0L; private var seenAt = 0L; private var row = 0
 
     fun down(x: Float, y: Float) { x0 = x; y0 = y; spent = false }
 
@@ -25,9 +26,11 @@ class MonthSwipe {
         spent = true
         if (abs(dy) < STEEP * abs(dx)) return 0
         val by = if (dy < 0) 1 else -1
-        // Den andre veien gjelder med en gang: slik rettes det når den gikk én for langt
-        if (by == last && now - lastAt < GAP_MS) return 0
-        last = by; lastAt = now
+        // Den andre veien gjelder med en gang: slik rettes det når den gikk én for langt. Også et sveip som avvises, holder rekken i live
+        if (by != last || now - seenAt >= PAUSE_MS) row = 0
+        seenAt = now
+        if (row > 0 && now - lastAt < (if (row < QUICK) QUICK_MS else CALM_MS)) return 0
+        last = by; lastAt = now; row++
         return by
     }
 
@@ -36,10 +39,12 @@ class MonthSwipe {
         const val FAR = 0.05f
         /** Så mye mer loddrett enn vannrett. */
         const val STEEP = 2f
-        /**
-         * Minst så lenge mellom to skift samme vei. Holdes rulleknappen, kommer sveipene stadig tettere, til slutt hvert 0,23 s: da slipper annethvert
-         * gjennom, og måneden står i nesten et halvt sekund, så det går an å slippe på den riktige. Trykk med 0,3 s mellom gir hver sin måned.
-         */
-        const val GAP_MS = 300L
+        /** Raske trykk kommer fra ScrollQueue som et sveip hvert 0,23 s. De første skiftene på rad godtas så tett, så ingen av dem går tapt. */
+        const val QUICK = 6
+        const val QUICK_MS = 200L
+        /** Deretter er knappen trolig holdt: annethvert sveip slipper gjennom, så det går an å slippe på den riktige måneden. */
+        const val CALM_MS = 450L
+        /** Så lenge uten sveip er en ny rekke. Et hold gir sveip hvert 0,23–0,32 s, så rekken varer hele holdet; rolige trykk begynner alltid på nytt. */
+        const val PAUSE_MS = 350L
     }
 }
