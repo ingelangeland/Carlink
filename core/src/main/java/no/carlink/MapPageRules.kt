@@ -82,8 +82,8 @@ object MapDoor {
     fun page(supported: Boolean, failedAgoMs: Long?): Boolean = supported && (failedAgoMs == null || failedAgoMs >= RETRY_MS)
     /** Hvilken visning? Et sted fra telefonen kommer i den som står framme, hvis den har kart. Ellers bare kart. */
     fun view(standing: MusicView?, link: Boolean): MusicView = if (link && standing?.hasMap == true) standing else MusicView.MAP
-    /** Kom ikke kartet i gang: skal vanlig Maps åpnes? Bare når det var kartet du ba om ([asked], ikke coveret), og CarLink fortsatt vises. */
-    fun normalInstead(asked: Boolean, showing: Boolean): Boolean = asked && showing
+    /** Kom ikke kartet i gang: skal vanlig Maps åpnes? Bare når det var kartet du ba om ([asked], ikke coveret eller bilstarten), CarLink vises, og siden fortsatt er den som står framme ([current]). */
+    fun normalInstead(asked: Boolean, showing: Boolean, current: Boolean): Boolean = asked && showing && current
     const val RETRY_MS = 60_000L
 }
 

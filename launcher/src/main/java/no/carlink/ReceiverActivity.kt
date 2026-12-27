@@ -84,17 +84,18 @@ class ReceiverActivity : AppCompatActivity() {
         if (!::home.isInitialized) return false
         val go = {
             drawer.close(immediate = true); recents.close(immediate = true); settings.close(immediate = true); phonePanel.close(immediate = true); calendar?.close(immediate = true)
-            showMap(MapDoor.view(page?.view, link))
+            showMap(MapDoor.view(page?.view, link), asked = true)
             if (!Hub.parked.value) page?.carOn()
             if (link) page?.openLink()
         }
         if (Reversing.known) Reversing.whenNot("the map page", { !isFinishing }, go) else go()
         return true
     }
-    private fun showMap(v: MusicView) {
+    /** [asked]: eieren ba om kartet nå. Ellers er det visningen som sto der før: da er vanlig Maps aldri reserven. */
+    private fun showMap(v: MusicView, asked: Boolean = false) {
         if (split.childCount > 0) { lastWeights = split.weights.copyOf(); split.removeAllViews() }
         split.visibility = View.GONE; rail.visibility = View.GONE; home.visibility = View.GONE
-        mapAsked = true
+        mapAsked = asked
         openPage(v); page?.go(v)
         prefs().edit().putString("mode", "map").putString(MAP_SHOWN, v.name).apply()
         logUi()
@@ -102,21 +103,24 @@ class ReceiverActivity : AppCompatActivity() {
 
     private fun openPage(start: MusicView? = null) {
         if (page != null) return
+        var made: MusicPage? = null
         val p = MusicPage(this, start, { showHome(); AppLog.i("ui", "Google Maps was left → home screen") }, {
-            val l = MapLink.linkForField; MapLink.linkForField = null
-            if (MapDoor.normalInstead(mapAsked, started)) {
+            // Under oppbyggingen er siden ikke satt ennå: da er det denne
+            val current = page == null && made == null || page === made
+            val l = MapLink.linkForField; if (current) MapLink.linkForField = null
+            if (MapDoor.normalInstead(mapAsked, started, current)) {
                 AppLog.w("map", "the map page did not start the map – normal Google Maps instead")
                 Launch.normal(this, l)
             }
         }, { v -> if (prefs().getString("mode", "") == "map") prefs().edit().putString(MAP_SHOWN, v.name).apply(); mapBars(); logUi() })
-        page = p; mapBars()
+        page = p; made = p; mapBars()
         if (Hub.parked.value) p.carOff()
         stack.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         // Rett etter en ny start av CarLink: hjemmeskjermen, musa og telefonen først, så kartet
         if (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > 10_000) p.visible(started)
         else p.postDelayed({ if (page === p) p.visible(started) }, 4000)
     }
-    private fun closePage() { page?.let { page = null; stack.removeView(it); mapBars() } }
+    private fun closePage() { page?.let { page = null; mapAsked = false; it.end(); stack.removeView(it); mapBars() } }
 
     /** Visningen på kartsiden, null når den ikke er åpen. */
     val pageShows get() = page?.view

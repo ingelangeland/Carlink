@@ -109,6 +109,8 @@ class MusicPage(private val act: Activity, start: MusicView?, private val leave:
     fun visible(on: Boolean) = field.visible(on)
     fun carlinkFocus(on: Boolean) = field.carlinkFocus(on)
     fun backSent() = field.backSent()
+    /** Siden lukkes. */
+    fun end() = field.end()
     fun carOff() = field.carOff()
     fun carOn() = field.carOn()
 

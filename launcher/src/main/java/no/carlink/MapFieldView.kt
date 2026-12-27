@@ -221,6 +221,15 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        end()
+    }
+
+    /**
+     * Siden lukkes. Kalles alltid av den som lukker: lukkes siden før den er festet til vinduet, kommer onDetachedFromWindow aldri, og et felt som var glemt, åpnet
+     * vanlig Maps 12 s senere (27. desember 18:22:49). Trygt å kalle flere ganger.
+     */
+    fun end() {
+        wanted = false
         run(life.page(false, now()))
         main.removeCallbacksAndMessages(null)
         act.window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)

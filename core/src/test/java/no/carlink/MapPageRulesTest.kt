@@ -78,8 +78,15 @@ class MapPageRulesTest {
         assertEquals("Maps-knappen", MusicView.MAP, MapDoor.view(MusicView.EQUAL, false))
     }
     @Test fun neverWithoutAMap() {
-        assertTrue(MapDoor.normalInstead(asked = true, showing = true))
-        assertFalse("musikken fra coveret", MapDoor.normalInstead(asked = false, showing = true)); assertFalse("bak kameraet", MapDoor.normalInstead(asked = true, showing = false))
+        assertTrue(MapDoor.normalInstead(asked = true, showing = true, current = true))
+        assertFalse("musikken fra coveret, eller bilstarten", MapDoor.normalInstead(asked = false, showing = true, current = true))
+        assertFalse("bak kameraet", MapDoor.normalInstead(asked = true, showing = false, current = true))
+        assertFalse("en side som er lukket (27. desember 18:22:49)", MapDoor.normalInstead(asked = true, showing = true, current = false))
+    }
+    @Test fun aClosedPageNeverGivesUpLater() {
+        val l = MapLife(); l.page(true, 0); assertEquals(MapLife.Do.OPEN, l.visible(true, 0))
+        assertEquals(MapLife.Do.CLOSE, l.page(false, 60)); assertEquals("en gang til gjør ingenting", MapLife.Do.NOTHING, l.page(false, 61))
+        assertFalse(l.giveUp(false, MapLife.START_MS + 100))
     }
 
     // ---- to kopier av siden (27. desember 17:07:03)
