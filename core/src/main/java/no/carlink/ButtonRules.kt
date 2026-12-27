@@ -42,3 +42,38 @@ class MenuInReverse {
     /** Skal det knappen er satt til, stoppes nå? */
     fun blocks(reversing: Boolean): Boolean = pressed || reversing
 }
+
+/**
+ * Hvor lenge en knapp er inne: kort trykk eller hold (bilens «holdes»-signal, eller inne i over [HOLD_MS] uten det). Ett trykk om gangen: slippet
+ * avslutter det. Bilens melding om trykket kan falle bort (26. desember 2026 16:58:32, 27. desember 13:01:00). Et slipp uten trykk er da et kort
+ * trykk, aldri hold: knappen må ha vært inne, og et hold melder bilen selv etter 0,8–1,0 s (42 av 43 hold i loggene).
+ */
+class ButtonPress {
+    enum class Up { SHORT, HOLD, /** Holdet er alt utført. */ DONE }
+    private var downAt = -1L
+    private var holdDone = false
+    /** Bilen meldte «holdes» i dette trykket. */
+    var holdSeen = false; private set
+    var heldMs = 0L; private set
+    /** Er trykket meldt og ikke sluppet? */
+    val down get() = downAt >= 0 || holdDone
+
+    fun press(now: Long) { downAt = now; holdDone = false; holdSeen = false; heldMs = 0L }
+    /** Bilens «holdes». true bare første gang: da skal holdet utføres. */
+    fun hold(now: Long): Boolean {
+        holdSeen = true; heldMs = if (downAt >= 0) now - downAt else 0L
+        return !holdDone.also { holdDone = true }
+    }
+    fun release(now: Long): Up {
+        val missed = !down
+        if (missed) holdSeen = false
+        if (!holdDone) heldMs = if (missed) 0L else now - downAt
+        val up = if (holdDone) Up.DONE else if (heldMs > HOLD_MS) Up.HOLD else Up.SHORT
+        forget()
+        return up
+    }
+    /** Trykket er over uten at slippet kom hit (det vekket den svarte skjermen). */
+    fun forget() { downAt = -1L; holdDone = false }
+
+    companion object { const val HOLD_MS = 650L }
+}

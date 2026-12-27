@@ -627,7 +627,7 @@ open class JoyMouseService : AccessibilityService() {
         Hub.userActiveAt = now
         when (code) {
             // På hovedtråden, som tidtakeren for ett/to trykk (kodegjennomgang 13. desember)
-            0x2a -> main.post { if (state == 1) recent.add(now, "Menu"); if (!wakePress(0x2a, state)) onMenu(state) }
+            0x2a -> main.post { if (state == 1) recent.add(now, "Menu"); if (!wakePress(0x2a, state)) onMenu(state) else if (state == 0) menuButton.forget() }
             0x32, 0x33 -> {
                 scrollKeyAt = now
                 if (state == 1) main.post { recent.add(now, if (code == 0x32) "scroll up" else "scroll down") }
@@ -637,7 +637,7 @@ open class JoyMouseService : AccessibilityService() {
             // Hjem: ett trykk, to trykk og hold – fritt valgt (Settings → Joystick → Car buttons)
             0x34 -> { homeKeyAt = now; main.post {
                 if (state == 1) { recent.add(now, "Home"); lightEnd("Home"); markWindow?.close(MarkSession.End.HOME) }
-                if (!wakePress(0x34, state)) { if (state == 1) { homeInReverse = reverseNow; homeInTail = flow.early && Reversing.camera; homeClosesWindows() }; homeButton.on(state) }
+                if (!wakePress(0x34, state)) { if (state == 1) { homeInReverse = reverseNow; homeInTail = flow.early && Reversing.camera; homeClosesWindows() }; homeButton.on(state) } else if (state == 0) homeButton.forget()
             } }
         }
     }

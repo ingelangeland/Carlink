@@ -34,22 +34,19 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
     private val inReverse = MenuInReverse()
     private val main get() = host.main
 
-    private var downAt = 0L
+    private val press = ButtonPress()
     /** Meny: dette trykket er Tilbake (bestemt da knappen ble trykket ned, ut fra hva som var fremme da). */
     private var asBack = false
     /** Når Meny sist var Tilbake (slippet). Et nytt trykk like etter er også Tilbake (ButtonRules.backAgain). */
     private var lastBackAt = 0L
-    private var longFired = false
-    private var holdSeen = false
     private var upAt = 0L
-    private var heldMs = 0L
     private var fromPkg: String? = null
     private val shortRun = Runnable { upAt = 0L; fire(short, "one press") }
 
     private fun fire(p: MenuButton.Press, how: String) {
         val svc = host.ctx
         val v = MenuButton.get(svc, p)
-        AppLog.i("joystick", "$name button: $how (held ${heldMs} ms, hold signal ${if (holdSeen) "yes" else "no"}) → ${MenuButton.label(svc, v)}")
+        AppLog.i("joystick", "$name button: $how (held ${press.heldMs} ms, hold signal ${if (press.holdSeen) "yes" else "no"}) → ${MenuButton.label(svc, v)}")
         if (backOutsideHome && inReverse.blocks(host.cameraStays())) { AppLog.i("joystick", "$name button: pressed in reverse – the camera stays, nothing is opened"); return }
         host.pressedIn(fromPkg)
         // Hjem med ett trykk = «Home screen» og vakten stopper ikke bilens eget Hjem: bilen har allerede
@@ -58,19 +55,28 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         host.run(v)
     }
 
+    /** Knappen går ned: hva er framme, og hva skal trykket bety? */
+    private fun begin(now: Long) {
+        if (backOutsideHome) inReverse.press(upAt == 0L, host.cameraStays())
+        if (upAt == 0L) fromPkg = host.front()
+        asBack = backOutsideHome && upAt == 0L && (ButtonRules.backAgain(lastBackAt, now) || host.menuIsBack(fromPkg))
+    }
+
+    /** Slippet ble brukt til noe annet (det vekket den svarte skjermen): trykket er over. */
+    fun forget() = press.forget()
+
     fun on(state: Int) {
         val now = SystemClock.elapsedRealtime()
         when (state) {
-            1 -> {
-                if (backOutsideHome) inReverse.press(upAt == 0L, host.cameraStays())
-                downAt = now; longFired = false; holdSeen = false; if (upAt == 0L) fromPkg = host.front()
-                asBack = backOutsideHome && upAt == 0L && (ButtonRules.backAgain(lastBackAt, now) || host.menuIsBack(fromPkg))
-            }
-            2 -> { holdSeen = true; heldMs = if (downAt > 0) now - downAt else 0; if (!longFired) { longFired = true; main.post { fire(long, "hold") } } }
+            1 -> { begin(now); press.press(now) }
+            2 -> { if (!press.down) begin(now); if (press.hold(now)) main.post { fire(long, "hold") } }
             0 -> {
-                heldMs = if (downAt > 0) now - downAt else 0
-                if (longFired) return
-                if (downAt > 0 && heldMs > 650) { main.post { fire(long, "hold") }; return }   // holdt inne uten eget signal
+                if (!press.down) { AppLog.i("joystick", "$name button: released, but the car never sent the press – counted as a short press"); begin(now) }
+                when (press.release(now)) {
+                    ButtonPress.Up.DONE -> return
+                    ButtonPress.Up.HOLD -> { main.post { fire(long, "hold") }; return }        // holdt inne uten eget signal
+                    ButtonPress.Up.SHORT -> Unit
+                }
                 // Utenfor hjemmeskjermen: Tilbake med en gang – ingen venting på et trykk til (hold virker som før)
                 if (asBack) { asBack = false; lastBackAt = now; val from = fromPkg; main.post {
                     if (host.cameraStays() && !host.windowOpen()) AppLog.i("joystick", "$name button: pressed in reverse – the camera stays, no Back") else host.menuBackNow(from)
