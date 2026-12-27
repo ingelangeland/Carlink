@@ -107,15 +107,15 @@ class ReceiverActivity : AppCompatActivity() {
                 AppLog.w("map", "the map page did not start the map – normal Google Maps instead")
                 Launch.normal(this, l)
             }
-        }, { v -> if (prefs().getString("mode", "") == "map") prefs().edit().putString(MAP_SHOWN, v.name).apply(); logUi() })
-        page = p
+        }, { v -> if (prefs().getString("mode", "") == "map") prefs().edit().putString(MAP_SHOWN, v.name).apply(); mapBars(); logUi() })
+        page = p; mapBars()
         if (Hub.parked.value) p.carOff()
         stack.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         // Rett etter en ny start av CarLink: hjemmeskjermen, musa og telefonen først, så kartet
         if (android.os.SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime() > 10_000) p.visible(started)
         else p.postDelayed({ if (page === p) p.visible(started) }, 4000)
     }
-    private fun closePage() { page?.let { page = null; stack.removeView(it) } }
+    private fun closePage() { page?.let { page = null; stack.removeView(it); mapBars() } }
 
     /** Visningen på kartsiden, null når den ikke er åpen. */
     val pageShows get() = page?.view
@@ -232,9 +232,16 @@ class ReceiverActivity : AppCompatActivity() {
 
     private val rehideBars = Runnable { applySystemBars() }
 
+    /** Med kart på siden kan Maps ha fokus, og da gjelder ikke CarLinks andre ønske om å skjule linja (27. desember). Dette flagget gjelder uansett. */
+    private fun mapBars() {
+        val f = android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN
+        if (page?.view?.hasMap == true && !prefs().getBoolean("showBars", false)) window.addFlags(f) else window.clearFlags(f)
+    }
+
     /** Skjuler status- og navigasjonslinja (valg under Settings → Screen). */
     @Suppress("DEPRECATION")
     private fun applySystemBars() {
+        mapBars()
         val show = prefs().getBoolean("showBars", false)
         val c = WindowInsetsControllerCompat(window, window.decorView)
         if (show) {
