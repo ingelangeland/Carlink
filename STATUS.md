@@ -14,7 +14,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 0. Korte ned CLAUDE.md (4.8): vis eieren hva som slås sammen før noe endres.
 1. **3.12.0:** svart inn i R (2.51, ferdig på PC, cc12a62 på `bil-rygging-3`, skal leses), Legg på-knappen: valg for to trykk og hold (2.45), magneten «lys, ikke dra» (1.17, `smart-magnet`), spillelister og tom kø, minne (2.6, 3.3) og animasjoner (2.7, 2.50), småfeil (2.28), oppsummering per tur (2.15).
 2. **3.13.0:** musikksiden med Maps (2.26, tegning låst) for seg selv. Eieren 27. des.: kalender ved trykk på klokka (2.52) skal også med. App-veksleren i ny stil i Classic, new menu (2.53): ja, til `showroom-1-meny` når 3.12.0 er satt sammen. Kalenderen: måned, avtaler og turnus; tegnet av `nytt-utseende` og vist eieren 27. des. (`bilokt-resultat/forslag/kalender/samlebilde-forslag-1.png` og `-2.png`), eieren valgte forslag 1. App-veksleren (2.53) og kalenderen (2.52) bygges av `showroom-1-meny` på `bil-kalender` fra 67c9a25.
-3. Deretter: bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
+3. Deretter: Meny virker normalt i Lexus-systemet (2.54, eieren 27. des.), musikken når Maps snakker (2.22), bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
