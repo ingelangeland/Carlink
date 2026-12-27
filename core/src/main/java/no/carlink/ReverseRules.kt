@@ -49,8 +49,8 @@ object ReverseRules {
  *  - inn i revers: kameraprogrammet, som før
  *  - ut: med en gang giret er ute av R (eier, 26. desember 2026, PLAN 2.41), når begge er sett «på» i denne ryggingen og signalet er kjent –
  *    uten det finnes ingen sikring. Ellers når kameraprogrammet sier det
- *  - sikring mot én feil girmelding (bilen sender bare én per skift): er signalet på [RESCUE_MS] etter turen tilbake ([overdue]), eller går det av
- *    og på, vises kameraet igjen. Høyst én gang per tur ut av R. Så går CarLink tilbake når signalet er av eller giret sier ute av R en gang til
+ *  - sikring mot en feil eller tapt girmelding: kan bilen være i R mens signalet er på ([overdue], [ReverseBeat]), eller går signalet av og på,
+ *    vises kameraet igjen. Høyst én gang per tur ut av R. Så går CarLink tilbake når signalet er av eller giret sier ute av R en gang til
  *  - tilbake i R (gir eller signal) før kameraprogrammet har sagt «ute»: kameraet åpnes med en gang
  *  - kameraprogrammet sier «ute» mens giret eller signalet sier R: kameraet står
  * Uten Android og uten tider ([overdue] kalles utenfra): bare rekkefølgen teller. Bare på skjermtråden.
@@ -76,6 +76,8 @@ class ReverseFlow {
     private var sawOn = false
     /** Tilbake på girets ord mens signalet ennå sier R: [overdue] skal spørres om [RESCUE_MS]. */
     var watch = false; private set
+    /** Giret har sagt «ute av R» to ganger etter hverandre. Bilen sender giret på nytt når bremsen endrer seg: da er den første bekreftet. */
+    var sure = false; private set
     /** Sikringen er brukt siden giret sist sa R. */
     private var rescued = false
     /** Kameraet står fordi sikringen hentet det: da trengs giret meldt en gang til (også uendret), eller signalet av. */
@@ -108,6 +110,7 @@ class ReverseFlow {
         gear = g
         if (g == CarFrames.GEAR_R) rescued = false
         else if (g != 0 && rescue) return back()                  // ute av R, meldt for andre gang
+        else if (g != 0 && !active && watch) sure = true
         return car(false)
     }
 
@@ -118,8 +121,15 @@ class ReverseFlow {
         return car(turnedOn)
     }
 
-    /** [RESCUE_MS] er gått siden CarLink kom tilbake på girets ord. Er signalet fortsatt på, var girmeldingen kanskje feil: kameraet fram. */
-    fun overdue(): Do = if (!active && watch && signal == true) reopen(true) else Do.NOTHING
+    /**
+     * Minst [RESCUE_MS] er gått siden CarLink kom tilbake på girets ord, og signalet er fortsatt på. Det kan henge (inntil 4,8 s): med foten på
+     * bremsen ([brake] true) venter vi til [LONGEST_MS]. Slippes den, sender bilen giret på nytt – R henter kameraet, noe annet er [sure].
+     */
+    fun overdue(brake: Boolean?, since: Long): Do =
+        if (!active && watch && signal == true && !sure && (brake != true || since >= LONGEST_MS)) reopen(true) else Do.NOTHING
+
+    /** [ReverseBeat] sier at bilen sender som i R. Gjelder også når giret er [sure]: en ny R-melding kan ha falt bort siden. */
+    fun beats(): Do = if (!active && watch && signal == true) reopen(true) else Do.NOTHING
 
     /** Ingen meldinger fra bilen lenger: girspaken og signalet kan ikke stoles på, og kameraprogrammet bestemmer alene. */
     fun carSilent(): Do {
@@ -133,7 +143,7 @@ class ReverseFlow {
 
     /** Tilbake til CarLink. Har kameraprogrammet ikke sagt «ute» ennå, er vi tidlig ute. */
     private fun back(): Do {
-        active = false; early = camera; watch = signal == true && !rescued
+        active = false; early = camera; watch = signal == true && !rescued; sure = false
         return if (early) Do.BACK_EARLY else Do.BACK
     }
 
@@ -160,8 +170,35 @@ class ReverseFlow {
     }
 
     companion object {
-        /** Signalet går av 0,2–1,1 s etter giret (33 skift 20.–26. desember 2026, ett på 4,0 s). */
+        /** Signalet går vanligvis av 0,2–1,5 s etter giret. */
         const val RESCUE_MS = 1500L
+        /** Signalet har hengt inntil 4,8 s med bilen i P (27. desember 2026 11:49:34). Mer enn 8 s er ukjent: da er kameraet tryggest. */
+        const val LONGEST_MS = 8000L
+        /** Så ofte spørres [overdue] etter [RESCUE_MS]. */
+        const val AGAIN_MS = 500L
+    }
+}
+
+/**
+ * Er bilen i R selv om giret sier noe annet? I R sender den rattvinkelen minst hvert 2,14 s, også når rattet står stille; ellers bare når rattet
+ * flyttes og hvert 17. s. Etter turen ut av R kom det høyst to til, innen 0,44 s, og siden ingen rekke (45 av 45 skift, også når signalet hang).
+ */
+class ReverseBeat {
+    private var leftAt = 0L
+    private var from = -1L
+    private var last = -1L
+    fun left(now: Long) { leftAt = now; from = -1L }
+    /** En melding om rattvinkelen. true når det er en rekke av dem: minst [SPAN_MS] uten opphold. */
+    fun beat(now: Long): Boolean {
+        if (now - leftAt < SETTLE_MS) return false
+        if (from < 0 || now - last > GAP_MS) from = now
+        last = now
+        return now - from >= SPAN_MS
+    }
+    companion object {
+        const val SETTLE_MS = 500L
+        const val GAP_MS = 2300L
+        const val SPAN_MS = 1000L
     }
 }
 

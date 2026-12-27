@@ -78,8 +78,10 @@ object CarFrames {
     /** 51 08 ?? XX: girspaken. 0 = ikke en slik melding (eller en ukjent stilling). */
     fun gear(b: IntArray): Int = if (b[0] == 0x51 && b[1] == 8 && (b[3] == GEAR_P || b[3] == GEAR_R || b[3] == GEAR_N || b[3] == GEAR_D)) b[3] else 0
     fun gearName(g: Int): String = when (g) { GEAR_P -> "P"; GEAR_R -> "R"; GEAR_N -> "N"; GEAR_D -> "D"; else -> "?" }
-    /** 51 08 ?? ?? ?? ?? XX: bit 0 er trolig bremsepedalen (på i alle 35 skift ut av P 20.–26. desember 2026; ikke bekreftet). null = ikke en slik melding. */
+    /** 51 08 ?? ?? ?? ?? XX: bit 0 er bremsepedalen (bekreftet i bilen 27. desember 2026). null = ikke en slik melding. */
     fun brake(b: IntArray): Boolean? = if (b[0] == 0x51 && b[1] == 8 && b.size >= 7 && b[6] >= 0) b[6] and 1 != 0 else null
+    /** 24 02 XX: rattvinkelen til ryggelinjene. Kommer når rattet flyttes, og i R uansett minst hvert 2,14 s (45 av 45 rygginger 20.–27. desember 2026). */
+    fun steering(b: IntArray): Boolean = b[0] == 0x24 && b[1] == 2
     /** 0a 04 XX: bilens eget reverssignal er 0x40 i XX (e0 = revers, a0 = ikke). null = ikke en slik melding. */
     fun reverseSignal(b: IntArray): Boolean? = if (b[0] == 0x0a && b[1] == 4 && b[2] >= 0) b[2] and 0x40 != 0 else null
 }

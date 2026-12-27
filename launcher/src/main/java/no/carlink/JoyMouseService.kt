@@ -839,8 +839,10 @@ open class JoyMouseService : AccessibilityService() {
     // Siste gir og reverssignal på lesetråden: bare endringer sendes til skjermtråden
     private var lastGear = 0
     private var lastSignal: Boolean? = null
-    /** Sikringen viser kameraet: da skal også et uendret gir (det gjentas hvert 17. sekund) til skjermtråden. */
+    /** Sikringen passer på eller viser kameraet: da skal også et uendret gir (sendes når bremsen endres og hvert 17. sekund) til skjermtråden. */
     @Volatile private var gearRepeats = false
+    /** Bremsepedalen i siste melding. null = ukjent. */
+    @Volatile private var brake: Boolean? = null
 
     /** Ett trykk på Hjem i bilens eget bilde. Kameraet dekkes aldri: rygges det fortsatt, huskes trykket. */
     private fun homeWhileReversing() {
@@ -888,8 +890,23 @@ open class JoyMouseService : AccessibilityService() {
         reverseDo(flow.signal(if (late && !on) null else on), "the reverse signal")
     }
 
-    /** Sikringen mot én feil girmelding (PLAN 2.41): er reverssignalet fortsatt på 1,5 s etter turen tilbake, vises kameraet igjen. */
-    private val gearWrong = Runnable { if (started && !Hub.parked.value) reverseDo(flow.overdue(), "the check after ${ReverseFlow.RESCUE_MS} ms") }
+    /** Sikringen mot en feil eller tapt girmelding: er reverssignalet fortsatt på etter turen tilbake, og kan bilen være i R, vises kameraet igjen. */
+    private val gearWrong = object : Runnable {
+        override fun run() {
+            if (!started || Hub.parked.value || !flow.watch || flow.active || flow.sure) return
+            val since = SystemClock.elapsedRealtime() - gearLeftAt
+            val on = brake
+            val d = flow.overdue(on, since)
+            if (d == ReverseFlow.Do.NOTHING) main.postDelayed(this, ReverseFlow.AGAIN_MS)
+            else reverseDo(d, "the check after $since ms, brake ${if (on == null) "unknown" else if (on) "on" else "off"}")
+        }
+    }
+    private var gearLeftAt = 0L
+    private val beat = ReverseBeat()
+    /** Rattvinkelen, mens sikringen passer på. */
+    private fun steeringSays(at: Long) {
+        if (flow.watch && !flow.active && beat.beat(at)) reverseDo(flow.beats(), "the steering messages the car sends in R")
+    }
 
     /** [by]: hva som utløste det, til loggen. */
     private fun reverseDo(d: ReverseFlow.Do, by: String = "the camera program") {
@@ -897,9 +914,12 @@ open class JoyMouseService : AccessibilityService() {
         if (d == ReverseFlow.Do.BEGIN || d == ReverseFlow.Do.REOPEN || d == ReverseFlow.Do.KEEP) backCover?.reverse()
         if (d == ReverseFlow.Do.BACK || d == ReverseFlow.Do.BACK_EARLY) cameraCover?.away("the car being out of reverse")
         Reversing.held = flow.held
-        gearRepeats = flow.rescue
+        gearRepeats = flow.rescue || flow.watch
         if (d != ReverseFlow.Do.NOTHING) main.removeCallbacks(gearWrong)
-        if (d != ReverseFlow.Do.NOTHING && flow.watch) main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
+        if (d != ReverseFlow.Do.NOTHING && flow.watch) {
+            gearLeftAt = SystemClock.elapsedRealtime(); beat.left(gearLeftAt)
+            main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
+        }
         when (d) {
             ReverseFlow.Do.NOTHING -> Unit
             ReverseFlow.Do.BEGIN -> reverseChanged(true)
@@ -1634,8 +1654,10 @@ open class JoyMouseService : AccessibilityService() {
     private val carState = Any()
     /** Girspaken og bilens reverssignal (lesetråden): bare endringer til skjermtråden. En sen «ute av R» regnes som ukjent til neste melding. */
     private fun carReverse(b: IntArray, late: Boolean) {
-        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val brake = CarFrames.brake(b)
-        if (g != 0 || r != null || brake != null) cameraCover?.car(g, r, brake, late)       // rett herfra, som [backCover] under
+        val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val foot = CarFrames.brake(b)
+        if (foot != null) brake = if (late) null else foot
+        if (g != 0 || r != null || foot != null) cameraCover?.car(g, r, foot, late)       // rett herfra, som [backCover] under
+        if (gearRepeats && CarFrames.steering(b)) { val now = SystemClock.elapsedRealtime(); main.post { if (started) steeringSays(now) } }
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
