@@ -26,7 +26,6 @@ På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
 - Ja eller nei til skjermens lydfilter (2.22): «ja til filteret».
-- Er det greit at kameraet kommer ca. 85 ms senere med kartsiden framme? Trengs før 3.14.0.
 - Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
 ## Må ikke glemmes
