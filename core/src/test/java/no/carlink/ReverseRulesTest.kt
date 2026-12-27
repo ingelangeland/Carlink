@@ -452,4 +452,19 @@ class ReverseRulesTest {
             assertTrue(b.show(true, out + gap)); assertTrue(b.expired(out + gap + CameraBlack.LIMIT_MS)); assertFalse(b.black)
         }
     }
+
+    // ---- vakten lever mens bilen er av
+    @Test fun carSwitchedOffInReverse() {
+        val g = GuardReverse()
+        assertTrue(g.say(true, 1_000)); assertFalse("meldt før", g.say(true, 1_100))
+        assertTrue(g.carOff(5_000)); assertFalse(g.on)
+        assertTrue("neste ekte R meldes", g.say(true, 900_000)); assertTrue(g.on)
+    }
+    @Test fun reverseAfterTheCarCameOnIsKept() {
+        val g = GuardReverse()
+        g.say(true, 1_000)
+        assertFalse("samme R meldt på nytt etter starten", g.say(true, 900_000))
+        assertFalse("beskjeden om at bilen ble slått av kom for sent", g.carOff(5_000)); assertTrue(g.on)
+        g.say(false, 901_000); assertFalse(g.carOff(902_000))
+    }
 }

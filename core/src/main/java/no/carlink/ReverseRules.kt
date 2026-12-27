@@ -357,3 +357,25 @@ class CameraBlack {
         const val PAUSE_MS = 5000L
     }
 }
+
+/**
+ * Vaktens siste ord om revers (StartGuard). Vakten lever nå videre mens bilen er av: slås bilen av i R, og kameraprogrammet aldri sier «ute», må ordet glemmes.
+ * Ellers regnes bilen som i R ved neste start, og neste ekte R blir borte.
+ */
+class GuardReverse {
+    var on = false; private set
+    private var at = 0L
+    /** Kameraprogrammet sier inn i eller ut av revers. true = skal meldes videre. «Ute» meldes alltid: vakten kan ha startet mens bilen alt sto i R. */
+    fun say(value: Boolean, now: Long): Boolean {
+        at = now
+        if (value && on) return false
+        on = value
+        return true
+    }
+    /** Bilen ble slått av senest [offAt]. Meldingen kan komme sent: en R etter det er en ny bilstart og beholdes. true = ordet ble glemt. */
+    fun carOff(offAt: Long): Boolean {
+        if (!on || at > offAt) return false
+        on = false
+        return true
+    }
+}

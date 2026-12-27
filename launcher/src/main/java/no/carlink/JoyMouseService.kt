@@ -415,6 +415,8 @@ open class JoyMouseService : AccessibilityService() {
             atStart.carOff()
             ReceiverActivity.shown?.get()?.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, light and phone search paused)")
+            // Bilens siste melding, ikke «nå»: dette kan kjøre idet skjermen våkner igjen
+            if (guardOk) tellGuard("REST ${bus.lastLineAt.takeIf { it > 0 } ?: SystemClock.elapsedRealtime()}\n")
             stop(); restGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
             markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget(); hangUpOpen.forget()
         } else {
@@ -598,6 +600,7 @@ open class JoyMouseService : AccessibilityService() {
                         if (l.contains("GUARD-FAIL")) { guardOk = false; AppLog.i("joystick", "start guard failed: $l") }
                         if (l.startsWith("MISSED-REVERSE")) { AppLog.i("joystick", "reversing during a call – showing the car's own picture"); main.post { openCarSystemNow() } }
                         if (l.startsWith("REVERSE")) { val on = l.trim().endsWith("1"); if (on) backCover?.reverse() else backCover?.out(); Reversing.known = on; main.post { cameraSays(on) } }
+                        if (l.startsWith("RESTED")) { Reversing.known = false; AppLog.i("app", "the car was switched off in reverse – forgotten until the next message") }
                         if (l.startsWith("OTHER-HOME")) {
                             AppLog.i("app", "the car screen's own home screen was stopped before it opened (${l.substringAfter("OTHER-HOME").trim()})")
                             main.post {

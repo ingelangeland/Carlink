@@ -34,16 +34,24 @@ object StartGuard {
     /** Bilskjermens egne hjemmeskjermer skal ikke åpne seg. Vakten lever bare mens CarLink gjør det, så de er fortsatt reserven. */
     @Volatile private var otherHome = false
     private val mapsAtStart = MapsAtStart()
+    private val reverseSaid = GuardReverse()
     @Volatile private var reversing = false
     @Volatile private var callBlockedAt = -1_000_000L
 
     /** Bilen går inn i eller ut av revers. Ble bildet stoppet like før meldingen kom, må det åpnes likevel. */
-    private fun reverse(on: Boolean) {
+    @Synchronized private fun reverse(on: Boolean) {
         // «Ut av revers» meldes alltid videre: vakten kan ha startet mens bilen alt sto i revers
-        if (on && reversing) return
+        if (!reverseSaid.say(on, SystemClock.elapsedRealtime())) return
         reversing = on
         println("REVERSE ${if (on) 1 else 0}")
         if (on && SystemClock.elapsedRealtime() - callBlockedAt < 4000) println("MISSED-REVERSE")
+    }
+
+    /** Bilen er av. CarLink får svaret i samme strøm som REVERSE, så en R som kommer etterpå, alltid gjelder. */
+    @Synchronized private fun carOff(offAt: Long) {
+        if (!reverseSaid.carOff(offAt)) return
+        reversing = false
+        println("RESTED")
     }
 
     @JvmStatic
@@ -93,6 +101,7 @@ object StartGuard {
         runCatching {
             System.`in`.bufferedReader().forEachLine { l ->
                 when {
+                    l.startsWith("REST ") -> l.substring(5).trim().toLongOrNull()?.let { carOff(it) }
                     l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
                     l.startsWith("MAPSBLOCK") -> mapsAtStart.pending(l.trim().endsWith("1"), SystemClock.elapsedRealtime())
                     l.startsWith("OTHERHOME") -> otherHome = l.trim().endsWith("1")
