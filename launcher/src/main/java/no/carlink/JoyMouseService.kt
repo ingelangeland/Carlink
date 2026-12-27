@@ -1965,6 +1965,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun judged(corrected: Boolean) {
         lastTapJudged = true
         val v = TapRules.verdict(buttonsKnown = lastTapNearest >= 0f, corrected)
+        TripCounts.tap(v == TapRules.Verdict.MISS)          // til turoppsummeringen (TripLog)
         if (TapRules.learns(v, lastTapLight)) learn?.tapResult(lastTapPkg, miss = v == TapRules.Verdict.MISS)
         if (corrected) log("LEARN $v in $lastTapPkg")
     }
