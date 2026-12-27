@@ -14,7 +14,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **3.14.0 startet 27. des. (eier: «start»). Avventer rapport fra tre chatter:**
   - Musikksiden med Maps (2.26): prøven er bygget og lest (`bil-kart-lab2` 812adf1), **klar for bilen: `tools/bilokt/OKT-3.14.0.md`**. Etterpå legges utgitte 3.13.0 på skjermen.
   - Musikken når Maps snakker (2.22): `raskere-oppstart` har levert: prøve av skjermens eget filter i bilen (setprop i minnet) krever eierens ja; beviset er sjekket.
-  - Forstørret under samtalevinduet (2.56): `smart-magnet`, `bil-under-vindu` fra cd16741.
+  - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
