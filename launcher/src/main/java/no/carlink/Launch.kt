@@ -64,17 +64,48 @@ object Launch {
         return null
     }
 
-    fun start(ctx: Context, i: Intent, mode: Mode = Mode.FULL, quiet: Boolean = false): Boolean = try {
-        if ((i.component?.packageName ?: i.`package`) == MAPS) MapLink.openingMaps()     // står Maps i feltet på musikksiden, gir det slipp først
+    fun start(ctx: Context, i: Intent, mode: Mode = Mode.FULL, quiet: Boolean = false, normal: Boolean = false): Boolean {
+    try {
+        if ((i.component?.packageName ?: i.`package`) == MAPS) {
+            if (i.resolveActivity(ctx.packageManager) == null) throw ActivityNotFoundException()
+            if (!normal && mapPage(ctx, "opened", i.data?.toString())) return true
+            MapLink.openingMaps()     // står Maps i feltet på kartsiden, gir det slipp først
+        }
         val opts = prepare(ctx, i, mode)
         ctx.startActivity(i, opts)
-        true
+        return true
     } catch (e: ActivityNotFoundException) {
         if (!quiet) Toast.makeText(ctx, "No app found that can open this", Toast.LENGTH_SHORT).show()
-        false
     } catch (e: SecurityException) {
         if (!quiet) Toast.makeText(ctx, "Not allowed: ${e.message}", Toast.LENGTH_SHORT).show()
-        false
+    }
+    return false
+    }
+
+    /**
+     * CarLinks kartside i stedet for Google Maps ([MapDoor]). false = kartet kan ikke vises der, og vanlig Maps må åpnes. [link]: sted eller rute.
+     * [from] kommer i loggen, [link] aldri.
+     */
+    fun mapPage(ctx: Context, from: String, link: String? = null): Boolean {
+        val failed = MapLink.failedAt?.let { android.os.SystemClock.elapsedRealtime() - it }
+        if (!MapDoor.page(MapFieldView.supported(ctx), failed)) {
+            AppLog.i("map", "$from: normal Google Maps (${if (failed != null) "the map page did not work ${failed / 1000} s ago" else "the map page is not possible here"})")
+            return false
+        }
+        AppLog.i("map", "$from: the map page${if (link != null) ", with a place from the phone" else ""}")
+        MapLink.linkForField = link
+        if (ReceiverActivity.front?.openMap(link != null) == true) return true
+        ctx.startActivity(Intent(ctx, ReceiverActivity::class.java).putExtra("show", if (link != null) "maplink" else "map")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        return true
+    }
+    /** Åpner [pkg] er Google Maps? Da kartsiden. For steder som selv starter appen som sto der før. */
+    fun mapPageFor(ctx: Context, pkg: String?, from: String): Boolean = pkg == MAPS && runCatching { mapPage(ctx, from) }.getOrDefault(false)
+
+    /** Vanlig Google Maps, bare når kartsiden ikke får det til. */
+    fun normal(ctx: Context, link: String?) {
+        val i = if (link == null) ctx.packageManager.getLaunchIntentForPackage(MAPS) ?: return else Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage(MAPS)
+        start(ctx, i, Mode.FULL, normal = true)
     }
 
     fun app(ctx: Context, cn: ComponentName, mode: Mode) {

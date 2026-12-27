@@ -39,6 +39,8 @@ class ReceiverActivity : AppCompatActivity() {
         /** CarLink når den er fremme på skjermen (ellers null). */
         @Volatile var front: ReceiverActivity? = null; private set
         /** Hjemmeskjermen, til å ta bilde av den (se JoyMouseService.openHidden). */
+        /** Visningen kartsiden sto i. */
+        const val MAP_SHOWN = "mapShown"
         @Volatile var shown: java.lang.ref.WeakReference<ReceiverActivity>? = null
         /** Utseendet ble byttet i Settings: åpne samme side når skjermen er bygget på nytt. */
         private var backToLook = false
@@ -59,9 +61,38 @@ class ReceiverActivity : AppCompatActivity() {
     private var started = false
     private val onlyMusic get() = panes.size == 1 && panes[0] == PaneType.MUSIC
 
-    private fun openPage() {
+    /** Kartsiden ble åpnet for kartets skyld, ikke fra coveret: kommer kartet ikke i gang, åpnes vanlig Google Maps. */
+    private var mapAsked = false
+
+    /** Kartsiden fram (Maps-knappen, et sted fra telefonen, appen som sto der før). Ryggekameraet dekkes aldri: da venter det. */
+    fun openMap(link: Boolean): Boolean {
+        if (!::home.isInitialized) return false
+        val go = {
+            drawer.close(immediate = true); recents.close(immediate = true); settings.close(immediate = true); phonePanel.close(immediate = true); calendar?.close(immediate = true)
+            showMap(MapDoor.view(page?.view, link))
+            if (link) page?.openLink()
+        }
+        if (Reversing.known) Reversing.whenNot("the map page", { !isFinishing }, go) else go()
+        return true
+    }
+    private fun showMap(v: MusicView) {
+        if (split.childCount > 0) { lastWeights = split.weights.copyOf(); split.removeAllViews() }
+        split.visibility = View.GONE; rail.visibility = View.GONE; home.visibility = View.GONE
+        mapAsked = true
+        openPage(v); page?.go(v)
+        prefs().edit().putString("mode", "map").putString(MAP_SHOWN, v.name).apply()
+        logUi()
+    }
+
+    private fun openPage(start: MusicView? = null) {
         if (page != null) return
-        val p = MusicPage(this) { showHome(); AppLog.i("ui", "Google Maps was left → home screen") }
+        val p = MusicPage(this, start, { showHome(); AppLog.i("ui", "Google Maps was left → home screen") }, {
+            val l = MapLink.linkForField; MapLink.linkForField = null
+            if (MapDoor.normalInstead(mapAsked, started)) {
+                AppLog.w("map", "the map page did not start the map – normal Google Maps instead")
+                Launch.normal(this, l)
+            }
+        }, { v -> if (prefs().getString("mode", "") == "map") prefs().edit().putString(MAP_SHOWN, v.name).apply(); logUi() })
         page = p
         if (Hub.parked.value) p.carOff()
         stack.addView(p, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
@@ -367,13 +398,14 @@ class ReceiverActivity : AppCompatActivity() {
 
         Perf.part("show") {
             loadState()
-            if (prefs().getString("mode", "home") == "home") showHome() else showSplit()
+            when (prefs().getString("mode", "home")) { "home" -> showHome(); "map" -> showMap(MusicView.read(prefs().getString(MAP_SHOWN, null))); else -> showSplit() }
         }
 
+        // Steder fra telefonen: også når en annen app ligger foran CarLink (før ble de borte da)
+        lifecycleScope.launch { Hub.navRequests.collect { Launch.navigate(this@ReceiverActivity, it) } }
+        lifecycleScope.launch { Hub.mapsLinks.collect { Launch.openMapsUrl(this@ReceiverActivity, it) } }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch { Hub.navRequests.collect { Launch.navigate(this@ReceiverActivity, it) } }
-                launch { Hub.mapsLinks.collect { Launch.openMapsUrl(this@ReceiverActivity, it) } }
                 launch { Ambient.theme.collect { applyChromeTheme(it) } }
                 launch {
                     combine(Hub.connected, Hub.status) { c, s -> c to s }.collect { (c, s) ->
@@ -566,6 +598,7 @@ class ReceiverActivity : AppCompatActivity() {
         if (onlyMusic) {
             if (split.childCount > 0) { lastWeights = null; split.removeAllViews() }
             split.visibility = View.GONE; rail.visibility = View.GONE; home.visibility = View.GONE
+            if (page == null) mapAsked = false
             openPage()
             prefs().edit().putString("mode", "split").apply()
             logUi()
@@ -698,6 +731,7 @@ class ReceiverActivity : AppCompatActivity() {
         if (show != "menu" && ::settings.isInitialized) settings.close(immediate = true)
         when (show) {
             "home", "nav" -> showHome()
+            "map", "maplink" -> openMap(show == "maplink")
             "split" -> setLayout(listOf(PaneType.MUSIC, PaneType.APPS))
             "music" -> setLayout(listOf(PaneType.MUSIC))
             "apps" -> setLayout(listOf(PaneType.APPS))

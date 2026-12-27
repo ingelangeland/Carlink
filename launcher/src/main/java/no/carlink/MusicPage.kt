@@ -32,17 +32,18 @@ import kotlin.math.sin
 /**
  * Musikksiden: Google Maps og musikken side om side, uten menylinja til venstre (eier, 23. desember 2026, PLAN 2.26). Alle mål er fra den låste tegningen
  * (musikk-knapper-6, 1920 x 720) og følger skjermens størrelse, ikke tekststørrelsen i Settings. [leave] = til hjemmeskjermen.
+ * [start]: visningen siden åpnes i, uten at eierens valg fra coveret endres. [broken]: kartet kom ikke i gang. [changed]: en annen visning.
  */
 @SuppressLint("ViewConstructor")
-class MusicPage(private val act: Activity, private val leave: () -> Unit) : FrameLayout(act) {
+class MusicPage(private val act: Activity, start: MusicView?, private val leave: () -> Unit, private val broken: () -> Unit, private val changed: (MusicView) -> Unit) : FrameLayout(act) {
     private val s = android.graphics.Point().let { @Suppress("DEPRECATION") act.windowManager.defaultDisplay.getRealSize(it); min(it.x / 1920f, it.y / 720f) }
     private fun px(v: Int) = (v * s + 0.5f).toInt()
 
-    private var chosen = MusicView.read(act.prefs().getString(MusicView.KEY, null))
+    private var chosen = start ?: MusicView.read(act.prefs().getString(MusicView.KEY, null))
     private var works = true
     val view get() = MusicView.shown(chosen, works)
 
-    private val field = MapFieldView(act, 32 * s, leave) { works = false; show(false) }
+    private val field = MapFieldView(act, 32 * s, leave) { works = false; show(false); broken() }
     private val card = MusicCard(act, s)
     private val mapBtn = button(R.drawable.ic_page_map, "Map") { step(view.moreMap(), again = true) }
     private val musicBtn = button(R.drawable.ic_page_music, "Music") { step(view.moreMusic()) }
@@ -73,8 +74,16 @@ class MusicPage(private val act: Activity, private val leave: () -> Unit) : Fram
         chosen = v
         act.prefs().edit().putString(MusicView.KEY, v.name).apply()
         AppLog.i("map", "view: $v")
-        show(again)
+        show(again); changed(view)
     }
+
+    /** Åpnet på nytt utenfra (Maps-knappen, et sted fra telefonen). */
+    fun go(v: MusicView) {
+        card.back(); card.back()
+        val again = !works; works = true
+        if (v != chosen || again) { chosen = v; AppLog.i("map", "view: $v"); show(again); changed(view) }
+    }
+    fun openLink() = field.openLink()
 
     private fun show(again: Boolean) {
         val v = view

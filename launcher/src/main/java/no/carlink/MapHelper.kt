@@ -96,7 +96,7 @@ object MapHelper {
             }
             "surface" -> surface(c)
             "nosurface" -> { shown = false; display?.surface = null; excludeTaps(0, 0) }
-            "launch" -> { c.getString("component")?.let { component = it }; launch() }
+            "launch" -> { c.getString("component")?.let { component = it }; c.getString("link")?.let { open(it) } ?: launch() }
             "focus" -> carlinkFocused = true
             "nofocus" -> carlinkFocused = false
             "own" -> { own = true; frontTask()?.let { focus(it) } }
@@ -146,6 +146,12 @@ object MapHelper {
         val c = component ?: return
         val out = exec("cmd", "activity", "start-activity", "--display", "$displayId", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", c)
         event("maps-launched", out.lines().firstOrNull { it.startsWith("Error") }.orEmpty().take(200))
+    }
+
+    /** Et sted eller en rute fra telefonen, rett til Maps i feltet. Selve lenken skrives aldri til loggen, heller ikke i en feilmelding. */
+    private fun open(link: String) {
+        val out = exec("cmd", "activity", "start-activity", "--display", "$displayId", "-a", "android.intent.action.VIEW", "-d", link, "-p", (component ?: return).substringBefore('/'))
+        event(if (out.lines().any { it.startsWith("Error") }) "link-refused" else "link-opened")
     }
 
     private fun exec(vararg cmd: String): String {

@@ -68,6 +68,7 @@ object MenuButton {
     fun run(ctx: Context, v: String, svc: JoyMouseService?) {
         when {
             v == "none" -> Unit
+            Launch.mapPageFor(ctx, v.removePrefix("app:").takeIf { v.startsWith("app:") }, "button") -> Unit
             v.startsWith("app:") -> ctx.packageManager.getLaunchIntentForPackage(v.removePrefix("app:"))?.let {
                 runCatching { ctx.startActivity(Launch.byUser(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
             }

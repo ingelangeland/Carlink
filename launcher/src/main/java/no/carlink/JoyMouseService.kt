@@ -793,6 +793,7 @@ open class JoyMouseService : AccessibilityService() {
         val app = lastAppPkg ?: return false
         val i = packageManager.getLaunchIntentForPackage(app) ?: return false
         AppLog.i("joystick", "$why → back to $app")
+        if (Launch.mapPageFor(this, app, "back to the app before")) return true
         runCatching {
             startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }

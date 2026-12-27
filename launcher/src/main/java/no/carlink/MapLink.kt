@@ -81,6 +81,11 @@ object MapLink {
     private val stoppedLog = Runnable { AppLog.i("map", "$stopped Tab/Enter from the car stopped before Maps"); stopped = 0 }
     fun keyStopped() { stopped++; main.removeCallbacks(stoppedLog); main.postDelayed(stoppedLog, 3000) }
 
+    /** Da kartet sist ikke kom i gang (elapsedRealtime), null = aldri. */
+    @Volatile var failedAt: Long? = null
+    /** Et sted eller en rute fra telefonen, på vei til feltet. Aldri i loggen, og aldri i en Intent mellom CarLinks egne deler. */
+    var linkForField: String? = null
+
     /** Vanlig Google Maps åpnes i hele skjermen: feltet gir slipp på Maps først. */
     fun openingMaps() { if (Looper.myLooper() == Looper.getMainLooper()) owner?.outside() else main.post { owner?.outside() } }
 }

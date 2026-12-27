@@ -38,6 +38,17 @@ object MapField {
     fun stops(key: Int, virtual: Boolean, to: String?, inField: Boolean): Boolean = inField && to == MAPS && virtual && (key == TAB || key == ENTER || key == DPAD_CENTER)
 }
 
+/** Alt i CarLink som åpner Google Maps, åpner kartsiden (eier, 27. desember 2026: «slippe å se den originale maps»). */
+object MapDoor {
+    /** Kartsiden, eller vanlig Google Maps? [supported]: skjermen kan vise Maps i et felt. [failedAgoMs]: siden kartet sist ikke kom i gang, null = aldri. */
+    fun page(supported: Boolean, failedAgoMs: Long?): Boolean = supported && (failedAgoMs == null || failedAgoMs >= RETRY_MS)
+    /** Hvilken visning? Et sted fra telefonen kommer i den som står framme, hvis den har kart. Ellers bare kart. */
+    fun view(standing: MusicView?, link: Boolean): MusicView = if (link && standing?.hasMap == true) standing else MusicView.MAP
+    /** Kom ikke kartet i gang: skal vanlig Maps åpnes? Bare når det var kartet du ba om ([asked], ikke coveret), og CarLink fortsatt vises. */
+    fun normalInstead(asked: Boolean, showing: Boolean): Boolean = asked && showing
+    const val RETRY_MS = 60_000L
+}
+
 /**
  * Hvor lenge hjelperen (eget program med Maps' skjerm) skal leve, og hvilken side som gjelder etterpå. Alt på skjermtråden, tidene er elapsedRealtime.
  */

@@ -38,6 +38,22 @@ class MapPageRulesTest {
         for (k in listOf(4, 3, 85, 87, 88, 29, 67)) assertFalse("$k", MapField.stops(k, true, MapField.MAPS, true))   // Tilbake, Hjem, musikk, bokstaver
     }
 
+    // ---- innganger til Google Maps
+    @Test fun ourMapAndNeverTheNormalOne() {
+        assertTrue(MapDoor.page(true, null))
+        assertFalse("skjermen kan det ikke", MapDoor.page(false, null))
+        assertFalse("kom nettopp ikke i gang", MapDoor.page(true, 5_000)); assertTrue(MapDoor.page(true, MapDoor.RETRY_MS))
+    }
+    @Test fun placeFromThePhoneKeepsTheView() {
+        for (v in listOf(MusicView.MAP, MusicView.BIG_MAP, MusicView.EQUAL)) assertEquals(v, MapDoor.view(v, true))
+        assertEquals("bare musikk", MusicView.MAP, MapDoor.view(MusicView.MUSIC, true)); assertEquals("hjemmeskjermen", MusicView.MAP, MapDoor.view(null, true))
+        assertEquals("Maps-knappen", MusicView.MAP, MapDoor.view(MusicView.EQUAL, false))
+    }
+    @Test fun neverWithoutAMap() {
+        assertTrue(MapDoor.normalInstead(asked = true, showing = true))
+        assertFalse("musikken fra coveret", MapDoor.normalInstead(asked = false, showing = true)); assertFalse("bak kameraet", MapDoor.normalInstead(asked = true, showing = false))
+    }
+
     // ---- hjelperen
     private fun open(l: MapLife = MapLife()) = l.apply { assertEquals(Do.NOTHING, visible(true, 0)); assertEquals(Do.OPEN, page(true, 10)) }
 

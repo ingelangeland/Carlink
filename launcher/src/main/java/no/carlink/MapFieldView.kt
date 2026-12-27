@@ -142,8 +142,20 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
     }
     private val startCheck = Runnable { if (life.giveUp(shows, now())) { AppLog.w("map", "Maps did not come up – showing the music only"); MapLink.send("close"); fail() } }
 
-    private fun gone() { shows = false; main.removeCallbacks(startCheck); main.removeCallbacks(tooLong); main.removeCallbacks(look); veil.visibility = VISIBLE }
-    private fun fail() { life.failed(now()); gone(); update(); broken() }
+    private var component: String? = null
+    private fun launch() {
+        val c = component ?: return
+        val l = MapLink.linkForField; MapLink.linkForField = null
+        MapLink.send("launch") { putString("component", c); l?.let { putString("link", it) } }
+        lastLink = l
+    }
+    private var lastLink: String? = null
+    /** Et sted fra telefonen venter ([MapLink.linkForField]). Er feltet ikke i gang ennå, tas det med når Maps startes der. */
+    fun openLink() { if (life.running && component != null) launch() }
+    private fun refused() { val l = lastLink ?: return; lastLink = null; AppLog.w("map", "Maps in the field did not take the place from the phone – normal Google Maps instead"); Launch.normal(act, l) }
+
+    private fun gone() { component = null; lastLink = null; shows = false; main.removeCallbacks(startCheck); main.removeCallbacks(tooLong); main.removeCallbacks(look); veil.visibility = VISIBLE }
+    private fun fail() { if (!shows && MapLink.linkForField == null) MapLink.linkForField = lastLink; life.failed(now()); MapLink.failedAt = now(); gone(); update(); broken() }
     private fun update() { if (MapLink.owner === this || life.running) MapLink.inField = life.running && visible && !away }
 
     fun helperGone() {
@@ -157,10 +169,11 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
             "display-created" -> {
                 val c = act.packageManager.getLaunchIntentForPackage(target)?.component
                 if (c == null) { AppLog.w("map", "Google Maps is not installed"); MapLink.send("close"); fail() }
-                else { MapLink.send("launch") { putString("component", c.flattenToShortString()) }; if (!picture) { main.removeCallbacks(look); main.postDelayed(look, 200) } }
+                else { component = c.flattenToShortString(); launch(); if (!picture) { main.removeCallbacks(look); main.postDelayed(look, 200) } }
             }
             "resized" -> { main.postDelayed(refreshFocus, 700); main.postDelayed(refreshFocus, 2500) }
             "field-shows" -> { shows = true; main.postDelayed(refreshFocus, 300) }
+            "link-refused" -> refused()
             "left" -> if (visible && !away) { AppLog.i("map", "Maps was left with Back"); out() }
         }
     }
@@ -188,6 +201,7 @@ class MapFieldView(private val act: Activity, private val radius: Float, private
                     val px = IntArray(64 * 36); if (r == PixelCopy.SUCCESS) bmp.getPixels(px, 0, 64, 0, 0, 64, 36)
                     if (picture || !life.running) return@request
                     if (r == PixelCopy.SUCCESS && px.toSet().size > 8) {
+                        MapLink.failedAt = null
                         picture = true; veil.visibility = GONE
                         AppLog.i("map", "first picture ${now() - openedAt} ms after the field was opened")
                     } else main.postDelayed(again, 250)
