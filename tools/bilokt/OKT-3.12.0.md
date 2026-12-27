@@ -34,5 +34,5 @@ Ikke prøvd uansett: hold i en ekte samtale (skal ikke gjøre noe), samtalevindu
 - **C2:** to trykk virket 11:55:45.
 - **C3 hold: ikke bestått.** Eieren holdt 4,9 og 4,7 s, og 3-sekundersgrensen forkastet dem. Eieren: «det som ska skje må skje av seg selv når tiden er der». Rettes (`noe-er-feil`, `bil-leggpaa-2`): utføres etter 650 ms mens knappen holdes.
 - **C4 magneten: eieren «liker den».** 27 trykk, 0 bom i økta; magneten avgjorde tre. Kjøring ikke prøvd. Står på.
-- **C6 bilstart: loggen ser riktig ut** (musa 1,2 s før hjemmeskjermen var klar til bruk, telefon 7,7 s, musikk 4 s etter play). `trip:` kom ved neste start med riktige tall. Eieren har ikke sagt noe om den ennå.
+- **C6 bilstart: loggen ser riktig ut** (musa 1,2 s før hjemmeskjermen var klar til bruk, telefon 7,7 s, musikk 4 s etter play). `trip:` kom ved neste start med riktige tall. Eieren: «Ja, alt kom».
 - Ikke prøvd: C5 app-veksleren, C7 tom kø, Maps med magneten på (ikke nevnt av eieren).
