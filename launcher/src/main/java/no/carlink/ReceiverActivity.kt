@@ -153,21 +153,25 @@ class ReceiverActivity : AppCompatActivity() {
     private fun carIsOff() = Hub.parked.value || JoyMouseService.instance?.startPending() == true
     private fun placeCame(link: Boolean, text: String) {
         if (text.isBlank()) return
-        asked++
+        linkSearch?.stop(); linkSearch = null       // et nyere sted gjelder
         // En kort lenke følges med en gang den kommer, også når bilen er av: da er telefonen og nettet der
         if (link && MapShareLink.short(text)) findRoute(text) else keepOrOpen(link to text)
     }
-    private var asked = 0
+    private var linkSearch: ShareLinkResolver.Search? = null
     /** Google Maps må få den egentlige adressen, ellers åpner Googles tjenester vanlig Maps over CarLink. */
     private fun findRoute(text: String) {
-        val mine = asked
-        ShareLinkResolver.resolve(text) { url, fail ->
-            if (mine != asked || isDestroyed) return@resolve       // et nyere sted gjelder
+        fun say(s: String) = android.widget.Toast.makeText(this, s, android.widget.Toast.LENGTH_LONG).show()
+        linkSearch?.stop()
+        linkSearch = ShareLinkResolver.resolve(text, { isDestroyed }, { if (started && !carIsOff() && !Reversing.known) say("Getting the place from the phone…") }) { url, fail ->
+            linkSearch = null
             when {
                 url != null -> keepOrOpen(true to url)
                 carIsOff() -> keepOrOpen(true to text)             // prøves igjen når bilen er på
-                else -> android.widget.Toast.makeText(this, if (fail == ShareLinkResolver.Fail.NO_INTERNET) "No internet – the place from the phone could not be opened"
-                    else "The place from the phone could not be opened", android.widget.Toast.LENGTH_LONG).show()
+                else -> {
+                    val sorry = { say(if (fail == ShareLinkSearch.Fail.NO_INTERNET) "No internet – the place from the phone could not be opened" else "The place from the phone could not be opened") }
+                    // Svaret kan komme 25 s senere: aldri en beskjed over ryggekameraet
+                    if (Reversing.known) Reversing.whenNot("the message about the place", { !isDestroyed && linkSearch == null && !Hub.parked.value }, sorry) else sorry()
+                }
             }
         }
     }
