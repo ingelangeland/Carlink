@@ -18,9 +18,11 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
-**Klar for bilen:** `bil-3120` d75b31a, `bilokt-resultat/CarLink-beta-samlet3.apk` (sha 4b59097d…), 452 tester, lint 0. **Full test 52092284054: alle åtte jobber grønne**, bildene sett, minnet som i 3.11.1, 0 bilder tegnet i ro. Første fulle test (52088032370) var rød fordi magnetvalget flyttet radene skriptet trykker på; rettet.
-Neste: bil-økt etter `tools/bilokt/OKT-3.12.0.md` når eieren sier «i bilen». Bremsen (B1) og hold (B2) først. Så eierens ja, VERSION 3.12.0, flett til `main`, gi ut.
-Måleskriptet `maal-ro.sh` fra `raskere-oppstart` ble ikke funnet på PC-en; be om det, eller mål med gfxinfo som i okt6.
+**Bil-økt 7 kjørt 27. des. 11:47–12:00 med `CarLink-beta-samlet3.apk`** (`bil-3120` d75b31a, full test 52092284054 grønn, 452 tester). Resultat i `tools/bilokt/OKT-3.12.0.md`. Versjonen ligger i bilen, magneten på.
+Bestått: bremsen, svart inn i R, magneten («liker den»), to trykk, bilstart, turoppsummeringen. To ting rettes før utgivelse:
+- `noe-er-feil` (`bil-leggpaa-2`): hold på Legg på skjer av seg selv etter 650 ms. Bare HangUpWheel.
+- `etter-rygging` (`bil-sikring`): sikringen hentet kameraet uten grunn da signalet hang 4,8 s. Har JoyMouseService nå.
+Så: les, slå sammen, bygg, én full test, kort bil-prøve av de to, eierens ja, VERSION 3.12.0, gi ut.
 Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
 
 ## Venter på eieren

@@ -27,5 +27,12 @@ Veien tilbake: 3.11.1 (utgitt). Telefonen: 3.11.1 er nok. Parkert hele veien; é
 Fra PC-en imens: gfxinfo på hjemmeskjermen, 14 s med musikk og 14 s med musa over ikonene; minne.
 Ikke prøvd uansett: hold i en ekte samtale (skal ikke gjøre noe), samtalevinduet og meldingskortet i en ekte samtale.
 
-## Resultat
-(fylles ut)
+## Resultat, 27. des. 2026 kl. 11:47–12:00 (`samlet3`)
+- **B1 bremsen: bestått.** 81 / 80 fulgte foten tre av tre ganger.
+- **B2 hold:** bilen sender bare 1 ved trykk og 0 ved slipp, ingenting imellom. Fem hold på 3,3–4,9 s.
+- **C1 svart inn i R: bestått, 6 av 6** (borte 508–548 ms etter signalet, bilens vindu 458–490 ms, som før). Retur 306–325 ms etter spaken. **Feil 11:49:36:** sikringen hentet kameraet unødvendig i 3,3 s fordi reverssignalet hang 4,8 s etter P. Rettes (`etter-rygging`, `bil-sikring`).
+- **C2:** to trykk virket 11:55:45.
+- **C3 hold: ikke bestått.** Eieren holdt 4,9 og 4,7 s, og 3-sekundersgrensen forkastet dem. Eieren: «det som ska skje må skje av seg selv når tiden er der». Rettes (`noe-er-feil`, `bil-leggpaa-2`): utføres etter 650 ms mens knappen holdes.
+- **C4 magneten: eieren «liker den».** 27 trykk, 0 bom i økta; magneten avgjorde tre. Kjøring ikke prøvd. Står på.
+- **C6 bilstart: loggen ser riktig ut** (musa 1,2 s før hjemmeskjermen var klar til bruk, telefon 7,7 s, musikk 4 s etter play). `trip:` kom ved neste start med riktige tall. Eieren har ikke sagt noe om den ennå.
+- Ikke prøvd: C5 app-veksleren, C7 tom kø, Maps med magneten på (ikke nevnt av eieren).
