@@ -18,6 +18,7 @@ import android.text.TextUtils
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AnimationUtils
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.PathParser
@@ -54,8 +55,8 @@ class CalendarPanel(ctx: Context, blurTarget: View, private val gone: (CalendarP
     private val clock = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { page.tick() } }
 
     override fun onTheme(t: Ambient.Theme) = page.colour(t.accent)
-    override fun onOpening() { CarCalendar.load(context); page.today() }
-    override fun onClosing() = AppLog.i("ui", "calendar closed")
+    override fun onOpening() { CarCalendar.load(context); page.open() }
+    override fun onClosing() { page.settle(); AppLog.i("ui", "calendar closed") }
     override fun onClosed() { post { gone(this) } }
 }
 
@@ -101,6 +102,7 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
     private inner class Spot(val paint: (Canvas, Float) -> Unit) : View(context), Hover.Target {
         val box = RectF()
         private val growth = Growth(this) { invalidate() }
+        val hot get() = growth.hot
         override var under by growth::under
         override fun onDraw(c: Canvas) { c.scale(k, k); c.translate(-box.left, -box.top); paint(c, growth.hot) }
         override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) growth.wake() }
@@ -119,8 +121,31 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
 
     private val cells: List<Spot>
 
+    /**
+     * En måned som glir: hele bildet tegnes én gang til et lag i grafikkbrikken, og så flyttes bare laget. Dagene under står alt på plassen sin (uten å
+     * tegnes), så et trykk treffer den nye måneden der den stopper.
+     */
+    private inner class Sheet(val box: RectF) : View(context) {
+        var paint: ((Canvas) -> Unit)? = null
+            set(p) { field = p; setLayerType(if (p == null) LAYER_TYPE_NONE else LAYER_TYPE_HARDWARE, null); translationX = 0f; invalidate() }
+        override fun onDraw(c: Canvas) { c.scale(k, k); c.translate(-box.left, -box.top); paint?.invoke(c) }
+    }
+    /** Åpningen månedene glir i, så de ikke går over resten av siden. Synes bare mens de glir. */
+    private inner class Window(val box: RectF) : ViewGroup(context) {
+        val old = Sheet(box); val new = Sheet(box)
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS; visibility = INVISIBLE; addView(old); addView(new) }
+        override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h)); old.measure(w, h); new.measure(w, h) }
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { old.layout(0, 0, r - l, b - t); new.layout(0, 0, r - l, b - t) }
+        fun set(from: ((Canvas) -> Unit)?, to: ((Canvas) -> Unit)?) { if (to == null && visibility != VISIBLE) return; old.paint = from; new.paint = to; visibility = if (to == null) INVISIBLE else VISIBLE }
+        fun move() { old.translationX = (slide.old * width).roundToInt().toFloat(); new.translationX = (slide.new * width).roundToInt().toFloat() }
+    }
+    private val slide = MonthSlide()
+    private val days = Window(RectF(FROM, TOP + headTall, Showroom.W, Showroom.H))
+    private val head = Window(RectF(MID - monthWide / 2 + 100f, 24f, MID + monthWide / 2 - 100f, 100f))
+
     init {
         setWillNotDraw(false)
+        addView(days); addView(head)
         val arrowWide = arrow.measureText("‹")
         spot(24f, 24f, LEFT + arrowWide + 14f + title.measureText("Calendar") + 18f, 100f, "Back", back) { c, hot ->
             arrow.color = accent; centre(c, "‹", LEFT + arrowWide / 2, 58f, arrow, 0.2f * hot, hot)
@@ -130,12 +155,12 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
         spot(a, 24f, a + 100f, 100f, "Previous month", { step(-1) }) { c, hot -> arrow.color = accent; centre(c, "‹", a + 50f, 58f, arrow, 0.25f * hot, hot) }
         spot(b, 24f, b + 100f, 100f, "Next month", { step(1) }) { c, hot -> arrow.color = accent; centre(c, "›", b + 50f, 58f, arrow, 0.25f * hot, hot) }
         val w = 150f * max(1f, f)
-        spot(RIGHT - w, 24f, RIGHT, 100f, "Today", ::today) { c, hot ->
+        spot(RIGHT - w, 24f, RIGHT, 100f, "Today", { today() }) { c, hot ->
             todayText.color = soft; val tw = todayText.measureText("Today"); centre(c, "Today", RIGHT - 10f - tw / 2, 62f, todayText, 0.1f * hot, hot)
         }
         cells = List(ROWS * 7) { i ->
             val x = FROM + weekWide + i % 7 * cellWide; val y = TOP + headTall + i / 7 * cellTall
-            spot(x, y, x + cellWide, y + cellTall, "", { pick(i) }) { c, hot -> number(c, i, hot) }
+            spot(x, y, x + cellWide, y + cellTall, "", { pick(i) }) { c, hot -> if (!slide.running) number(c, month, i, hot) }
         }
     }
 
@@ -152,9 +177,36 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
     private val recolour = Runnable { accent = wanted; show() }
     private fun now() = CalendarRules.dayOf(System.currentTimeMillis(), TimeZone.getDefault())
 
-    /** Knappen Today, og når kalenderen åpnes. */
-    fun today() { today = now(); month = CalendarRules.month(today); chosen = null; show() }
-    private fun step(by: Int) { month = CalendarRules.month(month, by); show() }
+    /** Når kalenderen åpnes: rett til i dag. */
+    fun open() { today = now(); month = CalendarRules.month(today); chosen = null; show() }
+    /** Knappen Today. Ligger måneden et annet sted, glir den inn fra den siden, i ett glid uansett hvor langt det er. */
+    private fun today() { today = now(); chosen = null; turn(CalendarRules.month(today)) }
+    /** Pilene og rulleknappene. */
+    private fun step(by: Int) = turn(CalendarRules.month(month, by))
+
+    /** Glid til måneden [to]. Glir det alt, er det gamle glidet over med en gang. */
+    private fun turn(to: Int) {
+        val from = month
+        month = to; show()
+        if (width == 0 || !Showroom.moves(context) || !slide.start(from, to)) return
+        days.set(sheet(from), sheet(to)); head.set(name(from), name(to))
+        glide()
+        removeCallbacks(tick); at = AnimationUtils.currentAnimationTimeMillis(); postOnAnimation(tick)
+    }
+    private fun glide() { days.move(); head.move() }
+    private var at = 0L
+    private val tick = object : Runnable {
+        override fun run() {
+            val now = AnimationUtils.currentAnimationTimeMillis()
+            slide.step(now - at); at = now
+            if (slide.running) { glide(); postOnAnimation(this) } else settle()
+        }
+    }
+    /** Ingenting glir (lenger), og lagene er borte fra minnet. */
+    private fun rest() { removeCallbacks(tick); slide.stop(); days.set(null, null); head.set(null, null) }
+    /** Måneden rett på plass, om den glir. */
+    fun settle() { if (days.visibility == VISIBLE) { rest(); redraw() } }
+    override fun onDetachedFromWindow() { rest(); super.onDetachedFromWindow() }
     private fun pick(i: Int) {
         val n = CalendarRules.grid(month) + i
         chosen = n.takeIf { it != today }; month = CalendarRules.month(n); show()
@@ -172,23 +224,25 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
     }
 
     private fun show() {
+        rest()
         if (month == 0 && today == 0) return
         val from = CalendarRules.grid(month)
-        cells.forEachIndexed { i, c -> CalendarRules.date(from + i).let { c.contentDescription = "${it.day} ${CalendarRules.MONTHS[it.month - 1]}" }; c.invalidate() }
-        for (i in 0 until childCount) getChildAt(i).invalidate()
-        plan(); invalidate()
+        cells.forEachIndexed { i, c -> CalendarRules.date(from + i).let { c.contentDescription = "${it.day} ${CalendarRules.MONTHS[it.month - 1]}" } }
+        plan(); redraw()
     }
+    private fun redraw() { for (i in 0 until childCount) getChildAt(i).invalidate(); invalidate() }
 
     // ---------------------------------------------------------------- plass
 
     override fun onMeasure(w: Int, h: Int) {
         val pw = MeasureSpec.getSize(w); val ph = MeasureSpec.getSize(h)
         setMeasuredDimension(pw, ph); k = Showroom.scale(pw, ph)
-        for (i in 0 until childCount) (getChildAt(i) as Spot).let { it.measure(exactly(it.box.right, it.box.left), exactly(it.box.bottom, it.box.top)) }
+        for (i in 0 until childCount) getChildAt(i).let { v -> val b = place(v); v.measure(exactly(b.right, b.left), exactly(b.bottom, b.top)) }
     }
+    private fun place(v: View) = (v as? Spot)?.box ?: (v as Window).box
     private fun exactly(to: Float, from: Float) = MeasureSpec.makeMeasureSpec((to * k).roundToInt() - (from * k).roundToInt(), MeasureSpec.EXACTLY)
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
-        for (i in 0 until childCount) (getChildAt(i) as Spot).let { val x = (it.box.left * k).roundToInt(); val y = (it.box.top * k).roundToInt(); it.layout(x, y, x + it.measuredWidth, y + it.measuredHeight) }
+        for (i in 0 until childCount) getChildAt(i).let { val x = (place(it).left * k).roundToInt(); val y = (place(it).top * k).roundToInt(); it.layout(x, y, x + it.measuredWidth, y + it.measuredHeight) }
     }
 
     // Rulleknappene (eier, 27. desember 2026) er sveip der musa står: rull ned = neste måned, rull opp = forrige
@@ -214,13 +268,14 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
 
     // ---------------------------------------------------------------- tegning
 
-    /** Det som står stille, regnet ut én gang for hver endring. */
+    /** Det som står stille, regnet ut én gang for hver endring. [shown] = det som hører til måneden: borte mens den glir. */
     private val still = ArrayList<(Canvas) -> Unit>()
+    private val shown = ArrayList<(Canvas) -> Unit>()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val box = RectF()
     private val icons = HashMap<String, Path>()
 
-    override fun onDraw(c: Canvas) { c.save(); c.scale(k, k); still.forEach { it(c) }; c.restore() }
+    override fun onDraw(c: Canvas) { c.save(); c.scale(k, k); still.forEach { it(c) }; if (!slide.running) shown.forEach { it(c) }; c.restore() }
 
     private fun icon(c: Canvas, name: String, x: Float, y: Float, size: Float, color: Int) {
         val path = icons.getOrPut(name) { PathParser.createPathFromPathData(name) }
@@ -242,7 +297,7 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
 
     private val numbers = TextPaint(Showroom.text(36f)); private val trips = TextPaint(Showroom.text(23f))
     /** Dagen i rute [i]: tallet, flagget, reisen og prikkene. */
-    private fun number(c: Canvas, i: Int, hot: Float) {
+    private fun number(c: Canvas, month: Int, i: Int, hot: Float) {
         val n = CalendarRules.grid(month) + i; val d = CalendarRules.date(n)
         val w = work(n); val trip = w != null && (w.out || w.home); val holiday = CalendarRules.holiday(n); val list = byDay[n].orEmpty()
         val away = CalendarRules.month(n) != month; val see = if (away) AWAY else 1f; val now = n == today
@@ -277,31 +332,45 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
         for (j in 0 until dots) c.drawCircle(mid + (j - (dots - 1) / 2f) * 17f, ny + nh + 11f, 4.5f, p)
     }
 
-    /** Båndene over dagene på jobb, ukene og streken under den valgte dagen. */
+    /** Hele måneden [m] slik den står i ro, med det musa er på forstørret: til glidet. */
+    private fun sheet(m: Int): (Canvas) -> Unit {
+        val under = grid(m)
+        return { c ->
+            under(c)
+            cells.forEachIndexed { i, v -> c.save(); c.clipRect(v.box); number(c, m, i, v.hot); c.restore() }
+        }
+    }
+    private fun name(m: Int): (Canvas) -> Unit {
+        val d = CalendarRules.date(m); val name = "${CalendarRules.MONTHS[d.month - 1]} ${d.year}"; val head = Showroom.text(36f * min(f, 1.2f))
+        return { c -> centre(c, name, MID, 62f, head) }
+    }
     private fun month() {
-        val from = CalendarRules.grid(month); val weeks = Showroom.text(22f * f, WEEK, Showroom.narrowPlain); val names = Showroom.text(23f * f, DAYS, Showroom.narrowPlain)
-        val d = CalendarRules.date(month); val name = "${CalendarRules.MONTHS[d.month - 1]} ${d.year}"; val head = Showroom.text(36f * min(f, 1.2f))
-        val x0 = FROM + weekWide; val y0 = TOP + headTall
+        val weeks = Showroom.text(22f * f, WEEK, Showroom.narrowPlain); val names = Showroom.text(23f * f, DAYS, Showroom.narrowPlain); val x0 = FROM + weekWide
         still += { c ->
-            centre(c, name, MID, 62f, head)
             centre(c, "Week", FROM + (weekWide - 10f) / 2, TOP + headTall / 2, weeks)
             for (i in 0..6) centre(c, CalendarRules.WEEKDAYS[i].take(3), x0 + i * cellWide + (cellWide - 20f) / 2, TOP + headTall / 2, names)
-            for (r in 0 until ROWS) centre(c, CalendarRules.week(from + r * 7).toString(), FROM + (weekWide - 10f) / 2, y0 + (r + 0.5f) * cellTall, weeks)
-            for (r in 0 until ROWS) bands(c, from + r * 7, x0, y0 + r * cellTall + 4f)
         }
-        val i = (chosen ?: return) - from
-        if (i !in 0 until ROWS * 7) return
-        val x = x0 + i % 7 * cellWide - 10f; val y = y0 + (i / 7 + 1) * cellTall - 6f; val w = cellWide + 20f
-        still += { c ->
-            Showroom.spot(c, x + w / 2, y, w / 2, 9f, accent, 0.85f)
-            Showroom.spot(c, x + w / 2, y, w * 0.36f, 2.2f, Showroom.WHITE, 1f)
+        shown += name(month); shown += grid(month)
+    }
+    /** Båndene over dagene på jobb, ukene og streken under den valgte dagen, i måneden [m]. */
+    private fun grid(m: Int): (Canvas) -> Unit {
+        val from = CalendarRules.grid(m); val weeks = Showroom.text(22f * f, WEEK, Showroom.narrowPlain); val x0 = FROM + weekWide; val y0 = TOP + headTall
+        val i = (chosen ?: -1) - from; val line = chosen != null && i in 0 until ROWS * 7
+        return { c ->
+            for (r in 0 until ROWS) centre(c, CalendarRules.week(from + r * 7).toString(), FROM + (weekWide - 10f) / 2, y0 + (r + 0.5f) * cellTall, weeks)
+            for (r in 0 until ROWS) bands(c, m, from + r * 7, x0, y0 + r * cellTall + 4f)
+            if (line) {
+                val x = x0 + i % 7 * cellWide - 10f; val y = y0 + (i / 7 + 1) * cellTall - 6f; val w = cellWide + 20f
+                Showroom.spot(c, x + w / 2, y, w / 2, 9f, accent, 0.85f)
+                Showroom.spot(c, x + w / 2, y, w * 0.36f, 2.2f, Showroom.WHITE, 1f)
+            }
         }
     }
 
     private val corners = FloatArray(8)
     private val shape = Path()
     /** Dagene på jobb i én uke. Like dager etter hverandre er ett bånd, så det ikke blir streker mellom dem. */
-    private fun bands(c: Canvas, from: Int, x: Float, y: Float) {
+    private fun bands(c: Canvas, month: Int, from: Int, x: Float, y: Float) {
         var i = 0
         while (i < 7) {
             val d = work(from + i); val away = CalendarRules.month(from + i) != month; var to = i + 1
@@ -347,7 +416,7 @@ class CalendarPage(ctx: Context, private val back: () -> Unit) : ViewGroup(ctx) 
     private fun write(s: String, t: TextPaint, x: Float, y: Float, wide: Float = WIDE, lines: Int = 1, high: Float = 1.2f): Float { val l = block(s, t, wide, lines, high); put(l, x, y); return y + l.tall(high) }
 
     private fun plan() {
-        still.clear(); month()
+        still.clear(); shown.clear(); month()
         var y = status(108f) + 30f
         val n = day; val rest = CalendarRules.holiday(n)
         y = write(if (n == today) "Today, ${CalendarRules.short(n)}" else CalendarRules.long(n), paint(33f), LEFT, y)
