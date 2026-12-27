@@ -18,13 +18,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 På vent: fartsskiltet (2.12, viser riktig der eieren bor), stemmestyring, HP-maskinen.
 
 ## 3.12.0 i gang (eieren 27. des.: «start på 3.12.0»)
-Felles grunnlag: `bil-3120` 4614c78 (3.11.1 + svart inn i R), bare lokalt i koordinatorens klone. Bygg på PC-en ett om gangen, med låsmappa `bygg.laas`.
-- `noe-er-feil`: Legg på-knappen (2.45), eneste som endrer JoyMouseService og menysidene nå. Så oppsummering per tur (2.15).
-- `showroom-1-meny`: småfeil (2.28), undersøker 2.50.
-- `raskere-oppstart`: undersøker spillelister, tom kø, minne og animasjoner; ingen kode.
-- `smart-magnet`: START når 2.45 er lest (samme fil).
-- Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først.
-- I bilen: bremsen slippes og tråkkes i P mens det tas opp, så svart inn i R.
+Felles grunnlag: `bil-3120` 4cf59f7, bare lokalt i koordinatorens klone. Med: svart inn i R (2.51), Legg på-knappen (2.45), de fleste småfeilene (2.28), CI-rettingen. Lest; sammenslåingen er ikke bygget ennå. Bygg på PC-en ett om gangen, med låsmappa `bygg.laas`.
+Hvem har filene nå (ingen andre rører dem):
+- `smart-magnet`: magneten «lys, ikke dra» (1.17, `bil-lys-magnet`). JoyMouseService. Menyvalget til slutt, når SettingsPanel er ledig.
+- `raskere-oppstart`: fast liste ved tom kø og app-veksleren (2.1æ, 2.6, `bil-tomko`). SettingsPanel, MenuOrder, LocalResume, MediaListener.
+- `showroom-1-meny`: resten av småfeilene og lettere tegning i Showroom (2.28, 2.50, `bil-smaafeil`). HomeView og Showroom-filene.
+- `noe-er-feil`: oppsummering per tur (2.15, `bil-tur`). Nye filer, Perf, ConnTimeline.
+- Koordinatoren: forslag til kortere CLAUDE.md (4.8), vises eieren først. Så: slå sammen, bygge, én full test på GitHub, sammendrag til eieren.
+- I bilen: brems slippes og tråkkes i P (opptak), Legg på holdes 2 s tre ganger, så svart inn i R og resten.
 
 ## Venter på eieren
 - Oppdatere skjerm og telefon til 3.11.1, og sende en logg etter en vanlig tur.
