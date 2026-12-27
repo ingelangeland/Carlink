@@ -312,11 +312,14 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
             setPadding(14.dp, 0, 18.dp, 0)
             addView(sourceTv)
             addView(title); addView(artist)
-            addView(progress, LinearLayout.LayoutParams(MATCH, 3.dp).apply { topMargin = 7.dp })
+            // Linjen tegner så vidt utenfor sine 3 dp: litt luft over og under, så rammen ikke tar av den
+            if (sr) { val air = 2.dp; progress.setPadding(0, air, 0, air)
+                addView(framed(progress, FrameLayout.LayoutParams(MATCH, 3.dp + 2 * air).apply { topMargin = 7.dp - air; bottomMargin = -air }), LinearLayout.LayoutParams(MATCH, WRAP)) }
+            else addView(progress, LinearLayout.LayoutParams(MATCH, 3.dp).apply { topMargin = 7.dp })
             setOnClickListener { actions.openMusic() }
         }
         bar.addView(txt, LinearLayout.LayoutParams(0, WRAP, 0.42f))
-        bar.addView(viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
+        bar.addView(if (sr) framed(viz, FrameLayout.LayoutParams(MATCH, MATCH)) else viz, LinearLayout.LayoutParams(0, 46.dp, 0.58f))
         if (DebugFlags.noVisualizer) viz.visibility = View.INVISIBLE
         // Sanglinja viser selv hvor langt sangen er kommet: da trengs ikke linja under sang og artist (eier, 22. desember 2026)
         viz.onStyle = { progress.visibility = if (it == VisualizerView.Style.HILLS) View.GONE else View.VISIBLE }
@@ -926,6 +929,12 @@ class HomeView(ctx: Context, private val actions: Actions) : ScopedFrame(ctx) {
         setOnClickListener { click() }
         layoutParams = lp(sizeDp.dp, sizeDp.dp)
     }
+
+    /**
+     * En ramme som klipper. I Showroom klipper ikke linjen rundt, så ikonene kan vokse, og da tegner Android hele skjermen på nytt når noe i den
+     * endres. Det som endres mens musikken spiller, ligger derfor i hver sin ramme: da tegnes bare den.
+     */
+    private fun framed(v: View, at: FrameLayout.LayoutParams) = FrameLayout(context).apply { addView(v, at) }
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)
 
