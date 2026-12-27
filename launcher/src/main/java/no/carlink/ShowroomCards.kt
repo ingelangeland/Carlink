@@ -46,6 +46,8 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         val title: StaticLayout
         val text: StaticLayout?
         var h = 0f
+        /** Der lysstreken under går. */
+        var line = 0f
         var textY = 0f
         var hot: Hot? = null
         /** Det som er valgt, til høyre i raden. */
@@ -97,7 +99,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
             i += if (b == null) 1 else 2
         }
         val plan = MenuList.place(rows.map { r -> r.map { item(it) } }, top, Showroom.H)
-        rows.forEachIndexed { n, r -> r.forEachIndexed { m, c -> put(c, plan.y[n], plan.tall[n][m]); c.face = Face(c).also { addView(it) } } }
+        rows.forEachIndexed { n, r -> r.forEachIndexed { m, c -> put(c, plan.y[n], plan.tall[n][m]); c.line = c.y + c.h + MenuList.line((plan.y.getOrNull(n + 1) ?: Float.MAX_VALUE) - c.y - c.h); c.face = Face(c).also { addView(it) } } }
         cards = rows.flatten(); tall = plan.end
         clear()
         requestLayout(); invalidate()
@@ -221,7 +223,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
             }
             is ShowPage.Note -> Unit
         }
-        if (kind !is ShowPage.Note) Showroom.underLine(c, d.x, d.y + d.h + 7f, d.x + d.w)
+        if (kind !is ShowPage.Note) Showroom.underLine(c, d.x, d.line, d.x + d.w)
     }
 
     private fun switch(c: Canvas, x: Float, cy: Float, on: Boolean, dim: Float) {

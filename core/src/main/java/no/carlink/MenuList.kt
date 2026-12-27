@@ -13,6 +13,11 @@ object MenuList {
     const val AIR = 16f
     /** Så langt inn på skjermen står navnet på den neste raden når siden åpnes. */
     const val PEEK = 8f
+
+    private const val LINE = 7f
+    /** Så langt under en rad går lysstreken, når det er [gap] ned til den neste. Tett sammen: litt nærmere sin egen rad, så den ikke hører til navnet under. */
+    fun line(gap: Float) = min(LINE, gap + 0.5f)
+
     private const val LESS_GAP = 14f; private const val LESS_ROW = 12f
     /** Over så mange punkter utenfor går en rad fra helt tydelig til [FAINT]. */
     private const val SOFT = 60f; const val FAINT = 0.42f
