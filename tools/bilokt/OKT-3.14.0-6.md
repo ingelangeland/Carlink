@@ -17,7 +17,7 @@ Bare det som er endret siden `samlet5`, prøves: rygging (2.65), svingpila (2.67
 | 5 | Hjem mens ruten går | Pila midt i ruta uten avstand, til venstre med avstand | `nav: arrow shown` |
 | 6 | Kartsiden framme, foten på bremsen: R i 3 s, P, R igjen innen ca. 1 s, 3 s, P. 10–15 ganger | Aldri Lexus-menyer; tilbake med en gang | bare turer med `the camera's window was never reported` beviser rettelsen |
 | 7 | Vanlig R og P: 3 fra hjemskjermen, 3 fra kartsiden, 3 fra en annen app | Tilbake til det som sto der | ingen spørring når hendelsen kom |
-| 8 | Hvis `koe-maal.sh` er klar og eieren vil: la musikken gå mens køen måles | ingenting merkes | for 2.69 |
+| 8 | Til slutt, bare hvis eieren sier ja til at **køen i YouTube Music blir erstattet** (ca. 8 min): `bash bilokt-resultat/musikkart/koe-maal.sh 10.45.254.252:7575 15` (lest 28. des.: bare leser, aldri titler). a) lang liste, Neste 8 ganger · b) `merk`, kort liste (5–10 sanger) fra Favorites, Neste til 5 forbi slutten · c) `merk`, en annen liste | ingenting merkes | `koe-maal.sh svar`: navnet (2.69) kan bygges bare hvis radio etter lista skiller seg fra vanlig rulling |
 
 ## Etter
 Hjem, vent 10 s, mål `etter` (høyst +40 MB), `mWakefulness` er vanlig, 0 krasj. Lagre loggen.

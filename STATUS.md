@@ -1,7 +1,7 @@
 # Status nå – leses først, skrives på nytt hver gang noe endrer seg
 
 Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista), bakgrunnen i HANDOVER.md.
-**Sist oppdatert:** 27. des. 2026.
+**Sist oppdatert:** 28. des. 2026.
 
 ## Ute hos eieren
 - **Utgitt 27. des.: 3.13.0** (cd16741, versionCode 434, kjøring 52117725938). Filene er kontrollert. Hele kjøringen er grønn, også tunneltesten.
@@ -29,6 +29,7 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
+- Bil-økt med `samlet7`; i samme økt ja eller nei til at køen i YouTube Music erstattes for målingen (2.69).
 - Ja eller nei til skjermens lydfilter (2.22): «ja til filteret».
 - Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
