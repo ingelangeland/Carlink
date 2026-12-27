@@ -1,4 +1,4 @@
-# Bil-økt 4 for 3.14.0: bilstart, delte lenker, R med svart bakgrunn, avtalelista (ikke kjørt)
+# Bil-økt 4 for 3.14.0: bilstart, delte lenker, R med svart bakgrunn, avtalelista (kjørt 27. des. 21:15–21:32)
 
 Bygg: `3.14.0-beta-samlet3` = `bil-3140` fba31d2 (`bil-musikk-kart` 544d362 + `bil-kalender-rull` 6cc523d). 552 tester, lint 0 feil; 3 tester feiler når rettelsene for bilstart og Hjem tas bort. APK `bilokt-resultat/CarLink-beta-samlet3.apk` (eafab466…, 434).
 Godkjent før og ikke endret siden: visningene, trykk i kartet, statuslinja, månedsglidet. Prøves ikke på nytt, bare et kort blikk underveis.
@@ -17,4 +17,14 @@ Eieren bruker bare musa. Hent CarLink fram med HJEM-tasten. PC-en kan bytte Wi-F
 **Etterpå:** Hjem, vent 10 s, mål `etter`. Feiler start, musikk, mus eller kamera: utgitte 3.13.0 legges tilbake. Går alt bra, kan testversjonen bli stående til 3.14.0 er ute, hvis eieren vil.
 
 ## Resultat
-(fylles ut)
+**Alt virker, bortsett fra noen helt ferske delingslenker.** Rådata: `bilokt-resultat/okt13-3140-20261227/`.
+
+| Hva | Resultat |
+|---|---|
+| Bil av og på | ✓ 3 av 3: vanlig Maps stoppet før den vistes, kartsiden først, musikken av seg selv. Tilfellet fra 18:18 (CarLink ikke i gang ved oppvåkning) kom ikke, så den delen er bare testet på PC-en |
+| R og P | ✓ eieren: lilla «helt borte». Siden tilbake på 366–400 ms |
+| Kameraet, START → bilde | med kart 399 og 395 ms, fra hjemskjermen 294, 320 og 321 ms: ca. 85 ms senere med kart. Eieren avgjør om det er greit |
+| Delte steder og ruter | ✗ 3 av 10 feilet: Google svarte 404, trolig fordi lenken var helt fersk. Kartet bytter rute riktig (prøvd fra PC-en) |
+| Hjem mens kartet åpnes | ✓ hjemskjermen blir stående |
+| Avtalelista | ✓ eieren: «Ja, alt virker», 19 rullinger i loggen |
+| Minne | 69 MB rett etter start, 131 MB etterpå. Ikke sammenlignbart; tidligere økter 106–119 før og 121–140 etter |
