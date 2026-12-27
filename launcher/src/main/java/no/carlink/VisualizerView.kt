@@ -28,9 +28,11 @@ class VisualizerView(ctx: Context) : View(ctx) {
     enum class Style { WAVE, CAPSULES, HILLS }
 
     var accent = C.ACCENT
-        set(v) { field = v; shadersDirty = true }
+        set(v) { if (field != v) { field = v; shadersDirty = true; invalidate() } }
     var second = C.TEXT
+        set(v) { if (field != v) { field = v; invalidate() } }
     var third = C.TEXT
+        set(v) { if (field != v) { field = v; invalidate() } }
     var playing = false
     /** Sangen som vises (sanglinja trenger hvor langt den er kommet). */
     var media: Hub.Media? = null
@@ -61,6 +63,8 @@ class VisualizerView(ctx: Context) : View(ctx) {
     private val ys = FloatArray(n + 2)
 
     private var waiting = true
+    /** Bølgen ligger helt i ro, og det siste bildet er tegnet: da tegnes ingenting før noe beveger seg igjen. */
+    private var still = false
     private val frame = object : Runnable {
         override fun run() {
             if (!isAttachedToWindow) return
@@ -68,7 +72,8 @@ class VisualizerView(ctx: Context) : View(ctx) {
             if (!isShown || Ambient.overlayOpen) { waiting = true; postDelayed(this, 500); return }
             if (waiting) { waiting = false; if (DemoFeeder.active) AppLog.i("ui", "sound wave runs") }   // simuleringen ser at den ikke blir stående
             val active = step()
-            invalidate()
+            if (active || !still) invalidate()
+            still = !active
             // 30 bilder/s er nok for en jevn bølge og halverer arbeidet mot 60
             postDelayed(this, if (active) 33L else 250L)
         }
@@ -124,8 +129,10 @@ class VisualizerView(ctx: Context) : View(ctx) {
             if (abs(nv - h[i]) > 0.002f) moving = true
             h[i] = nv
         }
+        // Helt flat, og [t] står: bildet blir det samme til musikken går igjen
+        if (!moving && !live && !playing) { h.fill(0.04f); return false }
         t += 0.033f
-        return moving || live || playing
+        return true
     }
 
     private val hills = FloatArray(4)
@@ -147,10 +154,11 @@ class VisualizerView(ctx: Context) : View(ctx) {
         val m = media
         val to = if (m == null) 0f else if (m.durationMs <= 0) 1f else (m.currentPosition().toFloat() / m.durationMs).coerceIn(0f, 1f)
         val next = if (abs(to - shown) < 0.002f) to else shown + (to - shown) * 0.25f
-        if (abs(next - shown) > 0.002f) moving = true
+        if (next != shown) moving = true                        // også et lite hopp på pause (spoling) tegnes
         shown = next
+        if (!moving && !playing) { hills.fill(0f); return false }
         t += 0.033f
-        return moving || playing
+        return true
     }
 
     // ------------------------------------------------------------------ tegning
