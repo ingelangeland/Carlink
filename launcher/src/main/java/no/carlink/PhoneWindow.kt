@@ -20,6 +20,22 @@ class PhoneWindow(private val service: Context, private val wm: WindowManager) {
     private companion object { const val FADE = 250L; const val IDLE = 30_000L }
 
     val isOpen get() = view != null
+    private var card: PhoneCard? = null
+    /** Det som vises, eller null når det er lukket. */
+    val showing: PhoneCard.Mode? get() = if (isOpen) card?.mode else null
+    /** Vinduet som toner ut etter [close]. */
+    private var leaving: FrameLayout? = null
+
+    /**
+     * Vis [m] i vinduet som er åpent (uten blink), ellers åpne det. Et vindu som ennå toner ut, tas bort først, så det aldri er to.
+     * Gir true hvis vinduet ble lagt til, som [open].
+     */
+    fun show(m: PhoneCard.Mode): Boolean {
+        if (view != null) { card?.show(m); rest(); return false }
+        leaving?.let { v -> v.animate().cancel(); if (v.isAttachedToWindow) runCatching { wm.removeViewImmediate(v) } }
+        leaving = null
+        return open(m)
+    }
 
     /** Gir true hvis vinduet ble lagt til (da må museprikken legges øverst igjen). */
     fun open(m: PhoneCard.Mode): Boolean {
@@ -44,7 +60,7 @@ class PhoneWindow(private val service: Context, private val wm: WindowManager) {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
         root.alpha = 0f
         if (runCatching { wm.addView(root, lp) }.isFailure) return false
-        view = root
+        view = root; this.card = card
         root.animate().alpha(1f).setDuration(FADE).start()
         rest()
         return true
@@ -55,11 +71,12 @@ class PhoneWindow(private val service: Context, private val wm: WindowManager) {
     fun close(now: Boolean = false) {
         main.removeCallbacks(timeout)
         val v = view ?: return
-        view = null
+        view = null; card = null
         PhoneCard.armed = null
         // Med en gang: ellers kan Android tegne vinduet én gang til i full styrke etter uttoningen (et blink, se NotifWindow)
-        fun gone() { if (v.isAttachedToWindow) runCatching { wm.removeViewImmediate(v) } }
+        fun gone() { if (leaving === v) leaving = null; if (v.isAttachedToWindow) runCatching { wm.removeViewImmediate(v) } }
         if (now) { gone(); return }
+        leaving = v
         // Mens det toner ut skal trykk gå til appen under
         (v.layoutParams as? WindowManager.LayoutParams)?.let { p ->
             p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE

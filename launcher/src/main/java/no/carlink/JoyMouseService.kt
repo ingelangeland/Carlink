@@ -392,7 +392,7 @@ open class JoyMouseService : AccessibilityService() {
             atStart.carOff()
             AppLog.i("app", "car off – CarLink is resting (joystick, guard, light and phone search paused)")
             stop(); stopGuard(); LightHold.release(); hideBlack(); uncover(); mute.reset(); CarPhone.forget(); doorWindow?.hide(now = true); doorMask = -1; noiseCover?.hide(); backCover?.away("the car being off"); backCover?.drop(); cameraCover?.away("the car being off")
-            markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget()
+            markWindow?.close(MarkSession.End.CAR_OFF, now = true); hangUp.forget(); hangUpOpen.forget()
         } else {
             AppLog.i("app", "car on – CarLink awake again")
             apply()
@@ -622,7 +622,7 @@ open class JoyMouseService : AccessibilityService() {
     /** Scrolleknappen (0x32 opp / 0x33 ned) og Hjem (0x34: 1 ned, 2 holdes, 0 slipp). */
     private fun onCarButton(code: Int, state: Int) {
         if (code == 0x34 && phoneWindow?.isOpen == true) main.post { phoneWindow?.close() }
-        if (state == 1 && (code == 0x34 || code == 0x2a)) { main.removeCallbacks(phoneLater); main.post { hangUp.otherButton() } }     // Hjem og Meny gjelder det siste du ba om
+        if (state == 1 && (code == 0x34 || code == 0x2a)) { main.removeCallbacks(phoneLater); main.post { hangUp.otherButton(); hangUpOpen.forget() } }     // Hjem og Meny gjelder det siste du ba om
         val now = SystemClock.elapsedRealtime()
         Hub.userActiveAt = now
         when (code) {
@@ -1014,7 +1014,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun reverseChanged(on: Boolean, by: String = "", again: Boolean = false) {
         callWindow?.reversing = on
         if (on) phoneWindow?.close(now = true)
-        if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUp.forget() }
+        if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUp.forget(); hangUpOpen.forget() }
         if (on) notifWindow?.hide()
         if (on) {
             uncover()
@@ -1094,23 +1094,54 @@ open class JoyMouseService : AccessibilityService() {
         override fun cancelMenu() = main.removeCallbacks(phoneLater)
         override fun limitIn(ms: Long) { main.postDelayed(hangUpLimit, ms) }
         override fun cancelLimit() = main.removeCallbacks(hangUpLimit)
-        override fun two(f: MarkFacts, gapMs: Long) = hangUpRun(MenuButton.Press.HANGUP_DOUBLE, f, "gap $gapMs ms")
-        override fun hold(f: MarkFacts, heldMs: Long) = hangUpRun(MenuButton.Press.HANGUP_LONG, f, "held $heldMs ms")
+        override fun two(f: MarkFacts, gapMs: Long) = hangUpRun(MenuButton.Press.HANGUP_DOUBLE, f, "gap $gapMs ms", f.at - gapMs)
+        override fun hold(f: MarkFacts, heldMs: Long) = hangUpRun(MenuButton.Press.HANGUP_LONG, f, "held $heldMs ms", f.at)
         override fun log(text: String) = AppLog.i("buttons", text)
     }
     private val hangUp: HangUpWheel = HangUpWheel(hangUpHost)
     private val hangUpLimit: Runnable = Runnable { hangUp.limitTimer() }
 
-    /** To trykk eller hold på Legg på: det som er valgt. Telefonmenyen, om den er åpen, lukkes først. */
-    private fun hangUpRun(p: MenuButton.Press, f: MarkFacts, how: String) {
+    /** Det som var åpent da trykket begynte (bare for «Messages»). */
+    private val hangUpOpen = HangUpMessages()
+    private fun hangUpMessage(v: Int, f: MarkFacts?, at: Long, carAt: Long?) {
+        if (v == 1 && f != null) hangUpOpen.press(f.at, if (black != null) HangUpMessages.Open.NOTHING else phoneMenuNow())     // bak svart skjerm ser du ikke menyen
+        hangUp.message(v, f, at, carAt)
+    }
+    private fun phoneMenuNow(): HangUpMessages.Open = when (phoneWindow?.showing ?: ReceiverActivity.front?.phoneMenuShows) {
+        null -> HangUpMessages.Open.NOTHING
+        PhoneCard.Mode.CALLS -> HangUpMessages.Open.CALLS
+        PhoneCard.Mode.MESSAGES -> HangUpMessages.Open.MESSAGES
+        PhoneCard.Mode.NOTIFS -> HangUpMessages.Open.NOTIFS
+    }
+
+    /**
+     * To trykk eller hold på Legg på: det som er valgt. Telefonmenyen, om den er åpen, lukkes først. [began] = når det første trykket kom.
+     */
+    private fun hangUpRun(p: MenuButton.Press, f: MarkFacts, how: String, began: Long) {
         val v = MenuButton.get(this, p)
         if (v == MenuButton.WRONG) { somethingWrong(f, how); return }
         AppLog.i("buttons", "hang-up: $how → ${MenuButton.label(this, v)}")
         if (buttonHost.cameraStays()) { AppLog.i("buttons", "hang-up: the camera stays, nothing is opened"); return }
+        if (v == MenuButton.MESSAGES) { messages(hangUpOpen.act(f.at, began)); return }
         buttonHost.pressedIn(buttonHost.front())
         closePhoneMenu()
         if (v != "screenoff") { uncover(); if (black != null) hideBlack() }
         MenuButton.run(this, v, this)
+    }
+
+    /** «Messages»: som telefonmenyen – i CarLink når den er framme, ellers i vinduet over appen, så den blir stående. Aldri begge. */
+    private fun messages(d: HangUpMessages.Do) {
+        if (d == HangUpMessages.Do.CLOSE) { closePhoneMenu(); AppLog.i("buttons", "hang-up: messages closed (they were open when the press began)"); return }
+        // Uten forbindelse åpnes de likevel, som telefonmenyen: da vises det som er lagret
+        val off = if (!CarPhone.smsOn(this)) "«Messages button» is off in Settings → Phone"
+            else if (Hub.connected.value && !CarPhone.allowed.value) "the phone does not share calls and messages" else null
+        if (off != null) { AppLog.i("buttons", "hang-up: messages not opened – $off"); return }
+        uncover()
+        if (black != null) hideBlack()
+        val a = ReceiverActivity.front
+        if (a != null) phoneWindow?.close(now = true) else ReceiverActivity.shown?.get()?.takeIf { !it.isFinishing }?.closePhone()
+        val ok = if (a != null) a.openMessages() else openPhoneWindow { it.show(PhoneCard.Mode.MESSAGES) }
+        AppLog.i("buttons", "hang-up: messages " + if (!ok) "could not be opened" else if (a != null) "opened in CarLink" else "opened over ${currentPkg ?: "the app"}")
     }
 
     private fun closePhoneMenu() {
@@ -1126,11 +1157,12 @@ open class JoyMouseService : AccessibilityService() {
     private fun phoneMenu() {
         val w = phoneWindow
         if (w?.isOpen == true) { w.close(); return }
-        if (!CarPhone.phoneOn(this)) return
+        val open = phoneMenuNow()
+        if (open != HangUpMessages.Open.MESSAGES && !CarPhone.phoneOn(this)) return      // meldingene lukkes også når telefonknappen er skjult
         AppLog.i("buttons", "hang-up button, no call → phone menu")
         uncover()
         if (black != null) hideBlack()
-        ReceiverActivity.front?.let { it.togglePhone(); return }
+        ReceiverActivity.front?.let { it.togglePhone(HangUpMessages.oneCloses(true, open)); return }
         openPhoneWindow()
     }
 
@@ -1202,8 +1234,8 @@ open class JoyMouseService : AccessibilityService() {
     /** Simuleringen: to trykk på Legg på med 430 ms mellom, gjennom samme vei som rattknappen. */
     fun demoMark() {
         val f = markFacts()
-        hangUp.message(1, f, f.at, null); hangUp.message(0, null, f.at + 100, null)
-        main.postDelayed({ hangUp.message(1, markFacts().copy(at = f.at + 430), f.at + 430, null); hangUp.message(0, null, f.at + 530, null) }, 430)
+        hangUpMessage(1, f, f.at, null); hangUpMessage(0, null, f.at + 100, null)
+        main.postDelayed({ hangUpMessage(1, markFacts().copy(at = f.at + 430), f.at + 430, null); hangUpMessage(0, null, f.at + 530, null) }, 430)
     }
 
     /** Svarknappen på rattet: er et navn eller nummer markert (grønt) i telefonmenyen, ringes det (eier, 12. desember). */
@@ -1223,13 +1255,14 @@ open class JoyMouseService : AccessibilityService() {
         dial()
     }
 
-    private fun openPhoneWindow() {
-        val w = phoneWindow ?: PhoneWindow(this, wm ?: return).also { phoneWindow = it }
-        if (w.open(PhoneCard.Mode.CALLS) && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+    private fun openPhoneWindow(show: (PhoneWindow) -> Boolean = { it.open(PhoneCard.Mode.CALLS) }): Boolean {
+        val w = phoneWindow ?: PhoneWindow(this, wm ?: return false).also { phoneWindow = it }
+        if (show(w) && overlay != null) { removeOverlay(); addOverlay(); dot?.refresh() }
+        return w.isOpen
     }
 
     /** Simuleringen: kortet slik det vises over andre apper. */
-    fun demoPhone() = openPhoneWindow()
+    fun demoPhone() { openPhoneWindow() }
 
     /** Simuleringen: stemmer lista musa nettopp fikk, med det som står på siden nå? Og hva hentingen kostet (skjermtråden + resten). */
     private fun demoPlaces(own: Int?, pageNs: Long, ns: Long) {
@@ -1302,7 +1335,7 @@ open class JoyMouseService : AccessibilityService() {
     }
 
     private fun showCall(c: CarPhone.Call?) {
-        if (c != null) { phoneWindow?.close(); notifWindow?.hide(); markWindow?.close(MarkSession.End.CALL, now = true) }
+        if (c != null) { phoneWindow?.close(); notifWindow?.hide(); markWindow?.close(MarkSession.End.CALL, now = true); hangUpOpen.forget() }
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
@@ -1371,7 +1404,7 @@ open class JoyMouseService : AccessibilityService() {
         callOn = on
         lastCallAt = SystemClock.elapsedRealtime()
         callMusic(on)
-        if (on) markWindow?.close(MarkSession.End.CALL, now = true)
+        if (on) { markWindow?.close(MarkSession.End.CALL, now = true); hangUpOpen.forget() }
         AppLog.i("link", if (on) "phone call started (showing: ${currentPkg ?: "?"})" else "phone call ended (showing: ${currentPkg ?: "?"})")
         val stay = CarPhone.stayOn(this)
         if (on) {
@@ -1694,12 +1727,12 @@ open class JoyMouseService : AccessibilityService() {
         CarFrames.hangUpValue(b)?.let { v -> if (SystemClock.elapsedRealtime() - bus.startedAt > 800) {
             val f = if (v == 1) markFacts() else null; val at = f?.at ?: SystemClock.elapsedRealtime()
             val carAt = CarFrames.lineTime(line)
-            main.post { hangUp.message(v, f, at, carAt) }
+            main.post { hangUpMessage(v, f, at, carAt) }
         } }
         if (CarFrames.answer(b) && SystemClock.elapsedRealtime() - bus.startedAt > 800) main.post { wheelAnswer() }
         // Samtale i bilen: 2a 0a 0b … (07 ellers)
         CarFrames.inCall(b)?.let {
-            if (it && !carCall) main.post { markWindow?.close(MarkSession.End.CALL, now = true) }
+            if (it && !carCall) main.post { markWindow?.close(MarkSession.End.CALL, now = true); hangUpOpen.forget() }
             if (!it && carCall) carCallEndedAt = SystemClock.elapsedRealtime()
             carCall = it; if (it) lastCallAt = SystemClock.elapsedRealtime()
         }

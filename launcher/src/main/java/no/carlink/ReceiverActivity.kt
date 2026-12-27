@@ -529,11 +529,21 @@ class ReceiverActivity : AppCompatActivity() {
 
     /** Hjem-knappen på enheten tar deg alltid tilbake til hjemmeskjermen. */
     /** Legg på-knappen på rattet når du ikke er i en samtale: det samme som telefonikonet (og lukker igjen). */
-    fun togglePhone() {
+    fun togglePhone(close: Boolean) {
         if (!::phonePanel.isInitialized) return
         drawer.close(); settings.close(); recents.close(); calendar?.close()
-        phonePanel.toggle(PhoneCard.Mode.CALLS)
+        if (close) phonePanel.close() else phonePanel.show(PhoneCard.Mode.CALLS)
     }
+
+    /** «Messages» på Legg på-knappen: det andre som er åpent lukkes som i [togglePhone]. Er telefonmenyen åpen, byttes det i den. */
+    fun openMessages(): Boolean {
+        if (!::phonePanel.isInitialized) return false
+        drawer.close(); settings.close(); recents.close(); calendar?.close()
+        phonePanel.show(PhoneCard.Mode.MESSAGES)
+        return true
+    }
+    /** Det telefonmenyen viser, eller null når den er lukket. */
+    val phoneMenuShows: PhoneCard.Mode? get() = if (::phonePanel.isInitialized) phonePanel.showing else null
 
     val phoneMenuOpen get() = ::phonePanel.isInitialized && phonePanel.isOpen
     fun closePhone() { if (phoneMenuOpen) phonePanel.close() }
