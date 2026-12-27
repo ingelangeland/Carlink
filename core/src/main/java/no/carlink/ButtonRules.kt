@@ -14,6 +14,12 @@ object ButtonRules {
         else -> carlinkAtHome == false
     }
 
+    /**
+     * Er Meny bilens egen nå (eier, 27. desember 2026, PLAN 2.54)? Når bilens system står fremme, bruker bilen knappen selv, og CarLink gjør ingenting –
+     * verken på ett trykk, to trykk eller hold. Ligger et av CarLinks vinduer over ([windowOver]), virker Meny som ellers.
+     */
+    fun menuIsCars(front: String?, carSystem: String, windowOver: Boolean): Boolean = front == carSystem && !windowOver
+
     /** Hvor lenge etter et «Tilbake» med Meny et nytt trykk også er Tilbake (samme tid som for to trykk). */
     const val BACK_AGAIN_MS = 450L
 

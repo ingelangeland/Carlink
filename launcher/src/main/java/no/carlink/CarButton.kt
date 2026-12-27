@@ -28,6 +28,8 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
         fun homeLeftToCar()
         /** Bilen står i R med ryggekameraet på skjermen (PLAN 2.42). */
         fun cameraStays(): Boolean
+        /** Står bilens eget system fremme, uten et av CarLinks vinduer over? Da er Meny bilens egen. */
+        fun menuIsCars(pkg: String?): Boolean
         /** Ligger et av CarLinks egne vinduer over? Meny lukker det også i R. */
         fun windowOpen(): Boolean
     }
@@ -37,6 +39,8 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
     private val press = ButtonPress()
     /** Meny: dette trykket er Tilbake (bestemt da knappen ble trykket ned, ut fra hva som var fremme da). */
     private var asBack = false
+    /** Meny: dette trykket er bilens eget (bestemt samtidig). */
+    private var leftToCar = false
     /** Når Meny sist var Tilbake (slippet). Et nytt trykk like etter er også Tilbake (ButtonRules.backAgain). */
     private var lastBackAt = 0L
     private var upAt = 0L
@@ -45,6 +49,10 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
 
     private fun fire(p: MenuButton.Press, how: String) {
         val svc = host.ctx
+        if (leftToCar && !inReverse.blocks(host.cameraStays())) {
+            AppLog.i("joystick", "$name button: $how (held ${press.heldMs} ms, hold signal ${if (press.holdSeen) "yes" else "no"}) in the car's own system → left to the car")
+            return
+        }
         val v = MenuButton.get(svc, p)
         AppLog.i("joystick", "$name button: $how (held ${press.heldMs} ms, hold signal ${if (press.holdSeen) "yes" else "no"}) → ${MenuButton.label(svc, v)}")
         if (backOutsideHome && inReverse.blocks(host.cameraStays())) { AppLog.i("joystick", "$name button: pressed in reverse – the camera stays, nothing is opened"); return }
@@ -58,8 +66,8 @@ internal class CarButton(private val host: Host, val name: String, val short: Me
     /** Knappen går ned: hva er framme, og hva skal trykket bety? */
     private fun begin(now: Long) {
         if (backOutsideHome) inReverse.press(upAt == 0L, host.cameraStays())
-        if (upAt == 0L) fromPkg = host.front()
-        asBack = backOutsideHome && upAt == 0L && (ButtonRules.backAgain(lastBackAt, now) || host.menuIsBack(fromPkg))
+        if (upAt == 0L) { fromPkg = host.front(); leftToCar = backOutsideHome && host.menuIsCars(fromPkg) }
+        asBack = backOutsideHome && upAt == 0L && !leftToCar && (ButtonRules.backAgain(lastBackAt, now) || host.menuIsBack(fromPkg))
     }
 
     /** Slippet ble brukt til noe annet (det vekket den svarte skjermen): trykket er over. */

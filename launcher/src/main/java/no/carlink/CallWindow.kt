@@ -36,6 +36,7 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
         if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     private val main = Handler(Looper.getMainLooper())
     private var view: LinearLayout? = null
+    val showing get() = view != null
     private var lp: WindowManager.LayoutParams? = null
     /** Det mørke feltet og dempingen: eget lag under vinduet, som trykk går rett igjennom. */
     private var back: Back? = null

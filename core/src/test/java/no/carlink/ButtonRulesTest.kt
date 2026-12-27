@@ -60,6 +60,12 @@ class ButtonRulesTest {
         val p = ButtonPress(); p.press(1000); p.release(1692); assertEquals(692L, p.heldMs); p.release(9000); assertEquals(0L, p.heldMs)
     }
 
+    @Test fun menuIsTheCarsInTheLexusSystem() {
+        fun cars(front: String?, over: Boolean = false) = ButtonRules.menuIsCars(front, "com.spd.xhsntg", over)
+        assertTrue(cars("com.spd.xhsntg")); assertFalse("samtale eller varsel over", cars("com.spd.xhsntg", over = true))
+        for (other in listOf(me, "com.google.android.apps.maps", "com.spd.screen.saver", "com.spd.home", null)) assertFalse("$other", cars(other))
+    }
+
     @Test fun menuOpensNothingOverTheCamera() {
         val m = MenuInReverse()
         m.press(first = true, reversing = false); assertFalse(m.blocks(false))      // vanlig kjøring

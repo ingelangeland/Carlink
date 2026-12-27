@@ -660,7 +660,7 @@ open class JoyMouseService : AccessibilityService() {
 
     /**
      * Skal ett trykk på Meny være Tilbake? Ja i andre apper og når noe ligger oppå CarLinks hjemmeskjerm (eller kartet/musikken vises);
-     * nei på selve hjemmeskjermen og i bilens eget system (com.spd.*) – der virker Meny som før (eier, 20. desember 2026).
+     * nei på selve hjemmeskjermen – der virker Meny som før (eier, 20. desember 2026) – og i bilens eget system ([ButtonRules.menuIsCars]).
      */
     private fun menuIsBack(pkg: String?): Boolean = ButtonRules.menuIsBack(menuBack(this), pkg, packageName,
         popupOpen = markWindow?.isOpen == true || phoneWindow?.isOpen == true || notifWindow?.showing == true,
@@ -761,6 +761,7 @@ open class JoyMouseService : AccessibilityService() {
         override fun run(v: String) = MenuButton.run(this@JoyMouseService, v, this@JoyMouseService)
         override fun homeLeftToCar() = this@JoyMouseService.homeWhileReversing()
         override fun cameraStays() = reverseNow || Reversing.known && !flow.early || flow.inR
+        override fun menuIsCars(pkg: String?) = ButtonRules.menuIsCars(pkg, CAR_SYSTEM, windowOver = windowOpen() || callWindow?.showing == true)
         override fun windowOpen() = markWindow?.isOpen == true || phoneWindow?.isOpen == true || notifWindow?.showing == true
     }
     private val menuButton = CarButton(buttonHost, "Menu", MenuButton.Press.SHORT, MenuButton.Press.DOUBLE, MenuButton.Press.LONG, backOutsideHome = true)
