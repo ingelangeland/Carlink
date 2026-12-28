@@ -137,6 +137,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         const val UP = MenuColumn.UP; const val LOW = MenuColumn.LOW; const val SUB_WIDE = 540f; const val NARROW_WIDE = 400f
         /** Så mye plass har en kolonne på hver side til lyset og det som vokser. */
         const val AIR = 36f
+        /** Så langt over og under plassen sin kan ett navn i en kolonne tegne. */
+        const val SPILL = 60f
     }
 
     /** Linjen og innstillingene på ett nivå, eller valgene for én innstilling ([choice]). */
@@ -389,7 +391,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     private fun dropFirst() { first?.let { viewTreeObserver.removeOnPreDrawListener(it) }; first = null }
 
     private fun run(what: String, builtMs: Long) {
-        frames = Perf.slideStart(what, builtMs)
+        frames = Perf.slideStart(what, builtMs); Perf.menuGlides(true)
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = MenuSlide.MS
             interpolator = LinearInterpolator()      // myk start og stopp ligger i MenuSlide.ease
@@ -409,7 +411,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         slide.finish()
         settle()
         Hover.ready()
-        frames?.let { Perf.slideEnd(it) }; frames = null
+        frames?.let { Perf.slideEnd(it); Perf.menuGlides(false) }; frames = null
     }
 
     /** Målet er nådd: bort med det som er borte, og ingenting ligger igjen i grafikklag. */
@@ -527,7 +529,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             }
         }
         super.dispatchDraw(c)
-        if (openedAt != 0L) { AppLog.i("ui", "menu opened in ${android.os.SystemClock.uptimeMillis() - openedAt} ms"); openedAt = 0L }
+        if (openedAt != 0L) { Perf.menuOpened(); AppLog.i("ui", "menu opened in ${android.os.SystemClock.uptimeMillis() - openedAt} ms"); openedAt = 0L }
     }
     /** Da menyen begynte å åpne seg, til den er tegnet første gang (0 = ingenting å måle). */
     private var openedAt = 0L
@@ -617,7 +619,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             val b = runCatching { MenuLight.picture(group)?.let { Bitmap.createBitmap(it, MenuLight.W, MenuLight.H, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false); prepareToDraw() } } }
                 .logFail("the colour behind the menu").getOrNull() ?: return@Thread
             val ms = android.os.SystemClock.uptimeMillis() - t0; val memory = Perf.memSummary()
-            post {
+            // Rett til skjermtråden: View.post kan miste den når menyen åpnes før den er festet til skjermen (en oppdatering som starter CarLink)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
                 if (!shade.came(group, b, isShown && Showroom.moves(context))) return@post
                 AppLog.i("ui", "menu colour ${book.groups[group].name}: ready in ${android.os.SystemClock.uptimeMillis() - t0} ms (drawn in $ms ms, ${b.byteCount / 1024} kB), $memory")
                 if (shade.toning) tone()
@@ -716,6 +719,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         carWanted = false; car = null
         if (shade.now != null) Thread({ Thread.sleep(3000); AppLog.i("ui", "menu closed: ${Perf.memSummary()}") }, "carlink-menu-memory").start()
         endTone(); shade.clear()
+        if (side) Perf.menuClosed()
         icons.clear(); Showroom.release()
     }
 
@@ -857,13 +861,23 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         /** Midten av nummer [i], der kolonnen er nå. */
         private fun middle(i: Float) = column?.middle(i, passed) ?: (UP + (i + 0.5f) * pitch)
 
-        init { atOnce = true; subs.forEachIndexed { i, s -> hot(s.name, 0f, 0f, 1f, 1f) { press(level, i) } }; placeHots() }
+        init {
+            atOnce = true
+            subs.forEachIndexed { i, s ->
+                val h = hot(s.name, 0f, 0f, 1f, 1f) { press(level, i) }
+                // Kategoriene flytter seg i høyden: plassen rommer begge stedene og veien mellom
+                val a = column?.let { min(it.top(i, 0f), it.top(i, 1f)) } ?: (UP + i * pitch); val b = column?.let { max(it.top(i + 1, 0f), it.top(i + 1, 1f)) } ?: (UP + (i + 1) * pitch)
+                own(h, 0f, a - SPILL, wide + 2 * AIR, b + SPILL) { c -> row(c, i, s) }
+            }
+            placeHots()
+        }
         override fun placeHots() = hots.forEachIndexed { i, h ->
             val at = if (strip) 1f else 0f
             move(h, AIR, column?.top(i, at) ?: (UP + i * pitch), AIR + if (strip) NARROW_WIDE else wide, column?.top(i + 1, at) ?: (UP + (i + 1) * pitch))
         }
 
-        override fun paint(c: Canvas) = subs.forEachIndexed { i, s ->
+        override fun paint(c: Canvas) = Unit
+        private fun row(c: Canvas, i: Int, s: ShowPage.Sub) {
             val h = hots[i].eased; val g = min(h, 1f); val col = colorOf(i); val y = middle(i.toFloat()); val sel = i == chosen
             if (!top && !quiet) Showroom.spot(c, AIR + 4f + size / 2 + 18f, y + size * 0.42f + 13f, size / 2 + 18f, 13f, col, 0.6f)
             if (h > 0f) Showroom.spot(c, AIR + 22f + size / 2, y, size * 0.8f, size * 0.8f, col, 0.35f * g)
@@ -901,7 +915,11 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         private val tint = ColorUtils.blendARGB(Showroom.WHITE, color, 0.55f)
         override val wide = NARROW_WIDE
 
-        init { atOnce = true; quiet = true; set.forEach { o -> hot(o.card.title, 0f, 0f, 1f, 1f) { go(l.at, o.key, o.card to o.kind) } }; placeHots() }
+        init {
+            atOnce = true; quiet = true
+            set.forEachIndexed { i, o -> own(hot(o.card.title, 0f, 0f, 1f, 1f) { go(l.at, o.key, o.card to o.kind) }, 0f, UP + i * pitch - SPILL, wide + 2 * AIR, UP + (i + 1) * pitch + SPILL) { c -> row(c, i, o) } }
+            placeHots()
+        }
         override fun placeHots() = hots.forEachIndexed { i, h -> move(h, AIR, UP + i * pitch, AIR + wide, UP + (i + 1) * pitch) }
         override fun live(on: Boolean) = hots.forEachIndexed { i, h -> h.visibility = if (on && !set[i].gone) VISIBLE else GONE }
         override fun place(key: Int) = set.indexOfFirst { it.key == key }.coerceAtLeast(0)
@@ -916,7 +934,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             live(strip); invalidate()
         }
 
-        override fun paint(c: Canvas) = set.forEachIndexed { i, o ->
+        override fun paint(c: Canvas) = Unit
+        private fun row(c: Canvas, i: Int, o: One) {
             val h = hots[i].eased; val y = UP + (i + 0.5f) * pitch; val sel = o.key == chosen; val x = AIR + 32f
             val t = o.name; val line = word.textSize * 1.2f; val at = y - (t.height + line) / 2
             c.save(); val grow = 1 + 0.06f * h; c.scale(grow, grow, x, at + t.height / 2f)
