@@ -5,7 +5,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt 27. des.: 3.13.0** (cd16741, versionCode 434, kjøring 52117725938). Filene er kontrollert. Hele kjøringen er grønn, også tunneltesten.
-- **På skjermen:** `3.14.0-beta-samlet9` (`bil-3140` f34f011, lagt inn 28. des. 10:45), godkjent av eieren. «Music drop ratio» skal stå på **100** (sto på 79 kl. 10:55, eieren er bedt om å sette den). Med 3.13.0 eller eldre: 79. Veien tilbake: utgitte 3.13.0. **På telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
+- **På skjermen:** `3.14.0-beta-samlet9` (`bil-3140` f34f011, lagt inn 28. des. 10:45), godkjent av eieren. «Music drop ratio» står på **79** (eier 28. des.: «den står på 79 nå og det fungerer fint»): da demper skjermen, og CarLinks myke demping er ikke i bruk. På 100 tar CarLink over. Ikke mas om dette; ta det opp hvis eieren nevner hopp mellom setningene. Veien tilbake: utgitte 3.13.0. **På telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
 - **Ikke prøvd i bilen:** kjøring, tilbake til Maps etter R, en ekte samtale, meldingskortet, tom kø, en avslått avtale. Se etter dette, «SAFETY», «never sent the press» (2.55) og «no buttons known» (2.46) i neste logg.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.12.0-publisert.apk`.
 
