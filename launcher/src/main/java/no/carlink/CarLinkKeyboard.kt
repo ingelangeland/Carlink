@@ -58,6 +58,10 @@ class CarLinkKeyboard : InputMethodService() {
         @Volatile var showing = false
         /** Når tastaturet sist ble skjult – musepekeren venter litt (appen kan vise det igjen med en gang). */
         @Volatile var hiddenAt = 0L
+        /** Er dette tastaturet det som er valgt på skjermen? */
+        var alive = false; private set
+        /** Når du sist trykket Hide. */
+        var hidAt = 0L; private set
         /** Feltet det skrives i (app og nummer, aldri innhold), og når det kom i gang. Leses bare fra skjermtråden, som resten her. */
         var app: String? = null; private set
         var field = ""; private set
@@ -76,7 +80,7 @@ class CarLinkKeyboard : InputMethodService() {
         }
     }
 
-    override fun onCreate() { super.onCreate(); me = java.lang.ref.WeakReference(this); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
+    override fun onCreate() { super.onCreate(); alive = true; me = java.lang.ref.WeakReference(this); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
         // Ordlista lastes i bakgrunnen, så første tastetrykk ikke venter
         KeyboardWords.preload(this, lang) }
 
@@ -109,7 +113,7 @@ class CarLinkKeyboard : InputMethodService() {
 
     override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden"); KeyLight.keyboard(null)
         JoyMouseService.instance?.keyboardGone(asked); asked = false; tellStopped() }
-    override fun onDestroy() { super.onDestroy(); KeyLight.keyboard(null); if (showing) { showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); JoyMouseService.instance?.keyboardGone(true) } }
+    override fun onDestroy() { super.onDestroy(); alive = false; KeyLight.keyboard(null); if (showing) { showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); JoyMouseService.instance?.keyboardGone(true) } }
     /** Hide er trykket. */
     private var asked = false
 
@@ -179,7 +183,7 @@ class CarLinkKeyboard : InputMethodService() {
         }.also { side.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp }) }
         sideKey("⌫  Delete", click = { delete() }, long = { clearWord() })
         modeKey = sideKey("", click = { nextMode() }, long = { switchLang() })
-        sideKey("⌄  Hide", click = { commitAll(); asked = true; requestHideSelf(0) })
+        sideKey("⌄  Hide", click = { commitAll(); asked = true; hidAt = android.os.SystemClock.uptimeMillis(); requestHideSelf(0) })
         actionKey = sideKey("Enter", GREEN, click = { action() })
         showState()
         face = java.lang.ref.WeakReference(root); area = root

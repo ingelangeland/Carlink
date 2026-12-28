@@ -31,11 +31,12 @@ class TypingFocus {
     private var off: String? = null
 
     /** [other] = er et annet tastatur framme? Det koster å spørre, så det gjøres bare når det trengs. */
-    fun step(now: Long, keyFocus: Boolean, up: Boolean, hiddenAt: Long, noFocusUntil: Long, otherApp: Boolean, field: String, startedAt: Long, backAt: Long, other: () -> Boolean): Step {
+    fun step(now: Long, keyFocus: Boolean, up: Boolean, hiddenAt: Long, noFocusUntil: Long, otherApp: Boolean, field: String, startedAt: Long, backAt: Long, inText: Boolean = true, other: () -> Boolean): Step {
         if (up || now - hiddenAt < AFTER_MS) return when {
             held -> if (up && !otherApp) Step.DROP else Step.STAY
             keyFocus -> Step.DROP
-            up && otherApp && now >= backAt + 350 && field != off && now - startedAt >= SETTLE_MS && (now >= freeUntil || startedAt > sentAt) -> Step.TYPE
+            // Er markøren flyttet til noe som ikke er et tekstfelt, skal ikke laget låse den der ([FieldGuard])
+            up && inText && otherApp && now >= backAt + 350 && field != off && now - startedAt >= SETTLE_MS && (now >= freeUntil || startedAt > sentAt) -> Step.TYPE
             else -> Step.STAY
         }
         if (held) return if (other()) Step.DROP else Step.KEYS
@@ -53,6 +54,12 @@ class TypingFocus {
      * etter Hjem (bilen 28. desember 17:23:24, i 13 s). Statuslinja og CarLinks egne vinduer er ikke en annen side.
      */
     fun left(up: Boolean, app: String?, front: String?) = (up || held) && app != null && front != null && front != app && front != "com.android.systemui"
+
+    /** Kom feltet i gang etter det siste trykket? */
+    fun fresh(startedAt: Long) = startedAt > sentAt
+
+    /** Markøren står i feltet, og tastaturet skriver der: ikke vent på et nytt felt. */
+    fun ready() { freeUntil = NEVER }
 
     /** Et trykk sendes til appen nå: bare et felt som kommer i gang etter trykket, er det nye. */
     fun sent(now: Long) { freeUntil = now + FREE_MS; sentAt = now + LET_GO_MS }

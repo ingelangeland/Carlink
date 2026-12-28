@@ -7,8 +7,8 @@ import org.junit.Test
 /** Musas lag og tastaturet (opptak i bilen 28. desember 16:27). */
 class TypingFocusTest {
     private val f = TypingFocus()
-    private fun step(now: Long, up: Boolean = true, startedAt: Long = 0, hiddenAt: Long = -9999, keys: Boolean = f.held, app: Boolean = true, field: String = "a", back: Long = -9999, other: Boolean = false) =
-        f.step(now, keys, up, hiddenAt, -9999, app, field, startedAt, back) { other }
+    private fun step(now: Long, up: Boolean = true, startedAt: Long = 0, hiddenAt: Long = -9999, keys: Boolean = f.held, app: Boolean = true, field: String = "a", back: Long = -9999, other: Boolean = false, inText: Boolean = true) =
+        f.step(now, keys, up, hiddenAt, -9999, app, field, startedAt, back, inText) { other }
 
     /** Slik joyActive var i 3.15.0. */
     private fun before(now: Long, keyFocus: Boolean, up: Boolean, hiddenAt: Long, noFocusUntil: Long, other: Boolean): Step {
@@ -76,6 +76,15 @@ class TypingFocusTest {
         f.took(1000); f.freed(5000); assertEquals(Step.STAY, step(5300)); assertEquals(Step.STAY, step(5400, up = false, hiddenAt = 5100)); assertEquals(Step.KEYS, step(6600, up = false, hiddenAt = 5100))
     }
 
+    /** YouTube Music 28. desember 17:26:19,154: laget tok tastene mens markøren sto på krysset. */
+    @Test fun neverOutsideAText() {
+        f.freed(17_794); f.sent(17_991)
+        assertEquals(Step.STAY, step(19_154, startedAt = 18_970, inText = false)); assertEquals(Step.TYPE, step(19_154, startedAt = 18_970))
+        f.freed(17_794); f.sent(17_991); assertEquals("the same field: as in the car", Step.STAY, step(18_900, startedAt = 15_860))
+        f.ready(); assertEquals(Step.TYPE, step(18_200, startedAt = 15_860))
+        f.sent(20_000); assertFalse(f.fresh(20_050)); assertTrue(f.fresh(20_100))
+    }
+
     /** Tilbake slipper laget; det tar ikke tastene igjen mens Tilbake er på vei til tastaturet. */
     @Test fun backIsNotCaught() { f.took(1000); f.freed(5000); assertEquals(Step.STAY, step(5400, back = 5000)); assertEquals(Step.STAY, step(8300, back = 8000)); assertEquals(Step.TYPE, step(8350, back = 8000)) }
 
@@ -111,6 +120,11 @@ class TypingFocusTest {
         assertEquals("CarLink's own page: when it is asked for, and when it comes", 2, Regex("instance\\?\\.pageInFront\\(packageName\\)").findAll(text("ReceiverActivity")).count())
         val leave = k.substringAfter("private fun leave()").substringBefore("\n    }\n")
         assertFalse("nothing more is written", "commit" in leave || "InputConnection" in leave); assertTrue("seq = \"\"" in leave && "abcKey = ' '" in leave && "requestHideSelf(0)" in leave)
+        // Markøren skal stå i feltet når laget tar tastene, og et nytt trykk eller den grønne knappen slutter å passe på det
+        assertTrue("CarLinkKeyboard.startedAt, backAt, CarLinkKeyboard.inText)" in m); assertTrue("if (node.isEditable) watchField(node, true)" in go && "watch?.sent(t)" in go)
+        assertTrue("if (!inWatched(x, y)) stopWatch()" in tap); assertTrue("stopWatch()" in m.substringAfter("fun typingPress(").substringBefore("return")); assertTrue("stopWatch()" in stop)
+        assertTrue("if (!CarLinkKeyboard.alive) return" in m)
+        assertEquals("only the field itself is asked", 1, Regex("performAction\\(if \\(d == FieldGuard").findAll(m).count())
         // Tilbake: samme vei som ellers, uten egen kode for skriving
         assertFalse("typing" in m.substringAfter("private fun sendBack()").substringBefore("\n    }\n"))
     }
