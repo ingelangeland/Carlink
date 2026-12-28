@@ -269,8 +269,9 @@ object PhoneSkin {
             // Som på hjemmeskjermen: dekker hele skjermen, litt forstørret
             val s = max(1920f / b.width, 720f / b.height) * 1.15f
             // Fargene gjøres mørke én gang i det lille bildet (32 × 32), ikke for hvert bilde som tegnes
+            // Plassen oppgis: uten den skalerer Android etter tettheten til bildet, og i bilen (240) ble høyre tredel av vinduet gjennomsiktig
             val dark = if (card) 0.42f else 0.55f
-            val low = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { o -> Canvas(o).drawBitmap(b, 0f, 0f, Paint().apply {
+            val low = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { o -> Canvas(o).drawBitmap(b, null, android.graphics.Rect(0, 0, b.width, b.height), Paint().apply {
                 colorFilter = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(1.25f); postConcat(ColorMatrix().apply { setScale(dark, dark, dark, 1f) }) }) }) }
             under.shader = BitmapShader(low, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
                 setLocalMatrix(Matrix().apply { setScale(s, s); postTranslate((1920 - b.width * s) / 2 - x, (720 - b.height * s) / 2 - y) }) }
