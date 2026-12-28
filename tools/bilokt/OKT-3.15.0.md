@@ -28,3 +28,22 @@ Bare det som er endret siden 3.14.0, prøves: telefon, meldinger, varsler og sam
 
 ## Avvik fra tegningen eieren skal få vite om
 «‹» lukker vinduet. Uten siste anrop får favorittene hele bredden. Står skiltet eller pilboksen i veien, flyttes kortet litt til siden. Bokstavkulene beholder dagens farger per navn.
+
+## Resultat 28. desember, 12:50–13:36 (`okt18-3150-20261228/`)
+Eieren: «allt fint» (samtale, melding, R med vinduet åpent), «ellers ser de utmerket ut!», «mye bedre på jevnhet», og alle radene lyser i `stil6`.
+CarLink var tilbake 0,3 s etter P begge gangene. 0 krasj. Minne etter samme prøve: 141 MB i 3.14.0 og 141 MB i `stil6`.
+
+Funnet og rettet i økten (`stil6` = 7db774f, 4c626368…, 597 tester 0 feil, lint 0 feil):
+1. **Lysende felt til høyre i vinduene.** Det mørke bildet ble skalert etter tettheten (240), så høyre tredel var gjennomsiktig. Så ikke ut slik på PC-en, der tettheten er 160.
+2. **Treg musa.** Lyset rundt navnet ble regnet ut for hvert bilde; hele lista ble tegnet når én rad vokste; alle inntil 120 kontakter ble tegnet. Nå: lyset lages én gang, bare raden/tasten tegnes, bare kontaktene som synes, lages.
+3. **Noen rader lyste ikke** (Messages og varsler). Musa så knappene på hjemskjermen bak vinduet og valgte dem (`GlassOverlay.hideBehind` gjaldt bare flater med gulv). Gjelder nå alle åpne flater.
+
+| Trege bilder når rader vokser (`rad.sh`, `rad5.sh`) | stil2 | stil6 |
+|---|---|---|
+| Messages | 61–75 % | 9 % |
+| Varsler | 40–42 % | 9 % (3 % i stil4) |
+| Kontaktlista | ikke målt | 5 % |
+| Talltastaturet | 75–80 % (stil4) | 9 og 51 % |
+
+Eieren merket fortsatt et lite hakk innimellom i Messages: opptaket viste 6 «Shader Compile» à 25–41 ms, første gang etter installasjonen. Neste opptak: 0, og ingen bilder over 30 ms. Skjermen lagrer dem på disk; de lages på nytt etter hver installasjon.
+Ikke prøvd ennå: Full screen, og i mørket.
