@@ -1,6 +1,7 @@
 package no.carlink
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.ComponentName
 import android.content.Intent
 import android.os.Build
@@ -12,7 +13,9 @@ import androidx.appcompat.app.AlertDialog
  * en kort forklaring med «Gå til innstillinger» / «Avbryt», eller rett til Androids egen spørsmålsboks.
  * Hvert punkt spørres høyst én gang hver gang appen åpnes; «Avbryt» hopper over det.
  */
-class SetupGuide(private val act: Activity) {
+class SetupGuide(private val act: Activity,
+                 /** Telefonens egen utgave av spørsmålet (viser det og gir det tilbake). Uten den: Androids vanlige boks, som på bilskjermen. */
+                 private val ask: ((step: Step, yes: () -> Unit, no: () -> Unit) -> Dialog)? = null) {
 
     class Step(
         val key: String,
@@ -25,7 +28,7 @@ class SetupGuide(private val act: Activity) {
 
     private val steps = mutableListOf<Step>()
     private val asked = mutableSetOf<String>()
-    private var dialog: AlertDialog? = null
+    private var dialog: Dialog? = null
 
     fun add(step: Step) = apply { steps += step }
 
@@ -35,6 +38,7 @@ class SetupGuide(private val act: Activity) {
         val s = steps.firstOrNull { it.key !in asked && !it.done() } ?: return
         asked += s.key
         if (s.text == null) { runCatching { s.action() }; return }
+        if (ask != null) { dialog = ask.invoke(s, { runCatching { s.action() } }, { act.window.decorView.post { next() } }); return }
         dialog = AlertDialog.Builder(act)
             .setTitle(s.title)
             .setMessage(s.text)

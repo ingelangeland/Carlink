@@ -110,7 +110,9 @@ class LinkService : Service() {
         const val STOP_DELAY_MS = 120_000L
 
         /** Kjører senderen nå? (brukes av Bluetooth-mottakeren) */
-        @Volatile var senderRunning = false; private set
+        @Volatile var senderRunning = false; private set(on) { field = on; senderOn.value = on }
+        /** Det samme, for telefonappen: sier fra når det endrer seg, også når tjenesten ble startet av bilens Bluetooth. */
+        val senderOn = kotlinx.coroutines.flow.MutableStateFlow(false)
         // Stille varsel (påkrevd av Android mens forbindelsen er oppe): «min» = ingen lyd, ikke i statuslinja
         private const val CHANNEL = "link_quiet"
         private const val NOTIF_ID = 42
