@@ -11,13 +11,13 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»), gren `bil-3170`: tastaturet 2.60 (tast4) · navnet på spillelista 2.69 · kartsiden tilbake etter bil av/på 2.66 (eieren trykker Start selv) · systemloggen i «Noe er feil» · ren avslutning 1.6 · kjøreretningen til Maps holdes i R og i ro 2.70 (`kartvindu` bygger, gren `bil-retning`; ny testversjon og simulering etterpå). Alt lest av koordinatoren. Testversjon `3.17.0-beta-samlet` er klar (690 tester, 0 feil). **Full simulering går før bil-økten,** så bilen brukes minst mulig → én bil-økt → eierens ja → utgivelse. Lagt bort: 1.5, sammenslåing i 1.6, nye bilsignaler; 2.5 til FINAL.
+- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»), gren `bil-3170`: tastaturet 2.60 (tast4) · navnet på spillelista 2.69 · kartsiden tilbake etter bil av/på 2.66 (eieren trykker Start selv) · systemloggen i «Noe er feil» · ren avslutning 1.6 · kjøreretningen til Maps holdes i R og i ro 2.70 (f406259, lest og slått sammen; ny testversjon `samlet2`, ny simulering etterpå; første simulering uten 2.70 var helt grønn, 52347808102). Alt lest av koordinatoren. Testversjon `3.17.0-beta-samlet` er klar (690 tester, 0 feil). **Full simulering går før bil-økten,** så bilen brukes minst mulig → én bil-økt → eierens ja → utgivelse. Lagt bort: 1.5, sammenslåing i 1.6, nye bilsignaler; 2.5 til FINAL.
 
-## Neste bil-økt (samles; `CarLink-beta-samlet.apk`, opptak `bilokt-resultat/okt20-3170/opptak.sh`)
+## Neste bil-økt (samles; `CarLink-beta-samlet2.apk`, opptak `bilokt-resultat/okt20-3170/opptak.sh`)
 1. **Delete:** skriv to ord og slett alt, i YouTube Music, Play og Chrome. Prøv også langt trykk.
 2. **Navnet på spillelista:** start en liste fra Favorites (navnet under artisten) · tilfeldig rekkefølge midt i · start en annen liste i YouTube Music (navnet bort).
 3. **Noe er feil:** ett dobbelttrykk på Legg på mens musa brukes. Vi leser `marklog:` fra PC-en.
-4. **Rygging og samtale med tastaturet oppe:** kameraet kommer, tastaturet bort. Rygg også med kartsiden framme: kartet skal stå riktig vei når det kommer tilbake (2.70).
+4. **Rygging og samtale med tastaturet oppe:** kameraet kommer, tastaturet bort. Rygg også med kartsiden framme, etter å ha kjørt fremover i minst 10 km/t: kartet skal stå riktig vei når det kommer tilbake (2.70).
 5. **Sist, bare én gang av og på:** musikk fra Favorites, mål i Maps på kartsiden, Start, gå til hjemmeskjermen, bilen av 2–3 min, på, rør ingenting i 60 s. Kartsiden skal komme av seg selv; se om ruten står med Start. Skjermbilde fra PC-en før og etter.
 
 ## Deretter
