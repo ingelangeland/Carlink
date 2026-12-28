@@ -194,7 +194,8 @@ jobs:
           - { sim: "bil-hjemplass", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
           # Kalenderen bak klokka og app-veksleren i «Classic, new menu» (tools/sim-kalender.sh)
           - { sim: "bil-kalender", skin: "1920x720", dens: "160", gpu: "swiftshader_indirect", tag: "", extra: "", api: 28 }
-          - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swiftshader_indirect", tag: "", extra: "" }
+          # Med «swiftshader» frøs emulatoren selv i 3 av 5 kjøringer av telefontesten, med «swangle» i 0 av 3 (28. desember 2026)
+          - { sim: "telefon",    skin: "1080x2340", dens: "450", gpu: "swangle_indirect", tag: "", extra: "" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

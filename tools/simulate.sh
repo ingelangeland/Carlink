@@ -55,15 +55,39 @@ if [ "$SIM" = "telefon" ]; then
   shot 01b-sender-batteri-sporsmal 4
   adb shell input keyevent 4
   shot 01c-sender 3
-  # De fire fanene (med tillatelsene gitt, så veiviseren ikke dekker dem)
+  # De fire fanene (med tillatelsene gitt, så veiviseren ikke dekker dem), og undersidene i Settings (åpnes med et trykk på navnet)
   adb shell cmd notification allow_listener no.carlink.sender/no.carlink.MediaListener 2>/dev/null || true
   adb shell dumpsys deviceidle whitelist +no.carlink.sender > /dev/null 2>&1 || true
+  adb shell settings put secure show_ime_with_hard_keyboard 1      # tastaturet skal vises selv om emulatoren har et eget
+  MANGLER=""
+  # Trykk der [$1] står på skjermen. Finnes det ikke på fire forsøk, blir jobben rød
+  trykk() {
+    local xy i
+    for i in 1 2 3 4; do
+      adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+      xy=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -F -m1 -e "text=\"$1\"" -e "content-desc=\"$1\"" | grep -oE 'bounds="[^"]*"' | grep -oE '[0-9]+' | tr '\n' ' ')
+      [ -n "$xy" ] && { set -- "$1" $xy; adb shell input tap $((($2+$4)/2)) $((($3+$5)/2)); return 0; }
+      sleep 1
+    done
+    MANGLER="$MANGLER «$1»"; echo "FANT IKKE «$1» på skjermen"; return 1
+  }
+  fane() { adb shell am start -W -f 0x20000000 -n "$S" --ez demolook true --ei tab "$1" > /dev/null; }
   adb shell am force-stop no.carlink.sender
-  for t in 0:02a-home 1:02b-car 2:02c-reports 3:02d-setup; do
-    adb shell am start -W -f 0x20000000 -n "$S" --ez demolook true --ei tab ${t%%:*} > /dev/null; shot ${t#*:} 3
+  for t in 0:02a-home 1:02b-sharing 2:02c-logs 3:02d-settings; do fane "${t%%:*}"; shot "${t#*:}" 3; done
+  for u in "Permissions:03a-permissions" "Automatic start:03b-automatic-start" "Faster hotspot:03c-faster-hotspot" "Connection:03d-connection" "Updates:03e-updates"; do
+    trykk "${u%%:*}" && shot "${u#*:}" 1 && adb shell input keyevent 4      # Tilbake går til Settings
   done
+  trykk "Connection" && trykk "None – the screen finds the phone" && shot 03f-choice 1; adb shell input keyevent 4
+  trykk "Home" && trykk "Address or place" && shot 02e-keyboard 2; adb shell input keyevent 4
+  # Noe mangler: uten tilgang til varsler spør appen, og Home viser «Fix it»
+  adb shell cmd notification disallow_listener no.carlink.sender/no.carlink.MediaListener 2>/dev/null || true
+  adb shell am force-stop no.carlink.sender; fane 0; shot 04a-question 3
+  trykk "Cancel" && shot 04b-something-missing 1
   adb shell dumpsys meminfo no.carlink.sender > "$OUT/minne-telefon.txt"
-  { echo "CarLink Sender på telefon (S24 Ultra-lik skjerm)"; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; } > "$OUT/RAPPORT-$SIM.txt"
+  { echo "CarLink Sender på telefon (S24 Ultra-lik skjerm)"; grep -m1 "TOTAL PSS" "$OUT/minne-telefon.txt"; echo "Ikke funnet på skjermen:${MANGLER:- ingenting}"; } > "$OUT/RAPPORT-$SIM.txt"
+  cat "$OUT/RAPPORT-$SIM.txt"
+  if grep -A3 "FATAL EXCEPTION" "$OUT/logcat-stream.txt" | grep -q "no.carlink"; then echo "KRASJ FUNNET" > "$OUT/KRASJ-$SIM.txt"; fi
+  [ -z "$MANGLER" ] || exit 1
   exit 0
 fi
 
