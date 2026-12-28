@@ -3,9 +3,12 @@ package no.carlink
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.widget.Chronometer
 import android.widget.FrameLayout
 import no.carlink.PhoneSkin.Face
 import no.carlink.PhoneSkin.Line
@@ -88,5 +91,40 @@ class PhoneTop(ctx: Context, private val kind0: PhoneLook.Card) : FrameLayout(ct
     private fun button(s: String, c: Int, x: Float, bw: Float, press: () -> Unit) {
         val t = Word(s, 32 * min(text, 1.15f), c, bw)
         add(Press(context, u) { g -> t.draw(g, this.w / 2, this.h / 2 - 2, hot) }.apply { setOnClickListener { press() } }, x, 8f, bw, h - 20)
+    }
+
+    /** Samtalen. [photo] = kontaktbildet. */
+    fun call(c: CarPhone.Call, photo: android.graphics.Bitmap?, answer: () -> Unit, end: () -> Unit) {
+        val ring = c.state == "ring"; val color = if (ring) PhoneLook.RING else PhoneLook.TALK
+        show(if (ring) PhoneLook.Card.RING else PhoneLook.Card.TALK, color) {
+            val n = if (ring) 2 else 1; val bw = if (ring) 152f else 176f; val x = 156f; val tw = w - x - n * (bw + 10) - 16
+            val face = Face(c.name, 98f, if (ring) 0xFF2C9A6E.toInt() else 0xFF2C8BA6.toInt(), photo)
+            val detail = listOf(c.kind, c.number).filter { it.isNotBlank() }.joinToString(" · "); val last = c.last.takeIf { ring && it.isNotBlank() }
+            // Ved største tekst står det siste anropet på samme linje som nummeret
+            val under = if (big) listOf(listOfNotNull(detail.ifEmpty { null }, last?.replace("Last call", "Last")).joinToString(" · ")).filter { it.isNotEmpty() } else listOfNotNull(detail.ifEmpty { null }, last)
+            val f = min(text, (h - 10) / 118.8f)
+            val z = if (big) floatArrayOf(16.5f * text, 37 * text, 18.5f * text) else if (ring) floatArrayOf(20 * f, 37 * f, 22 * f, 20 * f) else floatArrayOf(21 * f, 40 * f, 23 * f)
+            val at = if (big) floatArrayOf(4f, 25f, 84f) else PhoneSkin.middle(if (ring) -5f else -4f, h, *z.copyOf(2 + under.size))
+            val green = 0xFF8DF0B0.toInt(); val clock = !ring && c.startedAt > 0
+            val state = if (clock) null else Line(if (ring) "Incoming call" else "In call", z[0], green, tw)
+            val name = Line(c.name.ifBlank { "Phone" }, z[1], -1, tw); val rest = under.mapIndexed { i, s -> Line(s, z[2 + i], if (i == 0) -1 else PhoneSkin.SUB, tw, bold = false) }
+            val rings = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 1.5f }
+            add(Still(context, u) { g ->
+                val cy = this.h / 2 - 1
+                if (ring) { g.save(); g.clipRect(2f, 2f, this.w - 2, this.h - 2)
+                    rings.color = Showroom.alpha(color, 0.55f); g.drawCircle(75f, cy, 49 * 1.42f, rings); rings.color = Showroom.alpha(color, 0.3f); g.drawCircle(75f, cy, 49 * 1.8f, rings); g.restore() }
+                face.draw(g, 75f, cy, 0f, 0f); state?.draw(g, x, at[0]); name.draw(g, x, at[1]); rest.forEachIndexed { i, l -> l.draw(g, x, at[2 + i]) }
+            }, 0f, 0f, w, h)
+            if (clock) add(Chronometer(context).apply {
+                base = c.startedAt; format = "In call · %s"; start(); typeface = Showroom.narrow; includeFontPadding = false; setTextColor(green)
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, z[0] * u); maxLines = 1; ellipsize = TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL
+            }, x, at[0], tw, z[0] * 1.2f)
+            if (ring) dial("Answer", 0xFF22C45E.toInt(), 0f, w - 2 * bw - 24, bw, answer)
+            dial(if (ring) "Decline" else "Hang up", 0xFFF0403A.toInt(), 135f, w - bw - 12, bw, end)
+        }
+    }
+    private fun dial(s: String, c: Int, turn: Float, x: Float, bw: Float, press: () -> Unit) {
+        val low = h < 135; val d = PhoneSkin.Dial(c, turn); val t = Line(s, (if (big) 24f else 28f) * text, -1, bw - 4)
+        add(Press(context, u) { g -> d.draw(g, this.w / 2, if (low) 42f else 48f, hot); t.draw(g, this.w / 2, if (big) 80f else if (low) 83f else 90f, 0.5f, hot, c) }.apply { setOnClickListener { press() } }, x, 0f, bw, h)
     }
 }

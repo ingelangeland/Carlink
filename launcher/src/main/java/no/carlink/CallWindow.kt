@@ -20,7 +20,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
-import no.carlink.label as plainLabel
 
 /**
  * Samtalevindu øverst på skjermen, over alle apper: hvem det er, og Svar / Avvis / Legg på. Bak det et mørkt felt uten ramme som
@@ -30,16 +29,12 @@ import no.carlink.label as plainLabel
 class CallWindow(private val service: Context, private val wm: WindowManager, layer: () -> FrameLayout? = { null }) {
     /** Tekststørrelsen leses på nytt hver gang vinduet bygges. */
     private var ctx = UiScale.wrap(service)
-    /** Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.) */
-    private var sr = CarLook.showroom(ctx)
-    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
-        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     private val main = Handler(Looper.getMainLooper())
-    private var view: LinearLayout? = null
+    private var view: ViewGroup? = null
     val showing get() = view != null
     private var lp: WindowManager.LayoutParams? = null
     /** Det mørke feltet og dempingen: eget lag under vinduet, som trykk går rett igjennom. */
-    private var back: Back? = null
+    private var back: View? = null
     private var shown: CarPhone.Call? = null
     private var hiddenFor: String? = null
     private companion object { const val FADE = 400L; const val PAD = 92; const val EDGE = 88; const val GREEN = 0xFF5ADC8C.toInt() }
@@ -55,11 +50,11 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
         if (call == null) { hiddenFor = null; remove(); return false }
         if (hiddenFor == call.state) return false
         // Alt framme: bytt bare innholdet, så vinduet ikke blinker når mer info kommer eller du svarer
-        view?.let { box -> fill(box, call); resize(box); updateShade(); return false }
+        view?.let { box -> if (box is PhoneTop) fill(box, call) else fill(box as LinearLayout, call); resize(box); updateShade(); return false }
         ctx = UiScale.fresh(service, ctx)
-        sr = CarLook.showroom(ctx)
+        // Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.)
+        if (PhoneSkin.on(ctx)) return showTop(call)
         val box = LinearLayout(ctx).apply {
-            if (sr) ShowroomWindow.open(this)
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(8.dp, 6.dp, 4.dp, 6.dp)
         }
@@ -70,8 +65,27 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 80.dp
         }
         p.width = measure(box)
-        // Feltet først, så det ligger under vinduet
-        val b = Back(box).apply { alpha = 0f }
+        val b = Back(box)
+        if (!add(b, box, p)) return false
+        b.dimTarget = wantDim(); b.dim = if (b.dimTarget) 1f else 0f
+        box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> back?.let { s -> s.post { s.invalidate() } } }
+        return true
+    }
+
+    /** Showroom og «Classic, new menu»: samme innhold og trykk, i kortet på tegningen (kombo 3 B). */
+    private fun showTop(call: CarPhone.Call): Boolean {
+        val box = PhoneTop(ctx, PhoneLook.Card.RING)
+        fill(box, call)
+        box.moved = { if (view === box) resize(box) }
+        if (!add(box.shade, box, box.window())) return false
+        box.shade.dim = if (wantDim()) 1f else 0f
+        return true
+    }
+    private fun fill(box: PhoneTop, call: CarPhone.Call) = box.call(call, photo(call), { CarPhone.send("answer") }, { CarPhone.send("end") })
+
+    /** Begge vinduene fram: det som ligger rundt ([b]) først, så det ligger under selve vinduet. */
+    private fun add(b: View, box: ViewGroup, p: WindowManager.LayoutParams): Boolean {
+        b.alpha = 0f
         val full = WindowManager.LayoutParams.MATCH_PARENT
         val bp = WindowManager.LayoutParams(full, full, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -82,24 +96,31 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
         if (runCatching { wm.addView(box, p) }.isFailure) { detach(b); return false }
         view = box; lp = p; back = b
         if (DemoFeeder.active) AppLog.i("ui", "call window shown")      // simuleringen ser at vinduet virkelig kom
-        b.dimTarget = wantDim(); b.dim = if (b.dimTarget) 1f else 0f
         for (v in listOf(b, box)) v.animate().alpha(1f).setDuration(FADE).start()
-        box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> back?.let { s -> s.post { s.invalidate() } } }
         return true
     }
 
     private fun wantDim() = view != null && shown?.state == "ring" && !reversing
 
     /** Dempingen av resten av skjermen kommer og går mykt (bare mens det ringer). */
-    fun updateShade() { back?.let { it.dimTarget = wantDim(); it.invalidate() } }
+    fun updateShade() {
+        when (val b = back) {
+            is Back -> { b.dimTarget = wantDim(); b.invalidate() }
+            is PhoneShade -> {
+                val to = if (wantDim()) 1f else 0f
+                if (dimTo === b && b.tag == to) return
+                dimTo = b; b.tag = to; dimming?.cancel()
+                dimming = if (b.dim == to) null else android.animation.ValueAnimator.ofFloat(b.dim, to).setDuration(FADE).apply { addUpdateListener { b.dim = it.animatedValue as Float }; start() }
+            }
+        }
+    }
+    private var dimming: android.animation.ValueAnimator? = null
+    private var dimTo: PhoneShade? = null
 
     /** Mørkt felt bak samtalevinduet (større enn vinduet, tonet ut), og demping over resten av skjermen mens det ringer. */
     private inner class Back(private val card: View) : View(ctx) {   // eget kort: [view] er alt null mens feltet toner ut
         init { contentDescription = JoyMouseService.PASSIVE }
-        private val sr = this@CallWindow.sr          // dette feltet kan tone ut mens et nytt vindu bygges
-        private val panel = (if (sr) SoftPanel.showroom(EDGE.dp.toFloat()) else SoftPanel(EDGE.dp.toFloat(), peak = 240, glowX = 0.3f, glow = 55)).also { it.callback = this }
-        override fun onAttachedToWindow() { super.onAttachedToWindow(); if (sr) SignOver.host(this, true) }
-        override fun onDetachedFromWindow() { SignOver.host(this, false); super.onDetachedFromWindow() }
+        private val panel = SoftPanel(EDGE.dp.toFloat(), peak = 240, glowX = 0.3f, glow = 55).also { it.callback = this }
         private val at = IntArray(2)
         private val me = IntArray(2)
         var dim = 0f
@@ -109,8 +130,6 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
             val goal = if (dimTarget) 1f else 0f
             if (dim != goal) { dim = if (goal > dim) minOf(goal, dim + 16f / FADE) else maxOf(goal, dim - 16f / FADE); postInvalidateOnAnimation() }
             if (dim > 0f) c.drawColor(((SoftPanel.DIM ushr 24) * dim).toInt() shl 24)
-            // Skiltet på hjemmeskjermen dempes ikke (Showroom). Under rygging skal ingenting ligge over kameraet
-            if (sr && dim > 0f && !reversing) SignOver.draw(c, this)
             if (card.width == 0) return
             card.getLocationOnScreen(at); getLocationOnScreen(me)
             val l = at[0] - me[0]; val t = at[1] - me[1]; val pad = PAD.dp
@@ -156,7 +175,7 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
 
     private fun resize(box: View) {
         val p = lp ?: return
-        p.width = measure(box)
+        if (box is PhoneTop) box.put(p) else p.width = measure(box)
         runCatching { wm.updateViewLayout(box, p) }
     }
 
@@ -173,7 +192,6 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
             if (!ring && call.startedAt > 0) Chronometer(ctx).apply {
                 base = call.startedAt; format = "IN CALL  ·  %s"; start()
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); setTextColor(GREEN); typeface = android.graphics.Typeface.DEFAULT_BOLD
-                if (sr) { typeface = Showroom.narrow; includeFontPadding = false; setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f) }
                 minWidth = 150.dp     // klokka blir lengre etter en time; vinduets bredde står fast
             } else ctx.label(if (ring) "INCOMING CALL" else "IN CALL", 13f, GREEN, true))
         txt.addView(head)
@@ -210,25 +228,26 @@ class CallWindow(private val service: Context, private val wm: WindowManager, la
     private fun line(text: String, sp: Float, color: Int, bold: Boolean = false) =
         ctx.label(text, sp, color, bold).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = 408.dp }
 
+    private fun photo(call: CarPhone.Call) = call.photo.takeIf { it.isNotBlank() }?.let { p ->
+        runCatching { Base64.decode(p, Base64.NO_WRAP).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull()
+    }
+
     /** Kontaktbildet, eller forbokstaven (en telefon når det bare er et nummer). */
     private fun avatar(call: CarPhone.Call): View {
-        val bmp = call.photo.takeIf { it.isNotBlank() }?.let { p ->
-            runCatching { Base64.decode(p, Base64.NO_WRAP).let { BitmapFactory.decodeByteArray(it, 0, it.size) } }.getOrNull()
-        }
+        val bmp = photo(call)
         if (bmp != null) return ImageView(ctx).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageDrawable(RoundedBitmapDrawableFactory.create(resources, bmp).apply { isCircular = true })
         }
         val letter = call.name.trim().firstOrNull()?.takeIf { it.isLetter() }?.uppercase() ?: "☎"
-        return ctx.label(letter, 32f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = if (sr) Ball(0xFF2C7489.toInt(), tight = true) else rounded(0x46FFFFFF, 38) }
+        return ctx.label(letter, 32f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = rounded(0x46FFFFFF, 38) }
     }
 
-    private fun button(text: String, color: Int, click: () -> Unit): TextView = (if (sr) ShowroomWindow.button(ctx, text, 20f, if (text == "Answer") Plate.green(18f) else Plate.red(18f))
-        else ctx.label(text, 20f, Color.WHITE, true)).apply {
+    private fun button(text: String, color: Int, click: () -> Unit): TextView = ctx.label(text, 20f, Color.WHITE, true).apply {
         gravity = Gravity.CENTER
         minWidth = 128.dp
         setPadding(30.dp, 17.dp, 30.dp, 17.dp)
-        if (!sr) background = rounded(color, 28)
+        background = rounded(color, 28)
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = 12.dp }
         setOnClickListener { click() }
     }
