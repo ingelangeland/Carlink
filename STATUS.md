@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.14.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Telefonappen med fire faner (2.63, forslag 1)** er neste etter eierens rekkefølge (28. des.). Ikke startet.
+- **Telefonappen med fire faner (2.63, forslag 1)** **startet 28. des. (eier: «Ja, start»)** hos `showroom-1-meny`, gren `bil-telefonapp` fra `main`, blir 3.16.0. Prøves av eieren på telefonen før push.
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fem tiltak klare (`musikkart/MAPS-BILPLAN.md`), ingen prøvd. Første er alltid mørkt tema; måles i mørket.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** venter på en måling som erstatter køen i YouTube Music.
