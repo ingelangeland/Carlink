@@ -4,11 +4,11 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 **Sist oppdatert:** 28. des. 2026.
 
 ## Ute hos eieren
-- **Utgitt 28. des. kl. 17:25: 3.16.0** (5cecde0, versionCode 445, kjøring 52335338288): telefonappen med fire faner. Filene er kontrollert: samme signatur (530e00b3…), ingen nye tillatelser; bilskjerm c128e58e…, telefon 8dbe3208…, Diagnose 17b946d1…. Grenen (52327314004) var helt grønn; på hovedgrenen ble `bil-musevei` rød på en prøve med sikringen slått av (PLAN 1.18); det som går i bilen, var grønt der.
-- **På skjermen:** `3.17.0-beta-tast3` (3.15.0 + tastaturprøven); tilbake: `CarLink-3.15.0-publisert.apk`. «Music drop ratio» sto på 100 ved siste avlesning (28. des. 12:51): da demper CarLink; under 100 demper skjermen. Eieren velger selv, ikke mas. Maps-stemmen står på 33 av 40.
+- **Utgitt 28. des. kveld: 3.17.0** (bd86078, versjonskode 448, kjøring 52367115353): tastaturet på skjermen, navnet på spillelista, ruten tilbake etter bil av/på. Filene er kontrollert: samme signatur (530e00b3…), tillatelser som 3.16.0. Før den: 3.16.0 (5cecde0, 445).
+- **På skjermen:** `3.17.0-beta-samlet2` (samme kode som 3.17.0), til eieren oppdaterer. «Music drop ratio» sto på 100 ved siste avlesning (28. des. 12:51): da demper CarLink; under 100 demper skjermen. Eieren velger selv, ikke mas. Maps-stemmen står på 33 av 40.
 - **På telefonen:** sist kjent `3.13.0-beta-samlet2`, til eieren oppdaterer. Turnus-testfilen (1.7/8) til Turnus 1.8 (utgitt 27. des.) er lagt inn; oppdatering fra testfilen er ikke prøvd.
 - **Se etter i neste kjørelogg:** kartet som roterer etter R (2.70), «never reported» (2.65), «SAFETY», «never sent the press» (2.55), «no buttons known» (2.46), meldingskortet, tom kø, en avslått avtale.
-- **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
+- **Veien tilbake:** `bilokt-resultat/CarLink-3.16.0-publisert.apk` og `CarLink-Sender-3.16.0-publisert.apk` med `install -r -d`.
 
 ## Neste
 - **3.17.0 er prøvd i bilen 28. des. 20:02–20:18** (`3.17.0-beta-samlet2`, gren `bil-3170` 3514db5, full simulering grønn 52357190249). Virker: tastaturet 2.60, navnet på spillelista 2.69, ruten tilbake 2.66, systemloggen 2.14, ren avslutning 1.6. Bedre, ikke ferdig: kartet etter R 2.70. **Gitt ut 28. des. på eierens ja** (bd86078, versjonskode 448, kjøring 52367115353; signatur og tillatelser kontrollert). Vei tilbake: 3.16.0-kopiene i `bilokt-resultat/`.
