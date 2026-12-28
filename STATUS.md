@@ -25,7 +25,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 6. **Sist, bare én gang:** naviger, slå bilen av og på, og se at ruten fortsetter (2.66). Bilen skal av og på minst mulig (eier 28. des.).
 
 ## Deretter
-Bilsignaler (`etter-rygging` går gjennom opptakene og lager en liste eieren kan velge fra), paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
+SIM/4G og ZLink (undersøkes på skjermen), rydding i lab-grener (spør først). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0). Til slutt FINAL (3.1) når eieren sier det.
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera, telefonens tastatur på skjermen (2.59). 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
 
 ## Venter på eieren
