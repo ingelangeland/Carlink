@@ -58,7 +58,7 @@ the diff cannot be the cause. Everything is tested together once, in FINAL.
 - Two chats never change the same files, only one builds at a time, and only one uses adb.
 - A chat started by the owner directly and not by the coordinator asks the owner before changing anything.
 - **FINAL:** only when the owner says the FINAL version is to be made, one new chat tests everything and goes through the whole project; it lists faults
-  and changes nothing. Then the coordinator does the last review itself, checks the findings, and explains the result to the owner.
+  and changes nothing. It also measures every function for what can be optimised (speed, jerks, memory, processor, start-up, power when off; owner, 28 Dec 2026). Then the coordinator does the last review itself, checks the findings, and explains the result to the owner.
 
 **4. Messages between the chats**
 - The first word from the coordinator is START, CHANGE, PUSH or STOP. The newest message replaces the older ones. Without a START a chat does nothing,
