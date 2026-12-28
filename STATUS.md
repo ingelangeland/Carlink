@@ -13,10 +13,10 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Neste
 - **3.17.0 er prøvd i bilen 28. des. 20:02–20:18** (`3.17.0-beta-samlet2`, gren `bil-3170` 3514db5, full simulering grønn 52357190249). Virker: tastaturet 2.60, navnet på spillelista 2.69, ruten tilbake 2.66, systemloggen 2.14, ren avslutning 1.6. Bedre, ikke ferdig: kartet etter R 2.70. **Gitt ut 28. des. på eierens ja** (bd86078, versjonskode 448, kjøring 52367115353; signatur og tillatelser kontrollert). Vei tilbake: 3.16.0-kopiene i `bilokt-resultat/`.
 - **2.70, neste steg:** skjermens egen GPS rapporterer samtidig med telefonens, annenhver posisjon, med feil retning i R. Undersøkt; forslag «rent bytte» venter på eierens ja (PLAN 2.70).
-- **2.78 Farge i bakgrunnen i innstillingene:** utkast A og B er tegnet og vist, eieren velger (anbefalt: A på forsiden, B på undersidene). Bygges av `showroom-1-meny`.
+- **2.78 Farge i bakgrunnen i innstillingene:** eieren har godkjent (startbildet som i dag med valgene hevet, undersidene med to farger, D). **`showroom-1-meny` bygger på `bil-menyfarge`.** Fasit `bilokt-resultat/innstillinger-utkast/ark-FASIT.png`. I bilen: bevegelsen når et valg trykkes, og fargene i mørket.
 
 ## Neste bil-økt (samles, ingen hast)
-1. Kartet etter R når skjermens egen GPS er håndtert (2.70).
+1. Kartet etter R når skjermens egen GPS er håndtert (2.70). Fargene og bevegelsen i innstillingene (2.78).
 2. Samtale mens tastaturet er oppe (kan også leses av neste gang det skjer).
 3. SIM/4G og ZLink, undersøkes på skjermen.
 
