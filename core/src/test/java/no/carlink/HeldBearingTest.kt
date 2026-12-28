@@ -38,6 +38,28 @@ class HeldBearingTest {
         drive(0); go(null, 0f); go(180, 1.4f, true); go(null, 0f)
         for (i in 1..4) assertEquals(0, go(170, 3f)); assertEquals(170, go(170, 3f))
     }
+    /**
+     * 28. desember 2026 22:24, rammene fra bilen: N 18,34, D 18,74, signalet av 21,55, kameraprogrammet «ute» 21,9. Farten er fra loggen, retningen regnet av
+     * posisjonene etterpå (snudd til 0 = der nesen sto). Sekundene 20 og 21 mangler i loggen og er satt inn.
+     */
+    private fun quickOut(gear: Boolean): List<Int?> {
+        val b = HeldBearing.Backing(); fun r(known: Boolean) = b.now(known)
+        drive(0, 8); go(null, 0f, r(false)); b.gear(CarFrames.gear(CarFrames.bytes("51 8 0 20 1 0 81 0 0 0".split(' ')))); b.camera()
+        go(null, 0f, r(true)); for (x in listOf(181, 180, 178)) assertEquals("i R", 0, go(x, 1.21f, r(true)))
+        if (gear) for (f in listOf("51 8 0 30 1 0 81 0 0 0", "51 8 0 40 1 0 81 0 0 0")) b.gear(CarFrames.gear(CarFrames.bytes(f.split(' '))))
+        assertEquals(0, go(null, 0f, r(true))); assertEquals("for sakte ennå", 0, go(290, 0.6f, r(true))); assertEquals(0, go(291, 1.2f, r(true)))
+        return listOf(291 to 1.78f, 292 to 2.24f, 291 to 3.27f, 290 to 3.76f, 291 to 3.36f, 296 to 2.59f, 316 to 2.91f).map { (x, v) -> go(x, v, r(false)) }
+    }
+    @Test fun forwardInDIsNeverTakenForBackwards() {
+        assertEquals("uten giret, som i bilen: holdt i 6 s", listOf(0, 0, 0, 0, 0, 296, 316), quickOut(false)); t += 700_000; said.clear()
+        assertEquals("med giret: første sikre posisjon", listOf(291, 292, 291, 290, 291, 296, 316), quickOut(true))
+    }
+    @Test fun onlyDEndsTheReversing() {
+        val b = HeldBearing.Backing(); val r = { b.now(true) }
+        assertEquals(true, r()); for (g in listOf(CarFrames.GEAR_R, CarFrames.GEAR_N, CarFrames.GEAR_P, 0)) { b.gear(g); assertEquals("$g", true, r()); assertEquals(false, b.now(false)) }
+        b.gear(CarFrames.GEAR_D); assertEquals(false, r()); b.gear(CarFrames.GEAR_R); assertEquals("i R igjen", true, r())
+        b.gear(CarFrames.GEAR_D); assertEquals(false, r()); b.camera(); assertEquals("ny rygging, R falt bort", true, r())
+    }
     @Test fun queue() {
         drive(45)
         repeat(5) { repeat(20) { assertEquals(45, go(null, 0f)) }; assertEquals(47, go(47, 0.8f)); assertEquals(45, go(45, 2f)) }

@@ -128,7 +128,7 @@ class ReverseFlow {
     fun overdue(brake: Boolean?, since: Long): Do =
         if (!active && watch && signal == true && !sure && (brake != true || since >= LONGEST_MS)) reopen(true) else Do.NOTHING
 
-    /** [ReverseBeat] sier at bilen sender som i R. Gjelder også når giret er [sure]: en ny R-melding kan ha falt bort siden. */
+    /** [ReverseSteering] sier at bilen sender som i R. Gjelder også når giret er [sure], da med strengere krav: en ny R-melding kan ha falt bort siden. */
     fun beats(): Do = if (!active && watch && signal == true) reopen(true) else Do.NOTHING
 
     /** Ingen meldinger fra bilen lenger: girspaken og signalet kan ikke stoles på, og kameraprogrammet bestemmer alene. */
@@ -200,6 +200,41 @@ class ReverseBeat {
         const val GAP_MS = 2300L
         const val SPAN_MS = 1000L
     }
+}
+
+/**
+ * Rattmeldingene, delt etter hvor sikkert giret er (PLAN 2.79). Dreies rattet, sender bilen vinkelen også i D: 28. desember 2026 22:24:20 kom kameraet derfor
+ * igjen i D. Bare i R gjentas samme vinkel tett når rattet står stille. Er giret [ReverseFlow.sure] på at bilen er ute av R, teller derfor bare meldinger med
+ * uendret vinkel, regnet fra siste gang giret sa det ([confirmed]). Målt i opptakene: 0 av 104 tidsvinduer i D, mot 71 med alle meldinger.
+ */
+class ReverseSteering {
+    private class Run {
+        private val beat = ReverseBeat()
+        private var last = 0L
+        private var leftAt = 0L
+        /** Så mange meldinger rekken består av nå. */
+        var n = 0; private set
+        fun left(now: Long) { beat.left(now); leftAt = now; n = 0 }
+        fun beat(now: Long): Boolean {
+            if (now - leftAt >= ReverseBeat.SETTLE_MS) { n = if (n == 0 || now - last > ReverseBeat.GAP_MS) 1 else n + 1; last = now }
+            return beat.beat(now)
+        }
+    }
+    private val all = Run()
+    private val still = Run()
+
+    /** CarLink er tilbake, ute av R. */
+    fun left(now: Long) { all.left(now); still.left(now) }
+    /** Giret sier ute av R en gang til. Står bilen i R igjen etter dette, begynner rekken der. */
+    fun confirmed(now: Long) = still.left(now)
+    /** En melding om rattvinkelen. [same]: samme vinkel som i forrige melding. true: bilen sender som i R. */
+    fun message(now: Long, same: Boolean, sure: Boolean): Boolean {
+        val a = all.beat(now); val s = same && still.beat(now)
+        return if (sure) s else a
+    }
+    /** Til loggen: hva det bygget på. */
+    fun why(sure: Boolean): String = "the steering messages the car sends in R: " +
+        if (sure) "${still.n} with the same angle, the gear was confirmed" else "${all.n}, ${still.n} of them with the same angle"
 }
 
 /**

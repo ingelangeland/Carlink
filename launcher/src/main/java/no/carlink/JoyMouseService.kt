@@ -961,6 +961,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun gearSays(g: Int, at: Long, late: Boolean) {
         reverseTrace.gear(g, at)?.let { AppLog.i("app", it) }
         reverseDo(flow.gear(if (late && g != CarFrames.GEAR_R) 0 else g), "the gear lever")
+        if (flow.sure) steering.confirmed(SystemClock.elapsedRealtime())
     }
 
     /** Ute av revers: stripen bort. Er noe fortsatt åpent, kommer det vanlige varselet. */
@@ -984,11 +985,13 @@ open class JoyMouseService : AccessibilityService() {
         }
     }
     private var gearLeftAt = 0L
-    private val beat = ReverseBeat()
+    private val steering = ReverseSteering()
     /** Rattvinkelen, mens sikringen passer på. */
-    private fun steeringSays(at: Long) {
-        if (flow.watch && !flow.active && beat.beat(at)) reverseDo(flow.beats(), "the steering messages the car sends in R")
+    private fun steeringSays(at: Long, same: Boolean) {
+        if (flow.watch && !flow.active && steering.message(at, same, flow.sure)) reverseDo(flow.beats(), steering.why(flow.sure))
     }
+    /** Forrige rattvinkel (bare lesetråden). */
+    private var lastAngle = -1
 
     /** [by]: hva som utløste det, til loggen. */
     private fun reverseDo(d: ReverseFlow.Do, by: String = "the camera program") {
@@ -999,7 +1002,7 @@ open class JoyMouseService : AccessibilityService() {
         gearRepeats = flow.rescue || flow.watch
         if (d != ReverseFlow.Do.NOTHING) { main.removeCallbacks(gearWrong); main.removeCallbacks(cameraUnseen) }
         if (d != ReverseFlow.Do.NOTHING && flow.watch) {
-            gearLeftAt = SystemClock.elapsedRealtime(); beat.left(gearLeftAt)
+            gearLeftAt = SystemClock.elapsedRealtime(); steering.left(gearLeftAt)
             main.postDelayed(gearWrong, ReverseFlow.RESCUE_MS)
         }
         when (d) {
@@ -1079,7 +1082,7 @@ open class JoyMouseService : AccessibilityService() {
             if (!flow.held || !started) return
             if (Hub.parked.value || SystemClock.elapsedRealtime() - bus.lastLineAt > 10_000) {
                 AppLog.i("app", "no signals from the car while the camera was kept – the camera program decides")
-                synchronized(carState) { lastGear = 0; lastSignal = null }
+                synchronized(carState) { lastGear = 0; lastSignal = null }; Reversing.backing.gear(0)
                 reverseDo(flow.carSilent())
             } else { if (cameraCheck == null) openCamera(force = false); main.postDelayed(this, 1000) }
         }
@@ -1872,7 +1875,10 @@ open class JoyMouseService : AccessibilityService() {
         val g = CarFrames.gear(b); val r = CarFrames.reverseSignal(b); val foot = CarFrames.brake(b)
         if (foot != null) brake = if (late) null else foot
         if (g != 0 || r != null || foot != null) cameraCover?.car(g, r, foot, late)       // rett herfra, som [backCover] under
-        if (gearRepeats && CarFrames.steering(b)) { val now = SystemClock.elapsedRealtime(); main.post { if (started) steeringSays(now) } }
+        if (CarFrames.steering(b)) {
+            val same = b[2] == lastAngle; lastAngle = b[2]
+            if (gearRepeats) { val now = SystemClock.elapsedRealtime(); main.post { if (started) steeringSays(now, same) } }
+        }
         if (g == 0 && r == null) return
         val at = SystemClock.elapsedRealtime()
         synchronized(carState) {
@@ -1881,6 +1887,7 @@ open class JoyMouseService : AccessibilityService() {
                 CarFrames.lineTime(line)?.let { MapLink.cameraComes(at - (System.currentTimeMillis() - it)) }
             // Rett herfra, ikke via skjermtråden: den kan være opptatt med å tegne CarLink
             if (g == CarFrames.GEAR_R || r == true && lastSignal != true) backCover?.reverse() else if (!late && (g != 0 || r == false)) backCover?.out()
+            if (g != 0) Reversing.backing.gear(if (late && g != CarFrames.GEAR_R) 0 else g)
             if (g != 0 && (g != lastGear || gearRepeats)) { lastGear = if (late && g != CarFrames.GEAR_R) 0 else g; main.post { if (started) gearSays(g, at, late) } }
             if (r != null && r != lastSignal) { lastSignal = if (late && !r) null else r; main.post { if (started) signalSays(r, at, late) } }
         }
