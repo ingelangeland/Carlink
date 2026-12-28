@@ -14,7 +14,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fargebyttet ved rutestart er en stor del av hakkingen (målt 28. des.: 0,5–0,7 mot 1,0–1,5 s stillstand). Åpent: mørkt kart også i oversikten.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** målt 28. des.; kan lages trygt bare for lister startet fra Favorites.
-- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast2 prøvd 28. des.: skriving virker i YouTube Music, Play og Chrome, og statuslinja er borte mens det skrives (vises 0,5–2,8 s når feltet åpnes). **tast3 bygges:** tastaturet skal bort ved Hjem, første trykk skal holde, og stilen skal være som telefon og Messages. 2.59 (telefonens tastatur) venter til dette er godkjent.
+- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast2 prøvd 28. des.: skriving virker i YouTube Music, Play og Chrome, men ikke hver gang: et Tab fra bilen kan flytte markøren ut av feltet, og statuslinja blir av og til stående (sett 17:26). **tast3 bygges:** tastaturet skal bort ved Hjem, første trykk skal holde, og stilen skal være som telefon og Messages. 2.59 (telefonens tastatur) venter til dette er godkjent.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
