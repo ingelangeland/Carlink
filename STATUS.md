@@ -15,7 +15,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fem tiltak klare (`musikkart/MAPS-BILPLAN.md`), ingen prøvd. Første er alltid mørkt tema; måles i mørket.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** venter på en måling som erstatter køen i YouTube Music.
-- **Tastatur (2.59, 2.60):** tegning og eierens ja før bygging.
+- **CarLink-tastaturet på skjermen (2.60) tas før telefonens tastatur (2.59)** (eier 28. des.: «vi kan vente med denne og se hvordan tastaturet på skjermen blir først»). 2.59 er på vent til 2.60 er prøvd.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
