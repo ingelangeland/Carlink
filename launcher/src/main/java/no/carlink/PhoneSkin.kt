@@ -199,10 +199,10 @@ object PhoneSkin {
             edge.shader = LinearGradient(0f, -r, 0f, r, intArrayOf(0x78FFFFFF, 0x00FFFFFF, Showroom.alpha(white(color, 0.3f), 0.5f)), floatArrayOf(0f, 0.4f, 1f), Shader.TileMode.CLAMP)
             ring.shader = SweepGradient(0f, 0f, intArrayOf(color, Showroom.alpha(color, 0.3f), color, -1, color), floatArrayOf(0f, 0.22f, 0.45f, 0.7f, 1f))
         }
-        /** ([x], [y]) = midten. [lit] = lyset rundt, [hot] = veksten. */
-        fun draw(c: Canvas, x: Float, y: Float, lit: Float, hot: Float) {
+        /** ([x], [y]) = midten. [lit] = lyset rundt, [hot] = veksten. [room] = plassen til lyset over og under, så det toner ut innenfor raden. */
+        fun draw(c: Canvas, x: Float, y: Float, lit: Float, hot: Float, room: Float = d) {
             val r = d / 2
-            if (lit > 0f) Showroom.spot(c, x, y, d, d, color, 0.5f * lit) else Showroom.spot(c, x, y + r * 0.5f, r * 1.1f, r * 0.95f, 0, 0.8f)
+            if (lit > 0f) Showroom.spot(c, x, y, d, min(d, room), color, 0.5f * lit) else Showroom.spot(c, x, y + r * 0.5f, r * 1.1f, r * 0.95f, 0, 0.8f)
             c.save(); c.translate(x, y); if (hot > 0f) c.scale(1 + 0.15f * hot, 1 + 0.15f * hot)
             if (app != null) { ink.color = 0xFF33363D.toInt(); c.drawCircle(0f, 0f, r, ink) }
             c.drawCircle(0f, 0f, r, body); if (app == null) c.drawCircle(0f, 0f, r - 0.75f, edge)

@@ -146,7 +146,8 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
 
     /** [above] = luften over (liten når det står en linje rett over). En liste som ruller for seg selv, og står der du var når kortet bygges på nytt. «↑ Top» når den er rullet et stykke. */
     private fun column(key: String, x: Float, y: Float, w: Float, end: Float = sheet.end.toFloat(), above: Float = 14f, scrolled: (Int) -> Unit = {}): LinearLayout {
-        val inner = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipChildren = false; clipToPadding = false }
+        // Hver rad klippes til sin egen plass: da tegnes bare raden musa er på om igjen, ikke hele lista (bil-økten 28. desember: 41 → 5 % trege bilder)
+        val inner = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         val sv = ScrollView(context).apply {
             isVerticalScrollBarEnabled = false; overScrollMode = OVER_SCROLL_NEVER; isVerticalFadingEdgeEnabled = true; setFadingEdgeLength(px(18f))
             clipToPadding = false; setPadding(px(air), px(above), px(air), 0); addView(inner)
@@ -206,7 +207,7 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
         return Press(context, u, tall) { g ->
             val face = if (chosen) green else rest
             PhoneSkin.stripe(g, 0f, low - 1, w, face.color, lit)
-            face.draw(g, cx, cy, lit, hot)
+            face.draw(g, cx, cy, lit, hot, min(cy, tall - cy))
             name.draw(g, x, at[0], hot = hot, glow = face.color); (if (chosen) ask else sub).draw(g, x, at[1])
         }.also { v -> card.mark(v, null, p.number, { v.chosen = true }, { v.chosen = false }) }
     }
@@ -241,7 +242,7 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
     private fun contacts(b: CarPhone.Book) {
         val x = sheet.left.toFloat(); val w = listWide
         over = put(Still(context, u) { g -> Line(overText, 21 * f, PhoneSkin.DIM_TEXT, w - 8).draw(g, 0f, 0f) }, x + 4, 116f, w - 8, 30 * f)
-        list = column("contacts", x, PhoneLook.top(Rows.CONTACTS, chosen), w, above = 2f)
+        list = column("contacts", x, PhoneLook.top(Rows.CONTACTS, chosen), w, above = 2f, scrolled = { lazy?.scrolled(it) })
         keypad(x + w + 30, sheet.right - (x + w + 30))
         fill(b)
     }
@@ -250,14 +251,22 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
     fun fill(b: CarPhone.Book) {
         val col = list ?: return; val (hits, text) = card.hits(b)
         overText = text; over?.invalidate()
-        col.removeAllViews()
-        val w = listWide; val h = 116f; val tw = w - 120
-        hits.take(PhoneCard.MAX_ROWS).forEach { p ->
+        lazy?.release(); lazy = null; col.removeAllViews()
+        val w = listWide; val h = 116f; val tw = w - 120; val step = PhoneLook.step(Rows.CONTACTS, chosen, full)
+        fun row(p: CarPhone.Person): View {
             val at = two(h - 2, 34f, 22f, 23f, 67f); val pre = if (p.type.isNotBlank()) "${p.type} · " else ""
             val number = T9.numberHit(p.number, card.typed)?.let { (it.first + pre.length)..(it.last + pre.length) }
-            col.add(caller(p, w, 120f, 74f, 51f, 57f, 110f, at, Line(p.name, 34 * f, -1, tw, hit = T9.nameHit(p.name, card.typed)), Line(pre + p.number, 22 * f, -1, tw, bold = false, hit = number), ask(tw, 22 * f), h), PhoneLook.step(Rows.CONTACTS, chosen, full))
+            return caller(p, w, step, 74f, 51f, 57f, 110f, at, Line(p.name, 34 * f, -1, tw, hit = T9.nameHit(p.name, card.typed)), Line(pre + p.number, 22 * f, -1, tw, bold = false, hit = number), ask(tw, 22 * f), h)
         }
-        if (hits.size > PhoneCard.MAX_ROWS) { val t = Line("Type on the keypad to find the others", 22 * f, PhoneSkin.SUB, w - 12, bold = false); col.add(Still(context, u) { g -> t.draw(g, 6f, 14f) }, 60f) }
+        val shown = hits.take(PhoneCard.MAX_ROWS); val more = hits.size > shown.size
+        // Bare radene du ser, og ett skjermbilde over og under, som i Messages (LazyRows)
+        lazy = LazyRows(context, shown.size + if (more) 1 else 0, px(step), px(sheet.end - PhoneLook.top(Rows.CONTACTS, chosen)), { i -> px(if (i < shown.size) step else 60f) }) { i ->
+            if (i < shown.size) row(shown[i])
+            else { val t = Line("Type on the keypad to find the others", 22 * f, PhoneSkin.SUB, w - 12, bold = false); Still(context, u, 60f) { g -> t.draw(g, 6f, 14f) } }
+        }.also {
+            col.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            it.start(col.parent as ScrollView, card.scrolls["${card.mode}/${card.tab}/${card.messenger}/contacts"] ?: 0, shown.size + 1)
+        }
         typed?.invalidate(); call?.visibility = if (card.typed.isEmpty()) INVISIBLE else VISIBLE
     }
 
@@ -271,12 +280,14 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
         call = put(word("Call", 36f, green) { card.callTyped() }, x + w - 150, 116f, 150f, 86f)
         val kw = w / 3; val keys = listOf("1", "2 ABC", "3 DEF", "4 GHI", "5 JKL", "6 MNO", "7 PQRS", "8 TUV", "9 WXYZ", "*", "0 +", "#")
         for (r in 0..3) put(Still(context, u) { g -> PhoneSkin.short(g, this.w / 2, 0f, this.w * 0.9f, -1, 0.22f) }, x, 323f + r * 118, w - 6, 3f)
+        // Tastene ligger i en egen flate som klipper: da tegnes bare tasten musa er på om igjen, ikke hele vinduet
+        val pad = put(FrameLayout(context), x, 220f, w, 4 * 118f)
         keys.forEachIndexed { i, k ->
             val d = k.substringBefore(' '); val t = Line(d, 54f, -1, kw, font = Showroom.narrowPlain); val l = k.substringAfter(' ', "").takeIf { it.isNotEmpty() }?.let { Line(it, 19f, 0xFFC9CCD2.toInt(), kw, bold = false) }
-            put(Press(context, u) { g ->
+            pad.addView(Press(context, u) { g ->
                 if (hot > 0f) PhoneSkin.floor(g, this.w / 2, 104f, 170f, green, hot)
                 t.draw(g, this.w / 2, 5f, 0.5f, hot, green, 0.15f); l?.draw(g, this.w / 2, 68f, 0.5f)
-            }.apply { setOnClickListener { card.type(d) }; if (d == "0") setOnLongClickListener { card.type("+"); true } }, x + i % 3 * kw, 220f + i / 3 * 118, kw - 6, 114f)
+            }.apply { setOnClickListener { card.type(d) }; if (d == "0") setOnLongClickListener { card.type("+"); true } }, LayoutParams(px(kw - 6), px(118f)).apply { leftMargin = px(i % 3 * kw); topMargin = px(i / 3 * 118f) })
         }
     }
 
@@ -303,7 +314,6 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
             val c = convs[i]; val t = timeOrDay(c.last.at)
             (rows[c.key] ?: (old[c.key]?.takeIf { it.c == c && it.time == t && it.made == made } ?: Row(c, t, made, talkRow(c, t, w, step))).also { rows[c.key] = it }).view.also { it.chosen = c.key == card.conv }
         }.also {
-            it.clipChildren = false
             col.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
             // Når kortet åpnes, kommer de første i det første bildet og resten i de neste, mens det toner inn
             it.start(col.parent as ScrollView, card.scrolls["${card.mode}/${card.tab}/${card.messenger}/list"] ?: 0, if (opening) 4 else convs.size)
@@ -322,7 +332,7 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
         return Press(context, u, step) { g ->
             // Den valgte er blå; under musa har raden personens farge
             PhoneSkin.stripe(g, 0f, h - 1, w, if (chosen) PhoneLook.MESSAGES else face.color, lit)
-            face.draw(g, 46f, 54f, lit, hot)
+            face.draw(g, 46f, 54f, lit, hot, 54f)
             name[if (chosen || hot > 0f) 0 else 1].draw(g, 100f, y[0], hot = hot, glow = face.color); time.draw(g, w - 8, y[0] + 6 * f, 1f)
             app?.draw(g, 100f, y[1]); text.draw(g, x, y[1])
             if (c.unread) { Showroom.spot(g, w - 23, y[1] + 13 * f, 18f, 18f, PhoneLook.PHONE, 0.6f); g.drawCircle(w - 23, y[1] + 13 * f, 7f, dot) }
@@ -401,7 +411,7 @@ class PhoneFace(ctx: Context, private val card: PhoneCard) : FrameLayout(ctx) {
         val name = Line(n.title.ifBlank { n.app }, 33 * f, -1, tw); val text = Line(n.text.replace('\n', ' '), 22 * f, PhoneSkin.SUB, tw, bold = false, least = 1f)
         return Press(context, u, step) { g ->
             PhoneSkin.stripe(g, 0f, h - 1, w, c, lit)
-            face.draw(g, 45f, h / 2, lit, hot)
+            face.draw(g, 45f, h / 2, lit, hot, h / 2)
             name.draw(g, 100f, at[0], hot = hot, glow = c); text.draw(g, 100f, at[1])
             time.draw(g, w - 8, at[0] + 4 * f, 1f); app.draw(g, w - 8, at[1], 1f)
         }.apply { setOnClickListener { card.toggle(n) } }
