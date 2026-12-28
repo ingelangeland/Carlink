@@ -205,11 +205,11 @@ class ReverseRulesTest {
     /** Som [run], med klokka, bremsen («foot», «nofoot») og rattvinkelen («24») til sikringen slik JoyMouseService bruker dem. Bremsen er ukjent til den nevnes. */
     private fun timed(vararg ev: Pair<Int, String>): List<Pair<Int, Do>> {
         val f = ReverseFlow().apply { gear(P); signal(false) }; val out = ArrayList<Pair<Int, Do>>(); var due = Int.MAX_VALUE
-        var left = 0; var foot: Boolean? = null; val beat = ReverseBeat()
+        var left = 0; var foot: Boolean? = null; val steering = ReverseSteering(); var angle = ""
         fun did(t: Int, d: Do) {
             if (d == Do.NOTHING) return
             out += t to d; due = Int.MAX_VALUE
-            if (f.watch) { left = t; beat.left(t.toLong()); due = t + ReverseFlow.RESCUE_MS.toInt() }
+            if (f.watch) { left = t; steering.left(t.toLong()); due = t + ReverseFlow.RESCUE_MS.toInt() }
         }
         for ((t, e) in ev.toList() + (1_000_000 to "end")) {
             while (due <= t) {
@@ -221,11 +221,17 @@ class ReverseRulesTest {
             when (e) {
                 "R" -> did(t, f.gear(R)); "P" -> did(t, f.gear(P)); "N" -> did(t, f.gear(N)); "D" -> did(t, f.gear(D))
                 "on" -> did(t, f.signal(true)); "off" -> did(t, f.signal(false)); "cam1" -> did(t, f.camera(true)); "cam0" -> did(t, f.camera(false))
-                "foot" -> foot = true; "unknown" -> foot = null; "nofoot" -> foot = false; "24" -> if (f.watch && !f.active && beat.beat(t.toLong())) did(t, f.beats())
+                "foot" -> foot = true; "unknown" -> foot = null; "nofoot" -> foot = false
+                else -> if (e.startsWith("24")) {          // «24» = rattet dreies, «24:81» = vinkelen er 81
+                    val same = e == angle && ':' in e; angle = e
+                    if (f.watch && !f.active && steering.message(t.toLong(), same, f.sure)) { why = steering.why(f.sure); did(t, f.beats()) }
+                }
             }
+            if (e in "PND" && f.sure) steering.confirmed(t.toLong())
         }
         return out
     }
+    private var why = ""
     private val start = arrayOf(0 to "R", 100 to "on", 120 to "cam1")
 
     @Test fun oneWrongGearMessageBringsTheCameraBack() {
@@ -267,7 +273,7 @@ class ReverseRulesTest {
         assertEquals(usual + (7600 to Do.REOPEN), timed(*foot, 5000 to "P", 5600 to "24", 7600 to "24", 9600 to "24"))
         assertEquals("rattet i bevegelse", usual + (6600 to Do.REOPEN), timed(*foot, 5000 to "P", *Array(20) { 5600 + it * 100 to "24" }))
         // P er bekreftet, og så R uten melding
-        assertEquals(usual + (8600 to Do.REOPEN), timed(*foot, 5000 to "P", 5700 to "nofoot", 5700 to "P", 6600 to "24", 8600 to "24"))
+        assertEquals(usual + (8600 to Do.REOPEN), timed(*foot, 4000 to "24:81", 5000 to "P", 5700 to "nofoot", 5700 to "P", 6600 to "24:81", 8600 to "24:81"))
         // Ingenting mer fra bilen: den lengste grensen
         assertEquals(usual + (13_000 to Do.REOPEN), timed(*foot, 5000 to "P"))
         // Bremsen av eller ukjent: som før
@@ -277,6 +283,43 @@ class ReverseRulesTest {
             timed(*foot, 5000 to "P", 5400 to "nofoot", 5400 to "P", 7000 to "R", 9000 to "P"))
         // Bremsen blir ukjent underveis (en gammel melding): innen et halvt sekund
         assertEquals(usual + (7500 to Do.REOPEN), timed(*foot, 5000 to "P", 7200 to "unknown"))
+    }
+
+    /** Rammene fra bilen 28. desember 2026 22:24:09–22:24:22 (ms fra 22:24:00), med kameraprogrammets meldinger. */
+    private val steeredInD = arrayOf(9936 to "on", 9938 to "cam1", 10_052 to "R", 10_052 to "foot", 17_691 to "24:91", 17_776 to "24:90", 18_335 to "N", 18_736 to "D",
+        19_642 to "24:8f", 19_664 to "24:8e", 19_710 to "24:8b", 19_793 to "24:88", 19_965 to "24:84", 20_070 to "nofoot", 20_070 to "D", 20_162 to "24:81", 20_187 to "24:2",
+        20_230 to "24:4", 20_292 to "24:7", 20_397 to "24:a", 20_480 to "24:d", 20_587 to "24:10", 20_693 to "24:13", 20_803 to "24:15", 21_037 to "24:17", 21_130 to "24:19",
+        21_199 to "24:1b", 21_553 to "off", 21_900 to "cam0")
+
+    @Test fun turningTheWheelInDNeverBringsTheCamera() {
+        val usual = listOf(9938 to Do.BEGIN, 18_335 to Do.BACK_EARLY)
+        assertEquals(usual, timed(*steeredInD))
+        // Bilen settes i R igjen etterpå: straks, på girets ord
+        assertEquals(usual + (21_300 to Do.REOPEN), timed(*steeredInD.filter { it.first < 21_300 }.toTypedArray(), 21_300 to "R"))
+    }
+
+    /** Ute av R er bekreftet, og meldingen om ny R faller bort mens signalet henger. */
+    @Test fun lostReverseAfterTheGearWasConfirmed() {
+        val foot = arrayOf(0 to "foot", *start, 4000 to "24:81"); val usual = listOf(120 to Do.BEGIN, 5000 to Do.BACK_EARLY)
+        val nd = arrayOf(*foot, 5000 to "N", 5400 to "D")
+        assertEquals("stille ratt", usual + (8400 to Do.REOPEN), timed(*nd, 6400 to "24:81", 8400 to "24:81"))
+        assertEquals("the steering messages the car sends in R: 2 with the same angle, the gear was confirmed", why)
+        assertEquals("dreies, så stille", usual + (10_100 to Do.REOPEN), timed(*nd, *Array(20) { 6000 + it * 100 to "24:$it" }, 8000 to "24:19", 10_100 to "24:19"))
+        // Rattet dreies hele tiden: rattet sier ingenting. Bremsen slippes, og bilen sender giret på nytt
+        val turning = Array(60) { 6000 + it * 100 to "24:$it" }
+        assertEquals(usual + (12_500 to Do.REOPEN), timed(*nd, *turning, 12_500 to "nofoot", 12_500 to "R"))
+        assertEquals("og giret gjentas uansett", usual + (22_000 to Do.REOPEN), timed(*nd, *turning, 22_000 to "R"))
+        // Signalet går av og på: som før
+        assertEquals(usual + (7000 to Do.REOPEN), timed(*nd, 6500 to "off", 7000 to "on"))
+        // Uendrede meldinger fra før bekreftelsen teller ikke
+        assertEquals(usual, timed(*foot, 5000 to "N", 5600 to "24:81", 6300 to "D", 6700 to "24:81", 7000 to "off", 7400 to "cam0"))
+    }
+
+    @Test fun onlyOneGearMessageIsAsBefore() {
+        val foot = arrayOf(0 to "foot", *start); val usual = listOf(120 to Do.BEGIN, 5000 to Do.BACK_EARLY)
+        assertEquals("D er feil, foten på bremsen", usual + (6600 to Do.REOPEN), timed(*foot, 5000 to "D", *Array(20) { 5600 + it * 100 to "24:$it" }))
+        assertEquals("the steering messages the car sends in R: 11, 0 of them with the same angle", why)
+        assertEquals("D er feil, foten av bremsen", usual + (6500 to Do.REOPEN), timed(0 to "nofoot", *start, 5000 to "D"))
     }
 
     @Test fun steeringMessagesTellReverse() {
