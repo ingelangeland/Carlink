@@ -99,6 +99,11 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-28** **3.15.0 published** (a0c5b38, versionCode 439). Phone, messages, notifications and calls in the new look (2.62), square home screen
+  (2.74), replay test with a fixed start (2.75). The car session found three faults the PC pictures did not show: `drawBitmap` without a target
+  rectangle scales by density (the car is 240 dpi, the pictures were 160); a text shadow that changes for every picture is worked out again each time;
+  `clipChildren = false` makes Android draw the whole list again when one row grows. Lists that scroll must clip their rows. An open `GlassOverlay` now
+  always hides what is behind it from the mouse. After an installation the first drawings are slow («Shader Compile»): measure the second time.
 - **28 Dec 2026 – 3.14.0 published** (ef98467, versionCode 436). Google Maps beside the music, shared places, calendar scrolling, round corners, size buttons, quick reverse, soft ducking (`MapsDuck`/`GuardDuck` in the guard; active only when the screen's «Music drop ratio» is 100, the owner uses 79). Car sessions: `tools/bilokt/OKT-3.14.0*.md`. Next: 3.15.0 (PLAN 2.62).
 
 - **27 Dec 2026 (afternoon) – 3.13.0 published** (owner: «Ja, gi ut 3.13.0»). cd16741, versionCode 434, run 52117725938; the released files are checked.
