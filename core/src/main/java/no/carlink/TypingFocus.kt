@@ -45,8 +45,10 @@ class TypingFocus {
 
     fun took(now: Long) { held = true; heldAt = now }
 
-    /** Laget har ikke tastene lenger, eller et trykk er på vei til appen: den får ha dem til feltet er i gang. */
-    fun freed(now: Long) { held = false; freeUntil = now + FREE_MS; sentAt = now + LET_GO_MS }
+    /** Laget har ikke tastene lenger. Det neste feltet som kommer i gang, er det nye. */
+    fun freed(now: Long) { held = false; freeUntil = now + FREE_MS; sentAt = now }
+    /** Et trykk sendes til appen nå: bare et felt som kommer i gang etter trykket, er det nye. */
+    fun sent(now: Long) { freeUntil = now + FREE_MS; sentAt = now + LET_GO_MS }
 
     /** Laget tar tastene på vanlig måte igjen. */
     fun ordinary() { held = false }
@@ -57,8 +59,8 @@ class TypingFocus {
      */
     fun press(now: Long, up: Boolean, onKeyboard: Boolean, free: () -> Unit, later: (Long, () -> Unit) -> Unit, send: () -> Unit): Boolean {
         if (onKeyboard || !up && !held) return false
-        if (!held) { freed(now); return false }
-        free(); later(LET_GO_MS, send)
+        if (!held) { sent(now); return false }
+        free(); sent(now + LET_GO_MS); later(LET_GO_MS, send)
         return true
     }
 

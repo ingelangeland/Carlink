@@ -46,7 +46,7 @@ class TypingFocusTest {
         assertFalse("a letter goes straight on", press(5000, on = true)); assertTrue(f.held); assertTrue(done.isEmpty())
         assertTrue(press(5000, on = false)); assertEquals(listOf("let go"), done); assertFalse(f.held)
         assertEquals(1, waiting.size); assertEquals(90L, waiting[0].first); waiting[0].second(); assertEquals(listOf("let go", "press"), done)
-        assertEquals(Step.STAY, step(6400)); assertEquals("the new field", Step.TYPE, step(5500, startedAt = 5300)); assertEquals("the same field", Step.TYPE, step(6500))
+        assertEquals(Step.STAY, step(6589)); assertEquals("the new field", Step.TYPE, step(5500, startedAt = 5300)); assertEquals("the same field", Step.TYPE, step(6590))
         assertFalse("nothing to let go of: sent the ordinary way", press(6600, on = false)); assertEquals(1, waiting.size); assertEquals(2, done.size)
         assertEquals("but the app has time for it", Step.STAY, step(8000)); assertEquals(Step.TYPE, step(8100))
         assertFalse("no keyboard: not our business", press(20_000, on = false, up = false))
@@ -59,6 +59,9 @@ class TypingFocusTest {
         assertEquals("another keyboard", Step.DROP, step(6500, up = false, hiddenAt = 5000, other = true))
         f.ordinary(); assertEquals(Step.REST, step(6600, up = false, hiddenAt = 5000, keys = true))
     }
+
+    /** YouTube Music 28. desember 16:47:18,81: laget slapp av seg selv, og tastaturet kom 70 ms etter. Det tok tastene først 1,6 s senere, og linja sto imens. */
+    @Test fun aFieldRightAfterItLetGoIsReadyAtOnce() { f.freed(18_810); assertEquals(Step.STAY, step(19_029, startedAt = 18_880)); assertEquals(Step.TYPE, step(19_030, startedAt = 18_880)) }
 
     /** Tilbake slipper laget; det tar ikke tastene igjen mens Tilbake er på vei til tastaturet. */
     @Test fun backIsNotCaught() { f.took(1000); f.freed(5000); assertEquals(Step.STAY, step(5400, back = 5000)); assertEquals(Step.STAY, step(8300, back = 8000)); assertEquals(Step.TYPE, step(8350, back = 8000)) }
@@ -76,7 +79,13 @@ class TypingFocusTest {
         fun text(n: String) = java.io.File(root, "launcher/src/main/java/no/carlink/$n.kt").readText().replace("\r\n", "\n")
         val m = text("JoyMouseService"); val k = text("CarLinkKeyboard")
         val tap = m.substringAfter("private fun tap(").substringBefore("\n    }\n")
-        assertTrue(tap.indexOf("if (typed) Unit") in 0 until tap.indexOf("else if (keyFocus && !typing.held)")); assertEquals("one press, one of three ways", 1, Regex("\\) \\{ send\\(\\) }\n").findAll(tap).count())
+        assertTrue("the keyboard and a free app: straight on", "else if (onKeys || !keyFocus) {" in tap)
+        assertTrue("a field already on its way is not pressed twice", tap.indexOf("fieldWait?.first?.same(x, y) == true -> {}") in 0 until tap.indexOf("!keyFocus -> { fieldWait = null; send() }"))
+        assertTrue("the ordinary press is unchanged", "send) -> send()" in tap)
+        val go = m.substringAfter("private fun letGoAndTap(").substringBefore("\n    }\n")
+        assertTrue("one of two ways", "if (!(node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))) main.post { sendAt(px, py) } }\n                else sendAt(px, py)" in go)
+        assertTrue("the bar that comes is not the press's fault", "topTapAt = 0L" in go)
+        assertTrue("found by its cursor too (YouTube Music)", "findFocus(AccessibilityNodeInfo.FOCUS_INPUT)" in m.substringAfter("private fun fieldAt("))
         assertTrue("{ perform() } != true) perform()" in k)
         val set = m.substringAfter("private fun setKeyFocus(").substringBefore("\n    }\n")
         assertTrue("the flag is off unless you type", "if (whileTyping) lp.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else lp.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()" in set)
