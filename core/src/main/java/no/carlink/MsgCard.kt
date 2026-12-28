@@ -23,6 +23,9 @@ object MsgCard {
     fun join(shown: CarNotifs.Notif?, n: CarNotifs.Notif): CarNotifs.Notif =
         if (shown == null || shown.conv.isBlank() || n.conv.isBlank() || shown.id == n.id) n else n.copy(more = n.more + shown.more + 1)
 
+    /** Det samme i Showroom og «Classic, new menu»: «SMS · now · 1 more message». */
+    fun line(n: CarNotifs.Notif): String = "${n.app} · now" + if (n.more <= 0) "" else " · ${n.more} more message${if (n.more == 1) "" else "s"}"
+
     /** Linja over navnet: «SMS · NOW», og hvor mange andre som kom samtidig. */
     fun head(n: CarNotifs.Notif): String = "${n.app.uppercase()}  ·  NOW" + when {
         n.more <= 0 -> ""

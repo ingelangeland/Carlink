@@ -12,7 +12,8 @@ class MsgCardTest {
     @Test fun aNewMessageGivesACardForItsConversation() {
         val n = MsgCard.of(listOf(m("s1", 5000)), linked)!!
         assertEquals("sms:90000000", n.conv); assertEquals("Kari", n.title); assertEquals("Hei", n.text); assertEquals(0, n.more)
-        assertEquals("SMS  ·  NOW", MsgCard.head(n))
+        assertEquals("SMS  ·  NOW", MsgCard.head(n)); assertEquals("SMS · now", MsgCard.line(n))
+        assertEquals("SMS · now · 1 more message", MsgCard.line(n.copy(more = 1))); assertEquals("SMS · now · 3 more messages", MsgCard.line(n.copy(more = 3)))
     }
 
     /** Ved tilkobling kan telefonen sende hele historikken merket «live»: aldri kort for den. */

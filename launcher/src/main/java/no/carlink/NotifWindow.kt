@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
-import no.carlink.label as plainLabel
 
 /**
  * En ny notifikasjon fra telefonen (eier, 13. desember): samme oppsett og sted som samtalevinduet, men en fjerdedel mindre og uten
@@ -23,13 +22,9 @@ import no.carlink.label as plainLabel
 class NotifWindow(private val service: Context, private val wm: WindowManager) {
     /** Tekststørrelsen leses på nytt hver gang vinduet bygges. */
     private var ctx = UiScale.wrap(service)
-    /** Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.) */
-    private var sr = CarLook.showroom(ctx)
-    private fun Context.label(text: CharSequence, sp: Float, color: Int, bold: Boolean = false): TextView =
-        if (sr) ShowroomWindow.label(this, text, sp, color, bold) else plainLabel(text, sp, color, bold)
     private val main = Handler(Looper.getMainLooper())
-    private var view: LinearLayout? = null
-    private var back: Back? = null
+    private var view: ViewGroup? = null
+    private var back: View? = null
     private var lp: WindowManager.LayoutParams? = null
     private var shown: CarNotifs.Notif? = null
     private companion object { const val FADE = 350L; const val STAY = 7000L; const val PAD = 70; const val EDGE = 66; const val S = 0.75f }
@@ -42,10 +37,11 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
         val n = MsgCard.join(shown, new)
         shown = n
         main.removeCallbacks(hideLater); main.postDelayed(hideLater, STAY)
-        view?.let { box -> fill(box, n); lp?.let { p -> p.width = measure(box); runCatching { wm.updateViewLayout(box, p) } }; return false }
+        view?.let { box -> if (box is PhoneTop) fill(box, n) else fill(box as LinearLayout, n); lp?.let { p -> if (box is PhoneTop) box.put(p) else p.width = measure(box); runCatching { wm.updateViewLayout(box, p) } }; return false }
         ctx = UiScale.fresh(service, ctx)
-        sr = CarLook.showroom(ctx)
-        val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp); if (sr) ShowroomWindow.open(this) }
+        // Utseendet leses når vinduet bygges, og står så lenge det samme vinduet står. (Denne klassen lages bare når musetjenesten starter.)
+        if (PhoneSkin.on(ctx)) return showTop(n)
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(6.dp, 4.dp, 3.dp, 4.dp) }
         fill(box, n)
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -53,7 +49,24 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL; y = 86.dp
         }
         p.width = measure(box)
-        val b = Back(box).apply { alpha = 0f }
+        val b = Back(box)
+        if (!add(b, box, p)) return false
+        box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> back?.let { s -> s.post { s.invalidate() } } }
+        return true
+    }
+
+    /** Showroom og «Classic, new menu»: samme innhold og trykk, i kortet på tegningen (kombo 3 B). */
+    private fun showTop(n: CarNotifs.Notif): Boolean {
+        val box = PhoneTop(ctx, PhoneLook.Card.NOTIF)
+        fill(box, n)
+        box.moved = { if (view === box) lp?.let { p -> box.put(p); runCatching { wm.updateViewLayout(box, p) } } }
+        return add(box.shade, box, box.window())
+    }
+    private fun fill(box: PhoneTop, n: CarNotifs.Notif) = box.notif(n, { open(n) }, { dismiss(n) })
+
+    /** Begge vinduene fram: det som ligger rundt kortet ([b]) først, så selve kortet. */
+    private fun add(b: View, box: ViewGroup, p: WindowManager.LayoutParams): Boolean {
+        b.alpha = 0f
         val full = WindowManager.LayoutParams.MATCH_PARENT
         val bp = WindowManager.LayoutParams(full, full, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -64,7 +77,6 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
         if (runCatching { wm.addView(box, p) }.isFailure) { detach(b); shown = null; return false }
         view = box; back = b; lp = p
         for (v in listOf(b, box)) v.animate().alpha(1f).setDuration(FADE).start()
-        box.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> back?.let { s -> s.post { s.invalidate() } } }
         return true
     }
 
@@ -77,7 +89,7 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
      */
     private inner class Back(private val card: View) : View(ctx) {
         init { contentDescription = JoyMouseService.PASSIVE }
-        private val panel = (if (sr) SoftPanel.showroom(EDGE.dp.toFloat()) else SoftPanel(EDGE.dp.toFloat(), peak = 235, glowX = 0.3f, glow = 45)).also { it.callback = this }
+        private val panel = SoftPanel(EDGE.dp.toFloat(), peak = 235, glowX = 0.3f, glow = 45).also { it.callback = this }
         private val at = IntArray(2); private val me = IntArray(2)
         override fun verifyDrawable(who: android.graphics.drawable.Drawable) = who === panel || super.verifyDrawable(who)
         override fun onDraw(c: Canvas) {
@@ -124,7 +136,7 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
             setImageBitmap(icon); scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
             background = rounded(0x33FFFFFF, size / 4); clipToOutline = true; setPadding((6 * S).toInt().dp, (6 * S).toInt().dp, (6 * S).toInt().dp, (6 * S).toInt().dp)
         } else ctx.label(n.app.trim().firstOrNull()?.uppercase() ?: "•", 32f * S, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = if (sr) Ball(color, tight = true) else rounded(color, size / 2)
+            gravity = Gravity.CENTER; background = rounded(color, size / 2)
         }
         box.addView(badge, LinearLayout.LayoutParams(size.dp, size.dp).apply { rightMargin = (22 * S).toInt().dp })
         val txt = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
@@ -135,25 +147,28 @@ class NotifWindow(private val service: Context, private val wm: WindowManager) {
         txt.addView(line(n.title.ifBlank { n.app }, 29f * S, true))
         if (n.text.isNotBlank()) txt.addView(line(n.text.replace('\n', ' '), 16f * S))
         box.addView(txt, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = (36 * S).toInt().dp })
-        box.addView(button("Open", 0x46FFFFFF) {
-            remove()
-            runCatching {
-                ctx.startActivity(ReceiverActivity.intent(ctx).putExtra("show", if (n.conv.isBlank()) "notifs" else "messages").putExtra("conv", n.conv)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-            }
-        })
-        box.addView(button("Dismiss", 0x28FFFFFF) { CarNotifs.dismiss(n.id); remove() })   // en melding blir liggende i Messages
+        box.addView(button("Open", 0x46FFFFFF) { open(n) })
+        box.addView(button("Dismiss", 0x28FFFFFF) { dismiss(n) })
         // Ingen kryss (eier, 20. desember 2026): varselet går av seg selv, eller med Hjem / Meny
     }
+
+    private fun open(n: CarNotifs.Notif) {
+        remove()
+        runCatching {
+            ctx.startActivity(ReceiverActivity.intent(ctx).putExtra("show", if (n.conv.isBlank()) "notifs" else "messages").putExtra("conv", n.conv)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        }
+    }
+    private fun dismiss(n: CarNotifs.Notif) { CarNotifs.dismiss(n.id); remove() }     // en melding blir liggende i Messages
 
     private fun line(text: String, sp: Float, bold: Boolean = false) =
         ctx.label(text, sp, Color.WHITE, bold).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END; maxWidth = (408 * S).toInt().dp }
 
-    private fun button(text: String, color: Int, click: () -> Unit): TextView = (if (sr) ShowroomWindow.button(ctx, text, 20f * S, Plate.grey(15f)) else ctx.label(text, 20f * S, Color.WHITE, true)).apply {
+    private fun button(text: String, color: Int, click: () -> Unit): TextView = ctx.label(text, 20f * S, Color.WHITE, true).apply {
         gravity = Gravity.CENTER
         minWidth = (128 * S).toInt().dp
         setPadding((30 * S).toInt().dp, (17 * S).toInt().dp, (30 * S).toInt().dp, (17 * S).toInt().dp)
-        if (!sr) background = rounded(color, (28 * S).toInt())
+        background = rounded(color, (28 * S).toInt())
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = (12 * S).toInt().dp }
         setOnClickListener { click() }
     }
