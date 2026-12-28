@@ -135,10 +135,10 @@ SHOWROOM_TIL=$(adb shell "date '+%m-%d %H:%M:%S'" | tr -d '\r'); sleep 2      # 
 # Den nye menyen i Classic (Theme → Classic, new menu): mot høyre, og tilbake samme vei
 at --es look CLASSIC --ei menustyle 1 --es show home; sleep 5
 at --es show menu;                   shot 34a-classic-ny-meny 4
-adb shell input tap 504 297;         shot 34b-classic-ny-joystick 2
+adb shell input tap 504 237;         shot 34b-classic-ny-joystick 2
 adb shell input tap 740 185;         shot 34c-classic-ny-pekeren 2
 back; sleep 1; back;                 shot 34d-classic-ny-tilbake 2
-adb shell 'input tap 504 297; input tap 504 297'
+adb shell 'input tap 504 268; input tap 504 268'
                                      shot 34e-classic-ny-to-raske 2
 back; sleep 1; back; sleep 1
 # Valgene: velg, og gå rett til en annen innstilling før menyen går tilbake selv. Da skal den bli stående der
