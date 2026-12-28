@@ -102,6 +102,7 @@ object StartGuard {
             System.`in`.bufferedReader().forEachLine { l ->
                 when {
                     l.startsWith("REST ") -> l.substring(5).trim().toLongOrNull()?.let { carOff(it) }
+                    l.startsWith("DUCK ") -> GuardDuck.line(l)      // musikken når Maps snakker: egen tråd, venter aldri her
                     l.startsWith("CARBLOCK") -> carBlock = l.trim().endsWith("1")
                     l.startsWith("MAPSBLOCK") -> mapsAtStart.pending(l.trim().endsWith("1"), SystemClock.elapsedRealtime())
                     l.startsWith("OTHERHOME") -> otherHome = l.trim().endsWith("1")

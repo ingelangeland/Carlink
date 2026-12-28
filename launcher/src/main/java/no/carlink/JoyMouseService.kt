@@ -636,6 +636,7 @@ open class JoyMouseService : AccessibilityService() {
                         if (l.startsWith("MAPS-BLOCKED")) AppLog.i("app", "the screen's own start of Google Maps was stopped before it opened")
                         if (l.contains("PHONE-BLOCKED")) AppLog.i("joystick", "the car screen's own phone app was stopped before it opened (${l.substringAfter("PHONE-BLOCKED").trim()})")
                         if (l.contains("HOME-BLOCKED")) AppLog.i("joystick", "Home button: the car's own Home was stopped – CarLink does the chosen action")
+                        if (l.startsWith("DUCK-")) duckSaid(l.substring(5).trim())
                         // 3.3.3 (til bil-økten): bilens eget system startet uten at et pilknapp-trykk var sett like før – slik oppstår hoppene
                         if (l.startsWith("CAR-LET-THROUGH")) AppLog.i("joystick", "start guard let the car's own system through (${l.substringAfter("CAR-LET-THROUGH").trim()})")
                     }
@@ -1716,13 +1717,52 @@ open class JoyMouseService : AccessibilityService() {
                 val p = ProcessBuilder("su", "-c", "sh").redirectErrorStream(true).start()
                 voltProc = p
                 // --pid: bare linjene fra Androids systemprosess sendes hit, ikke hele loggen
-                p.outputStream.write(("set -- \$(pidof system_server)\nexec nice -n 10 logcat -b main -v epoch -T 1500 \${1:+--pid=\$1} -s SpdService-HandlerManager:I\n").toByteArray())
+                p.outputStream.write(("set -- \$(pidof system_server)\nexec nice -n 10 logcat -b main -v epoch -T 1500 \${1:+--pid=\$1} -s SpdService-HandlerManager:I ${MapsVoice.SOURCES.joinToString(" ") { "$it:I" }}\n").toByteArray())
                 p.outputStream.flush()
-                p.inputStream.bufferedReader().useLines { lines -> for (l in lines) { if (!readerOn) break; voltage(l); systemKey(l) } }
+                p.inputStream.bufferedReader().useLines { lines -> for (l in lines) { if (!readerOn) break; voltage(l); systemKey(l); mapsVoice(l) } }
             }.onFailure { if (it !is java.io.IOException) AppLog.caught("joystick: voltage reader", it) }
             runCatching { voltProc?.destroy() }
             if (readerOn) runCatching { Thread.sleep(10_000) }
         }
+    }
+
+    // ---- Musikken når Google Maps snakker (PLAN 2.72): linjene kommer i samme leser som spenningen, vakten gjør jobben (GuardDuck)
+    private val voice = MapsVoice()
+    private var duckWhy = ""
+    /** Har vakten fått jobben? Demper skjermen selv, sendes ingenting. */
+    private var ducking = false
+    @Volatile private var voiceAt = 0L
+
+    private fun mapsVoice(line: String) {
+        if (!MapsVoice.wants(line)) return
+        val setting = runCatching { android.provider.Settings.System.getInt(contentResolver, MapsVoice.SETTING, -1) }.getOrDefault(-1)
+        val said = voice.line(line, System.currentTimeMillis(), setting) ?: return
+        val uid = if (said == MapsVoice.Said.TAKES) runCatching { packageManager.getApplicationInfo(PlayerState.YTM, 0).uid }.getOrDefault(-1) else 0
+        val why = when {
+            !voice.mine(setting) -> "off (the car screen turns the music down itself: ${voice.ratio(setting)} of 100)"
+            !guardOk -> "off (no root helper)"
+            uid < 0 -> "off (no YouTube Music)"
+            else -> "on (the car screen does not: ${voice.ratio(setting)} of 100)"
+        }
+        if (why != duckWhy) { duckWhy = why; AppLog.i("music", "Maps voice: CarLink turns the music down: $why") }
+        when {
+            !why.startsWith("on") -> if (ducking) { ducking = false; tellGuard("DUCK X\n") }
+            said == MapsVoice.Said.RELEASES -> if (ducking) tellGuard("DUCK 0\n")
+            said == MapsVoice.Said.TAKES -> { ducking = true; voiceAt = MapsVoice.lineMs(line) ?: 0L; tellGuard("DUCK 1 $uid\n") }
+        }
+    }
+
+    /** Svaret fra vakten: DOWN, HOLD, NEW, UP (med antall avspillere), ENDED eller ERR. */
+    private fun duckSaid(s: String) {
+        val n = s.substringAfter(' ', "")
+        AppLog.i("music", "Maps voice: " + when (s.substringBefore(' ')) {
+            "DOWN" -> "music down ($n player(s), ${System.currentTimeMillis() - voiceAt} ms after Maps took the sound)"
+            "HOLD" -> "kept down, next sentence ($n player(s))"
+            "NEW" -> "kept down, new song ($n player(s))"
+            "UP" -> "music up ($n player(s))"
+            "ENDED" -> "Maps never let go – the music came back by itself"
+            else -> "could not turn the music down: $n"
+        })
     }
 
     private var keyLogs = 0
