@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **3.17.0 er prøvd i bilen 28. des. 20:02–20:18** (`3.17.0-beta-samlet2`, gren `bil-3170` 3514db5, full simulering grønn 52357190249). Virker: tastaturet 2.60, navnet på spillelista 2.69, ruten tilbake 2.66, systemloggen 2.14, ren avslutning 1.6. Bedre, ikke ferdig: kartet etter R 2.70. **Venter på eierens ja til utgivelse.** Deretter: `VERSION` er 3.17.0 på grenen → slå sammen til `main` → kontroller filene.
+- **3.17.0 er prøvd i bilen 28. des. 20:02–20:18** (`3.17.0-beta-samlet2`, gren `bil-3170` 3514db5, full simulering grønn 52357190249). Virker: tastaturet 2.60, navnet på spillelista 2.69, ruten tilbake 2.66, systemloggen 2.14, ren avslutning 1.6. Bedre, ikke ferdig: kartet etter R 2.70. **Gitt ut 28. des. på eierens ja** (bd86078, versjonskode 448, kjøring 52367115353; signatur og tillatelser kontrollert). Vei tilbake: 3.16.0-kopiene i `bilokt-resultat/`.
 - **2.70, neste steg:** skjermens egen GPS rapporterer samtidig med telefonens, annenhver posisjon, med feil retning i R. Undersøkes på PC-en først (`kartvindu`).
 
 ## Neste bil-økt (samles, ingen hast)
@@ -24,7 +24,7 @@ SIM/4G og ZLink (undersøkes på skjermen), rydding i lab-grener (spør først).
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera, telefonens tastatur på skjermen (2.59). 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
 
 ## Venter på eieren
-- Oppdatere telefonen til 3.16.0 og Turnus til 1.8. **Skjermen oppdateres ikke før tastaturet er ferdig prøvd.** En logg etter en vanlig tur, gjerne i mørket: den nye stilen er ikke sett da.
+- Oppdatere skjermen og telefonen til 3.17.0, og Turnus til 1.8. En logg etter en vanlig tur, gjerne i mørket: den nye stilen er ikke sett da.
 
 ## Må ikke glemmes
 - Åtte lint-feil i `core` alene (like på `main`) skal vurderes (1.17).
