@@ -24,7 +24,8 @@ import kotlin.math.hypot
  * Med [floor] (utseendet Showroom) dekker et tett gulv skjermen bak: da lages ikke noe uskarpt bilde, og innholdet bare toner inn.
  */
 abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private val dimOnly: Boolean = false,
-                            private val floor: android.graphics.drawable.Drawable? = null) : ScopedFrame(ctx) {
+                            private val floor: android.graphics.drawable.Drawable? = null,
+                            /** Hvor mye skjermen bak dempes med [dimOnly]. 0 = den som arver, tegner dempingen selv. */ shade: Int = SoftPanel.DIM) : ScopedFrame(ctx) {
 
     companion object {
         private var openCount = 0
@@ -61,7 +62,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         visibility = INVISIBLE
         isClickable = true                      // fanger trykk så de ikke går til skjermen bak
         setOnClickListener { close() }          // trykk utenfor innholdet lukker
-        if (floor != null) smoke.background = floor else if (dimOnly) smoke.setBackgroundColor(SoftPanel.DIM) else smoke.background = smokeBg
+        if (floor != null) smoke.background = floor else if (dimOnly) smoke.setBackgroundColor(shade) else smoke.background = smokeBg
         if (oldAndroid && floor == null) addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(smoke, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }

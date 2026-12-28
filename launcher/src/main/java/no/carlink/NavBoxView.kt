@@ -39,6 +39,7 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
 
     /** Showroom: smal, fet skrift i alle linjene, pila i fargen fra coveret, og boksen vokser litt under musa. Classic har ikke noe av dette. */
     private val growth = if (CarLook.showroom(ctx)) Growth(this, 0.04f) else null
+    private val spots = PhoneSkin.on(ctx)
     private var arrow = 0
     override var under
         get() = growth?.under == true
@@ -46,8 +47,9 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
     override fun draw(c: android.graphics.Canvas) { val g = growth; if (g == null) super.draw(c) else g.draw(c) { super.draw(c) } }
     override fun setPressed(p: Boolean) { val was = isPressed; super.setPressed(p); if (was != p) growth?.wake() }
     override fun onHoverChanged(h: Boolean) { super.onHoverChanged(h); growth?.hovered(h) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); growth?.attached() }
-    override fun onDetachedFromWindow() { growth?.detached(); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); growth?.attached(); if (spots) HomeSpots.arrow(this, true) }
+    override fun onVisibilityChanged(v: android.view.View, visibility: Int) { super.onVisibilityChanged(v, visibility); if (spots) HomeSpots.changed() }
+    override fun onDetachedFromWindow() { growth?.detached(); if (spots) HomeSpots.arrow(this, false); super.onDetachedFromWindow() }
     fun arrowColor(c: Int) { if (arrow != c) { arrow = c; parts?.icon?.let { it.setColorFilter(c); it.background = Shine(c, 0.22f) } } }
 
     private fun text(color: Int, bold: Boolean) = context.label("", 16f, color, bold).apply {
@@ -123,6 +125,7 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val p = plan ?: return; val v = parts ?: return
         fun put(c: android.view.View, x: Int, y: Int) = c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
+        if (spots) post { HomeSpots.changed() }
         put(v.icon, p.arrowX, p.padV)
         put(v.title, p.padH + p.titleX, p.padV + (p.row - v.title.measuredHeight) / 2)
         put(v.road, p.padH, p.padV + p.row + p.roadGap)

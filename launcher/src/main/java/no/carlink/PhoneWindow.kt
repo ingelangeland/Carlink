@@ -31,7 +31,7 @@ class PhoneWindow(private val service: Context, private val wm: WindowManager) {
      * Gir true hvis vinduet ble lagt til, som [open].
      */
     fun show(m: PhoneCard.Mode): Boolean {
-        if (view != null) { card?.show(m); rest(); return false }
+        if (view != null) { card?.show(m); (view?.getChildAt(0) as? PhoneBehind)?.open(); rest(); return false }
         leaving?.let { v -> v.animate().cancel(); if (v.isAttachedToWindow) runCatching { wm.removeViewImmediate(v) } }
         leaving = null
         return open(m)
@@ -45,15 +45,17 @@ class PhoneWindow(private val service: Context, private val wm: WindowManager) {
         val root = object : FrameLayout(ctx) {
             override fun dispatchTouchEvent(e: MotionEvent): Boolean { rest(); return super.dispatchTouchEvent(e) }
         }
-        root.setBackgroundColor(SoftPanel.DIM)
+        val new = PhoneSkin.on(ctx)
+        if (!new) root.setBackgroundColor(SoftPanel.DIM)
         root.setOnClickListener { close() }        // trykk utenfor kortet lukker
         val card = PhoneCard(ctx) { close() }
         card.show(m)
         // Mørkt felt bak kortet, større enn kortet og tonet ut mot skjermen (samme stil som dørvarselet)
-        if (!card.full) root.addView(SoftPanel.behindPhone(ctx, card),
+        if (new) root.addView(PhoneBehind(ctx, card).apply { open() }, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        else if (!card.full) root.addView(SoftPanel.behindPhone(ctx, card),
             FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         root.addView(card, FrameLayout.LayoutParams(card.fit(pt.x, pt.y),
-            if (card.full) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+            card.tall(), Gravity.CENTER))
         val lp = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
