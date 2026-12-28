@@ -21,7 +21,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir ut n; gh release download siste -p CarLink-Sender-telefon.apk -O ut/gammel.apk
-          gh run download 52316574738 -n CarLink-APK -D n; cp "$(find n -name CarLink-Sender-telefon.apk)" ut/CarLink-Sender-telefon.apk; ls -l ut; sudo apt-get install -y -q gdb > /dev/null
+          gh run download 52316574738 -n CarLink-APK -D n; cp "$(find n -name CarLink-Sender-telefon.apk)" ut/CarLink-Sender-telefon.apk; ls -l ut; (sudo apt-get update -q && sudo apt-get install -y -q gdb) > /dev/null 2>&1 || echo "uten gdb"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
