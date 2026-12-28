@@ -1,28 +1,17 @@
 #!/usr/bin/env bash
-# Kontrollforsøk: de samme trinnene om igjen i 200 s, med gammel app, ny app eller ingen app. Når dør emulatoren?
-mkdir -p sim; OUT=sim/$NAVN.txt; S=no.carlink.sender/no.carlink.SenderActivity
-a() { timeout 15 adb "$@"; }
-T0=$(date +%s); PID=$(pgrep -f 'qemu-system' | head -1)
-echo "navn $NAVN, emulatoren startet for $(ps -o etimes= -p $PID) s siden" | tee $OUT
-adb logcat -v time > sim/$NAVN-logcat.log 2>&1 &
-a shell wm density 450; a shell svc power stayon true; a shell input keyevent 82
-if [ "$APP" != ingen ]; then
-  a install -r -g "ut/$APP.apk" | tail -1 | tee -a $OUT
-  a shell cmd notification allow_listener no.carlink.sender/no.carlink.MediaListener; a shell dumpsys deviceidle whitelist +no.carlink.sender > /dev/null
-fi
-n=0
-while [ $(( $(date +%s) - T0 )) -lt 200 ]; do
-  t=$((n % 4)); n=$((n+1))
-  if [ "$APP" = ingen ]; then a shell am start -a android.settings.$([ $((t%2)) = 0 ] && echo SETTINGS || echo DISPLAY_SETTINGS) > /dev/null
-  else a shell am start -W -f 0x20000000 -n $S --ez demolook true --ei tab $t > /dev/null; fi
-  sleep 1; a shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
-  a exec-out screencap -p > sim/$NAVN-siste.png; r=$?
-  if [ $r != 0 ]; then
-    echo "SVARER IKKE etter $(( $(date +%s) - T0 )) s, runde $n, kode $r; emulatoren har levd $(ps -o etimes= -p $PID 2>/dev/null || echo borte)" | tee -a $OUT
-    # Hva venter emulatoren på? (trådene sine navn og hvor de står)
-    sudo apt-get install -y -q gdb > /dev/null 2>&1
-    sudo timeout 40 gdb -p $PID -batch -ex 'thread apply all bt 12' 2>/dev/null | grep -vE '^\[New|^warning' > sim/$NAVN-traader.txt
-    sudo -n dmesg | tail -5 >> $OUT; exit 0
-  fi
-done
-echo "LEVER etter $(( $(date +%s) - T0 )) s, $n runder" | tee -a $OUT
+# Den ekte telefontesten, med en vakt som skriver ned hva emulatoren venter på når den slutter å svare
+mkdir -p sim; PID=$(pgrep -f 'qemu-system' | head -1); V=sim/$NAVN-vakt.txt
+vakt() {
+  while sleep 2; do
+    kill -0 "$PID" 2>/dev/null || { echo "$(date +%T) emulatoren er borte" >> $V; return; }
+    timeout 9 adb shell true > /dev/null 2>&1 && continue
+    echo "$(date +%T) svarer ikke" >> $V
+    sudo timeout 45 gdb -p "$PID" -batch -ex 'thread apply all bt 14' > sim/$NAVN-traader.txt 2>&1
+    echo "$(date +%T) trådene er skrevet" >> $V; return
+  done
+}
+vakt & 
+SIM=telefon DENS=450 bash tools/simulate.sh; r=$?
+kill %1 2>/dev/null; echo "resultat $r" | tee -a $V
+tail -c 1500000 sim/logcat-stream.txt > sim/$NAVN-logcat.log
+exit 0

@@ -9,19 +9,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { navn: ingen,   app: ingen, gpu: swiftshader_indirect }
-          - { navn: gammel1, app: gammel, gpu: swiftshader_indirect }
-          - { navn: gammel2, app: gammel, gpu: swiftshader_indirect }
-          - { navn: ny1,     app: ny, gpu: swiftshader_indirect }
-          - { navn: ny2,     app: ny, gpu: swiftshader_indirect }
-          - { navn: ny-swangle, app: ny, gpu: swangle_indirect }
+          - { navn: ss1, app: ny, gpu: swiftshader_indirect }
+          - { navn: ss2, app: ny, gpu: swiftshader_indirect }
+          - { navn: ss3, app: ny, gpu: swiftshader_indirect }
+          - { navn: sw1, app: ny, gpu: swangle_indirect }
+          - { navn: sw2, app: ny, gpu: swangle_indirect }
+          - { navn: sw3, app: ny, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Appene
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           mkdir ut n; gh release download siste -p CarLink-Sender-telefon.apk -O ut/gammel.apk
-          gh run download 52316574738 -n CarLink-APK -D n; cp "$(find n -name CarLink-Sender-telefon.apk)" ut/ny.apk; ls -l ut
+          gh run download 52316574738 -n CarLink-APK -D n; cp "$(find n -name CarLink-Sender-telefon.apk)" ut/CarLink-Sender-telefon.apk; ls -l ut; sudo apt-get install -y -q gdb > /dev/null
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
