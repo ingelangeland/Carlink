@@ -43,22 +43,47 @@ class CarLinkKeyboard : InputMethodService() {
     private val abcDone = Runnable { finishAbc() }
 
     private var suggestions: LinearLayout? = null
-    private var modeKey: TextView? = null
-    private var actionKey: TextView? = null
-    private var capsKey: TextView? = null
+    /** Setter teksten på tasten. */
+    private var modeKey: ((String) -> Unit)? = null
+    private var actionKey: ((String) -> Unit)? = null
+    private var capsKey: ((String) -> Unit)? = null
+    /** Samme stil som telefon og Messages. Null i den originale Classic. */
+    private var skin: KeySkin? = null
 
     companion object {
         private val letters = mapOf('1' to ".,?!'-", '2' to "abcæå", '3' to "def", '4' to "ghi", '5' to "jkl", '6' to "mnoø",
             '7' to "pqrs", '8' to "tuv", '9' to "wxyz", '0' to " ")
         private const val GREEN = 0xFF28AA50.toInt()
         private const val TILE = 0x1EFFFFFF
+        private const val TILE_LIT = 0x42FFFFFF
+        private const val GREEN_LIT = 0xFF3CC869.toInt()
         /** Er CarLink-tastaturet framme nå? Musepekeren tar da ikke tastefokuset (det lukket tastaturet, loggen 12. desember 22:08). */
         @Volatile var showing = false
         /** Når tastaturet sist ble skjult – musepekeren venter litt (appen kan vise det igjen med en gang). */
         @Volatile var hiddenAt = 0L
+        /** Er dette tastaturet det som er valgt på skjermen? */
+        var alive = false; private set
+        /** Når du sist trykket Hide. */
+        var hidAt = 0L; private set
+        /** Feltet det skrives i (app og nummer, aldri innhold), og når det kom i gang. Leses bare fra skjermtråden, som resten her. */
+        var app: String? = null; private set
+        var field = ""; private set
+        var startedAt = 0L; private set
+        /** Er det et tekstfelt i den andre enden? */
+        var inText = false; private set
+        private var me = java.lang.ref.WeakReference<CarLinkKeyboard>(null)
+        /** Bort med tastaturet, uten å skrive noe mer: en annen side er framme. */
+        fun close() { me.get()?.leave() }
+        private var face = java.lang.ref.WeakReference<View>(null)
+        private val at = IntArray(2)
+        /** Er dette stedet på tastaturet? Vinduet er like bredt som skjermen, også der feltet er tonet ut. */
+        fun covers(y: Float): Boolean {
+            val v = face.get()?.takeIf { showing && it.isAttachedToWindow } ?: return false
+            v.getLocationOnScreen(at); return y >= at[1] + KeyGrid.TOP_DP.dp       // over dette går trykket til appen
+        }
     }
 
-    override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
+    override fun onCreate() { super.onCreate(); alive = true; me = java.lang.ref.WeakReference(this); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
         // Ordlista lastes i bakgrunnen, så første tastetrykk ikke venter
         KeyboardWords.preload(this, lang) }
 
@@ -82,11 +107,36 @@ class CarLinkKeyboard : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (PhoneSkin.on(ctx) != (skin != null)) setInputView(onCreateInputView())          // temaet er byttet
+        skin?.shown()
         showing = true
+        if (!restarting) startedAt = android.os.SystemClock.uptimeMillis()
+        KeyLight.keyboard(area)
+        JoyMouseService.instance?.keyboardUp()
         log("shown (${mode.label})")
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden") }
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden"); KeyLight.keyboard(null)
+        JoyMouseService.instance?.keyboardGone(asked); asked = false; tellStopped() }
+    override fun onDestroy() { super.onDestroy(); alive = false; KeyLight.keyboard(null); if (showing) { showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); JoyMouseService.instance?.keyboardGone(true) } }
+    /** Hide er trykket. */
+    private var asked = false
+
+    // ---- Bilens Tab/Enter (se [TypingKeys]). Det tastaturet selv sender til feltet, går ikke denne veien
+    private var stopped = 0
+    private fun carKey(code: Int, e: KeyEvent): Boolean {
+        if (!TypingKeys.stop(code, showing, if (currentInputStarted) info?.inputType ?: 0 else 0)) return false
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) stopped++
+        return true
+    }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = carKey(keyCode, event) || super.onKeyDown(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = carKey(keyCode, event) || super.onKeyUp(keyCode, event)
+    /** Én samlet linje når tastaturet går bort. Aldri hva som ble skrevet. */
+    private fun tellStopped() {
+        val layer = JoyMouseService.typingStopped
+        if (stopped + layer > 0) AppLog.i("keyboard", "Tab/Enter from the car stopped: $layer by the mouse layer, $stopped by the keyboard")
+        stopped = 0; JoyMouseService.typingStopped = 0
+    }
 
     override fun onCreateInputView(): View = runCatching { buildView() }.getOrElse {
         AppLog.w("keyboard", "could not draw the keyboard: ${it.javaClass.simpleName}: ${it.message?.take(120)}")
@@ -95,16 +145,18 @@ class CarLinkKeyboard : InputMethodService() {
 
     private fun buildView(): View {
         window.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        // Smalere og høyere taster (eier, 12. desember)
-        val h = (resources.displayMetrics.heightPixels * 0.58f).toInt()
+        // Smalere og høyere taster (eier, 12. desember), og alt litt større (eier, 28. desember: «litt større og lettere å treffe tastene»)
+        val h = (resources.displayMetrics.heightPixels * KeyGrid.HEIGHT).toInt()
         // Det mørke feltet toner bare ut oppover og til sidene – nederst går det helt ut, så nederste rad er like tydelig (eier, 12. desember)
+        val s = if (PhoneSkin.on(ctx)) KeySkin(ctx) else null; skin = s
         val edge = 70.dp
         val soft = SoftPanel(edge.toFloat(), peak = 250, glowY = 0.6f, glow = 35)
-        val root = FrameLayout(ctx).apply {
-            background = object : android.graphics.drawable.Drawable() {
+        val root = KeyArea(ctx).apply {
+            skin = s; tall = h
+            if (s != null) s.behind(this) else background = object : android.graphics.drawable.Drawable() {
                 // Like bred overgang på sidene som øverst, rundt tastene (eier, 12. desember)
                 override fun draw(c: android.graphics.Canvas) {
-                    val kw = (resources.displayMetrics.widthPixels * 0.5f).toInt(); val l = bounds.centerX() - kw / 2 - edge
+                    val kw = (resources.displayMetrics.widthPixels * KeyGrid.WIDTH).toInt(); val l = bounds.centerX() - kw / 2 - edge
                     soft.setBounds(l, bounds.top, l + kw + edge * 2, bounds.bottom + edge * 2); soft.draw(c)
                 }
                 override fun setAlpha(a: Int) = soft.setAlpha(a)
@@ -112,13 +164,13 @@ class CarLinkKeyboard : InputMethodService() {
                 @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
             }
         }
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 34.dp, 0, 6.dp) }
-        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), h, Gravity.CENTER_HORIZONTAL))
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, KeyGrid.TOP_DP.dp, 0, 6.dp) }
+        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * KeyGrid.WIDTH).toInt(), h, Gravity.CENTER_HORIZONTAL))
         // Forslag
         val sugg = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        suggestions = sugg
+        suggestions = sugg; root.words = sugg
         col.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(sugg) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 38.dp).apply { bottomMargin = 6.dp })
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 41.dp).apply { bottomMargin = 6.dp })
         // Taster: 3 kolonner tall og en kolonne med funksjoner
         val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         col.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -127,37 +179,56 @@ class CarLinkKeyboard : InputMethodService() {
         listOf("123", "456", "789", "*0#").forEach { row ->
             keys.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                row.forEachIndexed { i, d -> addView(key(d), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 6.dp }) }
+                row.forEachIndexed { i, d -> addView(key(d, root), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 6.dp }) }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
         }
         val side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         grid.addView(side, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = 12.dp })
-        fun sideKey(text: String, bg: Int = TILE, click: () -> Unit, long: (() -> Unit)? = null) = ctx.label(text, 17f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = rounded(bg, 22); setOnClickListener { click() }
-            long?.let { l -> setOnLongClickListener { l(); true } }
-        }.also { side.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp }) }
-        sideKey("⌫  Delete", click = { delete() }, long = { clearWord() })
+        fun sideKey(text: String, bg: Int = TILE, icon: String? = null, click: () -> Unit, long: (() -> Unit)? = null): (String) -> Unit {
+            val set: (String) -> Unit
+            val v: View = if (s != null) { val t = s.Text(text); set = { t.now = it }; s.word(t, bg == GREEN, icon).also { root.add(it) } }
+                else ctx.label(if (icon != null) "⌫  $text" else text, 18.5f, Color.WHITE, true).apply { gravity = Gravity.CENTER; lights(root, this, bg); set = { this.text = it } }
+            v.setOnClickListener { click() }; long?.let { l -> v.setOnLongClickListener { l(); true } }
+            side.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
+            return set
+        }
+        sideKey("Delete", icon = PhoneSkin.ERASE, click = { delete() }, long = { clearWord() })
         modeKey = sideKey("", click = { nextMode() }, long = { switchLang() })
-        sideKey("⌄  Hide", click = { commitAll(); requestHideSelf(0) })
+        sideKey(if (s != null) "Hide" else "⌄  Hide", click = { commitAll(); asked = true; hidAt = android.os.SystemClock.uptimeMillis(); requestHideSelf(0) })
         actionKey = sideKey("Enter", GREEN, click = { action() })
         showState()
+        face = java.lang.ref.WeakReference(root); area = root
         return root
     }
 
     /** Bare tastene tar plass i appen – det tonede feltet over dem ligger over appen. */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
-        val top = outInsets.contentTopInsets + 34.dp
+        val top = outInsets.contentTopInsets + KeyGrid.TOP_DP.dp
         outInsets.contentTopInsets = top; outInsets.visibleTopInsets = top
     }
 
-    private fun key(d: Char): View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(18.dp, 0, 10.dp, 0)
-        background = rounded(TILE, 22)
-        addView(ctx.label(d.toString(), 21f, Color.WHITE, true).apply { includeFontPadding = false })
+    private var area: KeyArea? = null
+    /** Tasten lyser svakt når prikken er over eller nærmest den. */
+    private fun lights(root: KeyArea, v: View, bg: Int) {
+        val f = rounded(bg, 22); v.background = f
+        root.add(v, f, bg, if (bg == GREEN) GREEN_LIT else TILE_LIT)
+    }
+
+    private fun key(d: Char, root: KeyArea): View {
         val sub = when (d) { '*' -> "⇧ Aa"; '0' -> "space"; '#' -> "123"; else -> letters[d] ?: "" }
-        addView(ctx.label(sub, 14f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 })
-        if (d == '*') capsKey = getChildAt(1) as TextView
+        val s = skin
+        if (s != null) { val t = s.Text(sub); if (d == '*') capsKey = { t.now = it }; return works(d, s.number(d, t).also { root.add(it) }) }
+        return works(d, LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(18.dp, 0, 10.dp, 0)
+            lights(root, this, TILE)
+            addView(ctx.label(d.toString(), 23f, Color.WHITE, true).apply { includeFontPadding = false })
+            val t = ctx.label(sub, 15.5f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 }
+            addView(t); if (d == '*') capsKey = { t.text = it }
+        })
+    }
+
+    private fun works(d: Char, v: View) = v.apply {
         setOnClickListener { press(d) }
         setOnLongClickListener { if (d.isDigit()) { commitAll(); type(d.toString()) } else if (d == '0') { commitAll(); type("0") }; true }
     }
@@ -167,7 +238,7 @@ class CarLinkKeyboard : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         val samePkg = attribute?.packageName == info?.packageName
-        info = attribute
+        info = attribute; app = attribute?.packageName; field = "$app/${attribute?.fieldId}/${attribute?.inputType}"; inText = (attribute?.inputType ?: 0) != 0
         // Appen kan starte feltet på nytt for hver bokstav (Maps gjør det for å oppdatere søkeforslag). Da beholdes ordet du holder
         // på med, så lenge teksten foran markøren fortsatt slutter med det vi skrev (loggen 12. desember 22:35).
         val keep = restarting && samePkg && shown.isNotEmpty() &&
@@ -187,7 +258,7 @@ class CarLinkKeyboard : InputMethodService() {
         showState()
     }
 
-    override fun onFinishInput() { commitAll(); super.onFinishInput() }
+    override fun onFinishInput() { inText = false; commitAll(); super.onFinishInput() }
 
     // ------------------------------------------------------------------ taster
 
@@ -303,6 +374,13 @@ class CarLinkKeyboard : InputMethodService() {
         abcKey = ' '; abcCount = 0
     }
 
+    /** Ordet du holdt på med, står som det er i feltet. Det glemmes her, så ingenting skrives idet feltet lukkes. */
+    private fun leave() {
+        main.removeCallbacks(abcDone); seq = ""; words = emptyList(); pick = 0; shown = ""; abcKey = ' '; abcCount = 0; abcTyped = false
+        showSuggestions(emptyList())
+        asked = true; requestHideSelf(0)
+    }
+
     private fun commitAll() { finishAbc(); if (mode == Mode.ABC) learnLastWord(); commitWord() }
 
     /** Stor forbokstav etter punktum, spørsmålstegn og utropstegn. */
@@ -312,18 +390,20 @@ class CarLinkKeyboard : InputMethodService() {
         if (before.isEmpty() || SENTENCE_END.containsMatchIn(before)) { caps = Caps.ONCE; showState() }
     }
 
+    /** Ett tegn, etter regelen i [DeleteKey]. */
     private fun delete() {
-        if (mode == Mode.T9 && seq.isNotEmpty()) {
-            seq = seq.dropLast(1); pick = 0
-            if (seq.isEmpty()) { replaceShown(""); showSuggestions(emptyList()) } else refreshWord()
-            return
+        val word = mode == Mode.T9 && seq.isNotEmpty(); val letter = abcKey != ' '
+        val ic = currentInputConnection
+        when (DeleteKey.what(word, letter, !word && !letter && !ic?.getSelectedText(0).isNullOrEmpty(), info?.inputType ?: 0)) {
+            DeleteKey.Do.WORD -> { seq = seq.dropLast(1); pick = 0; if (seq.isEmpty()) { replaceShown(""); showSuggestions(emptyList()) } else refreshWord() }
+            DeleteKey.Do.LETTER -> { main.removeCallbacks(abcDone); replaceShown(""); abcKey = ' '; abcCount = 0 }
+            DeleteKey.Do.MARKED -> ic?.commitText("", 1)
+            DeleteKey.Do.TEXT -> if (ic != null) DeleteKey.text({ ic.deleteSurroundingTextInCodePoints(1, 0) }) { deleteByKey(ic) }
+            DeleteKey.Do.KEY -> if (ic != null) deleteByKey(ic)
         }
-        if (abcKey != ' ') { main.removeCallbacks(abcDone); replaceShown(""); abcKey = ' '; abcCount = 0; return }
-        val ic = currentInputConnection ?: return
-        val sel = ic.getSelectedText(0)
-        if (!sel.isNullOrEmpty()) ic.commitText("", 1) else {
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
-        }
+    }
+    private fun deleteByKey(ic: android.view.inputmethod.InputConnection) {
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
     }
 
     /** Langt trykk på Delete: hele ordet du holder på med (eller ordet foran markøren). */
@@ -351,7 +431,15 @@ class CarLinkKeyboard : InputMethodService() {
 
     /** Den grønne knappen: det appen ber om (Search, Go, Send, Next, Done) – ellers ny linje. */
     private fun action() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - actionAt < 200) return            // forrige trykk er på vei
+        actionAt = now
         commitAll()
+        // Har musas lag tastene, slipper det dem først, så appen kan gå til neste felt
+        if (JoyMouseService.instance?.typingPress({ ms, go -> main.postDelayed(go, ms) }) { perform() } != true) perform()
+    }
+    private var actionAt = 0L
+    private fun perform() {
         val ic = currentInputConnection ?: return
         val a = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnter = (info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0
@@ -362,20 +450,22 @@ class CarLinkKeyboard : InputMethodService() {
     // ------------------------------------------------------------------ visning
 
     private fun showState() {
-        modeKey?.text = "$lang  ·  ${mode.label}"
-        capsKey?.text = when (caps) { Caps.NONE -> "⇧ aa"; Caps.ONCE -> "⇧ Aa"; Caps.ALL -> "⇧ AA" }
+        modeKey?.invoke("$lang  ·  ${mode.label}")
+        capsKey?.invoke(when (caps) { Caps.NONE -> "⇧ aa"; Caps.ONCE -> "⇧ Aa"; Caps.ALL -> "⇧ AA" })
         val a = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        actionKey?.text = when (a) {
+        actionKey?.invoke(when (a) {
             EditorInfo.IME_ACTION_SEARCH -> "Search"; EditorInfo.IME_ACTION_GO -> "Go"; EditorInfo.IME_ACTION_SEND -> "Send"
             EditorInfo.IME_ACTION_NEXT -> "Next"; EditorInfo.IME_ACTION_DONE -> "Done"; else -> "Enter"
-        }
+        })
     }
 
     private fun showSuggestions(list: List<String>) {
         val row = suggestions ?: return
         row.removeAllViews()
+        val s = skin
+        if (s != null) { list.forEachIndexed { i, w -> row.addView(s.suggestion(capsFor(w), i == pick) { chooseSuggestion(i) }) }; return }
         list.forEachIndexed { i, w ->
-            row.addView(ctx.label(capsFor(w), 17f, Color.WHITE, true).apply {
+            row.addView(ctx.label(capsFor(w), 18.5f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0)
                 background = rounded(if (i == pick) GREEN else TILE, 19)
                 setOnClickListener { chooseSuggestion(i) }
