@@ -166,7 +166,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
             if (ph != null) { showArt(ph); return }
             pending = null; stopFade()
             for (iv in listOf(a, b)) iv.animate().alpha(0f).setDuration(800).start()
-            blurShown = false; shownThumb = null; light = null; Ambient.coverLight.value = null
+            blurShown = false; shownThumb = null; light = null; Ambient.coverLight.value = null; Ambient.blurred.value = null
             sharp.animate().alpha(0f).setDuration(800).start()
             animateTheme(Ambient.DEFAULT)
             Ambient.topRightNeed.value = 0f
@@ -195,7 +195,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     private fun toFloor() {
         pending = null; toFloor = true
         fade?.let { fade = null; it.cancel(); fadeStep(1f) }
-        Ambient.coverLight.value = null; Ambient.topRightNeed.value = 0f
+        Ambient.coverLight.value = null; Ambient.topRightNeed.value = 0f; Ambient.blurred.value = null
         if (floorAt >= 1f) { themeAnim?.cancel(); Ambient.theme.value = Showroom.FLOOR; Ambient.accent.value = Showroom.FLOOR.accent; Ambient.accentTo.value = Showroom.FLOOR.accent }
         else { animateTheme(Showroom.FLOOR); floorTo(1f) }
     }
@@ -233,7 +233,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
     private fun startFade(blurred: Bitmap, cover: Bitmap) {
         for (iv in listOf(a, b, sharp)) iv.animate().cancel()
         val next = if (front === a) b else a
-        next.setImageBitmap(blurred)
+        next.setImageBitmap(blurred); share(blurred)
         val first = !blurShown
         if (first) front.alpha = 0f else a.alpha = 1f
         front = next; blurShown = true
@@ -275,6 +275,9 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         anim.start()
     }
 
+    /** Telefonvinduene og kortene har det samme uskarpe bildet bak seg (den originale Classic bruker det ikke). */
+    private fun share(b: Bitmap) { if (PhoneSkin.on(context)) Ambient.blurred.value = if (b.width <= 32) b else Bitmap.createScaledBitmap(b, 32, 32, true) }
+
     private fun stopFade() { val f = fade; fade = null; f?.cancel() }
 
     private fun showArt(bmp: Bitmap) {
@@ -286,7 +289,7 @@ class ArtBackground(ctx: Context) : ScopedFrame(ctx) {
         val thumb = IntArray(16 * 16).also { Bitmap.createScaledBitmap(blurSrc, 16, 16, true).getPixels(it, 0, 16, 0, 0, 16, 16) }
         if (blurShown && SamePicture.same(shownThumb, thumb)) {
             pending = null
-            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); sharp.replace(bmp) }
+            if (bmp.width > shownWidth) { shownWidth = bmp.width; front.setImageBitmap(blurSrc); share(blurSrc); sharp.replace(bmp) }
             return
         }
         if (fade != null) {

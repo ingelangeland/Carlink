@@ -37,9 +37,11 @@ class SpeedSignView(ctx: Context) : View(ctx) {
     var shade = 0xFF000000.toInt(); set(v) { if (field != v) { field = v; invalidate() } }
     var outline = false; set(v) { if (field != v) { field = v; invalidate() } }
     private val showroom = CarLook.showroom(ctx)
+    private val spots = PhoneSkin.on(ctx)
     override fun invalidate() { super.invalidate(); SignOver.changed(this) }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (showroom) SignOver.use(this) }
-    override fun onDetachedFromWindow() { SignOver.leave(this); super.onDetachedFromWindow() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (showroom) SignOver.use(this); if (spots) HomeSpots.sign(this, true) }
+    override fun onVisibilityChanged(v: View, visibility: Int) { super.onVisibilityChanged(v, visibility); if (spots) HomeSpots.changed() }
+    override fun onDetachedFromWindow() { SignOver.leave(this); if (spots) HomeSpots.sign(this, false); super.onDetachedFromWindow() }
     private val box = android.graphics.RectF()
 
     private val d get() = 64f * resources.displayMetrics.density * scale
@@ -57,6 +59,8 @@ class SpeedSignView(ctx: Context) : View(ctx) {
         val h = (d + gap + speedSize * 1.25f + shadow * 2).roundToInt()
         setMeasuredDimension(w, h)
     }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) { super.onLayout(changed, l, t, r, b); if (changed && spots) post { HomeSpots.changed() } }
 
     override fun onDraw(c: Canvas) {
         val dens = resources.displayMetrics.density

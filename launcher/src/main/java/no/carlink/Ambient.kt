@@ -43,6 +43,8 @@ object Ambient {
     /** Hvor lyst coveret er rundt på hjemmeskjermen (null = ikke noe cover; måles bare når noen bruker det), og i Showroom hvor mye av gulvet med logoen som vises (0–1). */
     val coverLight = MutableStateFlow<CoverLight?>(null)
     val floor = MutableStateFlow(0f)
+    /** Det lille, uskarpe bildet av coveret som ligger bak på hjemmeskjermen, til telefonvinduene og kortene. null = ikke noe cover. */
+    val blurred = MutableStateFlow<android.graphics.Bitmap?>(null)
 
     /**
      * Navigasjon som vises i kortet og i kartet: Google Maps på bilenheten hvis den navigerer

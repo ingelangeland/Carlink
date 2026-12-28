@@ -24,12 +24,13 @@ import kotlin.math.hypot
  * Med [floor] (utseendet Showroom) dekker et tett gulv skjermen bak: da lages ikke noe uskarpt bilde, og innholdet bare toner inn.
  */
 abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private val dimOnly: Boolean = false,
-                            private val floor: android.graphics.drawable.Drawable? = null) : ScopedFrame(ctx) {
+                            private val floor: android.graphics.drawable.Drawable? = null,
+                            /** Hvor mye skjermen bak dempes med [dimOnly]. 0 = den som arver, tegner dempingen selv. */ shade: Int = SoftPanel.DIM) : ScopedFrame(ctx) {
 
     companion object {
         private var openCount = 0
-        /** De åpne flatene med tett gulv (se [hideBehind]). */
-        private val floors = ArrayList<GlassOverlay>(2)
+        /** De åpne flatene (se [hideBehind]). */
+        private val hiding = ArrayList<GlassOverlay>(2)
         private val opened = ArrayList<GlassOverlay>(2)
         /** Den som er åpnet sist, eller null. */
         internal fun top(): View? = opened.lastOrNull()
@@ -61,7 +62,7 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
         visibility = INVISIBLE
         isClickable = true                      // fanger trykk så de ikke går til skjermen bak
         setOnClickListener { close() }          // trykk utenfor innholdet lukker
-        if (floor != null) smoke.background = floor else if (dimOnly) smoke.setBackgroundColor(SoftPanel.DIM) else smoke.background = smokeBg
+        if (floor != null) smoke.background = floor else if (dimOnly) smoke.setBackgroundColor(shade) else smoke.background = smokeBg
         if (oldAndroid && floor == null) addView(frost, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(smoke, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
     }
@@ -127,15 +128,14 @@ abstract class GlassOverlay(ctx: Context, private val blurTarget: View, private 
     }
 
     /**
-     * Bak et tett gulv kan ingenting ses eller trykkes: da skal det heller ikke stå i knappelisten musa henter. Ellers lyste den opp knapper på
-     * hjemmeskjermen bak menyen (simuleringen 25. desember).
+     * Den åpne flaten tar alle trykk: det som ligger bak, skal ikke stå i knappelisten musa henter. Ellers lyste den opp knapper på hjemmeskjermen bak
+     * menyen (simuleringen 25. desember), og i Messages lyste ikke chattene som lå foran flisene for Maps og YouTube (bil-økten 28. desember).
      */
     private fun hideBehind(on: Boolean) {
-        if (floor == null) return
-        floors.remove(this); if (on) floors.add(this)
-        // Ligger det en annen flate med gulv der ennå, er alt bak fortsatt skjult
+        hiding.remove(this); if (on) hiding.add(this)
+        // Ligger det en annen åpen flate der ennå, er alt bak fortsatt skjult
         blurTarget.importantForAccessibility =
-            if (floors.any { it.blurTarget === blurTarget }) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            if (hiding.any { it.blurTarget === blurTarget }) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
     }
 
     private fun cover(on: Boolean) { (blurTarget as? CoverableFrame)?.covered = on }
