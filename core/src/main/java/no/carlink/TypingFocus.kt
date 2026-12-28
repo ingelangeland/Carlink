@@ -47,6 +47,13 @@ class TypingFocus {
 
     /** Laget har ikke tastene lenger. Det neste feltet som kommer i gang, er det nye. */
     fun freed(now: Long) { held = false; freeUntil = now + FREE_MS; sentAt = now }
+
+    /**
+     * En annen side er framme enn den det skrives i ([app]). Har laget tastene, ser ikke Android at appen er borte, og tastaturet ble stående
+     * etter Hjem (bilen 28. desember 17:23:24, i 13 s). Statuslinja og CarLinks egne vinduer er ikke en annen side.
+     */
+    fun left(up: Boolean, app: String?, front: String?) = (up || held) && app != null && front != null && front != app && front != "com.android.systemui"
+
     /** Et trykk sendes til appen nå: bare et felt som kommer i gang etter trykket, er det nye. */
     fun sent(now: Long) { freeUntil = now + FREE_MS; sentAt = now + LET_GO_MS }
 

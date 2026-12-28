@@ -63,6 +63,19 @@ class TypingFocusTest {
     /** YouTube Music 28. desember 16:47:18,81: laget slapp av seg selv, og tastaturet kom 70 ms etter. Det tok tastene først 1,6 s senere, og linja sto imens. */
     @Test fun aFieldRightAfterItLetGoIsReadyAtOnce() { f.freed(18_810); assertEquals(Step.STAY, step(19_029, startedAt = 18_880)); assertEquals(Step.TYPE, step(19_030, startedAt = 18_880)) }
 
+    /** Play 28. desember 17:23:24: Hjem, og tastaturet sto i 13 s fordi laget hadde tastene. */
+    @Test fun anotherPageInFront() {
+        val play = "com.android.vending"; val own = "no.carlink.launcher"
+        for (held in listOf(true, false)) { val t = TypingFocus(); if (held) t.took(1000)
+            for (other in listOf(own, "com.android.chrome", "com.android.launcher3")) assertTrue(t.left(true, play, other))
+            assertFalse("the app itself, also its other windows", t.left(true, play, play))
+            assertFalse("the status bar", t.left(true, play, "com.android.systemui")); assertFalse("not known", t.left(true, play, null)); assertFalse(t.left(true, null, own))
+            assertEquals("not on the way out", held, t.left(false, play, own))
+        }
+        // Etterpå tar laget ikke tastene igjen mens tastaturet er på vei bort, og så er alt som vanlig
+        f.took(1000); f.freed(5000); assertEquals(Step.STAY, step(5300)); assertEquals(Step.STAY, step(5400, up = false, hiddenAt = 5100)); assertEquals(Step.KEYS, step(6600, up = false, hiddenAt = 5100))
+    }
+
     /** Tilbake slipper laget; det tar ikke tastene igjen mens Tilbake er på vei til tastaturet. */
     @Test fun backIsNotCaught() { f.took(1000); f.freed(5000); assertEquals(Step.STAY, step(5400, back = 5000)); assertEquals(Step.STAY, step(8300, back = 8000)); assertEquals(Step.TYPE, step(8350, back = 8000)) }
 
@@ -91,6 +104,13 @@ class TypingFocusTest {
         assertTrue("the flag is off unless you type", "if (whileTyping) lp.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else lp.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()" in set)
         assertEquals("only from joyActive", 1, Regex("whileTyping = true").findAll(m).count())
         assertTrue("typing.freed(" in m.substringAfter("private fun removeOverlay()").substringBefore("\n    }\n"))
+        // En annen side framme, rygging og samtale: laget slipper og tastaturet skjules, uten at mer skrives
+        val stop = m.substringAfter("private fun stopTyping(").substringBefore("\n    }\n")
+        assertTrue(stop.indexOf("setKeyFocus(false)") in 0 until stop.indexOf("CarLinkKeyboard.close()"))
+        for (w in listOf("if (on) stopTyping(", "if (c != null && !callShown) stopTyping(", "topApp() == pkg) pageInFront(pkg)")) assertTrue(w, w in m)
+        assertEquals("CarLink's own page: when it is asked for, and when it comes", 2, Regex("instance\\?\\.pageInFront\\(packageName\\)").findAll(text("ReceiverActivity")).count())
+        val leave = k.substringAfter("private fun leave()").substringBefore("\n    }\n")
+        assertFalse("nothing more is written", "commit" in leave || "InputConnection" in leave); assertTrue("seq = \"\"" in leave && "abcKey = ' '" in leave && "requestHideSelf(0)" in leave)
         // Tilbake: samme vei som ellers, uten egen kode for skriving
         assertFalse("typing" in m.substringAfter("private fun sendBack()").substringBefore("\n    }\n"))
     }

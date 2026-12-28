@@ -64,6 +64,9 @@ class CarLinkKeyboard : InputMethodService() {
         var startedAt = 0L; private set
         /** Er det et tekstfelt i den andre enden? */
         var inText = false; private set
+        private var me = java.lang.ref.WeakReference<CarLinkKeyboard>(null)
+        /** Bort med tastaturet, uten å skrive noe mer: en annen side er framme. */
+        fun close() { me.get()?.leave() }
         private var face = java.lang.ref.WeakReference<View>(null)
         private val at = IntArray(2)
         /** Er dette stedet på tastaturet? Vinduet er like bredt som skjermen, også der feltet er tonet ut. */
@@ -73,7 +76,7 @@ class CarLinkKeyboard : InputMethodService() {
         }
     }
 
-    override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
+    override fun onCreate() { super.onCreate(); me = java.lang.ref.WeakReference(this); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
         // Ordlista lastes i bakgrunnen, så første tastetrykk ikke venter
         KeyboardWords.preload(this, lang) }
 
@@ -347,6 +350,13 @@ class CarLinkKeyboard : InputMethodService() {
         shown = ""
         if (abcKey in '2'..'9') afterLetter()
         abcKey = ' '; abcCount = 0
+    }
+
+    /** Ordet du holdt på med, står som det er i feltet. Det glemmes her, så ingenting skrives idet feltet lukkes. */
+    private fun leave() {
+        main.removeCallbacks(abcDone); seq = ""; words = emptyList(); pick = 0; shown = ""; abcKey = ' '; abcCount = 0; abcTyped = false
+        showSuggestions(emptyList())
+        asked = true; requestHideSelf(0)
     }
 
     private fun commitAll() { finishAbc(); if (mode == Mode.ABC) learnLastWord(); commitWord() }

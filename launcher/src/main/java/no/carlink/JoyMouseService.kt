@@ -486,6 +486,8 @@ open class JoyMouseService : AccessibilityService() {
                 if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
             }
             if (ownLayer && top != null && top != packageName) return
+            // Meldinger (Toast) o.l. kommer også fra andre apper: spør hva som virkelig står framme
+            if (!ownLayer && typing.left(CarLinkKeyboard.showing, typingApp(), pkg) && topApp() == pkg) pageInFront(pkg)
             if (pkg == CAR_SYSTEM) { cameraCover?.camera(); cameraSeen.reported() }
             if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
@@ -1138,6 +1140,7 @@ open class JoyMouseService : AccessibilityService() {
     /** [by]: hva som avgjorde turen tilbake. [again]: i R igjen etter en tidlig retur – samme rygging, så «fremme fra før» gjelder fortsatt. */
     private fun reverseChanged(on: Boolean, by: String = "", again: Boolean = false) {
         callWindow?.reversing = on
+        if (on) stopTyping("reversing")
         if (on) phoneWindow?.close(now = true)
         if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUp.forget(); hangUpOpen.forget() }
         if (on) notifWindow?.hide()
@@ -1467,6 +1470,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun showCall(c: CarPhone.Call?) {
         if (c != null) { phoneWindow?.close(); notifWindow?.hide(); markWindow?.close(MarkSession.End.CALL, now = true); hangUpOpen.forget() }
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
+        if (c != null && !callShown) stopTyping("a call")
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
         if (call != null) { uncover(); backCover?.away("the call window"); cameraCover?.away("the call window") }
@@ -2694,6 +2698,20 @@ open class JoyMouseService : AccessibilityService() {
     }
     private val endTyping = Runnable {
         if (typing.held && !CarLinkKeyboard.showing) { if (SystemClock.uptimeMillis() - joyAt < 1000) joyActive() else setKeyFocus(false) }
+    }
+
+    /** [pkg] er framme. Er det en annen enn den det skrives i, slipper laget og tastaturet skjules. CarLinks side sier fra selv, før Androids hendelse. */
+    fun pageInFront(pkg: String?) { if (typing.left(CarLinkKeyboard.showing, typingApp(), pkg)) stopTyping("$pkg is in front") }
+
+    /** Maps i feltet på musikksiden er en del av CarLinks side. */
+    private fun typingApp() = if (MapLink.inField) packageName else CarLinkKeyboard.app
+
+    private fun stopTyping(why: String) {
+        if (!CarLinkKeyboard.showing && !typing.held) return
+        fieldWait = null
+        if (keyFocus) setKeyFocus(false) else typing.freed(SystemClock.uptimeMillis())
+        if (CarLinkKeyboard.showing) CarLinkKeyboard.close()
+        AppLog.i("keyboard", "put away: $why")
     }
 
     /** Den grønne knappen på tastaturet: se [TypingFocus.press]. */

@@ -333,6 +333,7 @@ class ReceiverActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        JoyMouseService.instance?.pageInFront(packageName)
         front = this
         page?.carlinkFocus(true)
         window.decorView.postDelayed({ SystemFix.healJoystick(this) }, 2500)
@@ -733,6 +734,7 @@ class ReceiverActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        JoyMouseService.instance?.pageInFront(packageName)
         // CarLink henter seg selv fram: ikke et trykk på Hjem, så siden som står der, blir stående
         val pressed = intent.hasCategory(Intent.CATEGORY_HOME) && !intent.getBooleanExtra(OWN, false)
         if (pressed && pageShows?.hasMap == true && android.os.SystemClock.elapsedRealtime() - LocalResume.cameBackAt in 0..2000 && LocalResume.cameBackAt > 0)
