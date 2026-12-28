@@ -86,7 +86,22 @@ class CarLinkKeyboard : InputMethodService() {
         log("shown (${mode.label})")
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden") }
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden"); tellStopped() }
+
+    // ---- Bilens Tab/Enter (se [TypingKeys]). Det tastaturet selv sender til feltet, går ikke denne veien
+    private var stopped = 0
+    private fun carKey(code: Int, e: KeyEvent): Boolean {
+        if (!TypingKeys.stop(code, showing, if (currentInputStarted) info?.inputType ?: 0 else 0)) return false
+        if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) stopped++
+        return true
+    }
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = carKey(keyCode, event) || super.onKeyDown(keyCode, event)
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = carKey(keyCode, event) || super.onKeyUp(keyCode, event)
+    /** Én samlet linje når tastaturet går bort. Aldri hva som ble skrevet. */
+    private fun tellStopped() {
+        if (stopped > 0) AppLog.i("keyboard", "Tab/Enter from the car stopped: $stopped by the keyboard")
+        stopped = 0
+    }
 
     override fun onCreateInputView(): View = runCatching { buildView() }.getOrElse {
         AppLog.w("keyboard", "could not draw the keyboard: ${it.javaClass.simpleName}: ${it.message?.take(120)}")
