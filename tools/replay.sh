@@ -38,10 +38,38 @@ adb push "$REC" "$DIR/replay.txt" > /dev/null
 # Når CarLink starter et hjelpeprogram, heter det et øyeblikk det samme som CarLink, og pidof gir to numre (22. desember 2026: «4576 5141» →
 # «4576» ble feilaktig regnet som omstart). Spør på nytt til det bare er ett.
 carpid() { local p; for i in 1 2 3 4 5 6 7 8; do p=$(adb shell pidof no.carlink.launcher | tr -d '\r'); case "$p" in *" "*) sleep 0.5;; *) break;; esac; done; echo "$p"; }
+# Steg 6–8 (Meny og Hjem) trenger en kjent start: en annen app foran delt skjerm i CarLink. Før avgjorde siktetrykkene i steg 2–5 hva som sto fremme,
+# og i en treg emulator traff de forskjellig (28. desember 2026: to røde kjøringer av samme kode som var grønn). Opptaket har 25,8 s uten stikke og
+# knapper fra «step 6-8» til første Meny-trykk. Tilstanden settes der mens avspillingen går, så tidene mellom meldingene er urørt.
+CLOCK=com.google.android.deskclock
+start_state() {
+  local t0 seen=0 comp top="" ui="" why="step 6 was not seen"
+  quick() { timeout 10 "$ADB_BIN" "$@" 2> /dev/null; }
+  comp=$(quick shell cmd package resolve-activity --brief $CLOCK | tr -d '\r' | grep "^$CLOCK/" | tail -1)
+  sleep 110                                                  # steg 6 kommer tidligst 134 s etter starten
+  for _ in $(seq 1 240); do quick logcat -d -s CarLinkReplay:I | grep -q 'step 6-8' && { seen=1; break; }; sleep 1; done
+  if [ "$seen" = 1 ]; then
+    t0=$SECONDS; why="too late"
+    early() { [ $((SECONDS - t0)) -lt "$1" ]; }              # aldri noe nytt fram når Meny-trykket nærmer seg
+    early 14 && quick shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home > /dev/null
+    early 14 && quick shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show split > /dev/null
+    early 14 && quick shell am start -W -f 0x10008000 -n "${comp:-$CLOCK/com.android.deskclock.DeskClock}" > /dev/null
+    while early 20; do
+      ui=$(quick logcat -d -s CarLinkReplay:I CarLinkApp:I | awk '/CarLinkReplay.*step 6-8/{p=1} p' | tr -d '\r' | grep -E 'ui: (home|split|map|music page|settings opened)' | tail -1 | sed 's/^.*ui: //')
+      top=$(quick shell dumpsys activity activities | tr -d '\r' | grep -m1 mResumedActivity | grep -oE '[a-z0-9_.]+/[A-Za-z0-9_.]+')
+      case "$ui|$top" in "split view music+apps|$CLOCK/"*) why=""; break;; esac
+      why="not reached"; sleep 1
+    done
+  fi
+  if [ -z "$why" ]; then why="ok"; else why="wrong ($why)"; fi
+  quick shell "log -p i -t CarLinkReplay 'start state $why after $((SECONDS - ${t0:-SECONDS})) s - in front ${top:-?}, CarLink ${ui:-?}'"
+}
 pid0=$(carpid)
 want=$(grep -c 'rxData:' "$REC")
 echo "Spiller av $want meldinger fra bilen (CarLink pid $pid0) ..."
 adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay replay.txt --es show home > /dev/null
+# (magnetjobben sammenlignes ikke med fasiten og går som før)
+[ -z "${EXTRA:-}" ] && { start_state > /dev/null 2>&1 & STATE=$!; }
 
 # Vent til avspillingen er ferdig (høyst 9 minutter), skjermbilde underveis
 for i in $(seq 1 108); do
@@ -62,18 +90,10 @@ adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay par
 for i in $(seq 1 24); do sleep 5; [ "$(adb logcat -d -s CarLinkReplay:I | grep -cE 'done:|FAILED')" -ge 2 ] && break; done
 adb logcat -d -s CarLinkReplay:I CarLinkApp:I | awk '/CarLinkReplay.*start:/{n++} n>=2' > "$OUT/avspilling-par.txt"
 
-# Reaksjonene på bilens knapper, rattet og dørene, i rekkefølge og uten tider (sammenlignes med fasiten under)
-extract() {
-  grep -E 'CarLinkApp: .*(Menu button:|Home button:|wheel button|hang-up button|doors:|Home closed:|car key:)' "$1" | grep -v 'start guard' |
-    sed -E 's/^.*CarLinkApp: //; s/ \(held [0-9]+ ms, hold signal (yes|no)\)//; s/ · showing .*$//' |
-    # Emulatorens egne apper (klokke, filer …) er tilfeldig fremme – bare om det er CarLink eller en annen app teller
-    sed -E 's/ in (com\.[a-z0-9_.]+|android\.[a-z0-9_.]+) \(not the home screen\)/ in another app (not the home screen)/' |
-    # Unntaket for to raske Meny-trykk er borte (23. desember 2026): begge er nå alltid «Tilbake» (ButtonRules.backAgain)
-    cat > "$2"
-}
 # Ett nytt forsøk fra en ren start (CarLink stoppet og startet, tom logg) – bare når det første ga et avvik
 replay_again() {
   {
+    kill "${STATE:-}"                                         # venter den fortsatt på steg 6 (første forsøk stoppet), skal den ikke blande seg inn her
     # Musetjenesten må slås av og på igjen etter force-stop, ellers kobler Android den ikke til på nytt
     adb shell settings put secure enabled_accessibility_services '""'; adb shell settings put secure accessibility_enabled 0
     adb shell am force-stop no.carlink.launcher; adb logcat -c; sleep 2
@@ -83,11 +103,11 @@ replay_again() {
     for i in $(seq 1 12); do adb logcat -d | grep -q 'mouse service connected' && break; sleep 2; done
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es show home; sleep 4
     adb shell am start -W -n "$L" --ez demo true --ez mousedemo true --es replay replay.txt --es show home
+    start_state &
     for i in $(seq 1 108); do sleep 5; adb logcat -d -s CarLinkReplay:I | grep -qE 'done:|FAILED' && break; done
     adb logcat -d -s CarLinkReplay:I | grep -q 'start:' || echo "andre forsøk startet ikke" >> "$OUT/avspilling2-merknad.txt"
     adb logcat -d -s CarLinkReplay:I CarLinkApp:I > "$OUT/avspilling2.txt"
   } > /dev/null 2>&1
-  extract "$OUT/avspilling2.txt" "$OUT/avspilling-hendelser2.txt"
 }
 
 ok=1
@@ -120,9 +140,9 @@ A="$OUT/avspilling.txt"
   echo; echo "  Hendelser:"; grep -E 'CarLinkApp: .*(replay: step|Menu button|Home button|wheel button|doors:|hang-up|joystick:|screen:)' "$A" | grep -v 'start guard' | sed 's/^.*CarLinkApp: /    /' | head -80
   # 3.3.3: hver reaksjon på bilens knapper, rattet og dørene, i rekkefølge og uten tider, sammenlignet med fasiten
   # (tools/simulering/forventet-hendelser.txt, laget fra koden før oppdelingen). Ett avvik = feil.
-  extract "$A" "$OUT/avspilling-hendelser.txt"
-  n=$(wc -l < "$OUT/avspilling-hendelser.txt")
   F=tools/simulering/forventet-hendelser.txt
+  said=$(bash tools/sjekk-avspilling.sh "$A" "$F" "$OUT/avspilling-hendelser.txt" "$OUT/avspilling-avvik.txt"); same=$?
+  n=$(wc -l < "$OUT/avspilling-hendelser.txt")
   if [ -n "${EXTRA:-}" ]; then
     # Med magneten på treffer trykkene andre steder enn i fasiten: her prøves det at magneten er i gang, og at alt over fortsatt stemmer
     # (fra loggen som tas opp hele tiden: magneten slås på før avspillingen)
@@ -132,15 +152,20 @@ A="$OUT/avspilling.txt"
     done
     sed 's/^/    /' "$OUT/avspilling-magnet.txt" | head -40
   elif [ -f "$F" ]; then
-    if diff -u "$F" "$OUT/avspilling-hendelser.txt" > "$OUT/avspilling-avvik.txt"; then echo "  OK   alle $n reaksjoner er like som før oppdelingen"
+    echo "$said"
+    if [ "$same" = 0 ]; then echo "  OK   alle $n reaksjoner er like som før oppdelingen"
     else
       # Emulatoren er treg og ujevn: om et «Tilbake» er ferdig før neste trykk, kan avgjøre én reaksjon (sett 21. desember: samme kode
       # grønn ved omkjøring). En ekte feil gir samme avvik igjen – derfor ett nytt forsøk fra en ren start før det regnes som feil.
       echo "  ...  første forsøk ga et avvik:"; sed 's/^/       /' "$OUT/avspilling-avvik.txt" | head -20
       replay_again
-      if diff -u "$F" "$OUT/avspilling-hendelser2.txt" > "$OUT/avspilling-avvik2.txt"; then
+      bash tools/sjekk-avspilling.sh "$OUT/avspilling2.txt" "$F" "$OUT/avspilling-hendelser2.txt" "$OUT/avspilling-avvik2.txt"; same=$?
+      if [ "$same" = 0 ]; then
         echo "  OK   andre forsøk fra en ren start: alle reaksjoner er like som før (første avvik var tilfeldig tid i emulatoren)"
-      else fail "reaksjonene er ikke som før – også i andre forsøk:"; sed 's/^/       /' "$OUT/avspilling-avvik2.txt" | head -40; fi
+      else
+        if [ "$same" = 2 ]; then fail "starttilstanden før steg 6 var feil i andre forsøk også – feil i testen, sier ikke noe om knappene:"
+        else fail "reaksjonene er ikke som før – også i andre forsøk:"; fi
+        sed 's/^/       /' "$OUT/avspilling-avvik2.txt" | head -40; fi
     fi
   else echo "  (ingen fasit ennå – $n reaksjoner skrevet til avspilling-hendelser.txt)"; fi
   echo; bash tools/sjekk-noe-er-feil.sh avspilling "$OUT/avspilling-par.txt" "$OUT/NOEERFEIL-FEIL-$SIM.txt"
