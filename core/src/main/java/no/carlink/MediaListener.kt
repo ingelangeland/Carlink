@@ -43,6 +43,12 @@ class MediaListener : NotificationListenerService() {
                 c.queue.orEmpty().map { q -> Hub.Song(q.queueId, q.description.title?.toString().orEmpty(), q.description.subtitle?.toString().orEmpty(), q.queueId == on, q.description.iconUri?.toString()) }
             }.getOrNull()
         }.orEmpty()
+        /** Køen til akkurat denne appen, for [PlayingList]. Tom hvis den ikke har noen. */
+        fun queueOf(pkg: String): List<ListName.Song> = instance?.current?.takeIf { it.packageName == pkg }?.let { c -> runCatching { listSongs(c.queue) }.getOrNull() }.orEmpty()
+        private fun listSongs(q: List<android.media.session.MediaSession.QueueItem>?) =
+            q.orEmpty().map { ListName.Song(it.queueId, it.description.title?.toString().orEmpty(), it.description.subtitle?.toString().orEmpty()) }
+        /** Gi køen som er der nå til [PlayingList] (CarLink har nettopp startet). */
+        fun readQueue() { instance?.run { newQueue(); publish() } }
         /** Hopp rett til en sang i køen. */
         fun playSong(id: Long) { Hub.musicPressedAt = SystemClock.elapsedRealtime(); runCatching { instance?.current?.transportControls?.skipToQueueItem(id) }; AppLog.i("music", "song chosen from the list") }
         /** Be appen spille det som ligger på adressen, uten å åpne den. false = appen har ingen økt, eller sier at den ikke kan det. */
@@ -63,6 +69,8 @@ class MediaListener : NotificationListenerService() {
         private const val NAV_CHECK_MS = 30_000L
         /** Google Maps har merket en rute som navigasjon siden CarLink startet (se [NavRule.posted]). */
         @Volatile private var marksRoutes = false
+        /** Google Maps på skjermen navigerer sikkert nå: varselet er merket som navigasjon. Telefonens navigasjon og en rute som bare vises, teller ikke. */
+        val navigates get() = Hub.localNav.value != null && marksRoutes
         private var navSince = 0L
         private val navLost = Runnable { if (instance?.navKey == null) clearNav("CarLink lost the notifications") }
         private val navHandler = Handler(Looper.getMainLooper())     // felles for alle utgaver av lytteren
@@ -81,7 +89,7 @@ class MediaListener : NotificationListenerService() {
 
     private val callback = object : MediaController.Callback() {
         override fun onPlaybackStateChanged(state: PlaybackState?) = publish()
-        override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) { Hub.queueChanged.value++ }
+        override fun onQueueChanged(queue: MutableList<android.media.session.MediaSession.QueueItem>?) { Hub.queueChanged.value++; current?.let { if (PlayingList.active) PlayingList.queue(it.packageName, listSongs(queue)) } }
         override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
         override fun onSessionDestroyed() = select(null)
     }
@@ -242,9 +250,12 @@ class MediaListener : NotificationListenerService() {
             current?.unregisterCallback(callback)
             current = best
             best?.registerCallback(callback, main)
+            if (best != null && PlayingList.active) { PlayingList.session(best.packageName); newQueue() }
         }
         publish()
     }
+
+    private fun newQueue() { current?.let { c -> if (PlayingList.active) PlayingList.queue(c.packageName, runCatching { listSongs(c.queue) }.getOrDefault(emptyList())) } }
 
     private fun publish() {
         val c = current ?: run { Hub.localMedia.value = null; return }
@@ -284,6 +295,7 @@ class MediaListener : NotificationListenerService() {
         )
         Hub.noteStop(Hub.localMedia.value, m)
         Hub.localMedia.value = m
+        PlayingList.song(c.packageName, title, artist, ps?.activeQueueItemId ?: -1L)
     }
 
     // ---------------- Cover når musikkappen ikke legger det ved (kommer ofte først ved neste sang)

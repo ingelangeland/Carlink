@@ -51,6 +51,7 @@ class ReceiverActivity : AppCompatActivity() {
         private const val OWN = "carlink_own"
         /** CarLinks skjerm finnes ikke da bilen slås av: gjør klart det som skal vises når den lages igjen. */
         fun prepareStart(ctx: android.content.Context) {
+            RouteStart.carOff(ctx)
             val v = AtStart.read(ctx.prefs().getString(AT_START, null))
             ctx.prefs().edit().putString("mode", if (v == null) "home" else "map").apply { if (v != null) putString(MAP_SHOWN, v.name) }.apply()
         }
@@ -91,6 +92,14 @@ class ReceiverActivity : AppCompatActivity() {
         if (Reversing.known) Reversing.whenNot("the map page", { !isFinishing }, go) else go()
         return true
     }
+    /** Etter en stopp midt i navigasjonen ([RouteStart], som har sjekket at det ikke rygges). Kommer kartet ikke i gang, er vanlig Maps ikke reserven. */
+    fun openMapAfterStart(): Boolean {
+        if (!::home.isInitialized || isFinishing || Hub.parked.value) return false
+        val failed = MapLink.failedAt?.let { android.os.SystemClock.elapsedRealtime() - it }
+        if (!MapDoor.page(MapFieldView.supported(this), failed)) return false
+        showMap(MapDoor.view(page?.view, false)); page?.carOn()
+        return true
+    }
     /** [asked]: eieren ba om kartet nå. Ellers er det visningen som sto der før: da er vanlig Maps aldri reserven. */
     private fun showMap(v: MusicView, asked: Boolean = false) {
         if (split.childCount > 0) { lastWeights = split.weights.copyOf(); split.removeAllViews() }
@@ -128,7 +137,7 @@ class ReceiverActivity : AppCompatActivity() {
     val startShows get() = page?.let { "the map page ${it.view}" } ?: "the home screen"
 
     /** Bilen slås av: kartet og hjelperen bort med en gang, og det som skal vises ved neste start, gjøres klart bak skjermspareren. */
-    fun carOff() { page?.carOff(); if (::home.isInitialized) atStart("car off") }
+    fun carOff() { RouteStart.carOff(this); page?.carOff(); if (::home.isInitialized) atStart("car off") }
 
     /** Kartvisningen som sto framme da bilen ble slått av, ellers hjemmeskjermen ([AtStart]). Kartet starter først når bilen er på. */
     private fun atStart(why: String) {
@@ -143,6 +152,7 @@ class ReceiverActivity : AppCompatActivity() {
     }
     fun carOn() {
         page?.carOn()
+        RouteStart.carOn(this)
         // Etter avgjørelsen ved starten, og ikke over bilens startbilde
         val wait = (Hub.introUntil - android.os.SystemClock.elapsedRealtime()).coerceAtLeast(0)
         window.decorView.postDelayed({ openPlace(place.due(carIsOff(), android.os.SystemClock.elapsedRealtime())) }, wait)
@@ -153,6 +163,7 @@ class ReceiverActivity : AppCompatActivity() {
     private fun carIsOff() = Hub.parked.value || JoyMouseService.instance?.startPending() == true
     private fun placeCame(link: Boolean, text: String) {
         if (text.isBlank()) return
+        RouteStart.newPlace(this)
         linkSearch?.stop(); linkSearch = null       // et nyere sted gjelder
         // En kort lenke følges med en gang den kommer, også når bilen er av: da er telefonen og nettet der
         if (link && MapShareLink.short(text)) findRoute(text) else keepOrOpen(link to text)
