@@ -5,7 +5,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt 28. des. kl. 17:25: 3.16.0** (5cecde0, versionCode 445, kjøring 52335338288): telefonappen med fire faner. Filene er kontrollert: samme signatur (530e00b3…), ingen nye tillatelser; bilskjerm c128e58e…, telefon 8dbe3208…, Diagnose 17b946d1…. Grenen (52327314004) var helt grønn; på hovedgrenen ble `bil-musevei` rød på en prøve med sikringen slått av (PLAN 1.18); det som går i bilen, var grønt der.
-- **På skjermen:** `3.17.0-beta-tast2` (3.15.0 + tastaturprøven); tilbake: `CarLink-3.15.0-publisert.apk`. «Music drop ratio» sto på 100 ved siste avlesning (28. des. 12:51): da demper CarLink; under 100 demper skjermen. Eieren velger selv, ikke mas. Maps-stemmen står på 33 av 40.
+- **På skjermen:** `3.17.0-beta-tast3` (3.15.0 + tastaturprøven); tilbake: `CarLink-3.15.0-publisert.apk`. «Music drop ratio» sto på 100 ved siste avlesning (28. des. 12:51): da demper CarLink; under 100 demper skjermen. Eieren velger selv, ikke mas. Maps-stemmen står på 33 av 40.
 - **På telefonen:** sist kjent `3.13.0-beta-samlet2`, til eieren oppdaterer. Turnus-testfilen (1.7/8) til Turnus 1.8 (utgitt 27. des.) er lagt inn; oppdatering fra testfilen er ikke prøvd.
 - **Se etter i neste kjørelogg:** kartet som roterer etter R (2.70), «never reported» (2.65), «SAFETY», «never sent the press» (2.55), «no buttons known» (2.46), meldingskortet, tom kø, en avslått avtale.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
@@ -14,7 +14,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fargebyttet ved rutestart er en stor del av hakkingen (målt 28. des.: 0,5–0,7 mot 1,0–1,5 s stillstand). Åpent: mørkt kart også i oversikten.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** målt 28. des.; kan lages trygt bare for lister startet fra Favorites.
-- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast2 prøvd 28. des.: skriving virker i YouTube Music, Play og Chrome, men ikke hver gang: et Tab fra bilen kan flytte markøren ut av feltet, og statuslinja blir av og til stående (sett 17:26). **tast3 er klar for bilen** (`CarLink-beta-tast3.apk`, ikke prøvd): tastaturet skal bort ved Hjem, første trykk skal holde, og stilen skal være som telefon og Messages. 2.59 (telefonens tastatur) venter til dette er godkjent.
+- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 bygges:** Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse. 2.59 (telefonens tastatur) etter det.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
