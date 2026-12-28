@@ -126,7 +126,7 @@ object SystemLines {
         "com.android.settings" to "Settings", "com.android.systemui" to "the status bar")
 
     /** Prosessortiden fra «times» i skallet: andre linje er programmene det startet («0m0.05s 0m0.11s»). */
-    private fun cpuMs(times: String): Long? {
+    internal fun cpuMs(times: String): Long? {
         val v = TIME.findAll(times).map { it.groupValues[1].toLong() * 60_000 + (it.groupValues[2].toDouble() * 1000).toLong() }.toList()
         return if (v.size >= 4) v[2] + v[3] else null
     }

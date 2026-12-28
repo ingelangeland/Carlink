@@ -25,7 +25,9 @@ else
   want "$(count "$M" ' music → not chosen \(closed by itself\)')" 1 "musikk uten valg"
   want "$(echo "$M" | grep -v ' speed → ' | grep -cE 'position -?[0-9]+\.[0-9]+, ')" 0 "sted i andre linjer"
 fi
-want "$(count "$L" 'caught WARN')" 0 "feil fanget"
+# Emulatoren har ikke root, så lesingen av systemloggen etter trykket (MarkReader) får ikke startet su
+noroot='root command: IOException: Cannot run program "su"'
+want "$(count "$(echo "$L" | grep -vF "$noroot")" 'caught WARN')" 0 "feil fanget"
 echo "$L" | grep -E 'mark: |hang-up' | sed -E 's/^.*CarLinkApp(\([ 0-9]*\))?: /    | /; s/position -?[0-9.]+, -?[0-9.]+/position (…)/' | head -40
 [ "$ok" = 1 ] || echo "NOE ER FEIL FEILET" > "$BAD"
 exit 0

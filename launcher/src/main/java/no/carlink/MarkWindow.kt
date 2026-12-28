@@ -64,6 +64,7 @@ class MarkWindow(private val ctx: Context, private val wm: WindowManager, privat
 
     fun open(s: MarkSession) {
         close(MarkSession.End.CLOSE, now = true)
+        MarkReader.read(ctx, s.facts.clock)   // det skjermen selv skrev, i bakgrunnen
         val pt = Point(); @Suppress("DEPRECATION") wm.defaultDisplay.getRealSize(pt)
         k = pt.x / 1920f
         val v = object : FrameLayout(ctx) {
