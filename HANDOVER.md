@@ -99,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **28 Dec 2026 – 3.14.0 published** (ef98467, versionCode 436). Google Maps beside the music, shared places, calendar scrolling, round corners, size buttons, quick reverse, soft ducking (`MapsDuck`/`GuardDuck` in the guard; active only when the screen's «Music drop ratio» is 100, the owner uses 79). Car sessions: `tools/bilokt/OKT-3.14.0*.md`. Next: 3.15.0 (PLAN 2.62).
 
 - **27 Dec 2026 (afternoon) – 3.13.0 published** (owner: «Ja, gi ut 3.13.0»). cd16741, versionCode 434, run 52117725938; the released files are checked.
   Same code as the car test build `samlet2` (acf9e05). In it: calendar behind the clock (appointments and shift from the phone, declined ones hidden), app switcher
