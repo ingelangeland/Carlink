@@ -23,6 +23,8 @@ import android.util.LruCache
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.graphics.ColorUtils
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -399,9 +401,38 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     fun shifted() = Hover.changed()
 
     /** Knappen skal begynne å vokse eller krympe. */
-    internal open fun woken(h: Hot) { invalidate(); stirred(h, false) }
-    /** Knappen vokser eller krymper: det som er tegnet for den et annet sted enn i [paint], må tegnes på nytt nå, eller i neste bilde ([next]). */
-    internal open fun stirred(h: Hot, next: Boolean) {}
+    internal open fun woken(h: Hot) { owns.firstOrNull { it.hot === h }?.invalidate() ?: invalidate() }
+
+    /**
+     * Det som tegnes for én knapp ([area] = plassen det trenger, med lyset). Vokser knappen, tegnes bare denne på nytt, og bare den plassen på skjermen
+     * lages på nytt. Tegnet flaten alt selv, ble hele flaten og fargen bak den laget på nytt for hvert steg.
+     */
+    protected inner class Own(val hot: Hot, private val area: RectF, private val show: (Canvas) -> Unit) : View(context) {
+        init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+        /** Hele punkter på skjermen, så alt inni står på nøyaktig samme sted som på flaten. */
+        fun put() {
+            val l = floor(area.left * k).toInt(); val t = floor(area.top * k).toInt(); val r = ceil(area.right * k).toInt(); val b = ceil(area.bottom * k).toInt()
+            measure(MeasureSpec.makeMeasureSpec(r - l, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(b - t, MeasureSpec.EXACTLY)); layout(l, t, r, b)
+        }
+        override fun onDraw(c: Canvas) { turn(this, hot); c.save(); c.translate(-left.toFloat(), -top.toFloat()); c.scale(k, k); show(c); c.restore() }
+    }
+    private val owns = ArrayList<Own>()
+    protected fun own(h: Hot, l: Float, t: Float, r: Float, b: Float, show: (Canvas) -> Unit) { owns += Own(h, RectF(l, t, r, b), show).also { addView(it) } }
+    /** Som før: alt på flaten tegnes på nytt. (Kalles også mens Android lager flaten, før listen finnes.) */
+    @Suppress("UNNECESSARY_SAFE_CALL")
+    override fun invalidate() { super.invalidate(); owns?.forEach { it.invalidate() } }
+
+    private var turnedAt = 0L
+    private var turnBy = 0f
+    /** Ett steg i veksten for det [v] viser, tegnet nå. Er den ikke framme, tegnes [v] igjen i neste bilde. */
+    protected fun turn(v: View, vararg shown: Hot?) {
+        if (shown.all { it == null || it.grown == it.wanted }) return
+        val now = android.view.animation.AnimationUtils.currentAnimationTimeMillis()
+        if (now != turnedAt) { turnBy = pace(turnedAt, now); turnedAt = now }
+        var more = false
+        for (h in shown) if (h != null && grow(h, turnBy)) more = true
+        if (more) v.postInvalidateOnAnimation()
+    }
 
     /** Bare det som kan trykkes nå, skal kunne treffes. */
     open fun live(on: Boolean) = hots.forEach { it.visibility = if (on) VISIBLE else GONE }
@@ -417,6 +448,7 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
     override fun onMeasure(w: Int, h: Int) = setMeasuredDimension(MeasureSpec.getSize(w), MeasureSpec.getSize(h))
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         hots.forEach { place(it, it.box) }
+        owns.forEach { it.put() }
         placeOthers()
         shifted()
     }
@@ -434,11 +466,12 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
 
     /** Veksten: 0,14 s, og ingenting tegnes når musa er i ro. */
     private fun step() {
+        if (owns.isNotEmpty()) return          // de går for seg selv
         val now = android.view.animation.AnimationUtils.currentAnimationTimeMillis()
         val by = pace(steppedAt, now)
         steppedAt = now
         var more = false
-        for (h in hots) if (grow(h, by)) { more = true; stirred(h, true) }
+        for (h in hots) if (grow(h, by)) more = true
         if (more) postInvalidateOnAnimation()
     }
     /** Ett steg. Gir true når den ikke er framme ennå. */

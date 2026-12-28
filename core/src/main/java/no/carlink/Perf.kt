@@ -243,6 +243,8 @@ object Perf {
                 if (partsOn) addEarly(m)
                 if (Build.VERSION.SDK_INT >= 26 && m.getMetric(FrameMetrics.FIRST_DRAW_FRAME) == 1L) return@OnFrameMetricsAvailableListener
                 stats.add(m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, m)
+                still?.add(if (Build.VERSION.SDK_INT >= 26) m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) / 1_000_000 else SystemClock.uptimeMillis(),
+                    m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, menuParts(m))
                 if (slides.isNotEmpty()) slides.forEach { it.add(
                     if (Build.VERSION.SDK_INT >= 26) m.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP) / 1_000_000 else SystemClock.uptimeMillis(),
                     m.getMetric(FrameMetrics.TOTAL_DURATION) / 1_000_000, longArrayOf(
@@ -264,6 +266,26 @@ object Perf {
         val h = frameThread
         if (h == null) { slides.remove(s); return }
         h.postDelayed({ slides.remove(s); AppLog.i("perf", s.line()) }, 400)
+    }
+
+    // ---- Menyen mens den er åpen og ikke glir: én linje når den lukkes. Tomt = koster ingenting.
+    @Volatile private var still: StillFrames? = null
+    fun menuOpened() { if (still?.ended != false) still = StillFrames(SystemClock.uptimeMillis()) }
+    fun menuGlides(on: Boolean) { still?.glides(on, SystemClock.uptimeMillis()) }
+    fun menuClosed() {
+        val s = still ?: return
+        s.end(SystemClock.uptimeMillis())
+        val h = frameThread
+        if (h == null) { still = null; return }
+        h.postDelayed({ if (still === s) still = null; s.line()?.let { AppLog.i("perf", it) } }, 400)
+    }
+    /** Rekkefølgen i [SlideFrames.PARTS], i mikrosekunder. Brukes bare på tråden som får målingene, så den samme listen fylles hver gang. */
+    private val menuParts = LongArray(5)
+    private fun menuParts(m: FrameMetrics) = menuParts.also { p ->
+        p[0] = m.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION) + m.getMetric(FrameMetrics.INPUT_HANDLING_DURATION) + m.getMetric(FrameMetrics.ANIMATION_DURATION)
+        p[1] = m.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION); p[2] = m.getMetric(FrameMetrics.DRAW_DURATION); p[3] = m.getMetric(FrameMetrics.SYNC_DURATION)
+        p[4] = m.getMetric(FrameMetrics.COMMAND_ISSUE_DURATION) + m.getMetric(FrameMetrics.SWAP_BUFFERS_DURATION)
+        for (i in p.indices) p[i] = p[i].coerceAtLeast(0) / 1000
     }
 
     private fun addEarly(m: FrameMetrics) {

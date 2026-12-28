@@ -78,7 +78,7 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
         /** Bryteren og glideren har noe oppå noe annet, og må tones som ett bilde. Tekst kan tones som den er. */
         override fun hasOverlappingRendering() = d.c.kind is ShowPage.Switch || d.c.kind is ShowPage.Slide
-        override fun onDraw(c: Canvas) { c.scale(k, k); c.translate(-box.left, -box.top); paint(c, d) }
+        override fun onDraw(c: Canvas) { turn(this, d.hot, d.less, d.more); c.scale(k, k); c.translate(-box.left, -box.top); paint(c, d) }
     }
 
     private var cards: List<Card> = emptyList()
@@ -110,7 +110,9 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         set(v) { if (field != v) { field = v; clear() } }
     private fun clear() = cards.forEach { c -> c.face?.alpha = MenuList.clear(c.y, c.y + c.h, scrolled, Showroom.H) }
 
-    override fun stirred(h: Hot, next: Boolean) { cards.firstOrNull { it.hot === h || it.less === h || it.more === h }?.face?.let { if (next) it.postInvalidateOnAnimation() else it.invalidate() } }
+    // Flaten selv tegner ingenting: da ville hele siden, og fargen bak den, blitt laget på nytt hver gang musa går over en rad
+    init { setWillNotDraw(true) }
+    override fun woken(h: Hot) { cards.firstOrNull { it.hot === h || it.less === h || it.more === h }?.face?.invalidate() }
 
     /** ⇄ i raden: to piler, hver sin vei. */
     private val both = Path().apply {
