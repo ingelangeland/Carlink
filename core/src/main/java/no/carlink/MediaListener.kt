@@ -69,6 +69,8 @@ class MediaListener : NotificationListenerService() {
         private const val NAV_CHECK_MS = 30_000L
         /** Google Maps har merket en rute som navigasjon siden CarLink startet (se [NavRule.posted]). */
         @Volatile private var marksRoutes = false
+        /** Google Maps på skjermen navigerer sikkert nå: varselet er merket som navigasjon. Telefonens navigasjon og en rute som bare vises, teller ikke. */
+        val navigates get() = Hub.localNav.value != null && marksRoutes
         private var navSince = 0L
         private val navLost = Runnable { if (instance?.navKey == null) clearNav("CarLink lost the notifications") }
         private val navHandler = Handler(Looper.getMainLooper())     // felles for alle utgaver av lytteren
