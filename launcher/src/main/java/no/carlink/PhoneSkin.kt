@@ -78,8 +78,15 @@ object PhoneSkin {
             val l = x - wide * at; val mid = y + half
             if (hot <= 0f) { put(c, l, mid); return }
             c.save(); c.scale(1 + grow * hot, 1 + grow * hot, x, mid)
-            p.setShadowLayer(18f, 0f, 0f, Showroom.alpha(glow, hot)); put(c, l, mid); p.clearShadowLayer()
+            val g = halo ?: halo(p).also { halo = it }
+            put(c, g, l - EDGE, mid - EDGE - half, l - EDGE + g.width * SMALL, mid - EDGE - half + g.height * SMALL, glow, hot); put(c, l, mid)
             c.restore()
+        }
+        /** Lyset rundt teksten, uten farge. Lages én gang: som skygge på teksten ble det regnet ut på nytt for hvert bilde mens navnet vokste. */
+        private var halo: Bitmap? = null
+        private fun halo(p: TextPaint) = Bitmap.createBitmap(((wide + 2 * EDGE) / SMALL).toInt() + 1, ((2 * half + 2 * EDGE) / SMALL).toInt() + 1, Bitmap.Config.ALPHA_8).also { b ->
+            val soft = TextPaint(p).apply { color = -1; maskFilter = BlurMaskFilter(HALO / SMALL, BlurMaskFilter.Blur.NORMAL); textSize = p.textSize / SMALL }
+            Canvas(b).drawText(text, EDGE / SMALL, (EDGE + half + p.base()) / SMALL, soft)
         }
         private fun put(c: Canvas, x: Float, mid: Float) {
             val y = mid + p.base()
@@ -88,6 +95,9 @@ object PhoneSkin {
             p.color = HIT; c.drawText(text, hit.first, hit.last + 1, x + p.measureText(text, 0, hit.first), y, p); p.color = color
         }
     }
+
+    /** Lyset rundt en tekst: hvor bredt det er, plassen det trenger, og hvor mye mindre det lages (det er bare mykt). */
+    private const val HALO = 17.6f; private const val EDGE = 34f; private const val SMALL = 3f
 
     /** Tekst over flere linjer. */
     fun lines(text: CharSequence, px: Float, color: Int, width: Float, most: Int, line: Float): Layout {
