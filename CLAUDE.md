@@ -49,6 +49,10 @@ slutt når vi tar full gjennomgang»). The assignment names the functions the di
 the car, and never ask the owner to test, or wait for, anything else. «Green» means those checks. Another automatic job that is red: read why; it holds nothing back when
 the diff cannot be the cause. Everything is tested together once, in FINAL.
 
+**Car sessions are collected** (owner, 28 Dec 2026: «vi må ta flere ting hvær gang vi er i bilen siden det sliter på bilen og bli slått av og på
+hele tiden»): never call the owner to the car for one small thing. Everything waiting for the car goes on the one list «Neste bil-økt» in STATUS.md;
+call the owner when several things are ready, prepare all files and recordings first, and go through the whole list in one visit.
+
 **3. Who does what**
 - The owner talks only with the coordinating chat («App rebuild fra scratch»). It keeps PLAN.md, HANDOVER.md, STATUS.md and this file, decides the
   order, reads every diff, passes questions to and from the owner, pushes to `main` and publishes.
