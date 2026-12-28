@@ -106,6 +106,8 @@ object LightKeeper {
                 }
             }
         }
-        System.exit(0)
+        // Lyset blir stående der CarLink satte det, som før: et hopp til bilens nivå ville blendet i mørket. Låsen: ingen skriving etter dette.
+        HelperExit.end({ synchronized(lock) { want = -1; glideTo = -1 } }, { android.util.Log.i("CarLinkLight", it) },
+            { android.os.Process.killProcess(android.os.Process.myPid()) }, { System.exit(0) })
     }
 }

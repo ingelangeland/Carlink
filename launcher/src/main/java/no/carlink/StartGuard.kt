@@ -112,8 +112,9 @@ object StartGuard {
                 }
             }
         }
-        Log.i(TAG, "guard stopping")
-        System.exit(0)
+        // Det eneste vakten har endret, er lyden i YouTube Music. Stoppene (Hjem, telefon, bilens system) gjelder bare mens vakten lever: Android merker
+        // selv at den er borte. Den meldes ikke av her, for da kunne den ha tatt med seg vakten til en CarLink som alt er startet på nytt.
+        HelperExit.end({ GuardDuck.close() }, { Log.i(TAG, it) }, { android.os.Process.killProcess(android.os.Process.myPid()) }, { System.exit(0) })
     }
 
     private fun allow(intent: Intent?, pkg: String?): Boolean {
