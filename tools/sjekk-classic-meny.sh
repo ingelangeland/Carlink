@@ -12,6 +12,7 @@ none() { local n; n=$(count "$1"); if [ "$n" = 0 ]; then echo "  OK   $2: 0"; el
 echo "Den nye menyen i Classic:"
 least 'look: Classic, new menu' 1 "tatt i bruk"
 least 'menu glide Settings → Joystick:' 1 "til Joystick"
+least 'ui: menu colour Joystick: ready in' 1 "fargen bak Joystick"
 least 'menu glide Joystick → Joystick · Pointer:' 1 "videre til Pointer"
 least 'menu glide Joystick · Pointer → Joystick \(back\):' 1 "tilbake til Joystick"
 least 'menu glide Joystick → Settings \(back\):' 1 "tilbake til kategoriene"
