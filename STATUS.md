@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Ruten tilbake etter bil av/på (2.66) → 3.17.0** (eier 28. des.), bare hvis eieren navigerte: `kartvindu` sender funnene, bygger når løsningen er lest, oppå 2.69.
+- **Ruten tilbake etter bil av/på (2.66) → 3.17.0** (eier 28. des.), bare hvis eieren navigerte: løsningen er godkjent, `kartvindu` bygger den etter 2.69. Hviler på at Google Maps husker ruten selv (sett én gang).
 - **Navnet på spillelista (2.69) → 3.17.0** (eier 28. des.): `kartvindu` bygger, gren `bil-listenavn` fra `main`. Bare lister startet fra Favorites. Slås sammen med `bil-tastatur` til én testversjon før bil-økten.
 - **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»): tastaturet 2.60 · spillelistenavn 2.69 · ruten 2.66 · systemloggen i «Noe er feil» · 1.5/1.6, 2.5 og 2.70 (forslag leses først) · bilsignaler eieren velger. Lokal samlegren `bil-3170`. Hver del er egen commit og tas ut hvis den ikke er god nok.
 - **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 er klar, ikke prøvd** (5cc34dd): Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse.
