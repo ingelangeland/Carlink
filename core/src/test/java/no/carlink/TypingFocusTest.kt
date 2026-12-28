@@ -1,0 +1,88 @@
+package no.carlink
+
+import no.carlink.TypingFocus.Step
+import org.junit.Assert.*
+import org.junit.Test
+
+/** Musas lag og tastaturet (opptak i bilen 28. desember 16:27). */
+class TypingFocusTest {
+    private val f = TypingFocus()
+    private fun step(now: Long, up: Boolean = true, startedAt: Long = 0, hiddenAt: Long = -9999, keys: Boolean = f.held, app: Boolean = true, field: String = "a", back: Long = -9999, other: Boolean = false) =
+        f.step(now, keys, up, hiddenAt, -9999, app, field, startedAt, back) { other }
+
+    /** Slik joyActive var i 3.15.0. */
+    private fun before(now: Long, keyFocus: Boolean, up: Boolean, hiddenAt: Long, noFocusUntil: Long, other: Boolean): Step {
+        if (up || now - hiddenAt < 1500) return if (keyFocus) Step.DROP else Step.STAY
+        if (!keyFocus && now >= noFocusUntil) return if (other) Step.WAIT else Step.KEYS
+        return Step.REST
+    }
+
+    /** Uten tastaturet i en annen app: hver tilstand gir det samme som før, også like etter at et trykk slapp fokuset. */
+    @Test fun withoutTheKeyboardNothingIsChanged() {
+        var n = 0; val b = listOf(false, true); val now = 100_000L
+        for (freed in b) for (keys in b) for (up in b) for (ago in listOf(0L, 1499, 1500, 1501, 90_000)) for (wait in listOf(-1L, 0, 1, 2000)) for (app in b) for (other in b) {
+            if (up && app) continue
+            val t = TypingFocus(); if (freed) t.freed(now - 10)
+            assertEquals("$keys $up $ago $wait $app $other", before(now, keys, up, now - ago, now + wait, other), t.step(now, keys, up, now - ago, now + wait, app, "a", 0, -9999) { other }); n++
+        }
+        assertEquals(480, n)
+    }
+
+    @Test fun theLayerTakesTheKeysWhenTheFieldIsReady() {
+        f.freed(1000)                                               // trykket i feltet
+        assertEquals("too early", Step.STAY, step(1500, startedAt = 1400)); assertEquals(Step.TYPE, step(1550, startedAt = 1400))
+        f.took(1550); assertEquals(Step.STAY, step(60_000, startedAt = 1400))
+    }
+    @Test fun notInCarLinkItself() { assertEquals(Step.STAY, step(5000, app = false)); assertEquals("as before", Step.DROP, step(5000, app = false, keys = true)) }
+
+    /** Laget hadde tastene på vanlig måte da tastaturet kom: appen må få dem først. */
+    @Test fun neverStraightFromTheOrdinaryWay() { assertEquals(Step.DROP, step(5000, keys = true)) }
+
+    /** Trykk utenfor: slipp, så trykket, og bare én gang. Laget tar ikke tastene igjen før det nye feltet er i gang, eller etter 1,5 s. */
+    @Test fun letGoFirstThenThePressOnce() {
+        val done = mutableListOf<String>(); val waiting = mutableListOf<Pair<Long, () -> Unit>>()
+        f.took(1000)
+        fun press(now: Long, on: Boolean, up: Boolean = true) = f.press(now, up, on, { done += "let go"; f.freed(now) }, { ms, go -> waiting += ms to go }) { done += "press" }
+        assertFalse("a letter goes straight on", press(5000, on = true)); assertTrue(f.held); assertTrue(done.isEmpty())
+        assertTrue(press(5000, on = false)); assertEquals(listOf("let go"), done); assertFalse(f.held)
+        assertEquals(1, waiting.size); assertEquals(90L, waiting[0].first); waiting[0].second(); assertEquals(listOf("let go", "press"), done)
+        assertEquals(Step.STAY, step(6400)); assertEquals("the new field", Step.TYPE, step(5500, startedAt = 5300)); assertEquals("the same field", Step.TYPE, step(6500))
+        assertFalse("nothing to let go of: sent the ordinary way", press(6600, on = false)); assertEquals(1, waiting.size); assertEquals(2, done.size)
+        assertEquals("but the app has time for it", Step.STAY, step(8000)); assertEquals(Step.TYPE, step(8100))
+        assertFalse("no keyboard: not our business", press(20_000, on = false, up = false))
+    }
+
+    /** Skjult: laget holder tastene i høyst 1,5 s, og så er alt som ellers. */
+    @Test fun backToTheOrdinaryWayWithin1500() {
+        f.took(1000)
+        assertEquals(Step.STAY, step(6499, up = false, hiddenAt = 5000)); assertEquals(Step.KEYS, step(6500, up = false, hiddenAt = 5000))
+        assertEquals("another keyboard", Step.DROP, step(6500, up = false, hiddenAt = 5000, other = true))
+        f.ordinary(); assertEquals(Step.REST, step(6600, up = false, hiddenAt = 5000, keys = true))
+    }
+
+    /** Tilbake slipper laget; det tar ikke tastene igjen mens Tilbake er på vei til tastaturet. */
+    @Test fun backIsNotCaught() { f.took(1000); f.freed(5000); assertEquals(Step.STAY, step(5400, back = 5000)); assertEquals(Step.STAY, step(8300, back = 8000)); assertEquals(Step.TYPE, step(8350, back = 8000)) }
+
+    @Test fun aFieldThatDoesNotTakeItIsLeftAlone() {
+        f.took(1000); assertTrue(f.early(1999)); assertFalse(f.early(2000))
+        f.giveUp("a"); f.freed(1500); f.started("a")
+        assertEquals(Step.STAY, step(9000)); assertEquals("the next field", Step.TYPE, step(9000, field = "b"))
+        f.started("b"); assertEquals(Step.TYPE, step(9000)); assertFalse(f.early(1200))
+    }
+
+    /** Koblingen i musetjenesten og tastaturet. */
+    @Test fun wiredIn() {
+        val root = generateSequence(java.io.File("").absoluteFile) { it.parentFile }.first { java.io.File(it, "launcher/src/main").isDirectory }
+        fun text(n: String) = java.io.File(root, "launcher/src/main/java/no/carlink/$n.kt").readText().replace("\r\n", "\n")
+        val m = text("JoyMouseService"); val k = text("CarLinkKeyboard")
+        val tap = m.substringAfter("private fun tap(").substringBefore("\n    }\n")
+        assertTrue(tap.indexOf("if (typed) Unit") in 0 until tap.indexOf("else if (keyFocus && !typing.held)")); assertEquals("one press, one of three ways", 1, Regex("\\) \\{ send\\(\\) }\n").findAll(tap).count())
+        assertTrue("{ perform() } != true) perform()" in k)
+        val set = m.substringAfter("private fun setKeyFocus(").substringBefore("\n    }\n")
+        assertTrue("the flag is off unless you type", "if (whileTyping) lp.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else lp.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()" in set)
+        assertEquals("only from joyActive", 1, Regex("whileTyping = true").findAll(m).count())
+        assertTrue("typing.freed(" in m.substringAfter("private fun removeOverlay()").substringBefore("\n    }\n"))
+        // Tilbake: samme vei som ellers, uten egen kode for skriving
+        assertFalse("typing" in m.substringAfter("private fun sendBack()").substringBefore("\n    }\n"))
+    }
+}

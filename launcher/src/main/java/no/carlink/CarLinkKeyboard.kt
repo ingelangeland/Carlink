@@ -56,6 +56,19 @@ class CarLinkKeyboard : InputMethodService() {
         @Volatile var showing = false
         /** Når tastaturet sist ble skjult – musepekeren venter litt (appen kan vise det igjen med en gang). */
         @Volatile var hiddenAt = 0L
+        /** Feltet det skrives i (app og nummer, aldri innhold), og når det kom i gang. Leses bare fra skjermtråden, som resten her. */
+        var app: String? = null; private set
+        var field = ""; private set
+        var startedAt = 0L; private set
+        /** Er det et tekstfelt i den andre enden? */
+        var inText = false; private set
+        private var face = java.lang.ref.WeakReference<View>(null)
+        private val at = IntArray(2)
+        /** Er dette stedet på tastaturet? Vinduet er like bredt som skjermen, også der feltet er tonet ut. */
+        fun covers(y: Float): Boolean {
+            val v = face.get()?.takeIf { showing && it.isAttachedToWindow } ?: return false
+            v.getLocationOnScreen(at); return y >= at[1]
+        }
     }
 
     override fun onCreate() { super.onCreate(); ctx = UiScale.wrap(this); lang = prefs().getString("kbLang", "NO") ?: "NO"
@@ -83,10 +96,16 @@ class CarLinkKeyboard : InputMethodService() {
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         showing = true
+        if (!restarting) startedAt = android.os.SystemClock.uptimeMillis()
+        JoyMouseService.instance?.keyboardUp()
         log("shown (${mode.label})")
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden"); tellStopped() }
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden")
+        JoyMouseService.instance?.keyboardGone(asked); asked = false; tellStopped() }
+    override fun onDestroy() { super.onDestroy(); if (showing) { showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); JoyMouseService.instance?.keyboardGone(true) } }
+    /** Hide er trykket. */
+    private var asked = false
 
     // ---- Bilens Tab/Enter (se [TypingKeys]). Det tastaturet selv sender til feltet, går ikke denne veien
     private var stopped = 0
@@ -99,8 +118,9 @@ class CarLinkKeyboard : InputMethodService() {
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean = carKey(keyCode, event) || super.onKeyUp(keyCode, event)
     /** Én samlet linje når tastaturet går bort. Aldri hva som ble skrevet. */
     private fun tellStopped() {
-        if (stopped > 0) AppLog.i("keyboard", "Tab/Enter from the car stopped: $stopped by the keyboard")
-        stopped = 0
+        val layer = JoyMouseService.typingStopped
+        if (stopped + layer > 0) AppLog.i("keyboard", "Tab/Enter from the car stopped: $layer by the mouse layer, $stopped by the keyboard")
+        stopped = 0; JoyMouseService.typingStopped = 0
     }
 
     override fun onCreateInputView(): View = runCatching { buildView() }.getOrElse {
@@ -153,9 +173,10 @@ class CarLinkKeyboard : InputMethodService() {
         }.also { side.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp }) }
         sideKey("⌫  Delete", click = { delete() }, long = { clearWord() })
         modeKey = sideKey("", click = { nextMode() }, long = { switchLang() })
-        sideKey("⌄  Hide", click = { commitAll(); requestHideSelf(0) })
+        sideKey("⌄  Hide", click = { commitAll(); asked = true; requestHideSelf(0) })
         actionKey = sideKey("Enter", GREEN, click = { action() })
         showState()
+        face = java.lang.ref.WeakReference(root)
         return root
     }
 
@@ -182,7 +203,7 @@ class CarLinkKeyboard : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         val samePkg = attribute?.packageName == info?.packageName
-        info = attribute
+        info = attribute; app = attribute?.packageName; field = "$app/${attribute?.fieldId}/${attribute?.inputType}"; inText = (attribute?.inputType ?: 0) != 0
         // Appen kan starte feltet på nytt for hver bokstav (Maps gjør det for å oppdatere søkeforslag). Da beholdes ordet du holder
         // på med, så lenge teksten foran markøren fortsatt slutter med det vi skrev (loggen 12. desember 22:35).
         val keep = restarting && samePkg && shown.isNotEmpty() &&
@@ -202,7 +223,7 @@ class CarLinkKeyboard : InputMethodService() {
         showState()
     }
 
-    override fun onFinishInput() { commitAll(); super.onFinishInput() }
+    override fun onFinishInput() { inText = false; commitAll(); super.onFinishInput() }
 
     // ------------------------------------------------------------------ taster
 
@@ -366,7 +387,15 @@ class CarLinkKeyboard : InputMethodService() {
 
     /** Den grønne knappen: det appen ber om (Search, Go, Send, Next, Done) – ellers ny linje. */
     private fun action() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - actionAt < 200) return            // forrige trykk er på vei
+        actionAt = now
         commitAll()
+        // Har musas lag tastene, slipper det dem først, så appen kan gå til neste felt
+        if (JoyMouseService.instance?.typingPress({ ms, go -> main.postDelayed(go, ms) }) { perform() } != true) perform()
+    }
+    private var actionAt = 0L
+    private fun perform() {
         val ic = currentInputConnection ?: return
         val a = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnter = (info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION != 0
