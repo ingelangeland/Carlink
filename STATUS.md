@@ -13,7 +13,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Neste
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte: `kartvindu` undersøker (28. des. kveld), bygger ikke ennå.
 - **Navnet på spillelista (2.69):** målt 28. des.; kan lages trygt bare for lister startet fra Favorites.
-- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 bygges:** Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse. 2.59 (telefonens tastatur) etter det.
+- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 bygges:** Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse.
 
 ## Neste bil-økt (samles; eieren kalles først når flere ting er klare)
 1. **Tastaturet, tast4:** slette hele teksten med Delete i YouTube Music, Play og Chrome, også med langt trykk.
@@ -22,13 +22,13 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 4. **Ikke klart ennå, tas med hvis det blir ferdig:** ruten tilbake etter bil av/på (2.66), navnet på spillelista (2.69).
 
 ## Deretter
-Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
-På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera. 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
+Bilsignaler (`etter-rygging` går gjennom opptakene og lager en liste eieren kan velge fra), paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
+På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera, telefonens tastatur på skjermen (2.59). 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
 
 ## Venter på eieren
 - Oppdatere telefonen til 3.16.0 og Turnus til 1.8. **Skjermen oppdateres ikke før tastaturet er ferdig prøvd.** En logg etter en vanlig tur, gjerne i mørket: den nye stilen er ikke sett da.
 
 ## Må ikke glemmes
-- Systemloggen i «Noe er feil» er ikke med; den lages sammen med 2.14.
+- Systemloggen i «Noe er feil»: `systemlinjer` undersøker (28. des. kveld), sammen med 2.14.
 - Åtte lint-feil i `core` alene (like på `main`) skal vurderes (1.17).
 - Flettes aldri: grener som slutter på `-lab*`, `-maling`, `-maaling`, `-rod`, `-bilder`. Slettes bare etter eierens ja.
