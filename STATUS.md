@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.16.0-publisert.apk` og `CarLink-Sender-3.16.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Neste versjon, 3.18.0:** farge i innstillingene (2.78) + rent GPS-bytte (2.70). Begge bygges 28. des. kveld → koden leses → én testversjon → full simulering → én bil-økt → eierens ja.
+- **Neste versjon, 3.18.0** (lokal gren `bil-3180`): farge i innstillingene (2.78) + rent GPS-bytte (2.70). Begge lest og slått sammen. Testversjon `3.18.0-beta-farger` bygges → full simulering → én bil-økt → eierens ja.
 - **3.17.0 er prøvd i bilen 28. des. 20:02–20:18** (`3.17.0-beta-samlet2`, gren `bil-3170` 3514db5, full simulering grønn 52357190249). Virker: tastaturet 2.60, navnet på spillelista 2.69, ruten tilbake 2.66, systemloggen 2.14, ren avslutning 1.6. Bedre, ikke ferdig: kartet etter R 2.70. **Gitt ut 28. des. på eierens ja** (bd86078, versjonskode 448, kjøring 52367115353; signatur og tillatelser kontrollert). Vei tilbake: 3.16.0-kopiene i `bilokt-resultat/`.
 - **2.70, neste steg:** skjermens egen GPS rapporterer samtidig med telefonens, annenhver posisjon, med feil retning i R. Eieren sa ja til rent bytte; **`kartvindu` bygger på `bil-gpsbytte`**.
 - **2.78 Farge i bakgrunnen i innstillingene:** eieren har godkjent (startbildet som i dag med valgene hevet, undersidene med to farger, D). **`showroom-1-meny` bygger på `bil-menyfarge`.** Fasit `bilokt-resultat/innstillinger-utkast/ark-FASIT.png`. I bilen: bevegelsen når et valg trykkes, og fargene i mørket.
