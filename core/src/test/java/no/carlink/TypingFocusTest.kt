@@ -120,6 +120,9 @@ class TypingFocusTest {
         assertEquals("CarLink's own page: when it is asked for, and when it comes", 2, Regex("instance\\?\\.pageInFront\\(packageName\\)").findAll(text("ReceiverActivity")).count())
         val leave = k.substringAfter("private fun leave()").substringBefore("\n    }\n")
         assertFalse("nothing more is written", "commit" in leave || "InputConnection" in leave); assertTrue("seq = \"\"" in leave && "abcKey = ' '" in leave && "requestHideSelf(0)" in leave)
+        // Statuslinja: to utlegginger etter at laget tok tastene, aldri ellers, og ingen gjentakelse
+        assertTrue("if (whileTyping) { main.postDelayed(layOut, 80); main.postDelayed(layOut, 400) }" in set); assertEquals(2, Regex("postDelayed\\(layOut").findAll(m).count())
+        assertTrue("if (typing.held && o != null" in m.substringAfter("private val layOut = Runnable {"))
         // Markøren skal stå i feltet når laget tar tastene, og et nytt trykk eller den grønne knappen slutter å passe på det
         assertTrue("CarLinkKeyboard.startedAt, backAt, CarLinkKeyboard.inText)" in m); assertTrue("if (node.isEditable) watchField(node, true)" in go && "watch?.sent(t)" in go)
         assertTrue("if (!inWatched(x, y)) stopWatch()" in tap); assertTrue("stopWatch()" in m.substringAfter("fun typingPress(").substringBefore("return")); assertTrue("stopWatch()" in stop)

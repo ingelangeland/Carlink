@@ -2789,6 +2789,16 @@ open class JoyMouseService : AccessibilityService() {
         when { hit != null -> FieldGuard.At.NEW_FIELD to hit; app && there -> FieldGuard.At.ELSEWHERE to null; else -> FieldGuard.At.UNKNOWN to null }
     }.getOrDefault(FieldGuard.At.UNKNOWN to null)
 
+    /**
+     * Android 9 legger ut vinduene før fokuset flyttes (WindowManagerService.relayoutWindow), og ber så om en utlegging til som ingen utfører. Da sto
+     * statuslinja til noe annet utløste den (bilen 28. desember 17:26: over 54 s). Å sende de samme målene en gang til er nok: ingenting flyttes.
+     */
+    private val layOut = Runnable {
+        val o = overlay; val lp = overlayLp
+        if (typing.held && o != null && lp != null) runCatching { wm?.updateViewLayout(o, lp) }.onSuccess {
+            AppLog.i("keyboard", "asked for a new layout ${SystemClock.uptimeMillis() - freeAt} ms after the layer let go (status bar)") }
+    }
+
     private fun setKeyFocus(on: Boolean, whileTyping: Boolean = false) {
         val o = overlay ?: return; val lp = overlayLp ?: return
         val now = SystemClock.uptimeMillis()
@@ -2803,6 +2813,8 @@ open class JoyMouseService : AccessibilityService() {
                    else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         runCatching { wm?.updateViewLayout(o, lp) }
         if (on) { o.isFocusableInTouchMode = true; o.requestFocus() }
+        main.removeCallbacks(layOut)
+        if (whileTyping) { main.postDelayed(layOut, 80); main.postDelayed(layOut, 400) }
     }
 
     /**
@@ -2918,7 +2930,7 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun removeOverlay() {
         overlay?.let { o -> runCatching { wm?.removeView(o) } }
-        main.removeCallbacks(dropFocus)
+        main.removeCallbacks(dropFocus); main.removeCallbacks(layOut)
         if (typing.held) { typing.freed(SystemClock.uptimeMillis()); AppLog.i("keyboard", "the mouse layer let go of the keys (it was laid on top again)") }
         overlay = null; dot = null; overlayLp = null; keyFocus = false
     }
