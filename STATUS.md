@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.13.0-publisert.apk` med `install -r -d`, og «Music drop ratio» på 79.
 
 ## Neste
-- **3.15.0 (eier 28. des.: «ja» til rekkefølgen):** varsler, telefon, meldinger og samtalevindu i ny stil (2.62, kombo 3 B, `bilokt-resultat/forslag/telefon-varsler/BYGG-kombo-3-B.md`). Så telefonappen med fire faner (2.63, forslag 1). Ikke startet.
+- **3.15.0 (eier 28. des.: «ja» til rekkefølgen):** varsler, telefon, meldinger og samtalevindu i ny stil (2.62, kombo 3 B, `bilokt-resultat/forslag/telefon-varsler/BYGG-kombo-3-B.md`). Så telefonappen med fire faner (2.63, forslag 1). Grenen `bil-3150` finnes, så langt bare med firkantet hjemskjerm (2.74); 2.62 er ikke startet.
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fem tiltak klare (`musikkart/MAPS-BILPLAN.md`), ingen prøvd. Første er alltid mørkt tema; måles i mørket.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** venter på en måling som erstatter køen i YouTube Music.
