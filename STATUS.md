@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»), lokal gren `bil-3170`, ikke pushet: tastaturet 2.60 (tast4) · navnet på spillelista 2.69 · kartsiden tilbake etter bil av/på 2.66 (eieren trykker Start selv) · systemloggen i «Noe er feil» · ren avslutning 1.6. Alt lest av koordinatoren. Testversjon `3.17.0-beta-samlet` bygges 28. des. kveld → én bil-økt → eierens ja → full simulering → utgivelse. Lagt bort: 1.5, sammenslåing i 1.6, 2.70, nye bilsignaler; 2.5 til FINAL.
+- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»), gren `bil-3170`: tastaturet 2.60 (tast4) · navnet på spillelista 2.69 · kartsiden tilbake etter bil av/på 2.66 (eieren trykker Start selv) · systemloggen i «Noe er feil» · ren avslutning 1.6. Alt lest av koordinatoren. Testversjon `3.17.0-beta-samlet` er klar (690 tester, 0 feil). **Full simulering går før bil-økten,** så bilen brukes minst mulig → én bil-økt → eierens ja → utgivelse. Lagt bort: 1.5, sammenslåing i 1.6, 2.70, nye bilsignaler; 2.5 til FINAL.
 
 ## Neste bil-økt (samles; `CarLink-beta-samlet.apk`, opptak `bilokt-resultat/okt20-3170/opptak.sh`)
 1. **Delete:** skriv to ord og slett alt, i YouTube Music, Play og Chrome. Prøv også langt trykk.
