@@ -11,16 +11,17 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte: undersøkes av `kartvindu` etter 2.69.
+- **Ruten tilbake etter bil av/på (2.66) → 3.17.0** (eier 28. des.), bare hvis eieren navigerte: `kartvindu` sender funnene, bygger når løsningen er lest, oppå 2.69.
 - **Navnet på spillelista (2.69) → 3.17.0** (eier 28. des.): `kartvindu` bygger, gren `bil-listenavn` fra `main`. Bare lister startet fra Favorites. Slås sammen med `bil-tastatur` til én testversjon før bil-økten.
-- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 bygges:** Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse.
+- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 er klar, ikke prøvd** (5cc34dd): Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse.
 
 ## Neste bil-økt (samles; eieren kalles først når flere ting er klare)
 1. **Tastaturet, tast4:** slette hele teksten med Delete i YouTube Music, Play og Chrome, også med langt trykk.
 2. **Tastaturet oppe:** sett i revers (kameraet skal komme, tastaturet bort), og få en samtale.
 3. **Kartet som roterer etter R (2.70):** kan prøves i samme rygging.
 4. **Navnet på spillelista (2.69):** start en liste fra Favorites, bytt liste i YouTube Music, la en kort liste gå ut.
-5. **Tas med hvis det blir ferdig:** ruten tilbake etter bil av/på (2.66), systemloggen i «Noe er feil», opptak av bilsignaler.
+5. **Tas med hvis det blir ferdig:** systemloggen i «Noe er feil», opptak av bilsignaler.
+6. **Sist, bare én gang:** naviger, slå bilen av og på, og se at ruten fortsetter (2.66). Bilen skal av og på minst mulig (eier 28. des.).
 
 ## Deretter
 Bilsignaler (`etter-rygging` går gjennom opptakene og lager en liste eieren kan velge fra), paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
