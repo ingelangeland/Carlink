@@ -11,7 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.14.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Telefonappen med fire faner (2.63):** ferdig bygget og lest, gren `bil-telefonapp` (367c867, ikke pushet; kopi i `bilokt-resultat/lokale-grener/`). Testversjon `3.16.0-beta-fane1` på Google Disk. Etter eierens ja: `VERSION` 3.16.0, push én gang, full simulering, ja, utgivelse.
+- **3.16.0: telefonappen med fire faner (2.63).** Eieren: «Alt er fint» (28. des.). Gren `bil-3160` (384a74e) pushet, kjøring 52316574738. Grønn → spør om utgivelse; ja → `main` spoles frem til grenen og bygges.
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fem tiltak klare (`musikkart/MAPS-BILPLAN.md`), ingen prøvd. Første er alltid mørkt tema; måles i mørket.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** venter på en måling som erstatter køen i YouTube Music.
@@ -22,7 +22,6 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Prøve telefonappen `CarLink-Sender-beta-fane1.apk` (2.63) på telefonen og i bilen.
 - Neste gang skjermen er på (ca. 15 min, trenger ikke eieren selv): målingen av køen i YouTube Music (2.69). Eier: «ja til YTM».
 - Oppdatere skjermen og telefonen til 3.15.0, og Turnus til 1.8. En logg etter en vanlig tur, gjerne i mørket: den nye stilen er ikke sett da.
 
