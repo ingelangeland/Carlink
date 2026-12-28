@@ -5,7 +5,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt 27. des.: 3.13.0** (cd16741, versionCode 434, kjøring 52117725938). Filene er kontrollert. Hele kjøringen er grønn, også tunneltesten.
-- **På skjermen:** `3.14.0-beta-samlet5` (`bil-3140` 4d272bf, lagt inn 27. des. 23:43). Veien tilbake: utgitte 3.13.0. **På telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
+- **På skjermen:** `3.14.0-beta-samlet7` (`bil-3140` daebb96, lagt inn 28. des. 00:58). Lydfilteret (2.22) står på «true» i minnet til skjermen starter på nytt. Veien tilbake: utgitte 3.13.0. **På telefonen:** `3.13.0-beta-samlet2` til eieren oppdaterer. Magneten på, hold på Legg på = Messages. Telefonen har Turnus-testfilen (`Turnus-beta-carlink.apk`, 1.7/8).
 - **Ikke prøvd i bilen:** kjøring, tilbake til Maps etter R, en ekte samtale, meldingskortet, tom kø, en avslått avtale. Se etter dette, «SAFETY», «never sent the press» (2.55) og «no buttons known» (2.46) i neste logg.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.12.0-publisert.apk`.
 
@@ -19,7 +19,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
   - **Stopper 3.14.0:** R igjen rett etter P kan gi Lexus-menyene i 1,6 s (én av åtte). Rettet i `bil-rask-revers` (4de63c0 og 9597cf8, lest og godtatt). **`3.14.0-beta-samlet6` er bygget 28. des.** og erstattet av `samlet7` samme natt; aldri lagt inn på skjermen. Med i `samlet6` også: svingpila midt i boksen når avstanden mangler (2.67, `pilboks`, `bil-pil-midt`).
   - Utkast til telefon, meldinger og varsler i samme stil (2.62): **eieren valgte kombo 3 B**; ferdig tegnet og beskrevet (`BYGG-kombo-3-B.md`). Bygges etter 3.14.0.
   - Telefonappen i Showroom-stil med ryddigere menyer (2.63): **eieren valgte forslag 1, fire faner**; klar til bygging etter 3.14.0.
-  - Ny størrelsesstyring og navn på spillelista på kart/musikk-siden (2.68, 2.69): eieren valgte løsning 3 (28. des.); laget i daebb96, lest og godtatt; navnet på lista venter på en måling. Neste: bil-økt med **`3.14.0-beta-samlet7`** (bygget 28. des., `bil-3140` daebb96, 576 tester 0 feil, lint 0 feil, f4b7f04c…; `tools/bilokt/OKT-3.14.0-6.md`), så push og full simulering. **3.14.0 venter på 2.68** (eier: «ja vent på dem»); knappene skal aldri flytte seg.
+  - Ny størrelsesstyring og navn på spillelista på kart/musikk-siden (2.68, 2.69): eieren valgte løsning 3 (28. des.); laget i daebb96, lest og godtatt; navnet på lista venter på en måling. **Prøvd i bilen 28. des. 00:58–01:22: knapper, pil og 14 av 14 rygginger i orden** med **`3.14.0-beta-samlet7`** (bygget 28. des., `bil-3140` daebb96, 576 tester 0 feil, lint 0 feil, f4b7f04c…; `tools/bilokt/OKT-3.14.0-6.md`), så push og full simulering. **3.14.0 venter på 2.68** (eier: «ja vent på dem»); knappene skal aldri flytte seg.
   - **Rekkefølge etter 3.14.0 (eier 28. des.: «ja»):** 3.15.0 = varsler, telefon, meldinger og samtalevindu i ny stil (2.62) først, så telefonappen (2.63).
   - Telefonens tastatur skriver på skjermen (2.59): ønsket av eieren, etter musikksiden. Sammen med CarLink-tastaturet på skjermen (2.60): eieren får ikke skrevet i tekstfelt; gjenskapes i neste bil-økt.
   - Forstørret under samtalevinduet (2.56): levert og godkjent (`bil-under-vindu` defbaea, også i min klon), tas med når 3.14.0 samles.
@@ -29,8 +29,8 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Bil-økt med `samlet7`; i samme økt ja eller nei til at køen i YouTube Music erstattes for målingen (2.69).
-- Ja eller nei til skjermens lydfilter (2.22): «ja til filteret».
+- Skal lydfilteret (2.22, «Bedre, den er god») bygges inn i 3.14.0? Spurt 28. des.
+- Ja eller nei til at køen i YouTube Music erstattes for målingen (2.69).
 - Oppdatere telefonen til 3.13.0. En logg etter en vanlig tur.
 
 ## Må ikke glemmes

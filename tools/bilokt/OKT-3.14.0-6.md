@@ -25,4 +25,16 @@ Godtatt: 1–3, 5 og 7 uten feil, og 6 uten Lexus-menyer. Kommer ikke linjen i 6
 Dekker Music en av Googles knapper i 4: stopp og spør eieren før noe endres.
 
 ## Resultat
-(ikke kjørt)
+**Kjørt 28. des. 00:58–01:22 med `samlet7`. Alt som skulle prøves, er i orden.** Rådata: `bilokt-resultat/okt15-3140-20261228/`.
+
+| Hva | Resultat |
+|---|---|
+| Størrelsesknappene | ✓ «Ja, alt virker». Ett steg per trykk i loggen |
+| Dekker Music noe av Google Maps? | ✓ nei: rute framme, under navigasjon, og med «Re-center» framme. «Report» blir bredere og ligger 16 punkter unna |
+| Svingpila | ✓ «allt fint». Uten avstand er bare eierens ord; på skjermbildet kl. 01:06 sto «0 m», og pila til venstre |
+| R og P | ✓ 14 av 14 riktige, tilbake på 0,32–0,37 s. Én gikk rett tilbake til R (01:13:54). Linjen «never reported» kom ikke: rettelsen er **sannsynlig**, bevist bare på PC |
+| Kartet roterer etter R (eier) | Google Maps settes på vent mens kameraet vises, og retter seg inn når det kommer tilbake. Bilen sto stille. Ikke prøvd under kjøring (2.70) |
+| Lyden når Maps snakker (eier) | `setprop spd.filter.navi.audio.focus.message true`: YouTube Music får ikke lenger dempe-beskjeden, bare skjermen demper. «1» og app-navn virker ikke. «Bedre, den er god». Rygging i orden; samtalen 01:15:12–22 bruker ikke skjermens lydfokus i det hele tatt |
+| Rutestart hakker (eier) | Google Maps klargjort på nytt med eierens ja (`cmd package compile -m speed-profile -f`, 64 s). Før (4 starter): 45–61 % sene bilder, 90 % innen 73–133 ms. Etter (3): 44–55 %, 53–65 ms. Eieren: «Hakker like mye». I fem sekunder bruker Maps ca. 2,5 av 8 kjerner, CarLink 0,03. Maps selv er tung; om kartfeltet gjør det verre enn vanlig Maps, er ikke målt (2.71) |
+| Minne | 108 MB før, 120 MB etter. 0 krasj |
+| Køen i YouTube Music (2.69) | ikke målt |
