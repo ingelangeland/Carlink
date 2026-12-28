@@ -83,8 +83,21 @@ object Playlists {
         }.start()
     }
 
-    fun get(url: String): ByteArray {
+    /** Sangene i lista, så navnet bare vises på dem ([ListName]). Tom på private lister. Leses én gang når lista startes, ca. 80 kB. */
+    private fun readPage(id: String) {
+        if (id == "LM") { PlayingList.page(id, emptyList()); return }      // «Liked music» er alltid privat
+        Thread {
+            val songs = runCatching { ListPage.songs(String(get("https://music.youtube.com/playlist?list=" + URLEncoder.encode(id, "UTF-8"), BROWSER)), id) }
+                .onFailure { AppLog.i("music", "list name: the list's page could not be read (${it.javaClass.simpleName})") }.getOrDefault(emptyList())
+            main.post { PlayingList.page(id, songs) }
+        }.start()
+    }
+    /** Uten navnet på en nettleser svarer YouTube Music at den ikke støttes. */
+    private const val BROWSER = "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36"
+
+    fun get(url: String, agent: String? = null): ByteArray {
         val c = URL(url).openConnection() as HttpURLConnection
+        if (agent != null) c.setRequestProperty("User-Agent", agent)
         c.connectTimeout = 8000; c.readTimeout = 8000
         try { if (c.responseCode != 200) throw java.io.IOException("HTTP ${c.responseCode}"); return c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
     }
@@ -113,6 +126,7 @@ object Playlists {
         Hub.musicPressedAt = SystemClock.elapsedRealtime()
         val before = Hub.localMedia.value?.let { it.title + "|" + it.artist }
         val url = PlaylistLink.playUrl(p.id)
+        PlayingList.start(p.id); readPage(p.id)
         val t0 = SystemClock.elapsedRealtime()
         // Ny sang, eller samme sang fra starten av
         fun started() = Hub.localMedia.value?.let { it.pkg == PKG && it.playing && (it.title + "|" + it.artist != before || it.currentPosition() < SystemClock.elapsedRealtime() - t0) } == true
@@ -122,9 +136,9 @@ object Playlists {
         fun check() {
             if (my != turn) return                        // en annen liste er valgt imens
             val ms = SystemClock.elapsedRealtime() - t0
-            if (started()) { AppLog.i("music", "playlist: playing after ${ms / 100 / 10.0} s${if (opened) " (opened)" else ""}"); if (opened) back(ctx); done(true); main.postDelayed({ if (my == turn) borrow(ctx, p.id) }, 4000); return }
+            if (started()) { PlayingList.plays(p.id); AppLog.i("music", "playlist: playing after ${ms / 100 / 10.0} s${if (opened) " (opened)" else ""}"); if (opened) back(ctx); done(true); main.postDelayed({ if (my == turn) borrow(ctx, p.id) }, 4000); return }
             if (!opened && ms >= (if (sent) 5000 else 0)) { opened = true; open(ctx, url) }
-            if (ms > 25_000) { AppLog.i("music", "playlist: did not start"); if (opened) back(ctx); done(false); return }
+            if (ms > 25_000) { PlayingList.failed(p.id); AppLog.i("music", "playlist: did not start"); if (opened) back(ctx); done(false); return }
             main.postDelayed({ check() }, 500)
         }
         check()

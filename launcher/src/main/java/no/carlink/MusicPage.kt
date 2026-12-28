@@ -210,12 +210,29 @@ class MusicCard(ctx: Context, private val s: Float) : NowPlayingPanel(ctx, page 
     private val texts = object : LinearLayout(ctx) {
         override fun onMeasure(w: Int, h: Int) {
             val room = MeasureSpec.getSize(h); val free = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-            source.maxLines = 2; super.onMeasure(w, free)
+            val gap = source.layoutParams as LinearLayout.LayoutParams
+            gap.topMargin = sourceGap; source.maxLines = 2; super.onMeasure(w, free)
             if (measuredHeight > room) { source.maxLines = 1; super.onMeasure(w, free) }
+            // Fortsatt litt for høyt (tittel på to linjer i bare musikk): bare luften over linja krymper, så tittel og artist står stille
+            if (measuredHeight > room) { gap.topMargin = (sourceGap - (measuredHeight - room)).coerceAtLeast(0); super.onMeasure(w, free) }
             setMeasuredDimension(measuredWidth, room)
         }
     }
+    private var sourceGap = 0
     private var view = MusicView.BIG_MAP
+    private val listMark = context.getDrawable(R.drawable.ic_page_list)!!.mutate()
+    private var marked = false
+
+    /** De tre strekene foran navnet på spillelista, som i tegningen. Beskjedene på samme linje har dem ikke. */
+    override fun listShown(on: Boolean) {
+        if (on != marked) { marked = on; mark() }
+    }
+    private fun mark() {
+        val z = (source.textSize * 1.1f).toInt()
+        listMark.setBounds(0, 0, z, z)
+        source.setCompoundDrawables(if (marked) listMark else null, null, null, null)
+        source.compoundDrawablePadding = px(10)
+    }
 
     init {
         background = ground
@@ -265,7 +282,8 @@ class MusicCard(ctx: Context, private val s: Float) : NowPlayingPanel(ctx, page 
         texts.layoutParams = if (small) at(1528, top, RIGHT - 1528, LINE - 13 - top) else at(from, top, wide, LINE - 13 - top)
         for ((t, z) in listOf(title to if (small) 38f else if (big) 60f else 48f, artist to if (small) 26f else 32f, source to if (small) 24f else if (big) 28.6f else 26f)) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, z * s)
         (artist.layoutParams as LinearLayout.LayoutParams).topMargin = px(if (small) 6 else 10)
-        (source.layoutParams as LinearLayout.LayoutParams).topMargin = px(if (small) 12 else 11)
+        sourceGap = px(if (small) 12 else 11)
+        mark()
         // Streken er 10 høy i tegningen, men kan treffes på 40
         progress.layoutParams = at(from, LINE + 5 - 20, wide, 40)
         time.layoutParams = at(from, LINE + 20, 200, -2); length.layoutParams = at(RIGHT - 200, LINE + 20, 200, -2)
@@ -291,7 +309,7 @@ class MusicCard(ctx: Context, private val s: Float) : NowPlayingPanel(ctx, page 
                 ground.set(ColorUtils.blendARGB(a, Color.BLACK, 0.58f), ColorUtils.blendARGB(a, Color.BLACK, 0.81f))
                 val soft = ColorUtils.blendARGB(a, 0xFFD0D0D0.toInt(), 0.75f)
                 for (t in listOf(artist, time, length)) t.setTextColor(soft)
-                playBtn.setColorFilter(onAccent(a))
+                playBtn.setColorFilter(onAccent(a)); listMark.setTint(a)
                 progress.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x33FFFFFF)
             }
         }
