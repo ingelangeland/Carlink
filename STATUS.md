@@ -4,7 +4,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 **Sist oppdatert:** 28. des. 2026.
 
 ## Ute hos eieren
-- **Utgitt 28. des.: 3.14.0** (ef98467, versionCode 436, kjøring 52276246105). Filene er kontrollert: samme signatur som 3.13.0 (530e00b3…), ingen nye tillatelser på skjermen; bilskjerm 6958ea00…, telefon 462117d7…, Diagnose d12f7b24…. Simuleringen av grenen (52270755145) var helt grønn; utgivelsens egen kjøring: se nederst i dette punktet når den er ferdig.
+- **Utgitt 28. des.: 3.14.0** (ef98467, versionCode 436, kjøring 52276246105). Filene er kontrollert: samme signatur som 3.13.0 (530e00b3…), ingen nye tillatelser på skjermen; bilskjerm 6958ea00…, telefon 462117d7…, Diagnose d12f7b24…. Simuleringen av grenen (52270755145) var helt grønn; i utgivelsens egen kjøring ble `bil-avspilling` rød, de sju andre grønne: feil i testskriptet, ikke i appen (2.75), rettes med neste push.
 - **På skjermen:** `3.14.0-beta-samlet9`, samme kode som 3.14.0; tilbys oppdatering selv. «Music drop ratio» står på **79** etter eierens valg («den står på 79 nå og det fungerer fint»): da demper skjermen, og CarLinks myke demping er ikke i bruk. 100 = CarLink demper. Ikke mas om dette; ta det opp hvis eieren nevner hopp mellom setningene. Maps-stemmen står på 33 av 40.
 - **På telefonen:** sist kjent `3.13.0-beta-samlet2`, til eieren oppdaterer. Turnus-testfilen (1.7/8) til Turnus 1.8 (utgitt 27. des.) er lagt inn; oppdatering fra testfilen er ikke prøvd.
 - **Se etter i neste kjørelogg:** kartet som roterer etter R (2.70), «never reported» (2.65), «SAFETY», «never sent the press» (2.55), «no buttons known» (2.46), meldingskortet, tom kø, en avslått avtale.
