@@ -1684,7 +1684,12 @@ open class JoyMouseService : AccessibilityService() {
         if (!quietDone && !replaying) {
             quietDone = true
             // Mindre støy i systemloggen, så bilens meldinger kommer raskere fram når bilen slås på (se LogQuiet, 3.3.2)
-            Thread({ AppLog.i("joystick", "quieter system log: ${Root.run(LogQuiet.script())?.trim()?.replace('\n', ' ') ?: "no root"}") },
+            // I samme kjøring: bare bilskjermen demper musikken når Maps snakker (se DuckFilter, PLAN 2.22)
+            Thread({
+                val out = Root.run(LogQuiet.script() + "\n" + DuckFilter.script())
+                AppLog.i("joystick", "quieter system log: ${out?.let { DuckFilter.others(it) } ?: "no root"}")
+                AppLog.i("music", DuckFilter.report(out))
+            },
                 "carlink-quietlog").apply { isDaemon = true; start() }
         }
     }
