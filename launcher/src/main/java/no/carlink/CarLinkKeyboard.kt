@@ -43,9 +43,12 @@ class CarLinkKeyboard : InputMethodService() {
     private val abcDone = Runnable { finishAbc() }
 
     private var suggestions: LinearLayout? = null
-    private var modeKey: TextView? = null
-    private var actionKey: TextView? = null
-    private var capsKey: TextView? = null
+    /** Setter teksten på tasten. */
+    private var modeKey: ((String) -> Unit)? = null
+    private var actionKey: ((String) -> Unit)? = null
+    private var capsKey: ((String) -> Unit)? = null
+    /** Samme stil som telefon og Messages. Null i den originale Classic. */
+    private var skin: KeySkin? = null
 
     companion object {
         private val letters = mapOf('1' to ".,?!'-", '2' to "abcæå", '3' to "def", '4' to "ghi", '5' to "jkl", '6' to "mnoø",
@@ -104,6 +107,8 @@ class CarLinkKeyboard : InputMethodService() {
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        if (PhoneSkin.on(ctx) != (skin != null)) setInputView(onCreateInputView())          // temaet er byttet
+        skin?.shown()
         showing = true
         if (!restarting) startedAt = android.os.SystemClock.uptimeMillis()
         KeyLight.keyboard(area)
@@ -143,10 +148,12 @@ class CarLinkKeyboard : InputMethodService() {
         // Smalere og høyere taster (eier, 12. desember), og alt litt større (eier, 28. desember: «litt større og lettere å treffe tastene»)
         val h = (resources.displayMetrics.heightPixels * KeyGrid.HEIGHT).toInt()
         // Det mørke feltet toner bare ut oppover og til sidene – nederst går det helt ut, så nederste rad er like tydelig (eier, 12. desember)
+        val s = if (PhoneSkin.on(ctx)) KeySkin(ctx) else null; skin = s
         val edge = 70.dp
         val soft = SoftPanel(edge.toFloat(), peak = 250, glowY = 0.6f, glow = 35)
         val root = KeyArea(ctx).apply {
-            background = object : android.graphics.drawable.Drawable() {
+            skin = s; tall = h
+            if (s != null) s.behind(this) else background = object : android.graphics.drawable.Drawable() {
                 // Like bred overgang på sidene som øverst, rundt tastene (eier, 12. desember)
                 override fun draw(c: android.graphics.Canvas) {
                     val kw = (resources.displayMetrics.widthPixels * KeyGrid.WIDTH).toInt(); val l = bounds.centerX() - kw / 2 - edge
@@ -177,13 +184,17 @@ class CarLinkKeyboard : InputMethodService() {
         }
         val side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         grid.addView(side, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = 12.dp })
-        fun sideKey(text: String, bg: Int = TILE, click: () -> Unit, long: (() -> Unit)? = null) = ctx.label(text, 18.5f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; lights(root, this, bg); setOnClickListener { click() }
-            long?.let { l -> setOnLongClickListener { l(); true } }
-        }.also { side.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp }) }
-        sideKey("⌫  Delete", click = { delete() }, long = { clearWord() })
+        fun sideKey(text: String, bg: Int = TILE, icon: String? = null, click: () -> Unit, long: (() -> Unit)? = null): (String) -> Unit {
+            val set: (String) -> Unit
+            val v: View = if (s != null) { val t = s.Text(text); set = { t.now = it }; s.word(t, bg == GREEN, icon).also { root.add(it) } }
+                else ctx.label(if (icon != null) "⌫  $text" else text, 18.5f, Color.WHITE, true).apply { gravity = Gravity.CENTER; lights(root, this, bg); set = { this.text = it } }
+            v.setOnClickListener { click() }; long?.let { l -> v.setOnLongClickListener { l(); true } }
+            side.addView(v, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
+            return set
+        }
+        sideKey("Delete", icon = PhoneSkin.ERASE, click = { delete() }, long = { clearWord() })
         modeKey = sideKey("", click = { nextMode() }, long = { switchLang() })
-        sideKey("⌄  Hide", click = { commitAll(); asked = true; hidAt = android.os.SystemClock.uptimeMillis(); requestHideSelf(0) })
+        sideKey(if (s != null) "Hide" else "⌄  Hide", click = { commitAll(); asked = true; hidAt = android.os.SystemClock.uptimeMillis(); requestHideSelf(0) })
         actionKey = sideKey("Enter", GREEN, click = { action() })
         showState()
         face = java.lang.ref.WeakReference(root); area = root
@@ -204,13 +215,20 @@ class CarLinkKeyboard : InputMethodService() {
         root.add(v, f, bg, if (bg == GREEN) GREEN_LIT else TILE_LIT)
     }
 
-    private fun key(d: Char, root: KeyArea): View = LinearLayout(ctx).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(18.dp, 0, 10.dp, 0)
-        lights(root, this, TILE)
-        addView(ctx.label(d.toString(), 23f, Color.WHITE, true).apply { includeFontPadding = false })
+    private fun key(d: Char, root: KeyArea): View {
         val sub = when (d) { '*' -> "⇧ Aa"; '0' -> "space"; '#' -> "123"; else -> letters[d] ?: "" }
-        addView(ctx.label(sub, 15.5f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 })
-        if (d == '*') capsKey = getChildAt(1) as TextView
+        val s = skin
+        if (s != null) { val t = s.Text(sub); if (d == '*') capsKey = { t.now = it }; return works(d, s.number(d, t).also { root.add(it) }) }
+        return works(d, LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(18.dp, 0, 10.dp, 0)
+            lights(root, this, TILE)
+            addView(ctx.label(d.toString(), 23f, Color.WHITE, true).apply { includeFontPadding = false })
+            val t = ctx.label(sub, 15.5f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 }
+            addView(t); if (d == '*') capsKey = { t.text = it }
+        })
+    }
+
+    private fun works(d: Char, v: View) = v.apply {
         setOnClickListener { press(d) }
         setOnLongClickListener { if (d.isDigit()) { commitAll(); type(d.toString()) } else if (d == '0') { commitAll(); type("0") }; true }
     }
@@ -430,18 +448,20 @@ class CarLinkKeyboard : InputMethodService() {
     // ------------------------------------------------------------------ visning
 
     private fun showState() {
-        modeKey?.text = "$lang  ·  ${mode.label}"
-        capsKey?.text = when (caps) { Caps.NONE -> "⇧ aa"; Caps.ONCE -> "⇧ Aa"; Caps.ALL -> "⇧ AA" }
+        modeKey?.invoke("$lang  ·  ${mode.label}")
+        capsKey?.invoke(when (caps) { Caps.NONE -> "⇧ aa"; Caps.ONCE -> "⇧ Aa"; Caps.ALL -> "⇧ AA" })
         val a = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
-        actionKey?.text = when (a) {
+        actionKey?.invoke(when (a) {
             EditorInfo.IME_ACTION_SEARCH -> "Search"; EditorInfo.IME_ACTION_GO -> "Go"; EditorInfo.IME_ACTION_SEND -> "Send"
             EditorInfo.IME_ACTION_NEXT -> "Next"; EditorInfo.IME_ACTION_DONE -> "Done"; else -> "Enter"
-        }
+        })
     }
 
     private fun showSuggestions(list: List<String>) {
         val row = suggestions ?: return
         row.removeAllViews()
+        val s = skin
+        if (s != null) { list.forEachIndexed { i, w -> row.addView(s.suggestion(capsFor(w), i == pick) { chooseSuggestion(i) }) }; return }
         list.forEachIndexed { i, w ->
             row.addView(ctx.label(capsFor(w), 18.5f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0)

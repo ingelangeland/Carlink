@@ -11,7 +11,12 @@ import android.widget.FrameLayout
 
 /** Flaten til CarLink-tastaturet: et trykk går til nærmeste tast, og tasten som blir trykket, lyser svakt ([KeyGrid]). */
 internal class KeyArea(ctx: Context) : FrameLayout(ctx) {
-    private class Key(val v: View, val face: GradientDrawable, val plain: Int, val lit: Int)
+    private class Key(val v: View, val light: (Boolean) -> Unit)
+    /** Utseendet fra telefonen, eller null i den originale Classic. */
+    var skin: KeySkin? = null
+    /** Høyden på tastaturet. Lyset bak er ikke med på å bestemme den: da ble flaten like høy som skjermen. */
+    var tall = 0
+    override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, if (tall > 0) MeasureSpec.makeMeasureSpec(tall, MeasureSpec.EXACTLY) else h)
     private val keys = ArrayList<Key>(16)
     private var boxes: List<SnapLogic.Box> = emptyList()
     private var grid: KeyGrid? = null
@@ -21,7 +26,8 @@ internal class KeyArea(ctx: Context) : FrameLayout(ctx) {
     private val place = IntArray(2)
     private val margin = KeyGrid.MARGIN_DP.dp.toFloat()
 
-    fun add(v: View, face: GradientDrawable, plain: Int, lit: Int) { keys += Key(v, face, plain, lit) }
+    fun add(v: View, face: GradientDrawable, plain: Int, lit: Int) { keys += Key(v) { face.setColor(if (it) lit else plain) } }
+    fun add(v: KeySkin.Key) { keys += Key(v) { v.under = it } }
 
     private fun box(v: View): SnapLogic.Box {
         r.set(0, 0, v.width, v.height); offsetDescendantRectToMyCoords(v, r)
@@ -33,6 +39,7 @@ internal class KeyArea(ctx: Context) : FrameLayout(ctx) {
         boxes = keys.map { box(it.v) }
         val row = (words?.parent as? View)?.let { box(it).b } ?: 0f
         grid = KeyGrid(boxes, margin, (row + (boxes.minOfOrNull { it.t } ?: row)) / 2)
+        if (boxes.size == 16) skin?.place(boxes, boxes[12], margin * KeyGrid.TOP_DP / KeyGrid.MARGIN_DP, height)
         KeyLight.look()
     }
 
@@ -63,8 +70,8 @@ internal class KeyArea(ctx: Context) : FrameLayout(ctx) {
         val g = grid ?: return
         val i = if (!shown) -1 else { getLocationOnScreen(place); if (y < place[1] + KeyGrid.TOP_DP.dp) -1 else g.key(x - place[0], y - place[1], (words?.childCount ?: 0) > 0) }
         if (i == on) return
-        keys.getOrNull(on)?.let { it.face.setColor(it.plain) }
-        keys.getOrNull(i)?.let { it.face.setColor(it.lit) }
+        keys.getOrNull(on)?.light?.invoke(false)
+        keys.getOrNull(i)?.light?.invoke(true)
         on = i
     }
 }

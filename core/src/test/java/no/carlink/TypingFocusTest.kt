@@ -128,6 +128,10 @@ class TypingFocusTest {
         assertTrue("if (!inWatched(x, y)) stopWatch()" in tap); assertTrue("stopWatch()" in m.substringAfter("fun typingPress(").substringBefore("return")); assertTrue("stopWatch()" in stop)
         assertTrue("if (!CarLinkKeyboard.alive) return" in m)
         assertEquals("only the field itself is asked", 1, Regex("performAction\\(if \\(d == FieldGuard").findAll(m).count())
+        // Stilen fra telefonen: lyset bak bestemmer ikke høyden, tastene er ikke med i musas egen liste, og Classic beholder sitt
+        val skin = text("KeySkin")
+        assertTrue("skin = s; tall = h" in k && "if (tall > 0) MeasureSpec.makeMeasureSpec(tall, MeasureSpec.EXACTLY) else h" in text("KeyArea"))
+        assertFalse("growth.attached()" in skin || "Hover.Target" in skin); assertTrue("if (PhoneSkin.on(ctx)) KeySkin(ctx) else null" in k)
         // Tilbake: samme vei som ellers, uten egen kode for skriving
         assertFalse("typing" in m.substringAfter("private fun sendBack()").substringBefore("\n    }\n"))
     }
