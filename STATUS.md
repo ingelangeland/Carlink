@@ -11,18 +11,17 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.14.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **3.16.0: telefonappen med fire faner (2.63).** Eieren: «Alt er fint» (28. des.). Gren `bil-3160` (384a74e) pushet, kjøring 52316574738. Grønn → spør om utgivelse; ja → `main` spoles frem til grenen og bygges.
-- **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fem tiltak klare (`musikkart/MAPS-BILPLAN.md`), ingen prøvd. Første er alltid mørkt tema; måles i mørket.
+- **3.16.0: telefonappen med fire faner (2.63).** Eieren: «Alt er fint» (28. des.). Gren `bil-3160` (148003c) pushet, kjøring 52327314004; telefontesten bruker nå en annen grafikk i emulatoren, som frøs selv (appen er uskyldig: 5 av 6 like kjøringer grønne). Grønn → spør om utgivelse; ja → `main` spoles frem til grenen og bygges.
+- **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fargebyttet ved rutestart er en stor del av hakkingen (målt 28. des.: 0,5–0,7 mot 1,0–1,5 s stillstand). Åpent: mørkt kart også i oversikten.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
-- **Navnet på spillelista (2.69):** venter på en måling som erstatter køen i YouTube Music.
-- **CarLink-tastaturet på skjermen (2.60) tas før telefonens tastatur (2.59)** (eier 28. des.: «vi kan vente med denne og se hvordan tastaturet på skjermen blir først»). 2.59 er på vent til 2.60 er prøvd.
+- **Navnet på spillelista (2.69):** målt 28. des.; kan lages trygt bare for lister startet fra Favorites.
+- **CarLink-tastaturet (2.60) og statuslinja:** årsaken er funnet 28. des.; bygges av `smart-magnet`, gren `bil-tastatur`, prøves i bilen. 2.59 (telefonens tastatur) venter til dette er prøvd.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Neste gang skjermen er på (ca. 15 min, trenger ikke eieren selv): målingen av køen i YouTube Music (2.69). Eier: «ja til YTM».
 - Oppdatere skjermen og telefonen til 3.15.0, og Turnus til 1.8. En logg etter en vanlig tur, gjerne i mørket: den nye stilen er ikke sett da.
 
 ## Må ikke glemmes
