@@ -173,6 +173,8 @@ object Hub {
     @Volatile var ownKeyUntil = -1_000_000L
     /** Bilskjermen: id-en til lista eieren har valgt for tom kø, eller null. Settes av CarLinkApp. */
     @Volatile var emptyQueueList: (() -> String?)? = null
+    /** Bilskjermen: står bilen i R? null = ikke kjent (musetjenesten, som leser bilens signaler, går ikke). Settes av CarLinkApp. */
+    @Volatile var reversing: (() -> Boolean?)? = null
     /** Skal «neste» starte musikken nå, i stedet for å hoppe? */
     fun nextStarts(): Boolean = MediaCommand.nextStarts(localMedia.value?.playing == true || remoteMedia.value?.playing == true, stoppedAt, SystemClock.elapsedRealtime())
 
