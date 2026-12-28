@@ -52,6 +52,8 @@ class CarLinkKeyboard : InputMethodService() {
             '7' to "pqrs", '8' to "tuv", '9' to "wxyz", '0' to " ")
         private const val GREEN = 0xFF28AA50.toInt()
         private const val TILE = 0x1EFFFFFF
+        private const val TILE_LIT = 0x42FFFFFF
+        private const val GREEN_LIT = 0xFF3CC869.toInt()
         /** Er CarLink-tastaturet framme nå? Musepekeren tar da ikke tastefokuset (det lukket tastaturet, loggen 12. desember 22:08). */
         @Volatile var showing = false
         /** Når tastaturet sist ble skjult – musepekeren venter litt (appen kan vise det igjen med en gang). */
@@ -67,7 +69,7 @@ class CarLinkKeyboard : InputMethodService() {
         /** Er dette stedet på tastaturet? Vinduet er like bredt som skjermen, også der feltet er tonet ut. */
         fun covers(y: Float): Boolean {
             val v = face.get()?.takeIf { showing && it.isAttachedToWindow } ?: return false
-            v.getLocationOnScreen(at); return y >= at[1]
+            v.getLocationOnScreen(at); return y >= at[1] + KeyGrid.TOP_DP.dp       // over dette går trykket til appen
         }
     }
 
@@ -97,13 +99,14 @@ class CarLinkKeyboard : InputMethodService() {
         super.onStartInputView(info, restarting)
         showing = true
         if (!restarting) startedAt = android.os.SystemClock.uptimeMillis()
+        KeyLight.keyboard(area)
         JoyMouseService.instance?.keyboardUp()
         log("shown (${mode.label})")
     }
 
-    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden")
+    override fun onFinishInputView(finishingInput: Boolean) { super.onFinishInputView(finishingInput); showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); log("hidden"); KeyLight.keyboard(null)
         JoyMouseService.instance?.keyboardGone(asked); asked = false; tellStopped() }
-    override fun onDestroy() { super.onDestroy(); if (showing) { showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); JoyMouseService.instance?.keyboardGone(true) } }
+    override fun onDestroy() { super.onDestroy(); KeyLight.keyboard(null); if (showing) { showing = false; hiddenAt = android.os.SystemClock.uptimeMillis(); JoyMouseService.instance?.keyboardGone(true) } }
     /** Hide er trykket. */
     private var asked = false
 
@@ -130,16 +133,16 @@ class CarLinkKeyboard : InputMethodService() {
 
     private fun buildView(): View {
         window.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-        // Smalere og høyere taster (eier, 12. desember)
-        val h = (resources.displayMetrics.heightPixels * 0.58f).toInt()
+        // Smalere og høyere taster (eier, 12. desember), og alt litt større (eier, 28. desember: «litt større og lettere å treffe tastene»)
+        val h = (resources.displayMetrics.heightPixels * KeyGrid.HEIGHT).toInt()
         // Det mørke feltet toner bare ut oppover og til sidene – nederst går det helt ut, så nederste rad er like tydelig (eier, 12. desember)
         val edge = 70.dp
         val soft = SoftPanel(edge.toFloat(), peak = 250, glowY = 0.6f, glow = 35)
-        val root = FrameLayout(ctx).apply {
+        val root = KeyArea(ctx).apply {
             background = object : android.graphics.drawable.Drawable() {
                 // Like bred overgang på sidene som øverst, rundt tastene (eier, 12. desember)
                 override fun draw(c: android.graphics.Canvas) {
-                    val kw = (resources.displayMetrics.widthPixels * 0.5f).toInt(); val l = bounds.centerX() - kw / 2 - edge
+                    val kw = (resources.displayMetrics.widthPixels * KeyGrid.WIDTH).toInt(); val l = bounds.centerX() - kw / 2 - edge
                     soft.setBounds(l, bounds.top, l + kw + edge * 2, bounds.bottom + edge * 2); soft.draw(c)
                 }
                 override fun setAlpha(a: Int) = soft.setAlpha(a)
@@ -147,13 +150,13 @@ class CarLinkKeyboard : InputMethodService() {
                 @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
             }
         }
-        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 34.dp, 0, 6.dp) }
-        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), h, Gravity.CENTER_HORIZONTAL))
+        val col = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(0, KeyGrid.TOP_DP.dp, 0, 6.dp) }
+        root.addView(col, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * KeyGrid.WIDTH).toInt(), h, Gravity.CENTER_HORIZONTAL))
         // Forslag
         val sugg = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        suggestions = sugg
+        suggestions = sugg; root.words = sugg
         col.addView(HorizontalScrollView(ctx).apply { isHorizontalScrollBarEnabled = false; addView(sugg) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 38.dp).apply { bottomMargin = 6.dp })
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 41.dp).apply { bottomMargin = 6.dp })
         // Taster: 3 kolonner tall og en kolonne med funksjoner
         val grid = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         col.addView(grid, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
@@ -162,13 +165,13 @@ class CarLinkKeyboard : InputMethodService() {
         listOf("123", "456", "789", "*0#").forEach { row ->
             keys.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
-                row.forEachIndexed { i, d -> addView(key(d), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 6.dp }) }
+                row.forEachIndexed { i, d -> addView(key(d, root), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { if (i > 0) leftMargin = 6.dp }) }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp })
         }
         val side = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
         grid.addView(side, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = 12.dp })
-        fun sideKey(text: String, bg: Int = TILE, click: () -> Unit, long: (() -> Unit)? = null) = ctx.label(text, 17f, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER; background = rounded(bg, 22); setOnClickListener { click() }
+        fun sideKey(text: String, bg: Int = TILE, click: () -> Unit, long: (() -> Unit)? = null) = ctx.label(text, 18.5f, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER; lights(root, this, bg); setOnClickListener { click() }
             long?.let { l -> setOnLongClickListener { l(); true } }
         }.also { side.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = 6.dp }) }
         sideKey("⌫  Delete", click = { delete() }, long = { clearWord() })
@@ -176,23 +179,30 @@ class CarLinkKeyboard : InputMethodService() {
         sideKey("⌄  Hide", click = { commitAll(); asked = true; requestHideSelf(0) })
         actionKey = sideKey("Enter", GREEN, click = { action() })
         showState()
-        face = java.lang.ref.WeakReference(root)
+        face = java.lang.ref.WeakReference(root); area = root
         return root
     }
 
     /** Bare tastene tar plass i appen – det tonede feltet over dem ligger over appen. */
     override fun onComputeInsets(outInsets: Insets) {
         super.onComputeInsets(outInsets)
-        val top = outInsets.contentTopInsets + 34.dp
+        val top = outInsets.contentTopInsets + KeyGrid.TOP_DP.dp
         outInsets.contentTopInsets = top; outInsets.visibleTopInsets = top
     }
 
-    private fun key(d: Char): View = LinearLayout(ctx).apply {
+    private var area: KeyArea? = null
+    /** Tasten lyser svakt når prikken er over eller nærmest den. */
+    private fun lights(root: KeyArea, v: View, bg: Int) {
+        val f = rounded(bg, 22); v.background = f
+        root.add(v, f, bg, if (bg == GREEN) GREEN_LIT else TILE_LIT)
+    }
+
+    private fun key(d: Char, root: KeyArea): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(18.dp, 0, 10.dp, 0)
-        background = rounded(TILE, 22)
-        addView(ctx.label(d.toString(), 21f, Color.WHITE, true).apply { includeFontPadding = false })
+        lights(root, this, TILE)
+        addView(ctx.label(d.toString(), 23f, Color.WHITE, true).apply { includeFontPadding = false })
         val sub = when (d) { '*' -> "⇧ Aa"; '0' -> "space"; '#' -> "123"; else -> letters[d] ?: "" }
-        addView(ctx.label(sub, 14f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 })
+        addView(ctx.label(sub, 15.5f, Color.WHITE).apply { includeFontPadding = false; setPadding(12.dp, 0, 0, 0); maxLines = 1 })
         if (d == '*') capsKey = getChildAt(1) as TextView
         setOnClickListener { press(d) }
         setOnLongClickListener { if (d.isDigit()) { commitAll(); type(d.toString()) } else if (d == '0') { commitAll(); type("0") }; true }
@@ -419,7 +429,7 @@ class CarLinkKeyboard : InputMethodService() {
         val row = suggestions ?: return
         row.removeAllViews()
         list.forEachIndexed { i, w ->
-            row.addView(ctx.label(capsFor(w), 17f, Color.WHITE, true).apply {
+            row.addView(ctx.label(capsFor(w), 18.5f, Color.WHITE, true).apply {
                 gravity = Gravity.CENTER; setPadding(18.dp, 0, 18.dp, 0)
                 background = rounded(if (i == pick) GREEN else TILE, 19)
                 setOnClickListener { chooseSuggestion(i) }

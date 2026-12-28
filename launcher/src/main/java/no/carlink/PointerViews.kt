@@ -42,11 +42,11 @@ internal class DotView(ctx: Context) : View(ctx) {
     override fun setPressed(pressed: Boolean) { setPressed2(pressed) }
 
     override fun onAttachedToWindow() {
-        super.onAttachedToWindow(); Hover.dot(this, true)
+        super.onAttachedToWindow(); Hover.dot(this, true); KeyLight.dot(this, true)
         // Nytt cover: ny farge med en gang, med én tegning, også når prikken står stille
         colour = CoroutineScope(Dispatchers.Main.immediate).launch { Ambient.accentTo.drop(1).collect { invalidate() } }
     }
-    override fun onDetachedFromWindow() { colour?.cancel(); colour = null; Hover.dot(this, false); slim = false; super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { colour?.cancel(); colour = null; Hover.dot(this, false); KeyLight.dot(this, false); slim = false; super.onDetachedFromWindow() }
 
     override fun onMeasure(w: Int, h: Int) { setMeasuredDimension(room, room) }
 
