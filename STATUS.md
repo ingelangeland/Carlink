@@ -11,18 +11,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Ruten tilbake etter bil av/på (2.66) → 3.17.0** (eier 28. des.), bare hvis eieren navigerte: løsningen er godkjent, `kartvindu` bygger den etter 2.69. Hviler på at Google Maps husker ruten selv (sett én gang).
-- **Navnet på spillelista (2.69) → 3.17.0** (eier 28. des.): `kartvindu` bygger, gren `bil-listenavn` fra `main`. Bare lister startet fra Favorites. Slås sammen med `bil-tastatur` til én testversjon før bil-økten.
-- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»): tastaturet 2.60 · spillelistenavn 2.69 · ruten 2.66 · systemloggen i «Noe er feil» · ren avslutning av hjelpeprogrammene (1.6) · 2.5 og 2.70 (forslag leses først). Lagt bort: 1.5, sammenslåingen i 1.6 og nye bilsignaler. Lokal samlegren `bil-3170`. Hver del er egen commit og tas ut hvis den ikke er god nok.
-- **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 er klar, ikke prøvd** (5cc34dd): Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse.
+- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»), lokal gren `bil-3170`, ikke pushet: tastaturet 2.60 (tast4) · navnet på spillelista 2.69 · kartsiden tilbake etter bil av/på 2.66 (eieren trykker Start selv) · systemloggen i «Noe er feil» · ren avslutning 1.6. Alt lest av koordinatoren. Testversjon `3.17.0-beta-samlet` bygges 28. des. kveld → én bil-økt → eierens ja → full simulering → utgivelse. Lagt bort: 1.5, sammenslåing i 1.6, 2.70, nye bilsignaler; 2.5 til FINAL.
 
-## Neste bil-økt (samles; eieren kalles først når flere ting er klare)
-1. **Tastaturet, tast4:** slette hele teksten med Delete i YouTube Music, Play og Chrome, også med langt trykk.
-2. **Tastaturet oppe:** sett i revers (kameraet skal komme, tastaturet bort), og få en samtale.
-3. **Kartet som roterer etter R (2.70):** kan prøves i samme rygging.
-4. **Navnet på spillelista (2.69):** start en liste fra Favorites, bytt liste i YouTube Music, la en kort liste gå ut.
-5. **Systemloggen i «Noe er feil»:** ett dobbelttrykk på Legg på mens musa brukes.
-6. **Sist, bare én gang:** naviger, slå bilen av og på, og se at ruten fortsetter (2.66). Bilen skal av og på minst mulig (eier 28. des.).
+## Neste bil-økt (samles; `CarLink-beta-samlet.apk`, opptak `bilokt-resultat/okt20-3170/opptak.sh`)
+1. **Delete:** skriv to ord og slett alt, i YouTube Music, Play og Chrome. Prøv også langt trykk.
+2. **Navnet på spillelista:** start en liste fra Favorites (navnet under artisten) · tilfeldig rekkefølge midt i · start en annen liste i YouTube Music (navnet bort).
+3. **Noe er feil:** ett dobbelttrykk på Legg på mens musa brukes. Vi leser `marklog:` fra PC-en.
+4. **Rygging og samtale med tastaturet oppe:** kameraet kommer, tastaturet bort.
+5. **Sist, bare én gang av og på:** musikk fra Favorites, mål i Maps på kartsiden, Start, gå til hjemmeskjermen, bilen av 2–3 min, på, rør ingenting i 60 s. Kartsiden skal komme av seg selv; se om ruten står med Start. Skjermbilde fra PC-en før og etter.
 
 ## Deretter
 SIM/4G og ZLink (undersøkes på skjermen), rydding i lab-grener (spør først). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0). Til slutt FINAL (3.1) når eieren sier det.
