@@ -128,6 +128,24 @@ class NavFitTest {
         }
     }
 
+    /** Eier, 27. desember 2026: pila midt i ruta uten avstand, og til venstre når metrene kommer. Boksen står stille. */
+    @Test fun withoutADistanceTheArrowIsInTheMiddle() {
+        for (s in screens) for (sign in listOf(0, 81, 136)) for (road in roads) for (trip in trips) for (arrow in listOf(true, false)) {
+            fun of(t: String) = plan(s, t, road, trip, arrow, column = s.column - s.dp(sign))
+            fun box(p: NavFit.Plan) = listOf(p.width, p.padH, p.padV, p.row, p.arrow, p.titleX, p.roadGap, p.roadPx, p.roadLines, p.tripPx, p.trip, p.tripHeight, p.top)
+            val name = "${s.dpi} dpi sign $sign «${road.take(12)}» «${trip.take(12)}» arrow=$arrow"
+            val far = of("300 m")
+            assertEquals(name, far.padH, far.arrowX)
+            for (t in listOf("", " ")) {
+                val p = of(t)
+                assertEquals("$name: the box is the same", box(far), box(p))
+                if (!arrow) { assertEquals(name, p.padH, p.arrowX); continue }
+                val left = p.arrowX; val right = p.width - p.arrowX - p.arrow
+                assertTrue("$name: $left left, $right right", right - left in 0..1 && left > p.padH)
+            }
+        }
+    }
+
     @Test fun theTripIsOnlySplitAtTheDots() {
         val w = { s: String -> s.length.toFloat() }
         val t = "12 hr 45 min · 1,204 km · 11:45 PM ETA"

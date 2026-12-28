@@ -452,4 +452,115 @@ class ReverseRulesTest {
             assertTrue(b.show(true, out + gap)); assertTrue(b.expired(out + gap + CameraBlack.LIMIT_MS)); assertFalse(b.black)
         }
     }
+
+    // ---- vakten lever mens bilen er av
+    @Test fun carSwitchedOffInReverse() {
+        val g = GuardReverse()
+        assertTrue(g.say(true, 1_000)); assertFalse("meldt før", g.say(true, 1_100))
+        assertTrue(g.carOff(5_000)); assertFalse(g.on)
+        assertTrue("neste ekte R meldes", g.say(true, 900_000)); assertTrue(g.on)
+    }
+    @Test fun reverseAfterTheCarCameOnIsKept() {
+        val g = GuardReverse()
+        g.say(true, 1_000)
+        assertFalse("samme R meldt på nytt etter starten", g.say(true, 900_000))
+        assertFalse("beskjeden om at bilen ble slått av kom for sent", g.carOff(5_000)); assertTrue(g.on)
+        g.say(false, 901_000); assertFalse(g.carOff(902_000))
+    }
+
+    // ---- Er kameraet framme når hendelsen om vinduet uteble (CameraSeen)? Som i JoyMouseService, med tidene fra 27. desember 2026
+    private val lexus = "com.spd.xhsntg"; private val carlink = "no.carlink.launcher"; private val maps = "com.google.android.apps.maps"
+    /**
+     * Én tur: gir hva som skjer når bilen er ute av R, og appen det går tilbake til. «R», «reopen», «out», «win:app» = vindushendelse,
+     * «top:app» = det som virkelig står øverst. Kontrollen kommer 500 ms etter «reopen».
+     */
+    private var asks = 0          // spørsmål til Android fra kontrollen i vanlige turer
+    private fun trip(start: String, vararg ev: Pair<Int, String>, home: Boolean = false, carBefore: Boolean = false, call: Boolean = false): List<Pair<After, String?>> {
+        var unseen = Int.MAX_VALUE; asks = 0
+        val seen = CameraSeen(); var shown = start; var before: String? = null; var top = start; var asked = -1_000_000; var began = -1_000_000; var check = Int.MAX_VALUE; var active = false
+        val out = ArrayList<Pair<After, String?>>()
+        for ((t, e) in ev) {
+            if (check <= t) { check = Int.MAX_VALUE; if (active && top == lexus && seen.found() && shown != lexus) { before = shown; shown = lexus } }
+            if (unseen <= t) { unseen = Int.MAX_VALUE; if (active && seen.missing(shown == lexus)) { asks++; if (top == lexus) { seen.foundUnseen(); before = shown; shown = lexus } } }
+            val app = e.substringAfter(':', "")
+            when (e.substringBefore(':')) {
+                "R" -> { active = true; began = t; seen.forget(); unseen = t + CameraSeen.UNSEEN_MS.toInt() }
+                "reopen" -> { active = true; unseen = Int.MAX_VALUE; asked = t; check = t + 500; seen.opened() }
+                "top" -> top = app
+                "win" -> {
+                    if (app == lexus) { seen.reported(); if (shown != lexus) before = shown }
+                    shown = app
+                    if (app != lexus && active && seen.other()) { if (top == lexus) shown = lexus else seen.covered() }
+                }
+                "out" -> {
+                    val front = seen.inFront(shown == lexus); seen.forget(); active = false; check = Int.MAX_VALUE; unseen = Int.MAX_VALUE
+                    out += ReverseRules.after(ReverseRules.cameraThere(front, true, (t - maxOf(asked, began)).toLong()), home, carBefore, false, call) to (if (front) before else shown)
+                }
+            }
+        }
+        return out
+    }
+    private val back = After.BACK to carlink
+
+    @Test fun theCameraIsLeftEvenWhenItsWindowWasNeverReported() {
+        // 23:39:11.954–23:39:27.970: vanlig R fra kartsiden, P, R igjen med CarLinks egen åpning og uten vindushendelse, P 6 s etter
+        val first = arrayOf(11_954 to "R", 12_123 to "top:$lexus", 12_323 to "win:$lexus", 18_885 to "out", 18_912 to "top:$carlink", 19_234 to "win:$carlink", 21_978 to "reopen", 22_123 to "top:$lexus")
+        assertEquals(listOf(back, back), trip(carlink, *first, 27_970 to "out"))
+        // Hendelsen som tok plassen, kom rett før eller rett etter kontrollen
+        assertEquals(listOf(back, back), trip(carlink, *first, 22_460 to "win:$carlink", 27_970 to "out"))
+        assertEquals(listOf(back, back), trip(carlink, *first, 22_520 to "win:$carlink", 27_970 to "out"))
+        // Ute av R før kontrollen
+        assertEquals(listOf(back, back), trip(carlink, *first, 22_300 to "out"))
+        // Fra Google Maps i hele skjermen: dit skal det tilbake
+        assertEquals(listOf(After.BACK to maps), trip(maps, 1000 to "reopen", 1150 to "top:$lexus", 7000 to "out"))
+    }
+
+    @Test fun theOtherKnownTripsAreAsBefore() {
+        // 12:58:46–12:58:54 og 14:46:23–14:46:32: CarLinks egen åpning med vindushendelse. 23:40:07: vanlig
+        assertEquals(listOf(back, back, back), trip(carlink, 46_017 to "R", 46_200 to "top:$lexus", 46_472 to "win:$lexus", 47_603 to "out", 47_700 to "top:$carlink", 47_899 to "win:$carlink",
+            49_125 to "reopen", 49_260 to "top:$lexus", 49_451 to "win:$lexus", 50_618 to "out", 50_700 to "top:$carlink", 50_949 to "win:$carlink",
+            52_004 to "reopen", 52_140 to "top:$lexus", 52_324 to "win:$lexus", 53_719 to "out"))
+        assertEquals(listOf(back), trip(carlink, 27_533 to "reopen", 27_660 to "top:$lexus", 27_860 to "win:$lexus", 31_805 to "out"))
+        assertEquals(listOf(back), trip(carlink, 7104 to "R", 7400 to "top:$lexus", 7610 to "win:$lexus", 10_086 to "out"))
+    }
+
+    @Test fun anOrdinaryTripWithoutTheWindowEvent() {
+        // Tidene fra 23:41:42.417–23:41:47.395, uten hendelsen
+        fun lost(from: String, home: Boolean = false, carBefore: Boolean = false, call: Boolean = false, vararg more: Pair<Int, String>) =
+            trip(from, *(arrayOf(42_417 to "R", 42_700 to "top:$lexus", 47_395 to "out") + more).sortedBy { it.first }.toTypedArray(), home = home, carBefore = carBefore, call = call)
+        assertEquals(listOf(back), lost(carlink)); assertEquals(1, asks)
+        assertEquals(listOf(After.BACK to maps), lost(maps)); assertEquals(listOf(After.BACK to "com.spotify.music"), lost("com.spotify.music"))
+        // Hendelsen kom i turen før, men ikke i denne
+        assertEquals(listOf(back, back), trip(carlink, 2000 to "R", 2290 to "top:$lexus", 2476 to "win:$lexus", 6000 to "out", 6100 to "top:$carlink", 6300 to "win:$carlink",
+            42_417 to "R", 42_700 to "top:$lexus", 47_395 to "out")); assertEquals(1, asks)
+        // En sen hendelse fra noe under kameraet, før og etter kontrollen
+        assertEquals(listOf(back), lost(carlink, more = arrayOf(42_950 to "win:$carlink"))); assertEquals(listOf(back), lost(carlink, more = arrayOf(43_300 to "win:$carlink")))
+        // Reglene for Hjem i R, bilens system fra før og samtale er de samme som med hendelsen
+        for (home in listOf(false, true)) for (carBefore in listOf(false, true)) for (call in listOf(false, true)) {
+            val seen = trip(carlink, 42_417 to "R", 42_700 to "top:$lexus", 42_893 to "win:$lexus", 47_395 to "out", home = home, carBefore = carBefore, call = call)
+            assertEquals(0, asks); assertEquals("$home $carBefore $call", seen, lost(carlink, home, carBefore, call))
+        }
+    }
+
+    @Test fun ordinaryTripsAreNeverAskedAbout() {
+        // 23:40–23:42, alle seks: rygging, vindushendelse, ute av R (ms etter hele minuttet)
+        for ((r, win, out) in listOf(Triple(7104, 7610, 10_086), Triple(24_898, 25_462, 30_674), Triple(42_417, 42_893, 47_395), Triple(3000, 3473, 6981), Triple(15_206, 15_745, 19_577), Triple(24_600, 25_110, 28_549))) {
+            assertEquals(listOf(back), trip(carlink, r to "R", r + 290 to "top:$lexus", win to "win:$lexus", out to "out")); assertEquals("$r", 0, asks)
+            // P før kontrollen, uten hendelse: som før, uten å spørre
+            assertEquals(listOf(back), trip(carlink, r to "R", r + 290 to "top:$lexus", r + 790 to "out", r + 5000 to "top:$carlink")); assertEquals(0, asks)
+        }
+        // Bilens system sto der fra før: ingen ny hendelse, og ikke noe å spørre om. CarLinks egen åpning har sin egen kontroll
+        trip(lexus, 1000 to "R", 7000 to "out"); assertEquals(0, asks)
+        trip(carlink, 1000 to "R", 1300 to "top:$lexus", 1500 to "out", 1700 to "reopen", 7000 to "out"); assertEquals(0, asks)
+    }
+
+    @Test fun somethingElseOverTheCameraIsLeftAlone() {
+        val reopen = arrayOf(1000 to "reopen", 1150 to "top:$lexus", 1330 to "win:$lexus")
+        assertEquals(listOf(After.STAY to maps), trip(carlink, *reopen, 3000 to "top:$maps", 3200 to "win:$maps", 7000 to "out"))
+        assertEquals("kameraet kom aldri", listOf(After.STAY to carlink), trip(carlink, 1000 to "reopen", 7000 to "out"))
+        assertEquals("heller ikke i en vanlig tur", listOf(After.STAY to carlink), trip(carlink, 1000 to "R", 7000 to "out")); assertEquals(1, asks)
+        val s = CameraSeen(); assertFalse(s.found()); assertFalse(s.inFront(false)); assertTrue(s.inFront(true))
+        s.opened(); assertFalse(s.inFront(false)); assertTrue(s.found()); assertFalse(s.found()); assertTrue(s.inFront(false)); s.opened(); assertFalse(s.inFront(false))
+        s.found(); s.forget(); assertFalse(s.inFront(false)); assertFalse(s.other())
+    }
 }

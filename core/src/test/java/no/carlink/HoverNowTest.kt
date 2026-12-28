@@ -29,6 +29,24 @@ class HoverNowTest {
         h.dot = { next = it }; assertEquals(false, next)
     }
 
+    private val mouse by lazy { java.io.File(generateSequence(java.io.File("").absoluteFile) { it.parentFile }.first { java.io.File(it, "launcher/src/main").isDirectory },
+        "launcher/src/main/java/no/carlink/JoyMouseService.kt").readText().replace("\r\n", "\n") }
+    private fun body(f: String) = mouse.substringAfter("fun $f(").substringBefore("\n    }\n")
+
+    /** Samtalevinduet kommer, og prikken er usynlig til stikka beveges: det den sto på, slippes med en gang. */
+    @Test fun theCallWindowLetsGoOfWhatIsUnder() {
+        assertTrue("callWindow?.show(call) == true && overlay != null) { Hover.away(); removeOverlay()" in body("showCall"))
+        assertTrue("w.showAgain() && overlay != null) { Hover.away(); removeOverlay()" in body("callWindowBack"))
+        // Derfor er det trygt: under en samtale bruker trykket ikke det som lyser
+        assertTrue("|| callShown ||" in body("lightPage").substringBefore("return null\n        return f")); assertTrue("if (lightPage(tg) == null) return null" in body("lightPress").substringBefore("Hover.on"))
+    }
+
+    /** Et meldingskort (eller en dør) kommer idet du trykker på knappen som lyser: den slippes ikke, så trykket treffer. */
+    @Test fun otherWindowsPutNothingOut() {
+        assertFalse("Hover." in body("removeOverlay")); assertFalse("Hover." in body("addOverlay")); assertFalse("Hover." in body("showNotif")); assertFalse("Hover." in body("showDoors"))
+        assertEquals("the call window twice, and when the dot fades", 3, Regex("Hover\\.(away|forget)\\(").findAll(mouse).count())
+    }
+
     /** Musa i ro på samme knapp: ingen beskjed, så ingenting tegnes. */
     @Test fun nothingWhenNothingChanged() { h.set(icon); val n = told; repeat(100) { h.set(icon) }; assertEquals(n, told) }
 }

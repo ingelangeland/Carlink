@@ -68,6 +68,7 @@ object MenuButton {
     fun run(ctx: Context, v: String, svc: JoyMouseService?) {
         when {
             v == "none" -> Unit
+            Launch.mapPageFor(ctx, v.removePrefix("app:").takeIf { v.startsWith("app:") }, "button") -> Unit
             v.startsWith("app:") -> ctx.packageManager.getLaunchIntentForPackage(v.removePrefix("app:"))?.let {
                 runCatching { ctx.startActivity(Launch.byUser(it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)) }
             }
@@ -76,7 +77,7 @@ object MenuButton {
             v == "car" -> svc?.toggleCarSystem()
             v == "map" -> Launch.maps(ctx, "button")
             else -> runCatching {
-                ctx.startActivity(Intent(ctx, ReceiverActivity::class.java)
+                ctx.startActivity(ReceiverActivity.intent(ctx)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
                     .putExtra("show", when (v) { "apps" -> "drawer"; "settings" -> "menu"; else -> v }))
             }

@@ -202,6 +202,41 @@ class ReverseBeat {
     }
 }
 
+/**
+ * Er ryggekameraet framme når CarLink selv har åpnet det ([ReverseFlow.Do.REOPEN] og KEEP)? Vanligvis sier en vindushendelse det. Men Android samler
+ * hendelser som kommer tett (joymouse.xml, 200 ms) og gir bare den siste: 27. desember 2026 23:39:22 kom aldri den om kameraet fram, CarLink trodde
+ * at kartsiden sto der, og bilens bilde ble stående 1,6 s etter R. Kontrollen 0,5 s etter åpningen ([found]) gjelder derfor like mye. Åpnet
+ * kameraprogrammet det selv, ses det etter [UNSEEN_MS] etter at ryggingen begynte, bare når hendelsen uteble ([missing]). Bare på skjermtråden.
+ */
+class CameraSeen {
+    private var opened = false
+    private var up = false
+    private var reported = false
+    /** Ny rygging der kameraprogrammet åpner kameraet, eller ferdig med å rygge: bare hendelsene teller. */
+    fun forget() { opened = false; up = false; reported = false }
+    /** Hendelsen om bilens vindu kom. */
+    fun reported() { reported = true; found() }
+    /** Kom den aldri i denne ryggingen? [current]: den siste hendelsen gjaldt bilens vindu (det sto der fra før). */
+    fun missing(current: Boolean): Boolean = !reported && !current
+    /** Sett øverst i en vanlig rygging uten at hendelsen kom: fra nå gjelder det samme som når CarLink åpnet det. */
+    fun foundUnseen() { opened = true; up = true }
+    /** CarLink åpner kameraet nå. */
+    fun opened() { opened = true; up = false }
+    /** Noe annet meldte et vindu. true: det kan ligge under kameraet, så se etter hva som er øverst – til da regnes kameraet som framme. */
+    fun other(): Boolean = opened && up
+    /** Kameraet er sett øverst, ved en hendelse eller i kontrollen. true første gang i denne åpningen. */
+    fun found(): Boolean = (opened && !up).also { if (opened) up = true }
+    /** Noe annet er øverst. */
+    fun covered() { up = false }
+    /** [reported]: siste hendelse gjaldt bilens vindu. */
+    fun inFront(reported: Boolean): Boolean = reported || opened && up
+
+    companion object {
+        /** Hendelsen kommer 0,37–0,57 s etter reverssignalet i vanlige turer (27. desember 2026). */
+        const val UNSEEN_MS = 800L
+    }
+}
+
 /** Bilens girspak og reverssignal ved siden av kameraprogrammet, til loggen: viser hvem som var sen. Bare på skjermtråden. */
 class ReverseTrace {
     private var gear = 0
@@ -355,5 +390,27 @@ class CameraBlack {
         const val BRAKE_MS = 18_000L
         const val FRESH_MS = 150L
         const val PAUSE_MS = 5000L
+    }
+}
+
+/**
+ * Vaktens siste ord om revers (StartGuard). Vakten lever nå videre mens bilen er av: slås bilen av i R, og kameraprogrammet aldri sier «ute», må ordet glemmes.
+ * Ellers regnes bilen som i R ved neste start, og neste ekte R blir borte.
+ */
+class GuardReverse {
+    var on = false; private set
+    private var at = 0L
+    /** Kameraprogrammet sier inn i eller ut av revers. true = skal meldes videre. «Ute» meldes alltid: vakten kan ha startet mens bilen alt sto i R. */
+    fun say(value: Boolean, now: Long): Boolean {
+        at = now
+        if (value && on) return false
+        on = value
+        return true
+    }
+    /** Bilen ble slått av senest [offAt]. Meldingen kan komme sent: en R etter det er en ny bilstart og beholdes. true = ordet ble glemt. */
+    fun carOff(offAt: Long): Boolean {
+        if (!on || at > offAt) return false
+        on = false
+        return true
     }
 }

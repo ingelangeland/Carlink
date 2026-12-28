@@ -22,6 +22,8 @@ object NavFit {
         val width: Int, val padH: Int, val padV: Int,
         /** Høyden på linjen med pil og avstand og bredden på pila. */
         val row: Int, val arrow: Int,
+        /** Hvor pila begynner, målt fra kanten av boksen. Uten avstand står den midt i boksen (eier, 27. desember 2026). */
+        val arrowX: Int,
         /** Hvor avstanden begynner, målt fra innsiden av kanten. */
         val titleX: Int, val titlePx: Float, val titleLines: Int,
         val roadGap: Int, val roadPx: Float, val roadLine: Int, val roadLines: Int,
@@ -65,9 +67,11 @@ object NavFit {
 
         val arrowW = if (arrow) min(row, inner / 2 - d(14)).coerceAtLeast(0) else 0
         val titleX = if (arrow) arrowW + d(14) else 0
+        // Høyden, størrelsen og boksen er de samme med og uten avstand, så bare pila flytter seg når metrene kommer
+        val arrowX = if (arrow && title.isBlank()) (width - arrowW) / 2 else padH
         val (titlePx, titleLines) = title(title.trim(), inner - titleX, row, 52 * sp, 26 * sp, r)
         val tallest = fixed + row + if (roadLines > 0) roadGap + roadLines * roadLine else 0
-        return Plan(width, padH, padV, row, arrowW, titleX, titlePx, titleLines, roadGap, roadPx, roadLine, if (road) roadLines else 0,
+        return Plan(width, padH, padV, row, arrowW, arrowX, titleX, titlePx, titleLines, roadGap, roadPx, roadLine, if (road) roadLines else 0,
             tripGap, tripPx, lines, tripHeight, max(0, (room - tallest) / 2))
     }
 

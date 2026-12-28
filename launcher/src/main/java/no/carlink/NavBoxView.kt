@@ -123,7 +123,7 @@ class NavBoxView(ctx: Context) : ViewGroup(ctx), NavFit.Ruler, Hover.Target {
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val p = plan ?: return; val v = parts ?: return
         fun put(c: android.view.View, x: Int, y: Int) = c.layout(x, y, x + c.measuredWidth, y + c.measuredHeight)
-        put(v.icon, p.padH, p.padV)
+        put(v.icon, p.arrowX, p.padV)
         put(v.title, p.padH + p.titleX, p.padV + (p.row - v.title.measuredHeight) / 2)
         put(v.road, p.padH, p.padV + p.row + p.roadGap)
         put(v.trip, p.padH, measuredHeight - p.padV - v.trip.measuredHeight)
