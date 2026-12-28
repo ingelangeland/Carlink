@@ -390,18 +390,20 @@ class CarLinkKeyboard : InputMethodService() {
         if (before.isEmpty() || SENTENCE_END.containsMatchIn(before)) { caps = Caps.ONCE; showState() }
     }
 
+    /** Ett tegn, etter regelen i [DeleteKey]. */
     private fun delete() {
-        if (mode == Mode.T9 && seq.isNotEmpty()) {
-            seq = seq.dropLast(1); pick = 0
-            if (seq.isEmpty()) { replaceShown(""); showSuggestions(emptyList()) } else refreshWord()
-            return
+        val word = mode == Mode.T9 && seq.isNotEmpty(); val letter = abcKey != ' '
+        val ic = currentInputConnection
+        when (DeleteKey.what(word, letter, !word && !letter && !ic?.getSelectedText(0).isNullOrEmpty(), info?.inputType ?: 0)) {
+            DeleteKey.Do.WORD -> { seq = seq.dropLast(1); pick = 0; if (seq.isEmpty()) { replaceShown(""); showSuggestions(emptyList()) } else refreshWord() }
+            DeleteKey.Do.LETTER -> { main.removeCallbacks(abcDone); replaceShown(""); abcKey = ' '; abcCount = 0 }
+            DeleteKey.Do.MARKED -> ic?.commitText("", 1)
+            DeleteKey.Do.TEXT -> if (ic != null) DeleteKey.text({ ic.deleteSurroundingTextInCodePoints(1, 0) }) { deleteByKey(ic) }
+            DeleteKey.Do.KEY -> if (ic != null) deleteByKey(ic)
         }
-        if (abcKey != ' ') { main.removeCallbacks(abcDone); replaceShown(""); abcKey = ' '; abcCount = 0; return }
-        val ic = currentInputConnection ?: return
-        val sel = ic.getSelectedText(0)
-        if (!sel.isNullOrEmpty()) ic.commitText("", 1) else {
-            ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
-        }
+    }
+    private fun deleteByKey(ic: android.view.inputmethod.InputConnection) {
+        ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)); ic.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
     }
 
     /** Langt trykk på Delete: hele ordet du holder på med (eller ordet foran markøren). */
