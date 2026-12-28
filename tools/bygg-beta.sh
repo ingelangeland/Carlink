@@ -33,7 +33,7 @@ done
 echo $$ > "$LOCK/pid"
 LOG=$(mktemp); trap 'git checkout -q -- VERSION; rm -f "$LOG"; rm -rf "$LOCK"' EXIT
 echo "$BASE-beta-$WHAT" > VERSION
-gradle -q --parallel :core:testDebugUnitTest ":$MOD:lintDebug" ":$MOD:assembleRelease" > "$LOG" 2>&1; R=$?
+gradle -q --parallel :core:testDebugUnitTest --rerun ":$MOD:lintDebug" ":$MOD:assembleRelease" > "$LOG" 2>&1; R=$?
 [ -f "$MOD/build/lint.txt" ] && echo "lint: $(tail -1 "$MOD/build/lint.txt")"
 grep -ho 'testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' core/build/test-results/testDebugUnitTest/*.xml 2>/dev/null |
   awk -F'"' '{t+=$4;f+=$8+$10} END{print "tester:",t+0,"feil:",f+0}'

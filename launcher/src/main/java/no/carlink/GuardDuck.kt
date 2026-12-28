@@ -26,12 +26,23 @@ object GuardDuck {
         } catch (e: Throwable) { println("DUCK-ERR $e") }
     }
 
+    /** Vakten slutter: er musikken nede, går den mykt opp før det. Venter høyst [CLOSE_MS]; Android kjører kurven videre alene. */
+    fun close() {
+        if (thread == null) return
+        queue.offer(END)
+        closed.await(CLOSE_MS, TimeUnit.MILLISECONDS)
+    }
+    private val closed = java.util.concurrent.CountDownLatch(1)
+    private const val END = "DUCK END"
+    private const val CLOSE_MS = 300L
+
     private fun run() {
         // Alt står inne i try: en feil som slapp ut av tråden, ville tatt med seg hele vakten
         var d: Ducker? = null
         while (true) {
             try {
                 val l = if (d?.down == true) queue.poll(200, TimeUnit.MILLISECONDS) else queue.take()
+                if (l == END) { try { d?.stop(SystemClock.elapsedRealtime()) } finally { closed.countDown() }; return }
                 val duck = d ?: Ducker(Players) { println("DUCK-$it") }.also { d = it }
                 val now = SystemClock.elapsedRealtime()
                 val f = l?.trim()?.split(' ').orEmpty()

@@ -19,6 +19,7 @@ import no.carlink.launcher.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.min
@@ -171,7 +172,16 @@ open class NowPlayingPanel(ctx: Context, private val page: Boolean = false) : Sc
         else -> android.R.drawable.ic_media_play
     }
     /** Hvor musikken kommer fra, eller en beskjed. Musikksiden viser bare beskjedene. */
-    private fun note(text: String, message: Boolean = true) { source.text = if (!page || message) text else ""; if (page) source.visibility = if (source.text.isEmpty()) GONE else VISIBLE }
+    private fun note(text: String, message: Boolean = true) {
+        if (!page) { source.text = text; return }
+        val list = if (message) null else listName
+        source.text = if (message) text else list.orEmpty()
+        source.visibility = if (source.text.isEmpty()) GONE else VISIBLE
+        listShown(list != null)
+    }
+    /** Musikksiden: navnet på spillelista som spilles, der beskjedene ellers står (PLAN 2.69). */
+    private var listName: String? = null
+    protected open fun listShown(on: Boolean) {}
     private fun showTime(pos: Long, all: Long) { if (page) { time.text = fmt(pos); length.text = fmt(all) } else time.text = "${fmt(pos)} / ${fmt(all)}" }
 
     private fun ctrl(icon: Int, sizeDp: Int, action: String) = ImageButton(context).apply {
@@ -205,6 +215,13 @@ open class NowPlayingPanel(ctx: Context, private val page: Boolean = false) : Sc
     override fun onStart(scope: CoroutineScope) {
         scope.launch {
             Ambient.media.collect { (m, src) -> render(m, src) }
+        }
+        if (page) scope.launch {
+            combine(PlayingList.id, Playlists.changed, Ambient.media) { id, n, (m, _) -> (if (m?.pkg == Playlists.PKG) id else null) to n }.distinctUntilChanged()
+                .collect { (id, _) ->
+                    val name = id?.let { i -> Playlists.list(context).firstOrNull { it.id == i }?.name?.takeIf { it.isNotBlank() } }
+                    if (name != listName) { listName = name; render(media, if (source.text == NO_START) NO_START else "") }
+                }
         }
         scope.launch { while (isActive) { tick(); delay(1000) } }
         scope.launch {

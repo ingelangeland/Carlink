@@ -1447,6 +1447,7 @@ class LinkService : Service() {
     // ---------------------------------------------------------------- telefonens GPS for hele bilskjermen
 
     private var mockReady = false
+    private val heldBearing = HeldBearing { AppLog.i("link", it) }
 
     /**
      * Gir telefonens posisjon videre som skjermens GPS, slik at også Google Maps og andre apper
@@ -1461,6 +1462,7 @@ class LinkService : Service() {
         if (!mockReady && SystemClock.elapsedRealtime() < mockRetryAt) return
         val lm = getSystemService(LocationManager::class.java)
         val p = LocationManager.GPS_PROVIDER
+        val way = heldBearing.next(l, Hub.reversing?.invoke(), SystemClock.elapsedRealtime())     // bare til de andre appene
         try {
             if (!mockReady) {
                 runCatching { lm.removeTestProvider(p) }
@@ -1471,11 +1473,11 @@ class LinkService : Service() {
             }
             val loc = Location(p).apply {
                 latitude = l.lat; longitude = l.lon; altitude = l.altitude
-                speed = l.speed; if (l.hasBearing) bearing = l.bearing
+                speed = l.speed; way.bearing?.let { bearing = it }
                 accuracy = l.accuracy.coerceAtLeast(1f)
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                if (Build.VERSION.SDK_INT >= 26) { verticalAccuracyMeters = 10f; speedAccuracyMetersPerSecond = 1f; bearingAccuracyDegrees = 10f }
+                if (Build.VERSION.SDK_INT >= 26) { verticalAccuracyMeters = 10f; speedAccuracyMetersPerSecond = 1f; bearingAccuracyDegrees = way.accuracy }
             }
             lm.setTestProviderLocation(p, loc)
         } catch (e: SecurityException) {

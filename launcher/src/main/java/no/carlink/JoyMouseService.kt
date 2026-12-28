@@ -49,6 +49,8 @@ open class JoyMouseService : AccessibilityService() {
         /** Joystick-treningen: får hver melding fra bilen (joystick, knapper) mens opptaket går. */
         @Volatile var frameTap: ((String) -> Unit)? = null
         @Volatile var instance: JoyMouseService? = null
+        /** Bilens Tab/Enter stoppet av laget mens tastaturet var oppe (til loggen, bare skjermtråden). */
+        var typingStopped = 0
         @Volatile var lastFrameAt = 0L
         const val CAR_SYSTEM = "com.spd.xhsntg"
         /** Bilskjermens egen telefonapp. Brukes ikke (samtaler går i bilens eget system), men rattknappene åpner den. */
@@ -484,6 +486,8 @@ open class JoyMouseService : AccessibilityService() {
                 if (DemoFeeder.active && seen != HomeAtStart.Seen.NOTHING) AppLog.i("app", "window event: $pkg, under it $top – car start: $seen")
             }
             if (ownLayer && top != null && top != packageName) return
+            // Meldinger (Toast) o.l. kommer også fra andre apper: spør hva som virkelig står framme
+            if (!ownLayer && typing.left(CarLinkKeyboard.showing, typingApp(), pkg) && topApp() == pkg) pageInFront(pkg)
             if (pkg == CAR_SYSTEM) { cameraCover?.camera(); cameraSeen.reported() }
             if (pkgFromLook && pkg != null && pkg != "com.android.systemui") { pkgFromLook = false; currentPkg = pkgBeforeLook }
             // Bilens egne bilder (f.eks. ryggekamera) kommer opp mens skjermen er slått av: vis dem
@@ -1136,6 +1140,7 @@ open class JoyMouseService : AccessibilityService() {
     /** [by]: hva som avgjorde turen tilbake. [again]: i R igjen etter en tidlig retur – samme rygging, så «fremme fra før» gjelder fortsatt. */
     private fun reverseChanged(on: Boolean, by: String = "", again: Boolean = false) {
         callWindow?.reversing = on
+        if (on) stopTyping("reversing")
         if (on) phoneWindow?.close(now = true)
         if (on) { markWindow?.close(MarkSession.End.REVERSING, now = true); hangUp.forget(); hangUpOpen.forget() }
         if (on) notifWindow?.hide()
@@ -1465,6 +1470,7 @@ open class JoyMouseService : AccessibilityService() {
     private fun showCall(c: CarPhone.Call?) {
         if (c != null) { phoneWindow?.close(); notifWindow?.hide(); markWindow?.close(MarkSession.End.CALL, now = true); hangUpOpen.forget() }
         lastCallAt = SystemClock.elapsedRealtime().takeIf { c != null || callShown } ?: lastCallAt
+        if (c != null && !callShown) stopTyping("a call")
         callShown = c != null
         val call = c?.takeIf { CarPhone.windowOn(this) }
         if (call != null) { uncover(); backCover?.away("the call window"); cameraCover?.away("the call window") }
@@ -2299,30 +2305,39 @@ open class JoyMouseService : AccessibilityService() {
         val inMaps = !CarLinkKeyboard.showing && MapLink.covers(x, y)
         if (duration < 300 && !CarLinkKeyboard.showing && !inMaps) judgeTap(x, y)
         log("TAP at %.0f,%.0f duration=%d".format(x, y, duration))
-        val p = Path().apply { moveTo(x, y) }
-        val send = {
+        val sendAt = { px: Float, py: Float ->
             runCatching {
                 dispatchGesture(GestureDescription.Builder()
-                    .addStroke(GestureDescription.StrokeDescription(p, 0, duration)).build(), null, null)
-            }
+                    .addStroke(GestureDescription.StrokeDescription(Path().apply { moveTo(px, py) }, 0, duration)).build(), null, null)
+            }; Unit
         }
+        val send = { sendAt(x, y) }
         // Har prikk-laget tastefokus (for å stoppe bilens Tab/Enter), får ikke appen åpne tastaturet når du trykker i et tekstfelt:
         // Android avviser det («Ignoring showSoftInput», loggen 12. desember 20:49). Gi fokuset tilbake til appen først – bare ved
         // tekstfelt, så alle andre klikk går rett igjennom som før (eier, 12. desember).
         // 3.1.5: sjekken går gjennom vinduets knapper (opptil 0,3 s, bil-økten 20. desember 19:46:18) – nå i en egen tråd, så
         // pekeren og skjermen ikke står stille imens. Klikket sendes når svaret er klart, som før.
-        if (keyFocus) {
-            tapHandler().post {
-                val edit = editableAt(x, y)
-                main.post {
-                    if (edit && keyFocus) {
-                        main.removeCallbacks(dropFocus); setKeyFocus(false)
-                        noFocusUntil = SystemClock.uptimeMillis() + 1500
-                        main.postDelayed({ send() }, 90)
-                    } else send()
+        // 3.17.0: siden skyves ned av statuslinja når appen får fokus. Klikket venter til feltet står stille, og treffer det der ([FieldTap]).
+        val onKeys = CarLinkKeyboard.covers(y)
+        if (!onKeys) { pressAt = SystemClock.uptimeMillis(); pressHow = "no field looked for"; if (!inWatched(x, y)) stopWatch() }
+        if (!onKeys && fieldWait?.first?.same(x, y) == true) AppLog.i("keyboard", "pressed again while the field was on its way: one press is enough")
+        else if (onKeys || !keyFocus) {
+            if (!onKeys) { fieldWait = null; if (CarLinkKeyboard.showing) typing.sent(SystemClock.uptimeMillis()); watch?.sent(SystemClock.uptimeMillis()) }
+            send()
+        } else tapHandler().post {
+            val hit = fieldAt(x, y, typing.held)
+            main.post {
+                pressHow = hit?.second ?: "no field found"
+                when {
+                    fieldWait?.first?.same(x, y) == true -> {}              // det forrige trykket er på vei til feltet
+                    !keyFocus -> { fieldWait = null; send() }
+                    hit != null -> { letGoAndTap(hit.first, x, y, sendAt); return@post }
+                    // Mens du skriver, slippes tastene også når stedet ikke er kjent. Ellers er det en vanlig knapp: rett igjennom
+                    !typing.press(SystemClock.uptimeMillis(), CarLinkKeyboard.showing, false, { setKeyFocus(false) }, { ms, go -> main.postDelayed(go, ms) }, send) -> send()
                 }
+                hit?.first?.recycle()
             }
-        } else send()
+        }
         // Etter at klikket er sendt, så det aldri venter på dette
         val hit = when { duration >= 300 || CarLinkKeyboard.showing -> ""; inMaps -> ", in Google Maps"; lastTapNearest < 0f -> ", no buttons known"; lastTapNearest == 0f -> ", on a button"
             else -> ", ${lastTapNearest.toInt()} px from a button" } + if (lastTapSnapped && duration < 300) " (${if (lastTapLight) "light magnet" else "magnet"})" else ""
@@ -2334,22 +2349,67 @@ open class JoyMouseService : AccessibilityService() {
     private fun tapHandler(): Handler =
         tapCheck ?: android.os.HandlerThread("carlink-tap").also { it.start(); tapThread = it }.let { Handler(it.looper) }.also { tapCheck = it }
 
-    /** Står det et tekstfelt der du klikker? (Ser bare gjennom appvinduene, høyst 600 elementer.) */
-    private fun editableAt(x: Float, y: Float): Boolean = runCatching {
-        val r = android.graphics.Rect(); var seen = 0
-        fun find(n: android.view.accessibility.AccessibilityNodeInfo?): Boolean {
-            if (n == null || seen++ > 600) return false
-            n.getBoundsInScreen(r)
-            if (!r.contains(x.toInt(), y.toInt())) return false
-            if (n.isEditable) return true
-            for (i in 0 until n.childCount) { val c = n.getChild(i) ?: continue; val hit = find(c); c.recycle(); if (hit) return true }
-            return false
+    /** Trykket som venter på at feltet står stille (bare skjermtråden). */
+    private var fieldWait: Pair<FieldTap, AccessibilityNodeInfo>? = null
+    // Til loggen: hvor lang tid fra trykket til tastaturet er framme, og hvordan feltet ble funnet
+    private var pressAt = 0L
+    private var pressHow = ""
+
+    /** Laget slipper, feltet følges til det står stille, og det trykkes én gang der det er da. */
+    private fun letGoAndTap(node: AccessibilityNodeInfo, x: Float, y: Float, sendAt: (Float, Float) -> Unit) {
+        val r = Rect(); node.getBoundsInScreen(r)
+        val f = FieldTap(box(r), x, y, SystemClock.uptimeMillis()); val wait = f to node
+        main.removeCallbacks(dropFocus); setKeyFocus(false)
+        noFocusUntil = SystemClock.uptimeMillis() + FieldTap.MAX_MS + 1500
+        topTapAt = 0L                       // linja som kommer nå, er ikke dratt ned av klikket: ikke trykk en gang til
+        fieldWait = wait
+        val h = tapHandler()
+        if (node.isEditable) watchField(node, true)          // på en knapp skal appen selv få flytte markøren
+        fun look() {
+            val now = if (node.refresh()) Rect().also { node.getBoundsInScreen(it) }.let { box(it) } else null
+            if (!f.ready(SystemClock.uptimeMillis(), now)) { h.postDelayed({ look() }, FieldTap.STEP_MS); return }
+            main.post {
+                if (fieldWait !== wait) return@post               // du trykket et annet sted imens
+                fieldWait = null
+                val t = SystemClock.uptimeMillis(); val (px, py) = f.point()
+                noFocusUntil = t + 1500; typing.sent(t); watch?.sent(t)
+                pressHow += ", moved ${f.movedX},${f.movedY} px, pressed after ${t - pressAt} ms"
+                // Ligger feltet under linja, kan det ikke berøres: da trykker Android på selve feltet
+                if (py < barBand) h.post { if (!(node.isClickable && node.performAction(AccessibilityNodeInfo.ACTION_CLICK))) main.post { sendAt(px, py) } }
+                else sendAt(px, py)
+            }
         }
-        windows.any { w ->
-            val hit = w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && w.root?.let { root -> find(root).also { root.recycle() } } == true
-            w.recycle(); hit
+        h.postDelayed({ look() }, FieldTap.STEP_MS)
+    }
+
+    /**
+     * Tekstfeltet der du klikker, og hvordan det ble funnet. Ser gjennom appvinduene (høyst 600 elementer). Står det ikke der, spørres appen hvilket felt
+     * som har markøren: søkefeltet i YouTube Music ble ikke funnet på den første måten (bilen 28. desember 16:47:09). [any] = er det ikke et felt,
+     * så det innerste elementet der (mens du skriver flytter siden seg også for dem).
+     */
+    private fun fieldAt(x: Float, y: Float, any: Boolean): Pair<AccessibilityNodeInfo, String>? = runCatching {
+        val r = Rect(); var seen = 0; var inner: AccessibilityNodeInfo? = null
+        fun here(n: AccessibilityNodeInfo): Boolean { n.getBoundsInScreen(r); return r.contains(x.toInt(), y.toInt()) }
+        fun find(n: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (seen++ > 600 || !here(n)) return null
+            if (n.isEditable) return AccessibilityNodeInfo.obtain(n)
+            if (any) { inner?.recycle(); inner = AccessibilityNodeInfo.obtain(n) }
+            for (i in 0 until n.childCount) { val c = n.getChild(i) ?: continue; val hit = find(c); c.recycle(); if (hit != null) return hit }
+            return null
         }
-    }.getOrDefault(false)
+        var hit: Pair<AccessibilityNodeInfo, String>? = null
+        for (w in windows) {
+            if (hit == null && w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) w.root?.let { root ->
+                hit = find(root)?.let { it to "field found among $seen elements" }
+                if (hit == null && root.packageName != packageName) root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { c ->
+                    if (c.isEditable && here(c)) hit = c to "field found by its cursor ($seen elements without it)" else c.recycle()
+                }
+                root.recycle()
+            }
+            w.recycle()
+        }
+        if (hit != null) { inner?.recycle(); hit } else inner?.let { it to "not a field" }
+    }.getOrNull()
 
     /** Er et tastatur framme på skjermen? Da skal ikke prikk-laget ta tastefokuset (da lukkes tastaturet). */
     private fun keyboardShown(): Boolean = runCatching {
@@ -2599,22 +2659,162 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun joyActive() {
         main.removeCallbacks(dropFocus)
-        if (CarLinkKeyboard.showing || SystemClock.uptimeMillis() - CarLinkKeyboard.hiddenAt < 1500) { if (keyFocus) setKeyFocus(false); return }     // du skriver: tastaturet beholder fokuset
-        if (!keyFocus && SystemClock.uptimeMillis() >= noFocusUntil) {
-            if (keyboardShown()) noFocusUntil = SystemClock.uptimeMillis() + 2000     // du skriver: la appen beholde fokuset
-            else setKeyFocus(true)
+        val now = SystemClock.uptimeMillis(); joyAt = now
+        when (typing.step(now, keyFocus, CarLinkKeyboard.showing, CarLinkKeyboard.hiddenAt, noFocusUntil,
+            CarLinkKeyboard.app != packageName && !MapLink.inField && !mapHeld && fieldWait == null, CarLinkKeyboard.field, CarLinkKeyboard.startedAt, backAt, CarLinkKeyboard.inText) { keyboardShown() }) {
+            TypingFocus.Step.STAY -> return
+            TypingFocus.Step.DROP -> { setKeyFocus(false); return }
+            TypingFocus.Step.TYPE -> { setKeyFocus(true, whileTyping = true); return }
+            TypingFocus.Step.WAIT -> noFocusUntil = SystemClock.uptimeMillis() + 2000     // et annet tastatur er framme: la appen beholde fokuset
+            TypingFocus.Step.KEYS -> setKeyFocus(true)
+            TypingFocus.Step.REST -> {}
         }
         main.postDelayed(dropFocus, 3000)
     }
 
-    private fun setKeyFocus(on: Boolean) {
+    // ---- Mens du skriver med CarLink-tastaturet i en annen app ([TypingFocus])
+    private val typing = TypingFocus()
+    private var joyAt = -1_000_000L
+
+    /** Tastaturet er oppe i et felt. Brukes stikka, tar laget tastene straks feltet er i gang. */
+    fun keyboardUp() {
+        typing.started(CarLinkKeyboard.field)
+        val ms = SystemClock.uptimeMillis() - pressAt
+        if (pressAt > 0 && ms < 15_000) AppLog.i("keyboard", "up $ms ms after the press ($pressHow)")
+        pressAt = 0L
+        if (typing.held && !CarLinkKeyboard.inText) { regain(); return }
+        if (!typing.held && watch == null && CarLinkKeyboard.inText && typing.fresh(CarLinkKeyboard.startedAt) && SystemClock.uptimeMillis() - joyAt < 3000) watchField(null, false)
+        if (SystemClock.uptimeMillis() - joyAt < 3000) main.postDelayed({ if (CarLinkKeyboard.showing) joyActive() }, TypingFocus.SETTLE_MS + 10)
+    }
+
+    /** Tastaturet er borte. [asked] = du trykket Hide. Laget går tilbake til vanlig etter [TypingFocus.AFTER_MS], også når stikka ligger i ro. */
+    fun keyboardGone(asked: Boolean) {
+        if (!typing.held) return
+        val field = CarLinkKeyboard.field
+        if (!asked && typing.early(SystemClock.uptimeMillis())) main.postDelayed({
+            if (typing.held && !(CarLinkKeyboard.showing && CarLinkKeyboard.inText)) {
+                AppLog.w("keyboard", "the field lost the keyboard when the mouse layer took the keys: not used again in this field")
+                typing.giveUp(field); setKeyFocus(false)
+            }
+        }, 300)
+        main.removeCallbacks(endTyping); main.postDelayed(endTyping, TypingFocus.AFTER_MS)
+    }
+    private val endTyping = Runnable {
+        if (typing.held && !CarLinkKeyboard.showing) { if (SystemClock.uptimeMillis() - joyAt < 1000) joyActive() else setKeyFocus(false) }
+    }
+
+    /** [pkg] er framme. Er det en annen enn den det skrives i, slipper laget og tastaturet skjules. CarLinks side sier fra selv, før Androids hendelse. */
+    fun pageInFront(pkg: String?) { if (typing.left(CarLinkKeyboard.showing, typingApp(), pkg)) stopTyping("$pkg is in front") }
+
+    /** Maps i feltet på musikksiden er en del av CarLinks side. */
+    private fun typingApp() = if (MapLink.inField) packageName else CarLinkKeyboard.app
+
+    private fun stopTyping(why: String) {
+        if (!CarLinkKeyboard.showing && !typing.held) return
+        fieldWait = null; stopWatch()
+        if (keyFocus) setKeyFocus(false) else typing.freed(SystemClock.uptimeMillis())
+        if (CarLinkKeyboard.showing) CarLinkKeyboard.close()
+        AppLog.i("keyboard", "put away: $why")
+    }
+
+    /** Den grønne knappen på tastaturet: se [TypingFocus.press]. */
+    fun typingPress(later: (Long, () -> Unit) -> Unit, send: () -> Unit): Boolean {
+        stopWatch()                     // appen skal selv gå videre fra feltet nå
+        return typing.press(SystemClock.uptimeMillis(), CarLinkKeyboard.showing, false, { setKeyFocus(false) }, later, send)
+    }
+
+    // ---- Mens appen har tastene: markøren skal stå i skrivefeltet når laget tar dem ([FieldGuard]). Likt i alle apper
+    private var watch: FieldGuard? = null
+    private var guardNode: AccessibilityNodeInfo? = null
+    private var guardFrom = 0L
+    private var freeAt = 0L
+    private fun stopWatch() { watch = null; guardNode = null }
+    /** Et trykk til i det samme feltet: fortsett å passe på det. */
+    private fun inWatched(x: Float, y: Float) = watch != null && guardNode?.let { n -> Rect().also { n.getBoundsInScreen(it) }.contains(x.toInt(), y.toInt()) } == true
+
+    /** [node] = feltet du trykket på (null = appen åpnet tastaturet, og feltet er det markøren står i). */
+    private fun watchField(node: AccessibilityNodeInfo?, pressed: Boolean) {
+        if (!CarLinkKeyboard.alive) return              // et annet tastatur er valgt: alt som før
+        val now = SystemClock.uptimeMillis()
+        watch = FieldGuard(if (pressed) now else CarLinkKeyboard.startedAt, pressed).also { guardNode = node; guardFrom = now; look(it) }
+    }
+
+    private fun look(g: FieldGuard) {
+        val node = guardNode
+        tapHandler().postDelayed({
+            val (at, found) = cursor(node)
+            main.post { if (watch === g && !typing.held) decide(g, at, found) }
+        }, FieldGuard.STEP_MS)
+    }
+
+    private fun decide(g: FieldGuard, at: FieldGuard.At, found: AccessibilityNodeInfo?) {
+        val now = SystemClock.uptimeMillis(); val up = CarLinkKeyboard.showing
+        when (val d = g.look(now, up, CarLinkKeyboard.inText, CarLinkKeyboard.startedAt, at, backAt > guardFrom || CarLinkKeyboard.hidAt > guardFrom)) {
+            FieldGuard.Do.STOP -> { if (!up || !CarLinkKeyboard.inText) AppLog.i("keyboard", "the field was left: cursor $at, keyboard ${if (up) "up" else "down"}, ${g.tries} tries"); stopWatch(); return }
+            FieldGuard.Do.TAKE -> {
+                if (fieldWait != null) { fieldWait = null; AppLog.i("keyboard", "the app opened the field itself: the press is not needed") }
+                if (found != null) guardNode = found
+                typing.ready()
+                if (now - joyAt < 3000) joyActive()
+            }
+            FieldGuard.Do.FOCUS, FieldGuard.Do.CLICK -> guardNode?.let { n ->
+                AppLog.i("keyboard", "${if (at == FieldGuard.At.ELSEWHERE) "the field lost the cursor" else "the keyboard did not come"} ${now - freeAt} ms after the layer let go: ${if (d == FieldGuard.Do.FOCUS) "cursor" else "keyboard"} asked for again (${g.tries} of ${FieldGuard.TRIES})")
+                tapHandler().post { runCatching { n.performAction(if (d == FieldGuard.Do.FOCUS) AccessibilityNodeInfo.ACTION_FOCUS else AccessibilityNodeInfo.ACTION_CLICK) } }
+            }
+            FieldGuard.Do.WAIT -> {}
+        }
+        if (watch === g && !typing.held) look(g)
+    }
+
+    /** Laget tok tastene idet Tab flyttet markøren: slipp, gi feltet den tilbake, og ta dem på nytt. */
+    private fun regain() {
+        val g = watch; val now = SystemClock.uptimeMillis()
+        if (g == null || guardNode == null || !typing.early(now) || !g.again(now)) return
+        AppLog.i("keyboard", "the keyboard is not in the field any more: the layer lets go to give the field the cursor")
+        guardFrom = now; setKeyFocus(false); look(g)
+    }
+
+    /** Hvor er markøren i appen foran? [node] = feltet det gjelder. Bare i klikktråden. */
+    private fun cursor(node: AccessibilityNodeInfo?): Pair<FieldGuard.At, AccessibilityNodeInfo?> = runCatching {
+        val there = node != null && node.refresh() && node.isVisibleToUser
+        if (there && node!!.isFocused && node.isEditable) return@runCatching FieldGuard.At.FIELD to null
+        var app = false; var hit: AccessibilityNodeInfo? = null
+        for (w in windows) {
+            if (hit == null && w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION) w.root?.let { root ->
+                if (root.packageName != packageName) { app = true; root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.let { c -> if (c.isEditable) hit = c else c.recycle() } }
+                root.recycle()
+            }
+            w.recycle()
+        }
+        when { hit != null -> FieldGuard.At.NEW_FIELD to hit; app && there -> FieldGuard.At.ELSEWHERE to null; else -> FieldGuard.At.UNKNOWN to null }
+    }.getOrDefault(FieldGuard.At.UNKNOWN to null)
+
+    /**
+     * Android 9 legger ut vinduene før fokuset flyttes (WindowManagerService.relayoutWindow), og ber så om en utlegging til som ingen utfører. Da sto
+     * statuslinja til noe annet utløste den (bilen 28. desember 17:26: over 54 s). Å sende de samme målene en gang til er nok: ingenting flyttes.
+     */
+    private val layOut = Runnable {
+        val o = overlay; val lp = overlayLp
+        if (typing.held && o != null && lp != null) runCatching { wm?.updateViewLayout(o, lp) }.onSuccess {
+            AppLog.i("keyboard", "asked for a new layout ${SystemClock.uptimeMillis() - freeAt} ms after the layer let go (status bar)") }
+    }
+
+    private fun setKeyFocus(on: Boolean, whileTyping: Boolean = false) {
         val o = overlay ?: return; val lp = overlayLp ?: return
+        val now = SystemClock.uptimeMillis()
+        if (!on) freeAt = now
+        if (typing.held != whileTyping) AppLog.i("keyboard", if (whileTyping) "the mouse layer took the keys (the app had them ${now - freeAt} ms)" else "the mouse layer let go of the keys")
+        if (whileTyping) typing.took(now) else if (on) typing.ordinary() else typing.freed(now)
+        // Med dette flagget blir appen stående som den tastaturet skriver i. Uten fokus må det være av: da betyr det det motsatte
+        lp.flags = if (whileTyping) lp.flags or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else lp.flags and WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM.inv()
         keyFocus = on
         @Suppress("DEPRECATION") run { o.systemUiVisibility = barsFlags() }
         lp.flags = if (on) lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
                    else lp.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
         runCatching { wm?.updateViewLayout(o, lp) }
         if (on) { o.isFocusableInTouchMode = true; o.requestFocus() }
+        main.removeCallbacks(layOut)
+        if (whileTyping) { main.postDelayed(layOut, 80); main.postDelayed(layOut, 400) }
     }
 
     /**
@@ -2635,7 +2835,8 @@ open class JoyMouseService : AccessibilityService() {
     private inner class KeyEater(ctx: Context, private val inMap: Boolean = false) : FrameLayout(ctx) {
         init { isFocusable = true; isFocusableInTouchMode = true }
         override fun onWindowFocusChanged(has: Boolean) {
-            super.onWindowFocusChanged(has)
+            // Mens du skriver, skal ikke laget melde seg for tastaturet (View gjør det når vinduet får fokus)
+            if (inMap || !has || !typing.held) super.onWindowFocusChanged(has)
             if (inMap) AppLog.i("map", if (has) "key window has the keys" else "key window let go of the keys")
         }
         override fun dispatchKeyEvent(e: KeyEvent): Boolean = runCatching { eat(e) }.getOrDefault(true)
@@ -2646,7 +2847,7 @@ open class JoyMouseService : AccessibilityService() {
             when (e.keyCode) {
                 KeyEvent.KEYCODE_TAB, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER,
                 KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    if (inMap && e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) MapLink.keyStopped()
+                    if (e.action == KeyEvent.ACTION_DOWN && e.repeatCount == 0) { if (inMap) MapLink.keyStopped() else if (typing.held) typingStopped++ }
                     return true
                 }
                 KeyEvent.KEYCODE_BACK -> { if (e.action == KeyEvent.ACTION_UP) { backAfterTap(); sendBack() }; return true }
@@ -2729,7 +2930,8 @@ open class JoyMouseService : AccessibilityService() {
 
     private fun removeOverlay() {
         overlay?.let { o -> runCatching { wm?.removeView(o) } }
-        main.removeCallbacks(dropFocus)
+        main.removeCallbacks(dropFocus); main.removeCallbacks(layOut)
+        if (typing.held) { typing.freed(SystemClock.uptimeMillis()); AppLog.i("keyboard", "the mouse layer let go of the keys (it was laid on top again)") }
         overlay = null; dot = null; overlayLp = null; keyFocus = false
     }
 
