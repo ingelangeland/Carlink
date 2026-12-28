@@ -22,7 +22,7 @@ Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
 
 ## Venter på eieren
-- Ja eller nei til at køen i YouTube Music erstattes for målingen (2.69).
+- Neste gang skjermen er på (ca. 15 min, trenger ikke eieren selv): målingen av køen i YouTube Music (2.69). Eier: «ja til YTM».
 - Oppdatere skjermen og telefonen til 3.14.0, og Turnus til 1.8. En logg etter en vanlig tur.
 
 ## Må ikke glemmes
