@@ -5,7 +5,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 
 ## Ute hos eieren
 - **Utgitt 28. des. kl. 14:19: 3.15.0** (a0c5b38, versionCode 439, kjøring 52302485543). Filene er kontrollert: samme signatur (530e00b3…), ingen nye tillatelser; bilskjerm 9f8870bf…, telefon f1aab9ff…, Diagnose 76159547…. Grenen (52296751047) var helt grønn; hovedgrenens egen også.
-- **På skjermen:** `3.15.0-beta-stil6`, samme kode som 3.15.0; tilbys oppdatering selv. «Music drop ratio» sto på 100 ved siste avlesning (28. des. 12:51): da demper CarLink; under 100 demper skjermen. Eieren velger selv, ikke mas. Maps-stemmen står på 33 av 40.
+- **På skjermen:** `3.17.0-beta-tast1` (3.15.0 + tastaturprøven); tilbake: `CarLink-3.15.0-publisert.apk`. «Music drop ratio» sto på 100 ved siste avlesning (28. des. 12:51): da demper CarLink; under 100 demper skjermen. Eieren velger selv, ikke mas. Maps-stemmen står på 33 av 40.
 - **På telefonen:** sist kjent `3.13.0-beta-samlet2`, til eieren oppdaterer. Turnus-testfilen (1.7/8) til Turnus 1.8 (utgitt 27. des.) er lagt inn; oppdatering fra testfilen er ikke prøvd.
 - **Se etter i neste kjørelogg:** kartet som roterer etter R (2.70), «never reported» (2.65), «SAFETY», «never sent the press» (2.55), «no buttons known» (2.46), meldingskortet, tom kø, en avslått avtale.
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.14.0-publisert.apk` med `install -r -d`.
@@ -15,7 +15,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fargebyttet ved rutestart er en stor del av hakkingen (målt 28. des.: 0,5–0,7 mot 1,0–1,5 s stillstand). Åpent: mørkt kart også i oversikten.
 - **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
 - **Navnet på spillelista (2.69):** målt 28. des.; kan lages trygt bare for lister startet fra Favorites.
-- **CarLink-tastaturet (2.60) og statuslinja:** årsaken er funnet 28. des.; bygges av `smart-magnet`, gren `bil-tastatur`, prøves i bilen. 2.59 (telefonens tastatur) venter til dette er prøvd.
+- **CarLink-tastaturet (2.60) og statuslinja:** årsaken er funnet 28. des.; `smart-magnet`, gren `bil-tastatur`. tast1 prøvd: virker i YouTube Music, ikke i Play/Chrome; tast2 bygges. 2.59 (telefonens tastatur) venter til dette er prøvd.
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
