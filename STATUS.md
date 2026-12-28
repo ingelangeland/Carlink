@@ -13,7 +13,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 ## Neste
 - **Ruten tilbake etter bil av/på (2.66) → 3.17.0** (eier 28. des.), bare hvis eieren navigerte: løsningen er godkjent, `kartvindu` bygger den etter 2.69. Hviler på at Google Maps husker ruten selv (sett én gang).
 - **Navnet på spillelista (2.69) → 3.17.0** (eier 28. des.): `kartvindu` bygger, gren `bil-listenavn` fra `main`. Bare lister startet fra Favorites. Slås sammen med `bil-tastatur` til én testversjon før bil-økten.
-- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»): tastaturet 2.60 · spillelistenavn 2.69 · ruten 2.66 · systemloggen i «Noe er feil» · 1.5/1.6, 2.5 og 2.70 (forslag leses først) · bilsignaler eieren velger. Lokal samlegren `bil-3170`. Hver del er egen commit og tas ut hvis den ikke er god nok.
+- **3.17.0 samler alt** (eier 28. des.: «Småting og ønsker skal være i samme test og bygg»): tastaturet 2.60 · spillelistenavn 2.69 · ruten 2.66 · systemloggen i «Noe er feil» · ren avslutning av hjelpeprogrammene (1.6) · 2.5 og 2.70 (forslag leses først). Lagt bort: 1.5, sammenslåingen i 1.6 og nye bilsignaler. Lokal samlegren `bil-3170`. Hver del er egen commit og tas ut hvis den ikke er god nok.
 - **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 er klar, ikke prøvd** (5cc34dd): Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse.
 
 ## Neste bil-økt (samles; eieren kalles først når flere ting er klare)
@@ -21,7 +21,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 2. **Tastaturet oppe:** sett i revers (kameraet skal komme, tastaturet bort), og få en samtale.
 3. **Kartet som roterer etter R (2.70):** kan prøves i samme rygging.
 4. **Navnet på spillelista (2.69):** start en liste fra Favorites, bytt liste i YouTube Music, la en kort liste gå ut.
-5. **Systemloggen i «Noe er feil»:** ett dobbelttrykk på Legg på mens musa brukes. **Opptak av bilsignaler,** ca. 4,5 min.
+5. **Systemloggen i «Noe er feil»:** ett dobbelttrykk på Legg på mens musa brukes.
 6. **Sist, bare én gang:** naviger, slå bilen av og på, og se at ruten fortsetter (2.66). Bilen skal av og på minst mulig (eier 28. des.).
 
 ## Deretter
