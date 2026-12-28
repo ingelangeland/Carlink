@@ -99,6 +99,7 @@ performance or smoothness on screen.
   next → playFromSearch("") → open the app only if the user isn't using the screen.
 
 ## Log (newest first)
+- **2026-12-28 (evening):** 3.16.0 published (phone app with four tabs, versionCode 445). Car session: keyboard trials tast1 and tast2, YouTube Music queue and Google Maps route start measured, see `tools/bilokt/OKT-3.16.0.md`. The screen has `3.17.0-beta-tast2`; tast3 is being built (keyboard goes away on Home, look of the phone window).
 - **2026-12-28** **3.15.0 published** (a0c5b38, versionCode 439). Phone, messages, notifications and calls in the new look (2.62), square home screen
   (2.74), replay test with a fixed start (2.75). The car session found three faults the PC pictures did not show: `drawBitmap` without a target
   rectangle scales by density (the car is 240 dpi, the pictures were 160); a text shadow that changes for every picture is worked out again each time;
