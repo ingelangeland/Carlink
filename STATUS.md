@@ -11,8 +11,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.15.0-publisert.apk` og `CarLink-Sender-3.15.0-publisert.apk` med `install -r -d`.
 
 ## Neste
-- **Google Maps raskere ved rutestart (2.71) er prioritet:** vanlig Google Maps stopper like lenge som kartsiden. Fargebyttet ved rutestart er en stor del av hakkingen (målt 28. des.: 0,5–0,7 mot 1,0–1,5 s stillstand). Åpent: mørkt kart også i oversikten.
-- **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte.
+- **Ruten tilbake etter bil av/på (2.66),** bare hvis eieren navigerte: `kartvindu` undersøker (28. des. kveld), bygger ikke ennå.
 - **Navnet på spillelista (2.69):** målt 28. des.; kan lages trygt bare for lister startet fra Favorites.
 - **CarLink-tastaturet (2.60) → 3.17.0:** `smart-magnet`, gren `bil-tastatur` (ikke pushet). tast3 prøvd 28. des.: «fungerer greit» (Hjem, statuslinja, skrivefeltet og stilen). **tast4 bygges:** Delete skal slette videre når ordet i arbeid er tomt. Ikke prøvd: rygging og samtale med tastaturet oppe. Deretter: eierens ja → flettes på `main`, full simulering, utgivelse. 2.59 (telefonens tastatur) etter det.
 
@@ -20,11 +19,11 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 1. **Tastaturet, tast4:** slette hele teksten med Delete i YouTube Music, Play og Chrome, også med langt trykk.
 2. **Tastaturet oppe:** sett i revers (kameraet skal komme, tastaturet bort), og få en samtale.
 3. **Kartet som roterer etter R (2.70):** kan prøves i samme rygging.
-4. **Ikke klart ennå, tas med hvis det blir ferdig:** mørkt Google Maps ved rutestart (2.71), ruten tilbake etter bil av/på (2.66), navnet på spillelista (2.69).
+4. **Ikke klart ennå, tas med hvis det blir ferdig:** ruten tilbake etter bil av/på (2.66), navnet på spillelista (2.69).
 
 ## Deretter
 Bilsignaler, paringskode, nøkkelrotasjon trinn 2, SIM/4G, ZLink, rydding i lab-grener (spør først). Til slutt FINAL (3.1) når eieren sier det.
-På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera.
+På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera. 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
 
 ## Venter på eieren
 - Oppdatere telefonen til 3.16.0 og Turnus til 1.8. **Skjermen oppdateres ikke før tastaturet er ferdig prøvd.** En logg etter en vanlig tur, gjerne i mørket: den nye stilen er ikke sett da.
