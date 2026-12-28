@@ -27,3 +27,20 @@ Innstillingen blir stående på 100 bare hvis eieren godkjenner 2–5. Ellers ti
 **Vet vi ikke ennå:** om `SETTING_MIXNAVI_SCALE` blir 100 når eieren setter 100 (antatt; ellers kan første setning bli udempet).
 
 **Kjent, eieren har fått vite det:** på 100 dempes bare YouTube Music. Er alle valgene som holder vakten i gang av, dempes ingenting.
+
+## Resultat
+**Kjørt 28. des. 10:45–10:56. Alt som ble prøvd, er godkjent av eieren.** Rådata: `bilokt-resultat/okt17-3140-20261228/`.
+
+| Hva | Resultat |
+|---|---|
+| Ned og opp | ✓ første demping 8–37 ms etter at Maps tok lyden (4 ganger) |
+| Mellom setningene | ✓ tre setninger 10:50:16–10:50:28 og tre 10:51:04–10:51:16: ned én gang, opp én gang |
+| Ny sang mens Maps snakker | ✓ 10:48:44 `kept down, new song` |
+| R mens Maps snakker | ✓ én gang (10:51:06): bilde som vanlig, CarLink tilbake 0,33 s etter P, musikken holdt seg nede. Bare én, ikke to |
+| Samtale | ✓ 10:52:03–10:52:08. Maps snakket ikke under samtalen |
+| 79 | ✓ `off (the car screen turns the music down itself: 79 of 100)`, ingen dobbel demping |
+| Innstillingen kan leses | ✓ `SETTING_MIXNAVI_SCALE` var 100 og 79 når eieren satte det |
+| Minne, begge på hjemskjermen | CarLink 113 MB før, 127 MB etter. Vakten 22,8 MB før, 21,4 MB etter. 0 krasj |
+| Maps-stemmen | For lav på 22 av 40. Eieren satte 33: «Ja, nå er den bra». Da sto skjermen på 79, så stemmen er ikke hørt på 33 med CarLinks demping |
+
+Ikke prøvd: alltid mørkt kart (må gjøres i mørket).
