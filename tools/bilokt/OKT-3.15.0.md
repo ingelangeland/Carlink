@@ -46,4 +46,4 @@ Funnet og rettet i økten (`stil6` = 7db774f, 4c626368…, 597 tester 0 feil, li
 | Talltastaturet | 75–80 % (stil4) | 9 og 51 % |
 
 Eieren merket fortsatt et lite hakk innimellom i Messages: opptaket viste 6 «Shader Compile» à 25–41 ms, første gang etter installasjonen. Neste opptak: 0, og ingen bilder over 30 ms. Skjermen lagrer dem på disk; de lages på nytt etter hver installasjon.
-Ikke prøvd ennå: Full screen, og i mørket.
+13:36–13:38: Messages en gang til og Full screen: «Begge var fine». Ikke prøvd: i mørket.
