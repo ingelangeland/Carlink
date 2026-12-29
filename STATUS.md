@@ -20,7 +20,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 1. **Kameraet og retningen (2.79, 2.70):** to rygginger med sving, R → D og litt kjøring fremover, med kartsiden framme. Kameraet skal ikke komme igjen, ingen Lexus-meny, kartet riktig etter ca. 1 s.
 2. **Musa i innstillingene (2.80):** gå over valgene på et par sider. Les «menu standing still» i loggen.
 3. Samtale mens tastaturet er oppe, hvis noen kan ringe.
-4. Hakkene i joysticken (2.81, bare lytte): ett halvt minutt over valgene i Lexus-menyen under opptak, og om de kjennes i CarLink.
+4. Hakkene i joysticken (2.81, bare lytte): ett halvt minutt over valgene i Lexus-menyen under opptak.
 5. SIM/4G og ZLink, bare hvis det er tid: undersøkes på skjermen.
 
 ## Deretter
