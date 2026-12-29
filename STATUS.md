@@ -24,7 +24,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 5. SIM/4G og ZLink, bare hvis det er tid: undersøkes på skjermen.
 
 ## Deretter
-SIM/4G og ZLink (undersøkes på skjermen), rydding i lab-grener (spør først). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0). Til slutt FINAL (3.1) når eieren sier det.
+SIM/4G og ZLink (undersøkes på skjermen), rydding i lab-grener (spør først). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0). Til slutt FINAL (3.1) når eieren sier det; instruksen er klar i `FINAL.md`.
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera, telefonens tastatur på skjermen (2.59). 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
 
 ## Venter på eieren
