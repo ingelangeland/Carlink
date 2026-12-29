@@ -71,7 +71,9 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
         atOnce = true
         options.indices.forEach { i ->
             val x = X + (if (list) 32f else 0f) + i % per * (cell + gap); val y = y0 + i / per * (tall + gap)
-            hot("${card.title}: ${options[state.at(i)]}", x, y, x + cell, y + tall) { press(i) }
+            val h = hot("${card.title}: ${options[state.at(i)]}", x, y, x + cell, y + tall) { press(i) }
+            // Lyset og ordet kan nå et stykke ut over plassen, også til siden
+            own(h, max(0f, if (list) 0f else x - cell / 2 - 36f), y - 60f, if (list) X + wide + 36f else min(X + wide + 36f, x + cell * 1.5f + 36f), y + tall + 60f) { c -> if (slider) stop(c, i, h) else if (list) line(c, i, h) else field(c, i, h) }
         }
     }
 
@@ -89,11 +91,11 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
 
     override fun paint(c: Canvas) {
         help?.let { c.save(); c.translate(X + 32f, top0); it.draw(c); c.restore() }
-        if (slider) slider(c) else if (list) list(c) else fields(c)
+        if (slider) slider(c)
     }
 
     /** Linjer under hverandre. Den valgte har farge og en hake. */
-    private fun list(c: Canvas) = hots.forEachIndexed { i, h ->
+    private fun line(c: Canvas, i: Int, h: Hot) {
         val b = h.box; val on = i == state.place; val y = b.centerY(); var x = b.left
         icons?.let { val d = if (on) it[i].second else it[i].first; d.setBounds(x.toInt(), (y - 15f).toInt(), x.toInt() + 53, (y + 15f).toInt()); d.draw(c); x += 71f }
         val t = options[state.at(i)]
@@ -105,16 +107,14 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
         } else Showroom.underLine(c, b.left, b.bottom - 2f, b.right)
     }
 
-    private fun fields(c: Canvas) {
+    private fun field(c: Canvas, i: Int, h: Hot) {
         val iconH = icons?.let { 66f + 22f } ?: 0f; val line = word.textSize * 1.172f
-        hots.forEachIndexed { i, h ->
-            val b = h.box; val on = i == state.place; val e = h.eased; val bright = on || e > 0.5f
-            var y = b.centerY() - (iconH + line + 34f) / 2
-            icons?.let { val d = if (bright) it[i].second else it[i].first; val x = (b.centerX() - 48f).toInt(); d.setBounds(x, y.toInt(), x + 96, y.toInt() + 66); d.draw(c) }
-            y += iconH + line / 2
-            text(c, options[state.at(i)], b.centerX(), y, if (bright) Showroom.WHITE else Showroom.SUB, e, 0.1f)
-            if (on) { y += line / 2 + 23f; Showroom.spot(c, b.centerX(), y, cell * 0.4f, 9f, color, 0.85f); Showroom.spot(c, b.centerX(), y, cell * 0.272f, 2.2f, Showroom.WHITE, 1f) }
-        }
+        val b = h.box; val on = i == state.place; val e = h.eased; val bright = on || e > 0.5f
+        var y = b.centerY() - (iconH + line + 34f) / 2
+        icons?.let { val d = if (bright) it[i].second else it[i].first; val x = (b.centerX() - 48f).toInt(); d.setBounds(x, y.toInt(), x + 96, y.toInt() + 66); d.draw(c) }
+        y += iconH + line / 2
+        text(c, options[state.at(i)], b.centerX(), y, if (bright) Showroom.WHITE else Showroom.SUB, e, 0.1f)
+        if (on) { y += line / 2 + 23f; Showroom.spot(c, b.centerX(), y, cell * 0.4f, 9f, color, 0.85f); Showroom.spot(c, b.centerX(), y, cell * 0.272f, 2.2f, Showroom.WHITE, 1f) }
     }
 
     private fun slider(c: Canvas) {
@@ -125,13 +125,14 @@ class ShowroomChoice(ctx: Context, private val card: ShowPage.Card, private val 
             r.right = x; p.color = Showroom.WHITE
             p.shader = LinearGradient(x0, 0f, x, 0f, Showroom.alpha(color, 0.4f), color, Shader.TileMode.CLAMP); c.drawRoundRect(r, 6f, 6f, p); p.shader = null
         }
-        hots.forEachIndexed { i, h ->
-            val on = i == at; val e = h.eased; val cx = x0 + cell * i
-            if (on) { Showroom.spot(c, cx, y, 46f, 46f, color, 0.95f); p.color = Showroom.WHITE; c.drawCircle(cx, y, 20f + 4f * e, p) }
-            else { p.color = 0xFF8B8F99.toInt(); c.drawCircle(cx, y, 5f + 4f * e, p) }
-            // Den valgte er størst; den under musa vokser til nesten like stor
-            text(c, options[state.at(i)], cx, y0 + 110f - 27.7f * f, if (on || e > 0.5f) Showroom.WHITE else Showroom.SUB, e, if (on) 0.06f else 0.15f, if (on) 1.31f else 1f)
-        }
+    }
+    /** Én av plassene på slideren. */
+    private fun stop(c: Canvas, i: Int, h: Hot) {
+        val y = y0 + 156f; val on = i == state.place; val e = h.eased; val cx = X + cell / 2 + cell * i
+        if (on) { Showroom.spot(c, cx, y, 46f, 46f, color, 0.95f); p.color = Showroom.WHITE; c.drawCircle(cx, y, 20f + 4f * e, p) }
+        else { p.color = 0xFF8B8F99.toInt(); c.drawCircle(cx, y, 5f + 4f * e, p) }
+        // Den valgte er størst; den under musa vokser til nesten like stor
+        text(c, options[state.at(i)], cx, y0 + 110f - 27.7f * f, if (on || e > 0.5f) Showroom.WHITE else Showroom.SUB, e, if (on) 0.06f else 0.15f, if (on) 1.31f else 1f)
     }
 
     /** Ordet vokser fra midten (eller [from]), og lyser under musa. */

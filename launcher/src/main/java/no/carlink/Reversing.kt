@@ -15,7 +15,9 @@ object Reversing {
     @Volatile var held = false
     var known: Boolean
         get() = camera || held
-        set(v) { camera = v }
+        set(v) { if (v && !camera) backing.camera(); camera = v }
+    /** Til retningen kartet får: ute av R så snart giret sier D. */
+    val backing = HeldBearing.Backing()
     private val main = Handler(Looper.getMainLooper())
 
     private fun ask(): Boolean {

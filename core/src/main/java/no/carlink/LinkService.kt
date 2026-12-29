@@ -227,6 +227,7 @@ class LinkService : Service() {
             }
             ACTION_RECEIVER -> {
                 if (!goForeground(false)) return START_NOT_STICKY
+                if (!gpsLooked) { gpsLooked = true; scope.launch { gpsHandover.start(mockGpsOn()) } }
                 val force = intent.getBooleanExtra(EXTRA_FORCE, false)
                 if (!force && mode == "receiver" && job?.isActive == true) return START_STICKY
                 restart("receiver") { receiverLoop() }
@@ -336,7 +337,7 @@ class LinkService : Service() {
     private fun shutdown() {
         HotspotSignal.flushOff(this)   // venter «hotspot av» fortsatt, må den sendes mens appen lever
         job?.cancel(); job = null
-        stopAudioCapture(); stopAudioPlayback(); stopMockGps()
+        stopAudioCapture(); stopAudioPlayback(); gpsHandover.release("CarLink stopped")
         closeAll(); releaseWifi(); stopHotspot()
         Hub.sender = null
         Hub.connected.value = false
@@ -800,6 +801,7 @@ class LinkService : Service() {
             if (!screenOn.value || Hub.parked.value) {          // venter uten å bruke strøm
                 kotlinx.coroutines.flow.combine(screenOn, Hub.parked) { on, parked -> on && !parked }.first { it }
             }
+            gpsHandover.check(mockGpsOn())          // fikk ikke skjermens egen GPS slippe inn sist, prøves det igjen her
             if (!rxBusy.get()) {
                 val candidates = LinkedHashMap<String, Network?>()
                 try {
@@ -921,7 +923,7 @@ class LinkService : Service() {
             Hub.remoteMedia.collect { MediaKeys.update(it) }
         } else null
         if (isSender && autoStarted && projection == null) audioReminder(true)
-        val pingJob = launch { while (isActive) { delay(5000); out.trySend("{\"t\":\"ping\"}") } }
+        val pingJob = launch { while (isActive) { delay(5000); out.trySend("{\"t\":\"ping\"}"); if (!isSender) gpsHandover.check(mockGpsOn()) } }
         // Bilen slått av: koble fra telefonen med en gang, så ingenting holder bilskjermen våken
         val parkJob = if (!isSender) launch {
             Hub.parked.first { it }
@@ -954,7 +956,7 @@ class LinkService : Service() {
             Hub.connected.value = false
             Hub.remoteMedia.value = null
             remoteNavConnectionEnded()
-            if (isSender) { audioJob?.cancel(); audioReminder(false); Hub.onNotif = null; PhoneShare.ended() } else { stopAudioPlayback(); stopMockGps(); CarPhone.disconnected(); CarCalendar.disconnected(); Hub.onCall?.invoke(false) }
+            if (isSender) { audioJob?.cancel(); audioReminder(false); Hub.onNotif = null; PhoneShare.ended() } else { stopAudioPlayback(); gpsHandover.release(endReason ?: "CarLink stopped"); CarPhone.disconnected(); CarCalendar.disconnected(); Hub.onCall?.invoke(false) }
             val auto = if (isSender) peerAutoPlay else AutoPlay.enabled(this@LinkService)
             if (auto) { main.removeCallbacks(pauseLater); main.postDelayed(pauseLater, 5000) }
             holdLocks(false)
@@ -1446,62 +1448,59 @@ class LinkService : Service() {
 
     // ---------------------------------------------------------------- telefonens GPS for hele bilskjermen
 
-    private var mockReady = false
     private val heldBearing = HeldBearing { AppLog.i("link", it) }
+    private var gpsLooked = false
+    private fun mockGpsOn() = prefs().getBoolean("mockGps", false)
+
+    /** Når telefonens posisjon er inne hos de andre appene, og når skjermens egen GPS er det. */
+    private val gpsHandover = GpsHandover(object : GpsHandover.Os {
+        private fun lm() = getSystemService(LocationManager::class.java)
+        private var asked = false
+        private var warned = false
+
+        override fun free() = try { lm().removeTestProvider(LocationManager.GPS_PROVIDER); true }
+            catch (_: IllegalArgumentException) { false }          // «unknown»: det lå ingen der
+
+        // 1, 1 = Criteria.POWER_LOW / ACCURACY_FINE – samme tall som ProviderProperties.POWER_USAGE_LOW / ACCURACY_FINE i nyere Android
+        @Suppress("DEPRECATION") @SuppressLint("WrongConstant")
+        override fun take() {
+            lm().addTestProvider(LocationManager.GPS_PROVIDER, false, true, false, false, true, true, true, 1, 1)
+            lm().setTestProviderEnabled(LocationManager.GPS_PROVIDER, true)
+        }
+
+        override fun denied() {
+            if (!asked) {
+                // Samme som å velge CarLink under utviklervalgene – bilskjermen har root, så det kan gjøres herfra
+                asked = true
+                Thread { rootSh("appops set $packageName android:mock_location allow"); AppLog.i("link", "asked Android to let CarLink share the phone's GPS with other apps") }.start()
+            } else if (!warned) {
+                warned = true
+                AppLog.w("link", "the phone's GPS can't be shared with other apps: select CarLink as the mock location app in developer options")
+            }
+        }
+
+        override fun failed(e: Exception) = AppLog.caught("link: sharing GPS", e)
+    }, { SystemClock.elapsedRealtime() }, { AppLog.i("link", it) })
 
     /**
      * Gir telefonens posisjon videre som skjermens GPS, slik at også Google Maps og andre apper
      * på bilskjermen bruker den. Krever at CarLink er valgt som «app for simulert posisjon»
      * i utvikleralternativene på skjermen.
      */
-    // 1, 1 = Criteria.POWER_LOW / ACCURACY_FINE – samme tall som ProviderProperties.POWER_USAGE_LOW / ACCURACY_FINE i nyere Android
-    @Suppress("DEPRECATION") @android.annotation.SuppressLint("WrongConstant")
     private fun pushMockGps(l: Hub.Loc) {
-        if (!prefs().getBoolean("mockGps", false)) { if (mockReady) stopMockGps(); return }
-        // Nektet sist: ikke prøv igjen hvert sekund (det ga mye unødig arbeid), bare hvert minutt
-        if (!mockReady && SystemClock.elapsedRealtime() < mockRetryAt) return
-        val lm = getSystemService(LocationManager::class.java)
-        val p = LocationManager.GPS_PROVIDER
-        val way = heldBearing.next(l, Hub.reversing?.invoke(), SystemClock.elapsedRealtime())     // bare til de andre appene
-        try {
-            if (!mockReady) {
-                runCatching { lm.removeTestProvider(p) }
-                lm.addTestProvider(p, false, true, false, false, true, true, true, 1, 1)
-                lm.setTestProviderEnabled(p, true)
-                mockReady = true
-                AppLog.i("link", "sharing the phone's GPS with other apps on the screen")
-            }
-            val loc = Location(p).apply {
+        val on = mockGpsOn()
+        // Følger telefonen også mens skjermens egen GPS er inne: da er retningen som huskes, riktig fra første posisjon etter byttet
+        val way = if (on) heldBearing.next(l, Hub.reversing?.invoke(), SystemClock.elapsedRealtime()) else null
+        gpsHandover.phone(on) {
+            val p = LocationManager.GPS_PROVIDER
+            getSystemService(LocationManager::class.java).setTestProviderLocation(p, Location(p).apply {
                 latitude = l.lat; longitude = l.lon; altitude = l.altitude
-                speed = l.speed; way.bearing?.let { bearing = it }
+                speed = l.speed; way?.bearing?.let { bearing = it }
                 accuracy = l.accuracy.coerceAtLeast(1f)
                 time = System.currentTimeMillis()
                 elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
-                if (Build.VERSION.SDK_INT >= 26) { verticalAccuracyMeters = 10f; speedAccuracyMetersPerSecond = 1f; bearingAccuracyDegrees = way.accuracy }
-            }
-            lm.setTestProviderLocation(p, loc)
-        } catch (e: SecurityException) {
-            mockReady = false
-            mockRetryAt = SystemClock.elapsedRealtime() + 60_000
-            if (!mockAsked) {
-                // Samme som å velge CarLink under utviklervalgene – bilskjermen har root, så det kan gjøres herfra
-                mockAsked = true
-                mockRetryAt = SystemClock.elapsedRealtime() + 5000
-                Thread { rootSh("appops set $packageName android:mock_location allow"); AppLog.i("link", "asked Android to let CarLink share the phone's GPS with other apps") }.start()
-            } else if (!mockWarned) {
-                mockWarned = true
-                AppLog.w("link", "the phone's GPS can't be shared with other apps: select CarLink as the mock location app in developer options")
-            }
-        } catch (e: Exception) { AppLog.caught("link: sharing GPS", e) }
-    }
-
-    private var mockRetryAt = 0L
-    private var mockAsked = false
-    private var mockWarned = false
-
-    private fun stopMockGps() {
-        if (!mockReady) return
-        mockReady = false
-        runCatching { getSystemService(LocationManager::class.java).removeTestProvider(LocationManager.GPS_PROVIDER) }
+                if (Build.VERSION.SDK_INT >= 26 && way != null) { verticalAccuracyMeters = 10f; speedAccuracyMetersPerSecond = 1f; bearingAccuracyDegrees = way.accuracy }
+            })
+        }
     }
 }

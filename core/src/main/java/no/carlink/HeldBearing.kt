@@ -6,8 +6,9 @@ import kotlin.math.hypot
 
 /**
  * Retningen som gis til Google Maps og andre apper på skjermen (PLAN 2.70). Telefonen oppgir retningen den beveger seg i: når bilen rygger, er det bakover, og når
- * den står, mangler den. Da snudde kartet seg etter R. Målt i bilen 22.–28. desember 2026: 140–177° feil under rygging, og ingen retning i 944 av 963 posisjoner i ro.
+ * den står, mangler den. Da snudde kartet seg etter R. Målt i bilen 22.–28. desember 2026: 140–177° feil under rygging, og ingen retning i 520 av 534 posisjoner i ro.
  * Her beholdes den siste sikre retningen fremover til bilen kjører fremover igjen. Aldri en utregnet retning: finnes ingen å beholde, er alt som uten regelen.
+ * Bytter appene til skjermens egen GPS og tilbake ([GpsHandover]), følger regelen telefonen hele tiden. Det som er husket, gjelder da som ellers.
  * Uten Android. Tidene er elapsedRealtime.
  */
 class HeldBearing(private val say: (String) -> Unit = {}) {
@@ -70,8 +71,22 @@ class HeldBearing(private val say: (String) -> Unit = {}) {
         return Out(b, accuracy)
     }
 
+    /**
+     * Rygger bilen, slik [next] skal ha det? Kameraprogrammet sier «ute» lenge etter giret (28. desember 2026 22:24: 3,2 s etter D). Kjørte bilen alt fremover,
+     * ble den retningen husket som bakover, og kartet sto 6 s feil. Sier giret D, er det slutt med en gang. Kalles fra flere tråder.
+     */
+    class Backing {
+        @Volatile private var inD = false
+        /** Hver girmelding. 0 = ukjent. */
+        fun gear(g: Int) { inD = g == CarFrames.GEAR_D }
+        /** Kameraprogrammet melder ny rygging: en D fra før det gjelder ikke lenger, også om meldingen om R falt bort. */
+        fun camera() { inD = false }
+        /** [known]: kameraprogrammet eller bilen sier R. */
+        fun now(known: Boolean): Boolean = known && !inD
+    }
+
     companion object {
-        /** Fra denne farten (5,4 km/t) var telefonens retning høyst 17° feil; under kunne den være helt feil. */
+        /** Fra denne farten (5,4 km/t) var telefonens retning høyst 10° feil (bare 8 målinger); under kunne den være helt feil. */
         const val SURE_MS = 1.5f
         /** Under dette står bilen (samme grense som i målingen: 0,5 m/s og mer hadde alltid en retning). */
         const val MOVING_MS = 0.5f

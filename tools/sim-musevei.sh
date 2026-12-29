@@ -35,7 +35,7 @@ for m in ${VEIER:-1:1 0:1 1:0 0:0}; do      # siden fra Android som før : sikri
   at --ez pageold $(t ${m%:*}) --ez netoff $(t ${m#*:}) --ez stick true --es show menu --es menupage JOYSTICK --es menusub Learning; sleep 2; walk Learning
   at --es show home; sleep 1; walk Home
   at --es show menu; sleep 2; walk Settings
-  adb shell input tap 504 371; sleep 2; walk Screen
+  adb shell input tap 504 323; sleep 2; walk Screen
   adb shell input tap 740 623; sleep 2; walk Look
   [ "$m" = 1:1 ] && shot 36-plasser-uten-rettelsene 1
   adb shell input keyevent 4; sleep 2; walk Back

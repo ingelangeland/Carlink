@@ -72,11 +72,12 @@ class ShowPage {
  * Menyen i Showroom: kategoriene svever over gulvet; trykkes en, sklir linjen opp og toner ut mens underkategoriene kommer inn nedenfra.
  * Et flervalg er ett nivå til ([ShowroomChoice]): valgene kommer inn på samme måte, og underkategoriene blir liggende øverst.
  * [side]: menyen i Classic (Menu style → New). Den samme menyen, men den går mot høyre: linjene er kolonner, og den man kom fra, blir liggende
- * smal til venstre. Er valgene for en innstilling åpne, ligger de andre innstillingene på siden der ([Column]).
+ * smal til venstre. Er valgene for en innstilling åpne, ligger de andre innstillingene på siden der ([Column]). Kategoriene står høyere på
+ * startbildet enn til venstre ([MenuColumn]), og bak undersidene er det farge ([MenuLight]).
  *
  * Knappene (det som kan treffes) flyttes til de nye plassene med en gang; bare det som tegnes, glir. Derfor treffer et trykk underveis alltid
  * det som vises når glidningen er gjort ferdig, og musa får aldri plasser som er på vei. Under glidningen er hver linje ett ferdig bilde
- * (grafikklag) som flyttes og tones; ingenting tegnes på nytt.
+ * (grafikklag) som flyttes og tones; ingenting tegnes på nytt. Unntaket er kategoriene mot høyre mens de også flytter seg i høyden ([Line.shifts]).
  */
 @SuppressLint("ViewConstructor")
 class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boolean = false) : ViewGroup(ctx) {
@@ -133,9 +134,11 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
 
         // Mot høyre: [NARROW] = der kolonnen ligger når man har gått videre, [AT] = der den nye kommer (kategoriene: [AT0])
         const val NARROW = 36f; const val AT = 470f; const val AT0 = 304f; const val RIGHT = 1884f
-        const val UP = 112f; const val LOW = 704f; const val SUB_WIDE = 540f; const val NARROW_WIDE = 400f
+        const val UP = MenuColumn.UP; const val LOW = MenuColumn.LOW; const val SUB_WIDE = 540f; const val NARROW_WIDE = 400f
         /** Så mye plass har en kolonne på hver side til lyset og det som vokser. */
         const val AIR = 36f
+        /** Så langt over og under plassen sin kan ett navn i en kolonne tegne. */
+        const val SPILL = 60f
     }
 
     /** Linjen og innstillingene på ett nivå, eller valgene for én innstilling ([choice]). */
@@ -169,12 +172,14 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
 
     /** Vis menyen her, uten glidning. */
     fun show(path: List<Int>) {
+        openedAt = if (side) android.os.SystemClock.uptimeMillis() else 0L
         dropQuestion()
         stop()
         slide.jump(path)
         for (l in levels.size - 1 downTo 0) drop(l)
         for (l in 0..path.size) add(l)
         moved()
+        light(false)
         settle()
         loadCar()
     }
@@ -232,6 +237,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         val state = opens?.second?.let { PickState(it.way, it.options.size, it.selected) }
         if (!slide.press(level, key, state)) return
         moved()
+        light(old > 0)
         if (slide.goal < old && before.getOrNull(level) == key) { rebuild(); glide("$from → ${name()} (back)"); return }
         for (l in levels.size - 1 downTo level + 1) if (slide.switching && l == old) leaving = levels.removeAt(l) else drop(l)
         if (slide.switching) { underFrom = before[level]; leavingNames = names }
@@ -365,7 +371,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         // Bare det som synes et sted på veien, trenger plass i grafikkminnet
         val top = min(slide.depth, slide.goal.toFloat())
         levels.forEach { v ->
-            if (depthOf(v, top) - v.at < 2) v.line?.let { it.begin(); it.visibility = VISIBLE }
+            if (depthOf(v, top) - v.at < 2) v.line?.let { if (!it.shifts || top >= 1f) it.begin(); it.visibility = VISIBLE }
             if (top - v.at < 1) v.content?.let { it.begin(); it.visibility = VISIBLE }
         }
         leaving?.apply { line?.begin(); content?.begin() }
@@ -385,7 +391,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     private fun dropFirst() { first?.let { viewTreeObserver.removeOnPreDrawListener(it) }; first = null }
 
     private fun run(what: String, builtMs: Long) {
-        frames = Perf.slideStart(what, builtMs)
+        frames = Perf.slideStart(what, builtMs); Perf.menuGlides(true)
         anim = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = MenuSlide.MS
             interpolator = LinearInterpolator()      // myk start og stopp ligger i MenuSlide.ease
@@ -405,7 +411,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         slide.finish()
         settle()
         Hover.ready()
-        frames?.let { Perf.slideEnd(it) }; frames = null
+        frames?.let { Perf.slideEnd(it); Perf.menuGlides(false) }; frames = null
     }
 
     /** Målet er nådd: bort med det som er borte, og ingenting ligger igjen i grafikklag. */
@@ -419,6 +425,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             v.line?.visibility = if (v.at == slide.goal || v.at == lineAt()) VISIBLE else INVISIBLE
             v.content?.visibility = if (v.at == slide.goal) VISIBLE else INVISIBLE
         }
+        shade.settled()
         arrange(); apply()
     }
 
@@ -506,6 +513,11 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
 
     override fun dispatchDraw(c: Canvas) {
         val a = slide.carAlpha()
+        shade.now?.let { b ->
+            val across = if (slide.switching && slide.goal == 1) slide.underline() else 1f
+            shade.before?.let { lay(c, it, shade.oldAlpha(slide.depth, across)) }
+            lay(c, b, shade.newAlpha(slide.depth, across))
+        }
         car?.let { b ->
             if (a > 0f) {
                 carPaint.alpha = (a * 255).roundToInt()
@@ -517,7 +529,10 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             }
         }
         super.dispatchDraw(c)
+        if (openedAt != 0L) { Perf.menuOpened(); AppLog.i("ui", "menu opened in ${android.os.SystemClock.uptimeMillis() - openedAt} ms"); openedAt = 0L }
     }
+    /** Da menyen begynte å åpne seg, til den er tegnet første gang (0 = ingenting å måle). */
+    private var openedAt = 0L
 
     override fun drawChild(c: Canvas, v: View, time: Long): Boolean {
         if (!side && v === crumbs && crumbs.rolled < LID) { lid.alpha = ((1 - crumbs.rolled / LID) * 255).toInt(); c.save(); c.scale(k, k); c.drawRect(0f, 0f, width / k, LID, lid); c.restore() }
@@ -576,8 +591,58 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(visibility)
         if (visibility == VISIBLE) return
-        dropQuestion()
+        dropQuestion(); endTone()
         if (choosing) { stop(); slide.back(); slide.finish(); moved(); rebuild(); settle() }
+    }
+
+    // ---------------------------------------------------------------- fargen bak undersidene (bare mot høyre)
+
+    private val shade = MenuShade<Bitmap>()
+    private var toneIn: ValueAnimator? = null
+    private val lightPaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val lightAt = RectF()
+    private fun lay(c: Canvas, b: Bitmap, a: Float) {
+        if (a <= 0f) return
+        lightPaint.alpha = (a * 255).roundToInt(); lightAt.set(0f, 0f, width.toFloat(), height.toFloat())
+        c.drawBitmap(b, null, lightAt, lightPaint)
+    }
+
+    /** Fargen til kategorien som er åpen. Regnes ut utenfor skjermtråden; siden venter aldri på den. */
+    private fun light(deep: Boolean) {
+        val group = slide.path.firstOrNull() ?: return
+        if (!side || MenuLight.of(group) == null) return
+        if (shade.wanted == group) return
+        endTone()
+        if (!shade.want(group, deep)) return
+        val t0 = android.os.SystemClock.uptimeMillis()
+        Thread({
+            val b = runCatching { MenuLight.picture(group)?.let { Bitmap.createBitmap(it, MenuLight.W, MenuLight.H, Bitmap.Config.ARGB_8888).apply { setHasAlpha(false); prepareToDraw() } } }
+                .logFail("the colour behind the menu").getOrNull() ?: return@Thread
+            val ms = android.os.SystemClock.uptimeMillis() - t0; val memory = Perf.memSummary()
+            // Rett til skjermtråden: View.post kan miste den når menyen åpnes før den er festet til skjermen (en oppdatering som starter CarLink)
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (!shade.came(group, b, isShown && Showroom.moves(context))) return@post
+                AppLog.i("ui", "menu colour ${book.groups[group].name}: ready in ${android.os.SystemClock.uptimeMillis() - t0} ms (drawn in $ms ms, ${b.byteCount / 1024} kB), $memory")
+                if (shade.toning) tone()
+                invalidate()
+            }
+        }, "carlink-menu-colour").start()
+    }
+    private fun tone() {
+        toneIn = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 240
+            interpolator = LinearInterpolator()
+            addUpdateListener { shade.tone(it.animatedValue as Float); this@ShowroomMenu.invalidate() }
+            addListener(object : AnimatorListenerAdapter() { override fun onAnimationEnd(a: Animator) { endTone() } })
+        }
+        toneIn?.start()
+    }
+    /** Toningen er ferdig, eller gjøres ferdig nå. */
+    private fun endTone() {
+        toneIn?.apply { removeAllListeners(); removeAllUpdateListeners(); cancel() }; toneIn = null
+        shade.tone(1f)
+        if (!slide.switching) shade.settled()
+        invalidate()
     }
 
     // ---------------------------------------------------------------- bilen (bildet fra telefonen)
@@ -652,6 +717,9 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         for (l in levels.size - 1 downTo 0) drop(l)
         slide.jump(emptyList())
         carWanted = false; car = null
+        if (shade.now != null) Thread({ Thread.sleep(3000); AppLog.i("ui", "menu closed: ${Perf.memSummary()}") }, "carlink-menu-memory").start()
+        endTone(); shade.clear()
+        if (side) Perf.menuClosed()
         icons.clear(); Showroom.release()
     }
 
@@ -677,6 +745,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             set(v) { if (field != v) { field = v; invalidate() } }
         /** Hvor langt den er kommet til den smale plassen, 0–1. */
         open var passed = 0f
+        /** Navnene flytter seg i forhold til hverandre på vei til den smale plassen: da tegnes de rett på skjermen, ikke som ett ferdig bilde. */
+        open val shifts get() = false
         /** Høyden i linjen øverst, og bredden på kolonnen til venstre. */
         open val tall = 0f
         open val wide = 0f
@@ -769,7 +839,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
     /** Kategoriene eller underkategoriene under hverandre, med ikonet foran. Innholdet begynner i x = [AIR] på flaten. */
     private inner class SideRow(ctx: Context, val subs: List<ShowPage.Sub>, val level: Int, color: Int) : Line(ctx, color) {
         private val top = level == 0
-        private val pitch = if (top) (LOW - UP) / subs.size else min(146f, (LOW - UP) / max(subs.size, 4))
+        private val pitch = min(146f, (LOW - UP) / max(subs.size, 4))
+        private val column = if (top) MenuColumn(subs.size) else null
         private val size = (if (top) 52f else 80f) * min(f, 1.12f)
         private val gap = if (top) 26f else 28f
         override val wide = if (top) NARROW_WIDE else SUB_WIDE
@@ -785,13 +856,29 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         private val talks = texts.any { it != null }
         // Forklaringene er borte når kolonnen er en firedel på vei, og navnene glir ned i midten
         override var passed = 0f
-            set(v) { if (field != v) { field = v; if (talks) invalidate() } }
+            set(v) { if (field != v) { field = v; if (talks || top) invalidate() } }
+        override val shifts get() = top
+        /** Midten av nummer [i], der kolonnen er nå. */
+        private fun middle(i: Float) = column?.middle(i, passed) ?: (UP + (i + 0.5f) * pitch)
 
-        init { atOnce = true; subs.forEachIndexed { i, s -> hot(s.name, 0f, 0f, 1f, 1f) { press(level, i) } }; placeHots() }
-        override fun placeHots() = hots.forEachIndexed { i, h -> move(h, AIR, UP + i * pitch, AIR + if (strip) NARROW_WIDE else wide, UP + (i + 1) * pitch) }
+        init {
+            atOnce = true
+            subs.forEachIndexed { i, s ->
+                val h = hot(s.name, 0f, 0f, 1f, 1f) { press(level, i) }
+                // Kategoriene flytter seg i høyden: plassen rommer begge stedene og veien mellom
+                val a = column?.let { min(it.top(i, 0f), it.top(i, 1f)) } ?: (UP + i * pitch); val b = column?.let { max(it.top(i + 1, 0f), it.top(i + 1, 1f)) } ?: (UP + (i + 1) * pitch)
+                own(h, 0f, a - SPILL, wide + 2 * AIR, b + SPILL) { c -> row(c, i, s) }
+            }
+            placeHots()
+        }
+        override fun placeHots() = hots.forEachIndexed { i, h ->
+            val at = if (strip) 1f else 0f
+            move(h, AIR, column?.top(i, at) ?: (UP + i * pitch), AIR + if (strip) NARROW_WIDE else wide, column?.top(i + 1, at) ?: (UP + (i + 1) * pitch))
+        }
 
-        override fun paint(c: Canvas) = subs.forEachIndexed { i, s ->
-            val h = hots[i].eased; val g = min(h, 1f); val col = colorOf(i); val y = UP + (i + 0.5f) * pitch; val sel = i == chosen
+        override fun paint(c: Canvas) = Unit
+        private fun row(c: Canvas, i: Int, s: ShowPage.Sub) {
+            val h = hots[i].eased; val g = min(h, 1f); val col = colorOf(i); val y = middle(i.toFloat()); val sel = i == chosen
             if (!top && !quiet) Showroom.spot(c, AIR + 4f + size / 2 + 18f, y + size * 0.42f + 13f, size / 2 + 18f, 13f, col, 0.6f)
             if (h > 0f) Showroom.spot(c, AIR + 22f + size / 2, y, size * 0.8f, size * 0.8f, col, 0.35f * g)
             c.save(); val big = 1 + 0.15f * h; c.scale(big, big, AIR + 22f, y)
@@ -809,7 +896,7 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
 
         override fun colorOf(i: Int) = if (top) Showroom.groupColors[i] else color
         override fun streak(c: Canvas, at: Float, col: Int, a: Float) =
-            streak(c, AIR + 192f, UP + (at + 0.5f) * pitch + (if (top) 26f else 41f) * max(1f, f * 0.92f) + 11f, 186f, 134f, col, a)
+            streak(c, AIR + 192f, middle(at) + (if (top) 26f else 41f) * max(1f, f * 0.92f) + 11f, 186f, 134f, col, a)
     }
 
     /** Innstillingene på siden som åpner valg, med det som er valgt under navnet. Man kan gå rett fra den ene til den andre. */
@@ -828,7 +915,11 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
         private val tint = ColorUtils.blendARGB(Showroom.WHITE, color, 0.55f)
         override val wide = NARROW_WIDE
 
-        init { atOnce = true; quiet = true; set.forEach { o -> hot(o.card.title, 0f, 0f, 1f, 1f) { go(l.at, o.key, o.card to o.kind) } }; placeHots() }
+        init {
+            atOnce = true; quiet = true
+            set.forEachIndexed { i, o -> own(hot(o.card.title, 0f, 0f, 1f, 1f) { go(l.at, o.key, o.card to o.kind) }, 0f, UP + i * pitch - SPILL, wide + 2 * AIR, UP + (i + 1) * pitch + SPILL) { c -> row(c, i, o) } }
+            placeHots()
+        }
         override fun placeHots() = hots.forEachIndexed { i, h -> move(h, AIR, UP + i * pitch, AIR + wide, UP + (i + 1) * pitch) }
         override fun live(on: Boolean) = hots.forEachIndexed { i, h -> h.visibility = if (on && !set[i].gone) VISIBLE else GONE }
         override fun place(key: Int) = set.indexOfFirst { it.key == key }.coerceAtLeast(0)
@@ -843,7 +934,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
             live(strip); invalidate()
         }
 
-        override fun paint(c: Canvas) = set.forEachIndexed { i, o ->
+        override fun paint(c: Canvas) = Unit
+        private fun row(c: Canvas, i: Int, o: One) {
             val h = hots[i].eased; val y = UP + (i + 0.5f) * pitch; val sel = o.key == chosen; val x = AIR + 32f
             val t = o.name; val line = word.textSize * 1.2f; val at = y - (t.height + line) / 2
             c.save(); val grow = 1 + 0.06f * h; c.scale(grow, grow, x, at + t.height / 2f)
@@ -895,7 +987,8 @@ class ShowroomMenu(ctx: Context, private val book: Book, private val side: Boole
                     val x = put(c, h1, "Settings", x0, y + 1f, Showroom.WHITE, a) + if (side) 14f else 20f
                     // Telefonen helt til høyre, like langt fra kanten som overskriften er til venstre (eier, 26. desember 2026)
                     val right = Showroom.W - 36f + (x0 - 36f)
-                    val t = TextUtils.ellipsize(status, small, right - x, TextUtils.TruncateAt.END).toString()
+                    // Mot høyre står den første kategorien i samme høyde: dit når teksten aldri
+                    val t = TextUtils.ellipsize(status, small, right - if (side) max(x, AT0 + NARROW_WIDE + step) else x, TextUtils.TruncateAt.END).toString()
                     put(c, small, t, right - small.measureText(t), y, Showroom.SUB, a)
                     continue
                 }
