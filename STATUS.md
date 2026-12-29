@@ -17,7 +17,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 2. **Musa i innstillingene (2.80):** gå over valgene på et par sider. Les «menu standing still» i loggen.
 3. Samtale mens tastaturet er oppe, hvis noen kan ringe.
 4. Hakkene i joysticken (2.81, bare lytte): ett halvt minutt over valgene i Lexus-menyen under opptak.
-5. SIM/4G og ZLink, bare hvis det er tid: undersøkes på skjermen.
+5. Temperaturen i app-veksleren («System»): les av etter noen minutter og etter ca. en halvtime (2.84).
+6. SIM/4G og ZLink, bare hvis det er tid: undersøkes på skjermen.
 
 ## Deretter
 SIM/4G og ZLink (undersøkes på skjermen), gå gjennom de 29 grenene som ikke er flettet (45 flettede slettet 29. des. på eierens ja, liste i `bilokt-resultat/slettede-grener-20261229.txt`; spør før flere slettes). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0). Til slutt FINAL (3.1) når eieren sier det; instruksen er klar i `FINAL.md`.
