@@ -117,6 +117,7 @@ Gå gjennom **hver** rad i `PLAN.md` som ikke er ferdig, og si for hver: fortsat
 - fire feil i telefonappen (PLAN 2.63, «rettes ikke her, tas opp i FINAL») · paringskoden (2.5) · åtte lint-feil i `core` alene, og advarslene (2.9)
 - resten av feil uten spor (2.3) · oppdeling av `LinkService` (2.4) og `JoyMouseService` (1.7) · minnet (3.3) · «Send log» (2.77)
 - «No buttons known» (2.46) · bilbildet i menyen sendes på samme måte som fargen gjorde (2.80)
+- musikkstarten (2.83): 1–2 s kan trolig spares i hver start, forslag og målinger er klare · trege Wi-Fi-tilkoblinger på 3–4 s mot vanlig 2 (29. des.) · noen omstarter av CarLink tar 6–9 s mot vanlig 2–3
 
 ## 6. Beste praksis – målestokken for all kode
 Hver fil leses mot denne listen. Avvik er et funn når det gir en ulempe som kan navngis, ikke fordi en regel sier noe annet.
