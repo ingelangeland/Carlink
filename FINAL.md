@@ -19,6 +19,10 @@ optimalisering, bedre stabilitet, robusthet og Ingen feil i kode!» Alt testes s
 
 **Den finner, måler og beviser. Den retter ingenting.**
 
+**Øverste regel for begge chattene og alle rettinger** (eier 29. des.): «ingen forslag til endringer skal knekke funksjoner som vi har komt fram til».
+- Hvert forslag sier hvilke funksjoner det kan påvirke, og hvordan det bevises at de virker som før. Kan det ikke bevises, blir forslaget ikke gjennomført.
+- Beste praksis, opprydding og optimalisering er aldri god nok grunn til at en funksjon forsvinner, blir dårligere eller oppfører seg annerledes. Bare eieren kan si ja til det.
+
 ## 2. Grenser
 **Aldri:**
 - Endre kode, tester, skript, `PLAN.md` eller andre filer i repoet. Ingen commit, push, gren, sletting eller utgivelse.
