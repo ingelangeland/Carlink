@@ -4,7 +4,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 **Sist oppdatert:** 29. des. 2026.
 
 ## Ute hos eieren
-- **Utgitt 29. des.: 3.18.0** (1acafa9, versjonskode 451, kjøring 52554519025): farge i innstillingene, rent GPS-bytte, kameraet holder seg borte i D, kartretningen etter R, jevnere mus i menyen. Filene er kontrollert: samme signatur (530e00b3…), tillatelser som 3.17.0. Simuleringene på samme kode var grønne på grenen (52411177459); de på `main` går. **Eieren sa ja uten å ha prøvd de tre siste rettingene i bilen.**
+- **Utgitt 29. des.: 3.18.0** (1acafa9, versjonskode 451, kjøring 52554519025): farge i innstillingene, rent GPS-bytte, kameraet holder seg borte i D, kartretningen etter R, jevnere mus i menyen. Filene er kontrollert: samme signatur (530e00b3…), tillatelser som 3.17.0. Simuleringene på samme kode var grønne på grenen (52411177459); på `main` også alle åtte (musetesten kjørt om igjen: emulatoren hang før CarLink var installert). **Eieren sa ja uten å ha prøvd de tre siste rettingene i bilen.**
 - **På skjermen:** `3.18.0-beta-farger` til eieren oppdaterer. **På telefonen:** sist kjent `3.13.0-beta-samlet2`. «Music drop ratio»: eieren velger selv, ikke mas.
 - **Se etter i neste kjørelogg:** «SAFETY» og «direction to the map» (2.79, 2.70), «menu standing still» (2.80), «never reported» (2.65), «never sent the press» (2.55), «no buttons known» (2.46).
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.17.0-publisert.apk` og `CarLink-Sender-3.17.0-publisert.apk` (lavere versjonskode: spør eieren først).
