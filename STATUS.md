@@ -10,7 +10,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.17.0-publisert.apk` og `CarLink-Sender-3.17.0-publisert.apk` (lavere versjonskode: spør eieren først).
 
 ## Neste
-- **3.19.0:** farten på prosessoren i «System»-ruten (2.84) og blinket i innstillingene (2.85), bygget og lest, testversjon `CarLink-beta-fart.apk` klar, full test av `bil-3190` går på GitHub (31. des.). Prøves i samme bil-økt som rettingene i 3.18.0. Ellers bestemmer eieren: SIM/4G og ZLink, «Send log» (2.77), eller FINAL.
+- **3.19.0:** farten på prosessoren i «System»-ruten (2.84) og blinket i innstillingene (2.85), bygget og lest, testversjon `CarLink-beta-fart.apk` klar, full test av `bil-3190` (5d4bb3b, kjøring 53011693546) grønn i alle 8 simuleringene 31. des.; venter på bil-økt og eierens ja. Prøves i samme bil-økt som rettingene i 3.18.0. Ellers bestemmer eieren: SIM/4G og ZLink, «Send log» (2.77), eller FINAL.
 
 ## Neste bil-økt (samles, ingen hast)
 1. **Kameraet og retningen (2.79, 2.70):** to rygginger med sving, R → D og litt kjøring fremover, med kartsiden framme. Kameraet skal ikke komme igjen, ingen Lexus-meny, kartet riktig etter ca. 1 s.
