@@ -10,14 +10,14 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.17.0-publisert.apk` og `CarLink-Sender-3.17.0-publisert.apk` (lavere versjonskode: spør eieren først).
 
 ## Neste
-- **3.19.0:** farten på prosessoren i «System»-ruten (2.84) og blinket i innstillingene (2.85), `showroom-1-meny` bygger på `bil-fart`. Prøves i samme bil-økt som rettingene i 3.18.0. Ellers bestemmer eieren: SIM/4G og ZLink, «Send log» (2.77), eller FINAL.
+- **3.19.0:** farten på prosessoren i «System»-ruten (2.84) og blinket i innstillingene (2.85), bygget og lest, testversjon `CarLink-beta-fart.apk` klar, full test av `bil-3190` går på GitHub (31. des.). Prøves i samme bil-økt som rettingene i 3.18.0. Ellers bestemmer eieren: SIM/4G og ZLink, «Send log» (2.77), eller FINAL.
 
 ## Neste bil-økt (samles, ingen hast)
 1. **Kameraet og retningen (2.79, 2.70):** to rygginger med sving, R → D og litt kjøring fremover, med kartsiden framme. Kameraet skal ikke komme igjen, ingen Lexus-meny, kartet riktig etter ca. 1 s.
 2. **Musa i innstillingene (2.80):** gå over valgene på et par sider. Les «menu standing still» i loggen.
 3. Samtale mens tastaturet er oppe, hvis noen kan ringe.
 4. Hakkene i joysticken (2.81, bare lytte): ett halvt minutt over valgene i Lexus-menyen under opptak.
-5. Temperaturen i app-veksleren («System»): les av etter noen minutter og etter ca. en halvtime (2.84).
+5. App-veksleren («System»): temperatur og «Speed» etter noen minutter og etter ca. en halvtime (2.84). Check for updates i innstillingene: raden skal ikke blinke (2.85).
 6. SIM/4G og ZLink, bare hvis det er tid: undersøkes på skjermen.
 
 ## Deretter
