@@ -357,7 +357,9 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
 
     init { setWillNotDraw(false) }
 
-    class Hot(ctx: Context, val pane: HotPane, val name: String) : View(ctx), Hover.Target {
+    class Hot(ctx: Context, val pane: HotPane, name: String) : View(ctx), Hover.Target {
+        var name = name
+            internal set
         /** Plassen på tegningen, regnet fra hjørnet av flaten. */
         val box = RectF()
         /** Hvor langt den har vokst, 0–1. */
@@ -390,9 +392,19 @@ abstract class HotPane(ctx: Context) : ViewGroup(ctx) {
         hots += h; addView(h)
     }
 
-    fun clearHots() {
+    /** Den samme knappen med nytt innhold, etter [clearHots]: musa, veksten og et trykk som er i gang, merker ingenting. Trykket gjør det nye. */
+    protected fun keep(h: Hot, name: String, l: Float, t: Float, r: Float, b: Float, click: () -> Unit): Hot {
+        h.name = name; h.contentDescription = name; h.box.set(l, t, r, b)
+        h.setOnClickListener { click() }
+        h.visibility = VISIBLE
+        hots += h
+        return h
+    }
+
+    /** [stay] blir stående på flaten, og skal ha nytt innhold ([keep]). */
+    fun clearHots(stay: Collection<Hot> = emptyList()) {
         kept = hots.map { Triple(it.name, RectF(it.box), it.grown) }
-        hots.forEach { removeView(it) }
+        hots.forEach { if (it !in stay) removeView(it) }
         hots.clear(); requestLayout()
     }
     fun move(h: Hot, l: Float, t: Float, r: Float, b: Float) { h.box.set(l, t, r, b); requestLayout() }

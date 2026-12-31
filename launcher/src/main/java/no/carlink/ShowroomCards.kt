@@ -55,6 +55,9 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         var less: Hot? = null; var more: Hot? = null
         val minus = RectF(); val plus = RectF(); val track = RectF()
         var bar: SeekBar? = null
+        /** Den samme raden før siden ble hentet på nytt. */
+        var old: Card? = null
+        val hots get() = listOfNotNull(hot, less, more)
         private val titlePaint = Showroom.text(30f * f, Showroom.alpha(Showroom.WHITE, dim))
         private val textPaint = Showroom.text(19.5f * f, Showroom.alpha(Showroom.SUB, dim), Showroom.plain)
 
@@ -73,8 +76,12 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
     }
 
     /** Det som synes av én rad. */
-    private inner class Face(val d: Card) : View(context) {
-        val box = RectF(d.x - ROUND, d.y - ROUND, d.x + d.w + ROUND, d.y + d.h + ROUND)
+    private inner class Face(d: Card) : View(context) {
+        var d = d
+            set(v) { field = v; around(); invalidate() }
+        val box = RectF()
+        private fun around() = box.set(d.x - ROUND, d.y - ROUND, d.x + d.w + ROUND, d.y + d.h + ROUND)
+        init { around() }
         init { importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
         /** Bryteren og glideren har noe oppå noe annet, og må tones som ett bilde. Tekst kan tones som den er. */
         override fun hasOverlappingRendering() = d.c.kind is ShowPage.Switch || d.c.kind is ShowPage.Slide
@@ -88,9 +95,16 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
     private val arrow = Showroom.text(46f * f, color)
     private val chipH = 78f * max(1f, f)
 
+    /**
+     * Er [b] den samme raden som [a]? Samme plass i listen og samme slag, og enten samme navn, eller den eneste som har fått et nytt
+     * («Update to version …» blir til «Installing …»).
+     */
+    private fun same(a: Card, b: Card, renamed: Boolean) =
+        a.x == b.x && a.w == b.w && a.c.off == b.c.off && a.c.kind.javaClass == b.c.kind.javaClass && (a.c.title == b.c.title || renamed)
+
+    /** Rader som er de samme som før, blir stående og får bare nytt innhold: ellers blinket lyset og størrelsen på den musa står på. */
     fun set(list: List<ShowPage.Card>) {
-        clearHots()
-        cards.forEach { c -> c.bar?.let { removeView(it) }; removeView(c.face) }
+        val before = cards
         val rows = ArrayList<List<Card>>(); var i = 0
         while (i < list.size) {
             if (list[i].kind is ShowPage.Note) { rows += listOf(Card(list[i], 36f, wide)); i++; continue }
@@ -98,9 +112,17 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
             rows += listOfNotNull(Card(list[i], 36f, col), b?.let { Card(it, 36f + col + GAP_X, col) })
             i += if (b == null) 1 else 2
         }
+        val now = rows.flatten()
+        val renamed = before.size == now.size && now.indices.count { before[it].c.title != now[it].c.title } == 1
+        now.forEachIndexed { n, c -> c.old = before.getOrNull(n)?.takeIf { same(it, c, renamed) } }
+        val stay = now.mapNotNull { it.old }
+        clearHots(stay.flatMap { it.hots })
+        for (c in before) if (c !in stay) { c.bar?.let { removeView(it) }; removeView(c.face) }
         val plan = MenuList.place(rows.map { r -> r.map { item(it) } }, top, Showroom.H)
-        rows.forEachIndexed { n, r -> r.forEachIndexed { m, c -> put(c, plan.y[n], plan.tall[n][m]); c.line = c.y + c.h + MenuList.line((plan.y.getOrNull(n + 1) ?: Float.MAX_VALUE) - c.y - c.h); c.face = Face(c).also { addView(it) } } }
-        cards = rows.flatten(); tall = plan.end
+        rows.forEachIndexed { n, r -> r.forEachIndexed { m, c -> put(c, plan.y[n], plan.tall[n][m]); c.line = c.y + c.h + MenuList.line((plan.y.getOrNull(n + 1) ?: Float.MAX_VALUE) - c.y - c.h); c.face = c.old?.face?.also { it.d = c } ?: Face(c).also { addView(it) }; c.old = null } }
+        // Samme rekkefølge på flaten som når alt er nytt
+        if (stay.isNotEmpty() && (stay.size < now.size || stay.size < before.size)) for (c in now) { c.hots.forEach { it.bringToFront() }; c.bar?.bringToFront(); c.face?.bringToFront() }
+        cards = now; tall = plan.end
         clear()
         requestLayout(); invalidate()
     }
@@ -132,12 +154,15 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
         }
     }
 
+    private fun button(old: Hot?, name: String, l: Float, t: Float, r: Float, b: Float, click: () -> Unit) =
+        if (old != null) keep(old, name, l, t, r, b, click) else hot(name, l, t, r, b, click = click)
+
     private fun put(d: Card, y: Float, h: Float) = d.run {
         this.y = y; this.h = h; textY = item(d).textAt(h)
         when (val k = c.kind) {
             is ShowPage.Note -> Unit
             is ShowPage.Switch, is ShowPage.Go, is ShowPage.Choice -> {
-                if (!c.off) hot = hot(c.title, x, y, x + w, y + h) {
+                if (!c.off) hot = button(old?.hot, c.title, x, y, x + w, y + h) {
                     when {
                         k is ShowPage.Switch -> k.flip()
                         k is ShowPage.Go -> k.run()
@@ -156,11 +181,14 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
                 track.set(minus.right + 26f, t, plus.left - 26f, t + chipH)
                 if (!c.off) {
                     val grow = max(0f, 48f * dpPoint - chipH) / 2
-                    less = hot("${c.title}: less", minus.left, t - grow, minus.right, t + chipH + grow) { step(this, -k.step) }
-                    more = hot("${c.title}: more", plus.left, t - grow, plus.right, t + chipH + grow) { step(this, k.step) }
-                    bar = SeekBar(context).apply {
+                    less = button(old?.less, "${c.title}: less", minus.left, t - grow, minus.right, t + chipH + grow) { step(this, -k.step) }
+                    more = button(old?.more, "${c.title}: more", plus.left, t - grow, plus.right, t + chipH + grow) { step(this, k.step) }
+                    bar = (old?.bar ?: SeekBar(context).apply {
                         // Bare fingeren: selve glideren tegnes av flaten
                         progressDrawable = ColorDrawable(0); thumb = null; background = null; setPadding(0, 0, 0, 0)
+                        this@ShowroomCards.addView(this)
+                    }).apply {
+                        setOnSeekBarChangeListener(null)          // den gamle skal ikke få de nye verdiene
                         max = k.max / k.step; progress = k.value / k.step; contentDescription = c.title
                         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                             override fun onStartTrackingTouch(s: SeekBar) {}
@@ -170,7 +198,6 @@ class ShowroomCards(ctx: Context, private val color: Int, private val f: Float, 
                                 k.value = p * k.step; k.set(k.value); face?.invalidate()
                             }
                         })
-                        this@ShowroomCards.addView(this)
                     }
                 }
             }
