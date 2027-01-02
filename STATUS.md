@@ -10,7 +10,8 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.18.0-publisert.apk` og `CarLink-Sender-3.18.0-publisert.apk` (lavere versjonskode: spør eieren først).
 
 ## Neste
-- **Ny layout på hjemmeskjermen som valg (2.88):** `nytt-utseende` tegnet forslag A og B, men ble stoppet 2. jan. før den var ferdig. Ikke startet igjen uten eierens ord. Ellers bestemmer eieren: SIM/4G og ZLink, «Send log» (2.77), eller FINAL.
+- **FINAL er startet 2. jan.** (3.1) på 3.19.0 (`3adeed9`), i egen ny chat: fase 0, forberede. Koordinatoren gir START for hver fase. **Frys:** ingen nye funksjoner så lenge den varer.
+- **Ny layout på hjemmeskjermen (2.88)** venter: tegningen ble stoppet 2. jan. før den var ferdig.
 
 ## Neste bil-økt (samles, ingen hast)
 1. **Kameraet og retningen (2.79, 2.70):** to rygginger med sving, R → D og litt kjøring fremover, med kartsiden framme. Kameraet skal ikke komme igjen, ingen Lexus-meny, kartet riktig etter ca. 1 s.
@@ -21,7 +22,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 6. SIM/4G og ZLink, bare hvis det er tid: undersøkes på skjermen.
 
 ## Deretter
-SIM/4G og ZLink (undersøkes på skjermen), gå gjennom de 29 grenene som ikke er flettet (45 flettede slettet 29. des. på eierens ja, liste i `bilokt-resultat/slettede-grener-20261229.txt`; spør før flere slettes). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0). Til slutt FINAL (3.1) når eieren sier det; instruksen er klar i `FINAL.md` og overleveringen i `FINAL-OVERLEVERING.md`.
+SIM/4G og ZLink (undersøkes på skjermen), gå gjennom de 29 grenene som ikke er flettet (45 flettede slettet 29. des. på eierens ja, liste i `bilokt-resultat/slettede-grener-20261229.txt`; spør før flere slettes). Nøkkelrotasjonen er ferdig (trinn 2 gjort 9. des., kontrollert i 3.16.0).
 På vent: fartsskiltet (2.12), talestyring, HP-maskinen. Droppet: AHD-kamera, telefonens tastatur på skjermen (2.59). 2.71 Google Maps ved rutestart («maps er ok slik det er», 28. des.).
 
 ## Venter på eieren

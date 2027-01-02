@@ -157,11 +157,8 @@ Hver av disse har kostet tid eller tillit. Se etter det samme mønsteret i koden
 - **Under tegning:** en annen layout på hjemmeskjermen som valg (2.88). Ikke valgt og ikke bygget.
 - **Til FINAL:** alt i `FINAL.md` punkt 5 H, og 2.87.
 
-**Må være avklart før START for fase 1** (koordinatoren ordner det med eieren):
-1. Hvilken versjon og commit som fryses. Ingen nye funksjoner etter det.
-2. Om 2.88 skal bygges før FINAL, eller vente til etterpå.
-3. Om bil-listen skal tas før FINAL, eller inngå i den samlede bil-økten i fase 6.
-4. Tallene i `FINAL.md` oppdateres til den frosne versjonen.
+**Avklart 2. jan.:** versjonen er fryst på 3.19.0 (`3adeed9`). Ingen nye funksjoner bygges så lenge gjennomgangen varer. Den nye hjemmeskjermen (2.88) bygges derfor ikke nå.
+Bil-listen i `STATUS.md` tas inn i den samlede bil-økten i fase 6, hvis eieren ikke går i bilen før.
 
 ## 11. Din første melding
 Høyst en halv side til koordinatoren: hva du har lest, hvordan du har tenkt å gå fram i fase 0 og 1, og det som er uklart. Så venter du på START.

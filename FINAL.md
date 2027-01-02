@@ -5,6 +5,8 @@ Skrevet av koordinatoren 29. des. 2026 på eierens bestilling: «ja vi skal vær
 **Beste praksis i punkt 6 gjelder begge, og all kode i alle deler.**
 Den gjelder sammen med `CLAUDE.md`. Er de uenige, gjelder `CLAUDE.md`, og chatten sier fra. **Uten START fra koordinatoren gjør chatten ingenting.**
 
+**Versjonen som kontrolleres (fryst 2. jan. 2027): 3.19.0, commit `3adeed9`, versjonskode 453.** FINAL startet samme dag på eierens ord.
+
 ## 1. Oppdraget
 **Målet, med eierens ord:** «alle endringer ska ha en fordel over eksisterende i hennhold til beste kjendte praksis i app og programerings miljøet: ytelse
 optimalisering, bedre stabilitet, robusthet og Ingen feil i kode!» Alt testes samlet her, også det som ikke er endret, og det gjelder «allt til slutt i slutt sjekken».
@@ -49,7 +51,7 @@ imens, oppgir koordinatoren hvilke filer som er endret, og bare de leses på nyt
 4. Meld fra til koordinatoren om planen og det som er uklart, og vent på START for fase 1.
 
 ## 4. Hvor grundig
-- **Alt skal leses:** `core`, `launcher`, `sender` og `diagnose` (39 000 linjer 29. des. 2026), testene, manifester og ressurser, byggefilene, GitHub-jobbene og skriptene
+- **Alt skal leses:** `core`, `launcher`, `sender` og `diagnose` (39 000 linjer kode og 8 000 linjer tester i 357 Kotlin-filer, 3.19.0), testene, manifester og ressurser, byggefilene, GitHub-jobbene og skriptene
   i `tools/`. En fil er først «lest» når hele er lest, ikke søkt i. Telefonappen og Diagnose leses like grundig som bilskjermen (PLAN 3.2).
 - **Det viktigste leses to ganger,** andre gang med utgangspunkt i det som kan gå galt, ikke i filen: ryggekamera og girsignal · oppstart, av og på · samtaler ·
   mus og knapper · musikk og lyd · Wi-Fi og koblingen til telefonen · oppdatering og signatur · lys og skjerm av.
