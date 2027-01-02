@@ -39,7 +39,7 @@ Egne måleskript og prøver legges der. Ett bygg om gangen: samme byggelås som 
 imens, oppgir koordinatoren hvilke filer som er endret, og bare de leses på nytt.
 
 ## 3. Før den begynner
-1. Les i denne rekkefølgen: `CLAUDE.md`, `STATUS.md`, `PLAN.md`, `TESTING.md`, `REVIEW-3.0.md` (forrige gjennomgang), `OPTIMIZED.md`, `HANDOVER.md`, `UTSEENDE-SHOWROOM.md`.
+1. Les i denne rekkefølgen: `CLAUDE.md`, `STATUS.md`, `FINAL-OVERLEVERING.md` (arbeidsmåte, tone, det som er avgjort), denne filen, `PLAN.md`, `TESTING.md`, `REVIEW-3.0.md` (forrige gjennomgang), `OPTIMIZED.md`, `HANDOVER.md`, `UTSEENDE-SHOWROOM.md`.
 2. Lag arbeidsmappen `bilokt-resultat/final/` (holdes utenfor git) med:
    - `FILER.md` – alle filer, med felt for lest, andre gjennomlesning og funn
    - `FUNKSJONER.md` – alle funksjoner, fra menyene, `PLAN.md` og koden, med hvordan hver er testet
