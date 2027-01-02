@@ -14,13 +14,15 @@ import android.widget.TextView
 
 /**
  * Liten rute med systemressurser (samme som i CarLinks app-veksler): prosessor med kurve,
- * minne, temperatur, lagring og bilens batterispenning. Måler bare mens den vises.
+ * minne, temperatur, fart, lagring og bilens batterispenning. Måler bare mens den vises.
  */
 class ResourcesView(ctx: Context) : LinearLayout(ctx) {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var proc: Process? = null
     private val cpuTv = value(); private val memTv = value(); private val tempTv = value()
-    private val diskTv = value(); private val voltTv = value()
+    private val diskTv = value(); private val voltTv = value(); private val speedTv = value()
+    private val speedRow: View
+    private var speedKnown = false
     private val graph = Graph(ctx)
     private var lastIdle = -1L; private var lastTotal = -1L
 
@@ -31,23 +33,27 @@ class ResourcesView(ctx: Context) : LinearLayout(ctx) {
         add(ctx.label("System", 18f, C.TEXT, true))
         row("Processor", cpuTv)
         add(graph, h = 46.dp, top = 4.dp)
-        row("Memory", memTv); row("Temperature", tempTv); row("Storage", diskTv); row("Car battery", voltTv)
+        row("Memory", memTv); row("Temperature", tempTv); speedRow = row("Speed", speedTv); row("Storage", diskTv); row("Car battery", voltTv)
     }
 
     private fun value() = context.label("–", 15f, C.TEXT, true)
-    private fun row(name: String, v: TextView) {
+    private fun row(name: String, v: TextView): View {
         val r = context.hrow()
         r.add(context.label(name, 15f, C.DIM), 0, LayoutParams.WRAP_CONTENT, 1f)
         r.add(v, LayoutParams.WRAP_CONTENT)
         add(r, top = 12.dp)
+        return r
     }
 
     fun start() {
         if (proc != null) return
         lastIdle = -1; graph.clear(); disk()
+        // Raden står der fra start når farten finnes, så ruten ikke vokser etter et sekund
+        if (!speedKnown) speedRow.visibility = if (java.io.File(CpuSpeed.FILE).exists()) VISIBLE else GONE
         val block = ArrayList<String>()
         proc = Sh.stream("i=0; while true; do echo CPU; head -1 /proc/stat; echo MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; " +
             "echo TEMP; for z in /sys/class/thermal/thermal_zone*; do echo \"$(cat \$z/type 2>/dev/null) $(cat \$z/temp 2>/dev/null)\"; done; " +
+            "echo SPEED; ${CpuSpeed.COMMAND}; " +
             "if [ \$((i % 10)) -eq 0 ]; then echo VOLT; logcat -d -t 2000 -s SpdService-HandlerManager:I 2>/dev/null | grep -o 'voltage=[0-9]*' | tail -1; fi; " +
             "echo END; i=\$((i+1)); sleep 1; done") { l ->
             if (l == "END") { val b = ArrayList(block); block.clear(); main.post { parse(b) } } else block.add(l)
@@ -66,9 +72,9 @@ class ResourcesView(ctx: Context) : LinearLayout(ctx) {
     private fun parse(lines: List<String>) {
         if (proc == null) return
         var sec = ""; var memTotal = 0L; var memAvail = 0L
-        val temps = ArrayList<Pair<String, Double>>()
+        val temps = ArrayList<Pair<String, Double>>(); val speed = ArrayList<String>()
         for (l in lines) {
-            if (l in setOf("CPU", "MEM", "TEMP", "VOLT")) { sec = l; continue }
+            if (l in setOf("CPU", "MEM", "TEMP", "SPEED", "VOLT")) { sec = l; continue }
             when (sec) {
                 "CPU" -> if (l.startsWith("cpu ")) {
                     val n = l.trim().split(Regex("\\s+")).drop(1).mapNotNull { it.toLongOrNull() }
@@ -84,6 +90,7 @@ class ResourcesView(ctx: Context) : LinearLayout(ctx) {
                 "MEM" -> { val kb = l.split(Regex("\\s+")).getOrNull(1)?.toLongOrNull() ?: 0; if (l.startsWith("MemTotal")) memTotal = kb else memAvail = kb }
                 "TEMP" -> { val i = l.lastIndexOf(' '); val raw = l.substring(i + 1).toDoubleOrNull()
                     if (i > 0 && raw != null) { val c = if (raw > 1000) raw / 1000 else raw; if (c in 5.0..130.0) temps += l.substring(0, i).lowercase() to c } }
+                "SPEED" -> speed += l
                 "VOLT" -> l.substringAfter("voltage=").trim().toIntOrNull()?.takeIf { it in 50..200 }?.let { v ->
                     voltTv.text = String.format(java.util.Locale("nb", "NO"), "%.1f V", v / 10f)
                     voltTv.setTextColor(when { v < 118 || v > 150 -> C.BAD; v < 122 -> C.WARN; else -> C.TEXT })
@@ -96,6 +103,10 @@ class ResourcesView(ctx: Context) : LinearLayout(ctx) {
         }
         val t = temps.filter { (n, _) -> "cpu" in n || "tsens" in n || "apc" in n }.maxOfOrNull { it.second } ?: temps.maxOfOrNull { it.second }
         if (t != null) { tempTv.text = "${t.toInt()} °C"; tempTv.setTextColor(when { t >= 85 -> C.BAD; t >= 70 -> C.WARN; else -> C.TEXT }) }
+        val s = CpuSpeed.of(speed)
+        if (s != null) speedKnown = true
+        speedRow.visibility = if (speedKnown) VISIBLE else GONE
+        speedTv.text = s?.text() ?: "–"; speedTv.setTextColor(if (s?.limited == true) C.WARN else C.TEXT)
     }
 
     private class Graph(ctx: Context) : View(ctx) {

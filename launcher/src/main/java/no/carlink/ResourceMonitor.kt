@@ -8,13 +8,14 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.StatFs
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Systemressurser i app-veksleren: prosessor (med kurve), minne, temperatur, lagring og bilens
+ * Systemressurser i app-veksleren: prosessor (med kurve), minne, temperatur, fart, lagring og bilens
  * batterispenning. Måles BARE mens app-veksleren er åpen (én root-prosess som leser hvert sekund),
  * og stoppes når den lukkes – ingenting går i bakgrunnen.
  */
@@ -27,7 +28,10 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
     private val main = Handler(Looper.getMainLooper())
     private val running = OneRun()
     private val cpuTv = value(); private val memTv = value(); private val tempTv = value()
-    private val diskTv = value(); private val voltTv = value()
+    private val diskTv = value(); private val voltTv = value(); private val speedTv = value()
+    private val speedRow: View
+    private var speedKnown = false
+    private var seen: SystemSeen? = null
     private val graph = Graph(ctx)
     private var lastIdle = -1L; private var lastTotal = -1L
 
@@ -40,23 +44,29 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
         addView(graph, LayoutParams(LayoutParams.MATCH_PARENT, 46.dp).apply { topMargin = 4.dp })
         row("Memory", memTv)
         row("Temperature", tempTv)
+        speedRow = row("Speed", speedTv)
         row("Storage", diskTv)
         row("Car battery", voltTv)
     }
 
     private fun value() = context.label("–", 15f, 0xFFFFFFFF.toInt(), true).apply { gravity = Gravity.END }
 
-    private fun row(name: String, v: TextView) {
-        addView(LinearLayout(context).apply {
+    private fun row(name: String, v: TextView): View {
+        val r = LinearLayout(context).apply {
             orientation = HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(context.label(name, 14f, 0xCCFFFFFF.toInt()), LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
             addView(v, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        }, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 14.dp })
+        }
+        addView(r, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = 14.dp })
+        return r
     }
 
     fun start() {
         val me = running.begin() ?: return
         lastIdle = -1; graph.clear()
+        seen = SystemSeen(SystemClock.elapsedRealtime())
+        // Raden står der fra start når farten finnes, så ruten ikke vokser etter et sekund
+        if (!speedKnown) speedRow.visibility = if (java.io.File(CpuSpeed.FILE).exists()) VISIBLE else GONE
         updateLocal()
         Thread({
             runCatching {
@@ -66,6 +76,7 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
                     "echo CPU; head -1 /proc/stat; " +
                     "echo MEM; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; " +
                     "echo TEMP; for z in /sys/class/thermal/thermal_zone*; do echo \"$(cat \$z/type 2>/dev/null) $(cat \$z/temp 2>/dev/null)\"; done; " +
+                    "echo SPEED; ${CpuSpeed.COMMAND}; " +
                     // Prosesslista er tung (~0,4 s prosessor hver gang, tidslinjen 20. desember): lavest prioritet, så skjermen går foran (3.3.2),
                     // og bare hver 10. runde (PLAN 2.6)
                     "if [ \$((i % 10)) -eq 0 ]; then echo PS; nice -n 19 ps -A -o RSS,NAME 2>/dev/null; fi; " +
@@ -81,7 +92,18 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
         }, "carlink-resources").apply { isDaemon = true; start() }
     }
 
-    fun stop() = running.stop()
+    fun stop() {
+        running.stop()
+        seen?.line(SystemClock.elapsedRealtime())?.let { AppLog.i("perf", it) }
+        seen = null
+    }
+
+    private fun showSpeed(s: CpuSpeed?) {
+        if (s != null) { speedKnown = true; seen?.speed(s) }
+        speedRow.visibility = if (speedKnown) VISIBLE else GONE
+        speedTv.text = s?.text() ?: "–"
+        speedTv.setTextColor(if (s?.limited == true) 0xFFFFC83D.toInt() else 0xFFFFFFFF.toInt())
+    }
 
     private fun updateLocal() {
         runCatching {
@@ -101,9 +123,9 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
         var section = ""
         var memTotal = 0L; var memAvail = 0L
         val temps = ArrayList<Pair<String, Double>>()
-        val apps = HashMap<String, Int>()
+        val apps = HashMap<String, Int>(); val speed = ArrayList<String>()
         for (l in lines) {
-            when (l) { "CPU", "MEM", "TEMP", "PS" -> { section = l; continue } }
+            when (l) { "CPU", "MEM", "TEMP", "SPEED", "PS" -> { section = l; continue } }
             when (section) {
                 "CPU" -> if (l.startsWith("cpu ")) {
                     val n = l.trim().split(SPACES).drop(1).mapNotNull { it.toLongOrNull() }
@@ -130,6 +152,7 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
                         if (c in 5.0..130.0) temps += l.substring(0, i).lowercase() to c
                     }
                 }
+                "SPEED" -> speed += l
                 "PS" -> {
                     val f = l.trim().split(SPACES)
                     val rss = f.getOrNull(0)?.toIntOrNull() ?: continue
@@ -144,11 +167,13 @@ class ResourceMonitor(ctx: Context) : LinearLayout(ctx) {
             memTv.setTextColor(if (memAvail < memTotal / 10) 0xFFFFC83D.toInt() else 0xFFFFFFFF.toInt())
         }
         // Prosessorens temperatur: soner med cpu/tsens i navnet, ellers den høyeste
-        val cpuT = temps.filter { (n, _) -> "cpu" in n || "tsens" in n || "apc" in n }.maxOfOrNull { it.second } ?: temps.maxOfOrNull { it.second }
-        if (cpuT != null) {
+        val hot = temps.filter { (n, _) -> "cpu" in n || "tsens" in n || "apc" in n }.maxByOrNull { it.second } ?: temps.maxByOrNull { it.second }
+        if (hot != null) {
+            val cpuT = hot.second; seen?.temperature(hot.first, cpuT)
             tempTv.text = "${cpuT.toInt()} °C"
             tempTv.setTextColor(when { cpuT >= 85 -> 0xFFFF5A52.toInt(); cpuT >= 70 -> 0xFFFFC83D.toInt(); else -> 0xFFFFFFFF.toInt() })
         }
+        showSpeed(CpuSpeed.of(speed))
         if (apps.isNotEmpty()) onAppMemory?.invoke(apps)
         updateLocal()
     }
