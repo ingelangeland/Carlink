@@ -633,7 +633,7 @@ performance or smoothness on screen.
   on) puts it back at once; with lights on the glide goes straight to the hardware and Android's value is written
   last. Log: «light keeper active», «the car changed the screen light N time(s)». Never touches 0 (vendor screen off).
   **Tunnel:** was ignored after sunset (only the clock counted) – now always night level. GPS drift just inside the
-  mouth / the same position counted twice ended the tunnel early (Bømlafjordtunnelen 16:44:07) – fixed; 10 s
+  mouth / the same position counted twice ended the tunnel early (seen on one drive) – fixed; 10 s
   instead of 5 s GPS loss needed when road data shows no tunnel; road data fetched for both tunnel ends on entry;
   «GPS lost at …» log line. Owner didn't say which tunnel was missed. **Speed limit:** flipped 40/50 between
   parallel roads – needs 4 hits now. **Reports on the phone:** each has its own file/name (the phone-log button used
