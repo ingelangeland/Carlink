@@ -10,7 +10,7 @@ Høyst én side. Ingen historikk her: detaljene står i PLAN.md (den ene lista),
 - **Veien tilbake:** `bilokt-resultat/CarLink-3.18.0-publisert.apk` og `CarLink-Sender-3.18.0-publisert.apk` (lavere versjonskode: spør eieren først).
 
 ## Neste
-- **FINAL er startet 2. jan.** (3.1) på 3.19.0 (`3adeed9`), i egen ny chat. Fase 0 ferdig og kontrollert (542 filer, 163 funksjoner). Fase 1 ferdig 2. jan.: alt er lest, 30 funn (2.89), 3.19.0 er trygg å kjøre med. **Nå: fase 2, det viktigste leses om igjen.** Framdriften står i `bilokt-resultat/final/STATUS.md`. Koordinatoren gir START for hver fase. **Frys:** ingen nye funksjoner så lenge den varer.
+- **FINAL er startet 2. jan.** (3.1) på 3.19.0 (`3adeed9`), i egen ny chat. Fase 0 ferdig og kontrollert (542 filer, 163 funksjoner). Fase 1 ferdig 2. jan.: alt er lest, 34 funn (2.89), 3.19.0 er trygg å kjøre med. Fase 2 ferdig. **Nå: fase 3 (på tvers) og fase 4 (tester på PC-en).** Koordinatoren gir START for fase 5 (GitHub). Framdriften står i `bilokt-resultat/final/STATUS.md`. Koordinatoren gir START for hver fase. **Frys:** ingen nye funksjoner så lenge den varer.
 - **Ny layout på hjemmeskjermen (2.88)** venter: tegningen ble stoppet 2. jan. før den var ferdig.
 
 ## Neste bil-økt (samles, ingen hast)
